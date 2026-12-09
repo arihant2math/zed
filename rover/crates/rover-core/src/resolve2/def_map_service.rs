@@ -6,7 +6,7 @@ use std::sync::{Arc, Weak};
 
 use dashmap::DashMap;
 use parking_lot::{Mutex, RwLock};
-use rover_base::vfs::VfsPath;
+use rover_base::vfs::{Vfs, VfsPath};
 use rover_db::RoverDb;
 use rover_db::events::{CargoProjectsChanged, FilesChanged, RustPsiChanged};
 use rustc_hash::FxHashSet;
@@ -14,7 +14,7 @@ use smallvec::SmallVec;
 
 use crate::crate_::{CratePersistentId, CrateRef};
 use crate::psi::rs_file::RsFile;
-use crate::resolve2::crate_def_map::{CrateDefMap, FileId};
+use crate::resolve2::crate_def_map::{CrateDefMap, FileId, RESOLVE_LOG};
 
 /// Stores a [`CrateDefMap`] and the data needed to determine whether it is up-to-date.
 pub struct DefMapHolder {
@@ -69,7 +69,16 @@ impl DefMapHolder {
     }
 
     pub fn check_has_latest_stamp(&self, db: &RoverDb) {
-        todo!()
+        if let Some(def_map) = self.def_map()
+            && !self.has_latest_stamp(db)
+        {
+            tracing::error!(
+                target: RESOLVE_LOG,
+                "DefMapHolder must have latest stamp right after DefMap({def_map}) was updated. {} vs {}",
+                self.modification_count(),
+                structure_modification_count(db)
+            );
+        }
     }
 
     pub fn modification_count(&self) -> i64 {
@@ -81,7 +90,12 @@ impl DefMapHolder {
     }
 
     pub fn set_should_rebuild(&self, value: bool) {
-        todo!()
+        self.should_rebuild.store(value, Ordering::Release);
+        if value {
+            self.def_map_stamp.fetch_sub(1, Ordering::AcqRel);
+            self.should_recheck.store(false, Ordering::Release);
+            self.changed_files.lock().clear();
+        }
     }
 
     pub fn should_recheck(&self) -> bool {
@@ -89,19 +103,37 @@ impl DefMapHolder {
     }
 
     pub fn set_should_recheck(&self, value: bool) {
-        todo!()
+        self.should_recheck.store(value, Ordering::Release);
+        if value {
+            self.def_map_stamp.fetch_sub(1, Ordering::AcqRel);
+        }
     }
 
     pub fn add_changed_file(&self, file: &RsFile) {
-        todo!()
+        if let Some(file_id) = file.file_id() {
+            self.add_changed_file_id(file_id);
+        }
+    }
+
+    fn add_changed_file_id(&self, file_id: FileId) {
+        self.changed_files.lock().insert(file_id);
+        self.def_map_stamp.fetch_sub(1, Ordering::AcqRel);
     }
 
     pub fn set_def_map(&self, db: &RoverDb, def_map: Option<Arc<CrateDefMap>>) {
-        todo!()
+        *self.def_map.write() = def_map;
+        self.set_should_rebuild(false);
+        self.set_latest_stamp(db);
     }
 
     pub fn update_should_rebuild(&self, db: &RoverDb, crate_: &CrateRef) -> bool {
-        todo!()
+        let should_rebuild = self.get_should_rebuild(db, crate_);
+        if should_rebuild {
+            self.set_should_rebuild(true);
+        } else {
+            self.set_latest_stamp(db);
+        }
+        should_rebuild
     }
 }
 
@@ -168,8 +200,26 @@ impl DefMapService {
     /// - Crate workspace changed: full recheck.
     ///
     /// [`CrateMetaData`]: crate::resolve2::CrateMetaData
+    ///
+    /// Listeners have no access to the database, so they work with file ids and the VFS only.
+    /// Changes of Rust files are always handled here, even with the new macro expansion engine,
+    /// where they are handled by the macro expansion manager too; handling a change twice is
+    /// harmless.
     fn setup_listeners(self: &Arc<Self>, db: &RoverDb) {
-        todo!()
+        let events = db.events();
+        let vfs = db.vfs().clone();
+        events.subscribe::<FilesChanged>({
+            let service = self.clone();
+            move |event| service.handle_files_changed(&vfs, event)
+        });
+        events.subscribe::<RustPsiChanged>({
+            let service = self.clone();
+            move |event| service.handle_rust_psi_changed(event)
+        });
+        events.subscribe::<CargoProjectsChanged>({
+            let service = self.clone();
+            move |event| service.handle_cargo_projects_changed(event)
+        });
     }
 
     pub fn get_def_map_holder(&self, crate_: CratePersistentId) -> Arc<DefMapHolder> {
@@ -189,32 +239,76 @@ impl DefMapService {
         crate_: CratePersistentId,
         def_map: Option<Arc<CrateDefMap>>,
     ) {
-        todo!()
+        self.update_files_maps(crate_, def_map.as_deref());
+        self.get_def_map_holder(crate_).set_def_map(db, def_map);
     }
 
     fn update_files_maps(&self, crate_: CratePersistentId, def_map: Option<&CrateDefMap>) {
-        todo!()
+        self.file_id_to_crate_id.retain(|_, crates| {
+            crates.retain(|it| *it != crate_);
+            !crates.is_empty()
+        });
+        self.missed_files.retain(|_, it| *it != crate_);
+        if let Some(def_map) = def_map {
+            for &file_id in def_map.file_infos.read().keys() {
+                let mut crates = self.file_id_to_crate_id.entry(file_id).or_default();
+                if !crates.contains(&crate_) {
+                    crates.push(crate_);
+                }
+            }
+            for missed_file in def_map.missed_files.read().iter() {
+                self.missed_files.insert(missed_file.clone(), crate_);
+            }
+        }
     }
 
     fn on_file_added(&self, path: &VfsPath) {
-        todo!()
+        let Some(crate_) = self.missed_files.get(path).map(|it| *it) else {
+            return;
+        };
+        self.get_def_map_holder(crate_).set_should_rebuild(true);
     }
 
     fn on_file_removed(&self, file_id: FileId) {
-        todo!()
+        for crate_ in self.find_crates_by_file_id(file_id) {
+            self.get_def_map_holder(crate_).set_should_rebuild(true);
+        }
     }
 
     pub fn on_file_changed(&self, file: &RsFile) {
-        todo!()
+        if let Some(file_id) = file.file_id() {
+            self.on_file_id_changed(file_id);
+        }
+    }
+
+    fn on_file_id_changed(&self, file_id: FileId) {
+        for crate_ in self.find_crates_by_file_id(file_id) {
+            self.get_def_map_holder(crate_).add_changed_file_id(file_id);
+        }
     }
 
     /// Note: we can't use the crate of `file`, because it can trigger resolve.
     pub fn find_crates(&self, file: &RsFile) -> Vec<CratePersistentId> {
-        todo!()
+        file.file_id()
+            .map(|file_id| self.find_crates_by_file_id(file_id))
+            .unwrap_or_default()
+    }
+
+    fn find_crates_by_file_id(&self, file_id: FileId) -> Vec<CratePersistentId> {
+        self.file_id_to_crate_id
+            .get(&file_id)
+            .map(|crates| crates.to_vec())
+            .unwrap_or_default()
+    }
+
+    fn holders(&self) -> Vec<Arc<DefMapHolder>> {
+        self.def_maps.iter().map(|it| it.value().clone()).collect()
     }
 
     pub fn schedule_rebuild_all_def_maps(&self) {
-        todo!()
+        for holder in self.holders() {
+            holder.set_should_rebuild(true);
+        }
     }
 
     pub fn schedule_rebuild_def_map(&self, crate_id: CratePersistentId) {
@@ -222,12 +316,41 @@ impl DefMapService {
     }
 
     fn schedule_recheck_all_def_maps(&self) {
-        todo!()
+        for holder in self.holders() {
+            holder.set_should_recheck(true);
+        }
     }
 
     /// Removes def maps of crates not in the crate graph.
     pub fn remove_stale_def_maps(&self, all_crates: &Arc<[CrateRef]>) {
-        todo!()
+        // Optimization: proceed only if the list of crates has been changed since a previous
+        // check. The lists are compared by reference because they are immutable.
+        let previous = self
+            .last_checked_top_sorted_crates
+            .lock()
+            .replace(Arc::downgrade(all_crates));
+        if previous
+            .and_then(|it| it.upgrade())
+            .is_some_and(|it| Arc::ptr_eq(&it, all_crates))
+        {
+            return;
+        }
+
+        let all_crate_ids: FxHashSet<CratePersistentId> =
+            all_crates.iter().filter_map(|it| it.id()).collect();
+        let mut stale_crates = FxHashSet::default();
+        self.def_maps.retain(|crate_, _| {
+            let is_stale = !all_crate_ids.contains(crate_);
+            if is_stale {
+                stale_crates.insert(*crate_);
+            }
+            !is_stale
+        });
+        self.file_id_to_crate_id.retain(|_, crates| {
+            crates.retain(|it| !stale_crates.contains(it));
+            !crates.is_empty()
+        });
+        self.missed_files.retain(|_, it| !stale_crates.contains(it));
     }
 
     pub fn set_all_def_maps_up_to_date(&self, db: &RoverDb) {
@@ -240,16 +363,23 @@ impl DefMapService {
     }
 
     /// Handles file addition, deletion and renaming (`DefMapPsiTreeChangeListener`).
-    fn handle_files_changed(&self, db: &RoverDb, event: &FilesChanged) {
-        todo!()
+    fn handle_files_changed(&self, vfs: &Vfs, event: &FilesChanged) {
+        for &file_id in &event.deleted {
+            self.on_file_removed(file_id);
+        }
+        for &file_id in &event.changed {
+            if let Some(path) = vfs.path(file_id) {
+                self.on_file_added(&path);
+            }
+        }
     }
 
-    fn handle_rust_psi_changed(&self, db: &RoverDb, event: &RustPsiChanged) {
-        todo!()
+    fn handle_rust_psi_changed(&self, event: &RustPsiChanged) {
+        self.on_file_id_changed(event.file);
     }
 
-    fn handle_cargo_projects_changed(&self, event: &CargoProjectsChanged) {
-        todo!()
+    fn handle_cargo_projects_changed(&self, _event: &CargoProjectsChanged) {
+        self.schedule_recheck_all_def_maps();
     }
 
     /// Ids of crates without a Cargo target (doctest and detached crates), allocated downwards
