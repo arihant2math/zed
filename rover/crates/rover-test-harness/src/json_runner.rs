@@ -1018,6 +1018,12 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     };
     match call.callee.as_str() {
         "doSingleCompletion" => base.do_single_completion(call.string(0)?, call.string(1)?),
+        "doSingleAttributeCompletion" => {
+            base.do_single_attribute_completion(call.string(0)?, call.string(1)?)
+        }
+        "checkAttributeCompletionByFileTree" => {
+            base.check_attribute_completion_by_tree(&variants(0)?, call.string(1)?)
+        }
         "doSingleCompletionByFileTree" => base.do_single_completion_by_tree(
             &file_tree_from_text(call.string(0)?),
             call.string(1)?,
@@ -1651,6 +1657,12 @@ impl CorpusRunner {
             "checkCompletion",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
+        }
+        for callee in [
+            "doSingleAttributeCompletion",
+            "checkAttributeCompletionByFileTree",
+        ] {
+            runner.register("RsAttributeCompletionTestBase", callee, completion_driver);
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsMoveTopLevelItemsTestBase", "doTest", editing_driver);

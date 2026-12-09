@@ -1,9 +1,12 @@
+//! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/completion/RsAttributeCompletionTestBase.kt
+//!
 //! Typed test bases mirroring the high-volume intellij-rust `*TestBase` classes. Each base
 //! carries an [`RsTestBase`] configuration (with the same builder methods) and provides the
 //! check methods of its Kotlin counterpart, implemented on top of [`TestFixture`] and the
 //! engine hooks.
 
 use std::fmt::Write as _;
+use std::sync::LazyLock;
 
 use rover_base::colors::RsColor;
 use rover_base::openapiext::{Testmark, TestmarkPred};
@@ -935,6 +938,24 @@ impl RsCompletionTestBase {
         });
     }
 
+    /// `RsAttributeCompletionTestBase.doSingleAttributeCompletion(before, after)`: completes
+    /// the attribute as is and wrapped in `cfg_attr`.
+    #[track_caller]
+    pub fn do_single_attribute_completion(&self, before: &str, after: &str) {
+        self.do_single_completion(before, after);
+        self.do_single_completion(&with_cfg_attr(before), &with_cfg_attr(after));
+    }
+
+    /// `RsAttributeCompletionTestBase.checkAttributeCompletionByFileTree(variants, code)`.
+    #[track_caller]
+    pub fn check_attribute_completion_by_tree(&self, variants: &[&str], code: &str) {
+        self.check_contains_completion_by_tree(variants, &file_tree_from_text(code));
+        self.check_contains_completion_by_tree(
+            variants,
+            &file_tree_from_text(&with_cfg_attr(code)),
+        );
+    }
+
     /// `doSingleCompletionByFileTree(fileTree, after, forbidAstLoading)`.
     #[track_caller]
     pub fn do_single_completion_by_tree(
@@ -1099,6 +1120,16 @@ impl RsCompletionTestBase {
             }
         });
     }
+}
+
+/// Wraps the attribute holding the caret marker in `cfg_attr(unix, ...)`.
+fn with_cfg_attr(code: &str) -> String {
+    static ATTR_WITH_CARET: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"(#!?)\[(.*/\*caret\*/.*)]").expect("invariant: a valid regex")
+    });
+    ATTR_WITH_CARET
+        .replace_all(code, "${1}[cfg_attr(unix, ${2})]")
+        .into_owned()
 }
 
 /// The highlight tag of an annotation: the color name for semantic highlighting, else the
@@ -2854,6 +2885,18 @@ mod tests {
     use super::*;
     use crate::hooks::UnwiredEngine;
     use crate::util::expect_panic;
+
+    #[test]
+    fn cfg_attr_wraps_attribute_with_caret() {
+        assert_eq!(
+            with_cfg_attr("#[allow(x)]\n#![allo/*caret*/]\nfn foo() {}"),
+            "#[allow(x)]\n#![cfg_attr(unix, allo/*caret*/)]\nfn foo() {}"
+        );
+        assert_eq!(
+            with_cfg_attr("#[der/*caret*/]"),
+            "#[cfg_attr(unix, der/*caret*/)]"
+        );
+    }
 
     #[test]
     fn parsing_and_lexing_bases() {
