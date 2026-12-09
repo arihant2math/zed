@@ -1243,7 +1243,8 @@ impl RsMoveTopLevelItemsTestBase {
         let tree = file_tree_from_text(before);
         self.base.run(|fixture| {
             let options = Self::target(fixture, &tree);
-            fixture.create_and_open_file_with_caret_marker(&tree);
+            let project = fixture.create_file_tree(&tree);
+            fixture.configure_from_temp_project_file(project.file_with_caret_or_selection());
             let hooks = fixture.hooks().clone();
             let request = RefactoringRequest {
                 kind: SmolStr::new("move_top_level_items"),
@@ -1704,11 +1705,19 @@ impl RsDocumentationTestBase {
         }
     }
 
+    /// `findElementAndOffsetInEditor()`: the element is looked up at the `//^` marker.
+    #[track_caller]
+    fn move_caret_to_marker(fixture: &mut TestFixture) {
+        let offset = fixture.find_marker("^").offset;
+        fixture.editor_mut().move_caret_to_offset(offset);
+    }
+
     /// `doTest(code, expected)` of quick documentation: `None` expects no documentation.
     #[track_caller]
     pub fn do_test(&self, code: &str, expected: Option<&str>) {
         self.base.run(|fixture| {
             fixture.configure_by_text(code);
+            Self::move_caret_to_marker(fixture);
             let actual = expect_hook(
                 fixture
                     .hooks()
@@ -1726,6 +1735,7 @@ impl RsDocumentationTestBase {
     pub fn do_quick_navigation_test(&self, code: &str, expected: &str) {
         self.base.run(|fixture| {
             fixture.configure_by_text(code);
+            Self::move_caret_to_marker(fixture);
             let actual = expect_hook(
                 fixture
                     .hooks()

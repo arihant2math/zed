@@ -1,0 +1,360 @@
+//! Highlighting with annotators and inspections, and the quick fixes and intentions available at
+//! the caret: what `CodeInsightTestFixture.checkHighlighting`, `getAvailableIntentions` and
+//! `launchAction` do.
+
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
+use rover_db::RoverDb;
+use rover_ide::annotator::ALL_ANNOTATORS;
+use rover_ide::annotator::annotator_base::EnabledAnnotators;
+use rover_ide::framework::{
+    ActionContext, Annotation, AnnotationHolder, Editor, HighlightSeverity, IntentionAction,
+    LocalInspection, LocalQuickFix, ProblemDescriptor, ProblemsHolder, annotate_tree,
+    find_applicable_intention, inspect_tree,
+};
+use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::red::SyntaxNode;
+use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult};
+
+/// The syntax tree of a Rust or TOML file.
+fn file_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
+    let is_toml = db
+        .file_path(file)
+        .is_some_and(|path| path.extension() == Some("toml"));
+    let root = if is_toml {
+        db.parse_toml_file(file).map(|it| it.syntax().clone())
+    } else {
+        db.rust_syntax(file)
+    };
+    root.ok_or_else(|| HookError::Failed(format!("{file:?} has no syntax tree")))
+}
+
+fn is_toml(db: &RoverDb, file: FileId) -> bool {
+    db.file_path(file)
+        .is_some_and(|path| path.extension() == Some("toml"))
+}
+
+/// The inspection of the class `name`, e.g. `RsBorrowCheckerInspection`.
+fn inspection(name: &str) -> Option<&'static dyn LocalInspection> {
+    rover_ide::inspections::ALL_INSPECTIONS
+        .iter()
+        .chain(rover_toml::inspections::ALL_INSPECTIONS)
+        .copied()
+        .find(|it| {
+            let short = it.short_name();
+            short == name || name.strip_suffix("Inspection") == Some(short)
+        })
+}
+
+/// The annotators and inspections taking part in highlighting.
+struct Passes {
+    annotators: Vec<&'static str>,
+    inspections: Vec<&'static dyn LocalInspection>,
+}
+
+fn passes(request: &HighlightRequest) -> HookResult<Passes> {
+    let mut passes = Passes {
+        annotators: Vec::new(),
+        inspections: Vec::new(),
+    };
+    for name in request.annotators.iter().chain(&request.inspections) {
+        if let Some((annotator, _)) = ALL_ANNOTATORS.iter().find(|(it, _)| *it == name.as_str()) {
+            passes.annotators.push(annotator);
+        } else if let Some(inspection) = inspection(name) {
+            if !passes
+                .inspections
+                .iter()
+                .any(|it| it.short_name() == inspection.short_name())
+            {
+                passes.inspections.push(inspection);
+            }
+        } else if name.is_empty() {
+            return Err(HookError::Unsupported(
+                "the test class does not name its inspection".to_owned(),
+            ));
+        } else {
+            return Err(HookError::Unsupported(format!(
+                "`{name}` is neither a ported annotator nor a ported inspection"
+            )));
+        }
+    }
+    Ok(passes)
+}
+
+/// The highlighting of a parse error, `DefaultHighlightVisitor.createErrorElementInfo`: empty
+/// error elements highlight the next character, or the end of the line.
+fn parse_error_annotations(root: &SyntaxNode, text: &str) -> Vec<Annotation> {
+    let len = TextSize::of(text);
+    root.descendants()
+        .filter_map(|node| {
+            let message = node.error_message()?.to_owned();
+            let range = node.text_range();
+            if !range.is_empty() {
+                return Some(Annotation::new(
+                    range,
+                    HighlightSeverity::Error,
+                    Some(message),
+                ));
+            }
+            let offset = range.start();
+            let next = text[usize::from(offset)..].chars().next();
+            let mut annotation = match next {
+                Some(c) if c != '\n' && c != '\r' => Annotation::new(
+                    TextRange::at(offset, TextSize::new(c.len_utf8() as u32)),
+                    HighlightSeverity::Error,
+                    Some(message),
+                ),
+                _ => {
+                    let range = if offset > TextSize::new(0) || offset == len {
+                        TextRange::empty(offset)
+                    } else {
+                        TextRange::at(offset, TextSize::new(1))
+                    };
+                    let mut annotation =
+                        Annotation::new(range, HighlightSeverity::Error, Some(message));
+                    annotation.after_end_of_line = true;
+                    annotation
+                }
+            };
+            annotation.needs_update_on_typing = false;
+            Some(annotation)
+        })
+        .collect()
+}
+
+/// The description of a highlighted problem, `LocalInspectionsPass.createHighlightInfo`:
+/// `#ref` stands for the text of the problem range, and HTML is reduced to plain text.
+fn plain_message(description: &str, problem_text: &str) -> String {
+    let message = description
+        .replace("#ref", problem_text)
+        .replace("#loc", "");
+    if !message.starts_with("<html>") {
+        return message;
+    }
+    let mut stripped = message.as_str();
+    stripped = stripped.strip_prefix("<html>").unwrap_or(stripped);
+    stripped = stripped.strip_prefix("<body>").unwrap_or(stripped);
+    stripped = stripped.strip_suffix("</html>").unwrap_or(stripped);
+    stripped = stripped.strip_suffix("</body>").unwrap_or(stripped);
+    let mut without_tags = String::with_capacity(stripped.len());
+    let mut rest = stripped;
+    while let Some(start) = rest.find('<') {
+        match rest[start..].find('>') {
+            Some(end) => {
+                without_tags.push_str(&rest[..start]);
+                rest = &rest[start + end + 1..];
+            }
+            None => break,
+        }
+    }
+    without_tags.push_str(rest);
+    unescape_xml_entities(&without_tags)
+        .replace("&nbsp;", " ")
+        .replace("&#32;", " ")
+}
+
+/// `StringUtil.unescapeXmlEntities`.
+fn unescape_xml_entities(text: &str) -> String {
+    const ENTITIES: [(&str, &str); 5] = [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&amp;", "&"),
+        ("&#39;", "'"),
+        ("&quot;", "\""),
+    ];
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    'outer: while !rest.is_empty() {
+        for (entity, replacement) in ENTITIES {
+            if let Some(after) = rest.strip_prefix(entity) {
+                result.push_str(replacement);
+                rest = after;
+                continue 'outer;
+            }
+        }
+        let c = rest.chars().next().expect("invariant: rest is not empty");
+        result.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    result
+}
+
+fn problem_to_annotation(
+    problem: ProblemDescriptor,
+    inspection: &dyn LocalInspection,
+    text: &str,
+) -> Annotation {
+    let severity = problem
+        .highlight_type
+        .severity(inspection.default_severity());
+    let problem_text = text
+        .get(usize::from(problem.range.start())..usize::from(problem.range.end()))
+        .unwrap_or_default();
+    let message = plain_message(&problem.description, problem_text);
+    let mut annotation = Annotation::new(problem.range, severity, Some(message));
+    annotation.tooltip = Some(problem.description);
+    annotation.highlight_kind = Some(problem.highlight_type);
+    annotation.after_end_of_line = problem.after_end_of_line;
+    annotation.fixes = problem.fixes;
+    annotation
+}
+
+/// All highlighting of a file: parse errors, the enabled annotators and inspections.
+pub fn highlight(
+    db: &RoverDb,
+    file: FileId,
+    request: &HighlightRequest,
+) -> HookResult<Vec<Annotation>> {
+    let passes = passes(request)?;
+    let root = file_root(db, file)?;
+    let text = db.file_text(file).unwrap_or_default();
+    let mut annotations = parse_error_annotations(&root, &text);
+
+    if !passes.annotators.is_empty() && !is_toml(db, file) {
+        let enabled = EnabledAnnotators::get(db);
+        for annotator in &passes.annotators {
+            enabled.enable(annotator);
+        }
+        let mut session = rs_annotation_session(file);
+        if request.batch_mode {
+            session = session.batch_mode();
+        }
+        let mut holder = AnnotationHolder::new(session);
+        let annotators: Vec<_> = ALL_ANNOTATORS.iter().map(|(_, it)| *it).collect();
+        annotate_tree(db, &root, &annotators, &mut holder);
+        annotations.extend(holder.into_annotations());
+    }
+
+    for inspection in passes.inspections {
+        let mut session = rs_annotation_session(file);
+        if request.batch_mode {
+            session = session.batch_mode();
+        }
+        let mut holder = ProblemsHolder::new(session);
+        inspect_tree(db, &root, inspection, &mut holder);
+        annotations.extend(
+            holder
+                .into_problems()
+                .into_iter()
+                .map(|problem| problem_to_annotation(problem, inspection, &text)),
+        );
+    }
+    Ok(annotations)
+}
+
+/// All intentions, of Rust and of `Cargo.toml` files.
+fn all_intentions() -> impl Iterator<Item = &'static dyn IntentionAction> {
+    static TOML_INTENTIONS: &[&dyn IntentionAction] = &[
+        &rover_toml::intentions::ExpandDependencySpecificationIntention,
+        &rover_toml::intentions::SimplifyDependencySpecificationIntention,
+    ];
+    rover_ide::intentions::ALL_INTENTIONS
+        .iter()
+        .chain(TOML_INTENTIONS)
+        .copied()
+}
+
+fn intention_by_class(name: &str) -> HookResult<&'static dyn IntentionAction> {
+    all_intentions()
+        .find(|it| it.class_name() == name)
+        .ok_or_else(|| HookError::Unsupported(format!("intention `{name}` is not ported")))
+}
+
+/// What can be invoked at the caret.
+enum Available {
+    Fix(Box<dyn LocalQuickFix>),
+    Intention(
+        &'static dyn IntentionAction,
+        rover_ide::framework::IntentionContext,
+    ),
+}
+
+impl Available {
+    fn name(&self) -> String {
+        match self {
+            Available::Fix(fix) => fix.name(),
+            Available::Intention(_, ctx) => ctx.text().to_owned(),
+        }
+    }
+}
+
+/// The quick fixes of the highlighting at the caret and the intentions applicable there, like
+/// `ShowIntentionsPass.getActionsToShow`.
+fn available(
+    db: &RoverDb,
+    editor: &Editor,
+    request: &HighlightRequest,
+) -> HookResult<Vec<Available>> {
+    let file = editor.file_id();
+    let caret = editor.caret_offset();
+    let mut result = Vec::new();
+    for annotation in highlight(db, file, request)? {
+        if annotation.range.start() <= caret && caret <= annotation.range.end() {
+            result.extend(annotation.fixes.into_iter().map(Available::Fix));
+        }
+    }
+    let root = file_root(db, file)?;
+    for intention in all_intentions() {
+        if let Some(ctx) = find_applicable_intention(db, editor, &root, intention) {
+            result.push(Available::Intention(intention, ctx));
+        }
+    }
+    Ok(result)
+}
+
+pub fn available_intentions(
+    db: &RoverDb,
+    editor: &Editor,
+    request: &HighlightRequest,
+) -> HookResult<Vec<String>> {
+    Ok(available(db, editor, request)?
+        .iter()
+        .map(Available::name)
+        .collect())
+}
+
+fn commit(ctx: &mut ActionContext<'_>) -> HookResult<()> {
+    ctx.commit()
+        .map_err(|error| HookError::Failed(format!("cannot apply the action: {error}")))
+}
+
+pub fn apply_intention(
+    db: &RoverDb,
+    editor: &mut Editor,
+    request: &HighlightRequest,
+    name: &str,
+) -> HookResult<Option<String>> {
+    let action = available(db, editor, request)?
+        .into_iter()
+        .find(|it| it.name() == name)
+        .ok_or_else(|| HookError::Failed(format!("`{name}` is not available at the caret")))?;
+    let mut ctx = ActionContext::new(db).with_editor(editor);
+    match action {
+        Available::Fix(fix) => fix.apply(&mut ctx),
+        Available::Intention(intention, applicable) => intention.invoke(&mut ctx, applicable),
+    }
+    commit(&mut ctx)?;
+    Ok(None)
+}
+
+pub fn is_intention_available(db: &RoverDb, editor: &Editor, intention: &str) -> HookResult<bool> {
+    let intention = intention_by_class(intention)?;
+    let root = file_root(db, editor.file_id())?;
+    Ok(find_applicable_intention(db, editor, &root, intention).is_some())
+}
+
+pub fn invoke_intention(
+    db: &RoverDb,
+    editor: &mut Editor,
+    intention: &str,
+) -> HookResult<Option<String>> {
+    let intention = intention_by_class(intention)?;
+    let root = file_root(db, editor.file_id())?;
+    let applicable = find_applicable_intention(db, editor, &root, intention)
+        .ok_or_else(|| HookError::Failed("the intention is not available".to_owned()))?;
+    let mut ctx = ActionContext::new(db).with_editor(editor);
+    intention.invoke(&mut ctx, applicable);
+    commit(&mut ctx)?;
+    Ok(None)
+}

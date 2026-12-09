@@ -28,6 +28,9 @@ use crate::markers::HintMarker;
 pub enum HookError {
     /// The engine part behind the hook is not wired into the harness yet.
     Unwired(&'static str),
+    /// The engine has no counterpart of what the test asks for, e.g. an intention that is not
+    /// ported.
+    Unsupported(String),
     /// The hook ran and failed, e.g. an unknown intention id.
     Failed(String),
 }
@@ -36,6 +39,7 @@ impl fmt::Display for HookError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             HookError::Unwired(hook) => write!(f, "engine hook `{hook}` is not wired"),
+            HookError::Unsupported(message) => f.write_str(message),
             HookError::Failed(message) => f.write_str(message),
         }
     }
@@ -51,7 +55,9 @@ pub type HookResult<T> = Result<T, HookError>;
 pub fn expect_hook<T>(result: HookResult<T>) -> T {
     match result {
         Ok(value) => value,
-        Err(error @ HookError::Unwired(_)) => std::panic::panic_any(error),
+        Err(error @ (HookError::Unwired(_) | HookError::Unsupported(_))) => {
+            std::panic::panic_any(error)
+        }
         Err(HookError::Failed(message)) => panic!("{message}"),
     }
 }
@@ -93,7 +99,8 @@ pub enum ResolveOutcome {
 /// The annotators and inspections taking part in highlighting.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HighlightRequest {
-    /// Annotator class names, e.g. `RsErrorAnnotator`; empty means all.
+    /// Annotator class names, e.g. `RsErrorAnnotator`. In unit tests annotators only run when
+    /// enabled (`AnnotatorBase.enableAnnotator`), so an empty list runs none of them.
     pub annotators: Vec<SmolStr>,
     /// Inspection short names or class names, e.g. `RsUnresolvedReferenceInspection`.
     pub inspections: Vec<SmolStr>,
@@ -132,6 +139,10 @@ pub struct RefactoringRequest {
 pub trait TestEngineHooks: Send + Sync {
     /// Registers the engine services in a fresh fixture, after its Cargo project is set up.
     fn on_project_created(&self, _fixture: &TestFixture) {}
+
+    /// Releases what [`TestEngineHooks::on_project_created`] set up, when the fixture is
+    /// dropped at the end of the test.
+    fn on_project_disposed(&self, _fixture: &TestFixture) {}
 
     /// `MacroExpansionManager.setMacroExpansionEnabled`.
     fn set_macro_expansion_enabled(&self, _db: &RoverDb, _enabled: bool) -> HookResult<()> {
@@ -383,8 +394,7 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("run_configurations"))
     }
 
-    /// The testmark named like the Kotlin testmark object, e.g. `MethodPickDerefOrder` of
-    /// `TypeInferenceMarks.MethodPickDerefOrder`.
+    /// The testmark of a Kotlin testmark object, e.g. `TypeInferenceMarks.MethodPickDerefOrder`.
     fn testmark(&self, _name: &str) -> Option<&'static Testmark> {
         None
     }

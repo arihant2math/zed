@@ -32,3 +32,23 @@ thiserror.workspace = true
 tracing.workspace = true
 triomphe.workspace = true
 walkdir.workspace = true
+
+[[test]]
+name = "syntax"
+harness = false
+
+[[test]]
+name = "cargo"
+harness = false
+
+[[test]]
+name = "core"
+harness = false
+
+[[test]]
+name = "ide"
+harness = false
+
+[[test]]
+name = "toml"
+harness = false

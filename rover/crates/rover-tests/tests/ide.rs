@@ -1,2 +1,3 @@
-#[test]
-fn harness_links() {}
+fn main() {
+    rover_tests::corpus_main("ide");
+}

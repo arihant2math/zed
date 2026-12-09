@@ -1,0 +1,206 @@
+//! Presentation: line markers, inlay hints, folding, structure view and documentation, the way
+//! the IntelliJ daemon and views collect them from the Rust extensions.
+
+use rover_base::ids::FileId;
+use rover_core::psi::element::PsiElement;
+use rover_core::psi::rs_file::{RsFile, RsFileBase};
+use rover_db::RoverDb;
+use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
+use rover_ide::folding::rs_folding_builder::{CodeFoldingSettings, RsFoldingBuilder};
+use rover_ide::framework::{
+    CommonCodeStyleSettings, Editor, FoldingDescriptor, InlayHintKind, InlayHintPresentation,
+    LineMarkerInfo, StructureViewElement, find_element_at,
+};
+use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodTypeHintsProvider;
+use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
+use rover_ide::line_markers::{
+    CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
+    RsCrateDocLineMarkerProvider, RsImplsLineMarkerProvider, RsRecursiveCallLineMarkerProvider,
+    RsTraitItemImplLineMarkerProvider,
+};
+use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_test_harness::hooks::{HookError, HookResult};
+use rover_test_harness::markers::HintMarker;
+
+use super::resolve::{adjust_offset, find_target_element};
+
+fn rs_file(db: &RoverDb, file: FileId) -> HookResult<RsFile> {
+    RsFile::from_file_id(db, file).ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))
+}
+
+fn root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
+    db.rust_syntax(file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))
+}
+
+/// `DaemonCodeAnalyzerImpl.getLineMarkers` after highlighting: the markers of all line marker
+/// providers and run line marker contributors.
+pub fn line_markers(db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
+    let root = root(db, file)?;
+    let elements: Vec<SyntaxElement> = root.descendants_with_tokens().collect();
+    let trait_items = RsTraitItemImplLineMarkerProvider::default();
+    let mut markers = Vec::new();
+    for element in &elements {
+        if let Some(marker) = RsCrateDocLineMarkerProvider.get_line_marker_info(db, element) {
+            markers.push(marker.info);
+        }
+        if let Some(marker) = trait_items.collect_navigation_markers(db, element) {
+            markers.push(marker);
+        }
+        for info in [
+            CargoExecutableRunLineMarkerContributor.get_info(db, element),
+            CargoTestRunLineMarkerContributor.get_info(db, element),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            markers.push(LineMarkerInfo {
+                range: element.text_range(),
+                icon: rover_base::icons::RsIcons::TEST_MARK,
+                tooltip: Some(info.tooltip),
+                alignment: rover_ide::framework::GutterIconAlignment::Center,
+                targets: Vec::new(),
+            });
+        }
+    }
+    markers.extend(
+        RsImplsLineMarkerProvider
+            .collect_slow_line_markers(db, &elements)
+            .into_iter()
+            .map(|it| it.info),
+    );
+    markers.extend(
+        RsRecursiveCallLineMarkerProvider
+            .collect_slow_line_markers(db, &elements)
+            .into_iter()
+            .map(|it| it.info),
+    );
+    Ok(markers)
+}
+
+/// `InlayPresentation.toString()`: sequences in brackets, separated by spaces.
+fn presentation_to_string(presentation: &InlayHintPresentation) -> String {
+    match presentation {
+        InlayHintPresentation::Text(text) => text.clone(),
+        InlayHintPresentation::Sequence(parts) => format!(
+            "[{}]",
+            parts
+                .iter()
+                .map(presentation_to_string)
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+        InlayHintPresentation::Collapsible {
+            collapsed,
+            expanded,
+            starts_collapsed,
+        } => presentation_to_string(if *starts_collapsed {
+            collapsed
+        } else {
+            expanded
+        }),
+        InlayHintPresentation::Navigable { inner, .. }
+        | InlayHintPresentation::WithTooltip { inner, .. } => presentation_to_string(inner),
+    }
+}
+
+/// The hints of the provider of `kind`, rendered like `LinearOrderInlayRenderer.toString()`.
+pub fn inlay_hints(db: &RoverDb, file: FileId, kind: InlayHintKind) -> HookResult<Vec<HintMarker>> {
+    let file = rs_file(db, file)?;
+    let hints = match kind {
+        InlayHintKind::Type => RsInlayTypeHintsProvider.collect_hints(
+            db,
+            &file,
+            RsInlayTypeHintsProvider.create_settings(),
+            None,
+        ),
+        InlayHintKind::Chaining => RsChainMethodTypeHintsProvider.collect_hints(
+            db,
+            &file,
+            RsChainMethodTypeHintsProvider.create_settings(),
+            None,
+        ),
+        InlayHintKind::Parameter | InlayHintKind::Other => {
+            return Err(HookError::Unsupported(format!(
+                "inlay hints of kind {kind:?} are not wired"
+            )));
+        }
+    };
+    Ok(hints
+        .iter()
+        .map(|hint| HintMarker {
+            offset: hint.offset,
+            text: presentation_to_string(&hint.presentation),
+        })
+        .collect())
+}
+
+pub fn folding_regions(db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
+    let rs_file = rs_file(db, file)?;
+    let mut document =
+        rover_db::edit::Document::new(file, db.file_text(file).unwrap_or_default().to_string());
+    let regions = RsFoldingBuilder::build_fold_regions(
+        db,
+        &rs_file.syntax_node(db),
+        &mut document,
+        false,
+        &CommonCodeStyleSettings::default(),
+        &CodeFoldingSettings::default(),
+    );
+    // The folding model rejects a region with the range of an existing one.
+    let mut ranges = rustc_hash::FxHashSet::default();
+    Ok(regions
+        .into_iter()
+        .filter(|it| ranges.insert(it.range))
+        .collect())
+}
+
+/// The children of the root of the structure view of a file.
+pub fn structure_view(db: &RoverDb, file: FileId) -> HookResult<Vec<StructureViewElement>> {
+    let file = RsFileBase::from_file_id(db, file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    let model = RsStructureViewModel::new(None, file, false);
+    Ok(model.root().to_structure_view_element(db).children)
+}
+
+/// `DocumentationManager.findTargetElement`: the custom documentation element of the provider,
+/// or the target of the reference or the declaration at the caret; with the leaf at the caret.
+fn documentation_target(
+    db: &RoverDb,
+    editor: &Editor,
+) -> HookResult<Option<(SyntaxElement, SyntaxElement)>> {
+    let root = root(db, editor.file_id())?;
+    let offset = adjust_offset(editor.text(), editor.caret_offset());
+    let Some(original) = find_element_at(&root, offset) else {
+        return Ok(None);
+    };
+    if let Some(custom) = RsDocumentationProvider.get_custom_documentation_element(db, &original) {
+        return Ok(Some((custom, original.into())));
+    }
+    Ok(find_target_element(db, editor).map(|target| (target.syntax(db).into(), original.into())))
+}
+
+pub fn documentation(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+    Ok(
+        documentation_target(db, editor)?.and_then(|(element, original)| {
+            RsDocumentationProvider.generate_doc(db, &element, Some(&original))
+        }),
+    )
+}
+
+pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+    Ok(
+        documentation_target(db, editor)?.and_then(|(element, original)| {
+            RsDocumentationProvider.get_quick_navigate_info(db, &element, Some(&original))
+        }),
+    )
+}
+
+pub fn mir_dump(_db: &RoverDb, _file: FileId, _fn_name: &str) -> HookResult<String> {
+    Err(HookError::Unwired("mir_dump"))
+}
+
+pub fn run_configurations(_db: &RoverDb, _editor: &Editor) -> HookResult<String> {
+    Err(HookError::Unwired("run_configurations"))
+}

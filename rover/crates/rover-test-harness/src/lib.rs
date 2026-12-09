@@ -3,6 +3,7 @@
 //! data-driven runner of the extracted test corpus and typed test bases, all reaching the
 //! semantic engine through [`hooks::TestEngineHooks`].
 
+pub mod corpus;
 pub mod descriptors;
 pub mod file_tree;
 pub mod fixture;

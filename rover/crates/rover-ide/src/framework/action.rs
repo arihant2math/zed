@@ -182,6 +182,17 @@ pub trait IntentionAction: Send + Sync {
     fn starts_in_write_action(&self) -> bool {
         true
     }
+
+    /// The name of the intention type, e.g. `AddCurlyBracesIntention`, identifying it in tests.
+    fn class_name(&self) -> &'static str {
+        short_type_name(std::any::type_name::<Self>())
+    }
+}
+
+/// The last path segment of a type name without generic arguments.
+pub fn short_type_name(type_name: &'static str) -> &'static str {
+    let name = type_name.split('<').next().unwrap_or(type_name);
+    name.rsplit("::").next().unwrap_or(name)
 }
 
 /// How an intention treats a caret inside a macro call.

@@ -18,7 +18,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use smol_str::SmolStr;
 
 use crate::psi::element::{AnyRsElement, PsiNode, RsNode};
-use crate::psi::ext::RsReferenceElementBase;
+use crate::psi::ext::{RsReferenceElement, RsReferenceElementBase};
 use crate::psi::rs_psi_factory::RsPsiFactory;
 use crate::resolve::ref_::rs_reference::RsReference;
 
@@ -158,5 +158,66 @@ impl RsReferenceElementBase for PsiNode<RsNode> {
 
     fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
         dispatch_reference_element!(self, |it| it.reference_name(db))
+    }
+}
+
+impl PsiNode<RsNode> {
+    /// Whether the element is a reference element of any kind, `RsReferenceElementBase`.
+    pub fn is_reference_element(&self) -> bool {
+        matches!(
+            self.kind(),
+            SyntaxKind::BINARY_OP
+                | SyntaxKind::EXTERN_CRATE_ITEM
+                | SyntaxKind::FIELD_LOOKUP
+                | SyntaxKind::INDEX_EXPR
+                | SyntaxKind::LABEL
+                | SyntaxKind::LIFETIME
+                | SyntaxKind::MACRO_BODY_IDENT
+                | SyntaxKind::MACRO_BODY_QUOTE_IDENT
+                | SyntaxKind::MACRO_REFERENCE
+                | SyntaxKind::METHOD_CALL
+                | SyntaxKind::MOD_DECL_ITEM
+                | SyntaxKind::PAT_BINDING
+                | SyntaxKind::PAT_FIELD_FULL
+                | SyntaxKind::PATH
+                | SyntaxKind::STRUCT_LITERAL_FIELD
+        )
+    }
+}
+
+/// The reference of a reference element of any kind, `PsiElement.reference`.
+impl RsReferenceElement for PsiNode<RsNode> {
+    type Reference = dyn RsReference;
+
+    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
+        macro_rules! reference {
+            ($($ty:ident),+) => {
+                $(
+                    if let Some(it) = self.cast::<$ty>() {
+                        return it.reference(db);
+                    }
+                )+
+            };
+        }
+        if let Some(path) = self.cast::<RsPath>() {
+            return path.reference(db).map(|it| it as Box<dyn RsReference>);
+        }
+        reference!(
+            RsBinaryOp,
+            RsExternCrateItem,
+            RsFieldLookup,
+            RsIndexExpr,
+            RsLabel,
+            RsLifetime,
+            RsMacroBodyIdent,
+            RsMacroBodyQuoteIdent,
+            RsMacroReference,
+            RsMethodCall,
+            RsModDeclItem,
+            RsPatBinding,
+            RsPatFieldFull,
+            RsStructLiteralField
+        );
+        None
     }
 }

@@ -1,0 +1,454 @@
+//! Editing: formatting, surround-with and refactorings, driven the way the IntelliJ actions
+//! drive the Rust extensions.
+
+use rover_base::text::{LineIndex, TextRange, TextSize};
+use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::AnyRsMod;
+use rover_core::psi::rs_file::{RsFile, RsFileBase};
+use rover_db::{Change, RoverDb};
+use rover_ide::actions::mover::ALL_STATEMENT_UP_DOWN_MOVERS;
+use rover_ide::actions::mover::rs_line_mover::{LineRange, MoveInfo};
+use rover_ide::formatter::CodeStyleSettings;
+use rover_ide::formatter::code_style_manager::{adjust_line_indent, reformat_editor};
+use rover_ide::formatter::settings::RsCodeStyleSettings;
+use rover_ide::framework::{
+    ActionContext, CommonCodeStyleSettings, Editor, MockRefactoringUi, RefactoringContext,
+    RefactoringHandler, SurroundDescriptor, Surrounder, find_element_at,
+};
+use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
+use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
+use rover_ide::refactoring::inline_value::RsInlineValueHandler;
+use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHandler};
+use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
+use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
+use rover_syntax::generated::nodes::RsTypeAlias;
+use rover_test_harness::hooks::{HookError, HookResult, RefactoringRequest};
+
+use super::resolve::find_target_element;
+
+fn failed(message: impl std::fmt::Display) -> HookError {
+    HookError::Failed(message.to_string())
+}
+
+fn commit_editor(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    editor
+        .commit(db)
+        .map(drop)
+        .map_err(|error| failed(format!("cannot commit the editor: {error}")))
+}
+
+fn rs_file_base(db: &RoverDb, editor: &Editor) -> HookResult<RsFileBase> {
+    RsFileBase::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))
+}
+
+/// `CodeStyleManager.reformatText` with the default code style.
+pub fn reformat(db: &RoverDb, editor: &mut Editor, range: Option<TextRange>) -> HookResult<()> {
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    reformat_editor(editor, range, &settings)
+        .map_err(|error| failed(format!("cannot reformat: {error}")))?;
+    commit_editor(db, editor)
+}
+
+pub fn type_text(_db: &RoverDb, _editor: &mut Editor, _text: &str) -> HookResult<()> {
+    Err(HookError::Unwired("type_text"))
+}
+
+pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str) -> HookResult<()> {
+    match action_id {
+        "MoveStatementUp" => move_statement(db, editor, false),
+        "MoveStatementDown" => move_statement(db, editor, true),
+        "EditorJoinLines" => super::join_lines::join_lines(db, editor),
+        other => Err(HookError::Unsupported(format!(
+            "editor action `{other}` is not supported"
+        ))),
+    }
+}
+
+/// The platform `LineMover`, registered after the language movers: moves the selected lines
+/// over the adjacent line.
+fn line_mover_available(editor: &Editor, info: &mut MoveInfo, down: bool) -> bool {
+    let text = editor.text();
+    let line_index = LineIndex::new(text);
+    let line_of = |offset: TextSize| line_index.line_col(offset).map_or(0, |it| it.line);
+    let (start, end) = selection(editor);
+    let start_line = line_of(start);
+    let mut end_line = line_of(end) + 1;
+    if end > start && line_index.line_col(end).is_some_and(|it| it.col == 0) {
+        end_line -= 1;
+    }
+    let max = line_index
+        .line_col(TextSize::of(text))
+        .map_or(0, |it| if it.col == 0 { it.line } else { it.line + 1 });
+    if start_line == 0 && !down || end_line >= max && down {
+        return false;
+    }
+    let near = if down { end_line } else { start_line - 1 };
+    info.to_move = Some(LineRange::new(start_line, end_line));
+    info.to_move2 = Some(LineRange::new(near, near + 1));
+    true
+}
+
+/// The offset of the start of `line`, or the end of the text for the line after the last,
+/// `StatementUpDownMover.getLineStartSafeOffset`.
+fn line_start_safe(text: &str, line: u32) -> usize {
+    if line == 0 {
+        return 0;
+    }
+    text.match_indices('\n')
+        .nth(line as usize - 1)
+        .map_or(text.len(), |(index, _)| index + 1)
+}
+
+fn line_contains_non_spaces(text: &str, line: u32) -> bool {
+    text.split('\n')
+        .nth(line as usize)
+        .is_some_and(|it| !it.trim().is_empty())
+}
+
+/// `MoverWrapper.indentLinesIn`: adjusts the indent of the non-blank lines of `range`.
+fn indent_lines_in(db: &RoverDb, editor: &mut Editor, range: TextRange) -> HookResult<()> {
+    let line_index = LineIndex::new(editor.text());
+    let line_of = |offset: TextSize| line_index.line_col(offset).map_or(0, |it| it.line);
+    let mut line1 = line_of(range.start());
+    let mut line2 = line_of(range.end());
+    while !line_contains_non_spaces(editor.text(), line1) && line1 < line2 {
+        line1 += 1;
+    }
+    while !line_contains_non_spaces(editor.text(), line2) && line1 < line2 {
+        line2 -= 1;
+    }
+    for line in line1..=line2 {
+        let offset = line_start_safe(editor.text(), line);
+        if offset >= editor.text().len() {
+            break;
+        }
+        adjust_line_indent(db, editor, TextSize::new(offset as u32))
+            .map_err(|error| failed(format!("cannot adjust the indent: {error}")))?;
+    }
+    Ok(())
+}
+
+/// `MoveStatementHandler` with `MoverWrapper.move`: the first mover available at the caret
+/// swaps the source lines with the target lines, then reindents them.
+fn move_statement(db: &RoverDb, editor: &mut Editor, down: bool) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    let file = rs_file_base(db, editor)?;
+    let mut info = MoveInfo::default();
+    let mover = ALL_STATEMENT_UP_DOWN_MOVERS
+        .iter()
+        .find(|mover| mover.check_available(db, editor, &file, &mut info, down));
+    if mover.is_none() && !line_mover_available(editor, &mut info, down) {
+        return Ok(());
+    }
+    if info.to_move2.is_none() {
+        return Ok(());
+    }
+    if let Some(mover) = mover {
+        mover.before_move(db, editor, &mut info, down);
+    }
+    let (Some(to_move), Some(to_move2)) = (info.to_move.clone(), info.to_move2.clone()) else {
+        return Ok(());
+    };
+    let text = editor.text().to_owned();
+    let start = line_start_safe(&text, to_move.start_line);
+    let end = line_start_safe(&text, to_move.end_line);
+    let start2 = line_start_safe(&text, to_move2.start_line);
+    let end2 = line_start_safe(&text, to_move2.end_line);
+    let mut range1 = TextRange::new(TextSize::new(start as u32), TextSize::new(end as u32));
+    let mut range2 = TextRange::new(TextSize::new(start2 as u32), TextSize::new(end2 as u32));
+    if (to_move.start_line, to_move.end_line) != (to_move2.start_line, to_move2.end_line)
+        && range1 != range2
+    {
+        if start < end2 && start2 < end {
+            return Err(failed(format!(
+                "Cannot perform move: wrong move ranges {start}:{end} vs {start2}:{end2}"
+            )));
+        }
+        let caret_relative = usize::from(editor.caret_offset()) as i64 - start as i64;
+        let selection = editor.selection_range();
+        let (first, second) = if start < start2 {
+            ((start, end), (start2, end2))
+        } else {
+            ((start2, end2), (start, end))
+        };
+        let swapped = format!(
+            "{}{}{}",
+            &text[second.0..second.1],
+            &text[first.1..second.0],
+            &text[first.0..first.1]
+        );
+        editor
+            .replace_string(
+                TextRange::new(
+                    TextSize::new(first.0 as u32),
+                    TextSize::new(second.1 as u32),
+                ),
+                &swapped,
+            )
+            .map_err(|error| failed(format!("cannot move: {error}")))?;
+        let (new1, new2) = if start < start2 {
+            ((start, start + end2 - start2), (start + end2 - end, end2))
+        } else {
+            ((start2 + end - end2, end), (start2, start2 + end - start))
+        };
+        let mut ranges = [new1, new2];
+        for index in 0..2 {
+            let (range_start, range_end) = ranges[index];
+            let text = editor.text();
+            if range_start == range_end || text.as_bytes()[range_end - 1] != b'\n' {
+                editor
+                    .insert_string(TextSize::new(range_end as u32), "\n")
+                    .map_err(|error| failed(format!("cannot move: {error}")))?;
+                ranges[index].1 += 1;
+                let other = 1 - index;
+                if ranges[other].0 >= range_end {
+                    ranges[other].0 += 1;
+                    ranges[other].1 += 1;
+                }
+            }
+        }
+        range1 = TextRange::new(
+            TextSize::new(ranges[0].0 as u32),
+            TextSize::new(ranges[0].1 as u32),
+        );
+        range2 = TextRange::new(
+            TextSize::new(ranges[1].0 as u32),
+            TextSize::new(ranges[1].1 as u32),
+        );
+        if let Some(selection) = selection {
+            let relative_start = usize::from(selection.start()).saturating_sub(start);
+            let relative_end =
+                (end - start).min(usize::from(selection.end()).saturating_sub(start));
+            let base = usize::from(range2.start());
+            editor.set_selection(
+                TextSize::new((base + relative_start) as u32),
+                TextSize::new((base + relative_end) as u32),
+            );
+        }
+        let caret = (i64::from(u32::from(range2.start())) + caret_relative).max(0);
+        editor.move_caret_to_offset(TextSize::new(caret as u32));
+    }
+    commit_editor(db, editor)?;
+    info.range1 = Some(editor.create_range_marker(range1));
+    info.range2 = Some(editor.create_range_marker(range2));
+    if let Some(mover) = mover {
+        let file = rs_file_base(db, editor)?;
+        mover.after_move(db, editor, &file, &mut info, down);
+        commit_editor(db, editor)?;
+    }
+    let marker_range = |editor: &Editor, id| editor.marker_range(id);
+    if info.indent_target
+        && let Some(range) = info.range2.and_then(|id| marker_range(editor, id))
+    {
+        indent_lines_in(db, editor, range)?;
+    }
+    if info.indent_source
+        && let Some(range) = info.range1.and_then(|id| marker_range(editor, id))
+    {
+        indent_lines_in(db, editor, range)?;
+    }
+    commit_editor(db, editor)
+}
+
+/// The surround descriptors in the order of their registration.
+fn surround_descriptors() -> [&'static dyn SurroundDescriptor; 2] {
+    [
+        &RsExpressionSurroundDescriptor,
+        &RsStatementsSurroundDescriptor,
+    ]
+}
+
+/// The selection, or the caret, the elements to surround are looked up in.
+fn selection(editor: &Editor) -> (TextSize, TextSize) {
+    editor
+        .selection_range()
+        .map_or((editor.caret_offset(), editor.caret_offset()), |it| {
+            (it.start(), it.end())
+        })
+}
+
+/// The class names of the surrounders applicable to the selection, as listed by
+/// `SurroundWithHandler`.
+pub fn surrounders(db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
+    let file =
+        RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
+    let (start, end) = selection(editor);
+    let mut result = Vec::new();
+    for descriptor in surround_descriptors() {
+        let elements = descriptor.get_elements_to_surround(db, &file, start, end);
+        if elements.is_empty() {
+            continue;
+        }
+        for surrounder in descriptor.get_surrounders() {
+            if surrounder.is_applicable(db, &elements) {
+                result.push(surrounder.class_name().to_owned());
+            }
+        }
+    }
+    Ok(result)
+}
+
+/// `SurroundWithHandler.invoke` with the surrounder of the class `surrounder`.
+pub fn surround_with(db: &RoverDb, editor: &mut Editor, surrounder: &str) -> HookResult<()> {
+    let file =
+        RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
+    let (start, end) = selection(editor);
+    let mut target: Option<(&'static dyn Surrounder, Vec<_>)> = None;
+    for descriptor in surround_descriptors() {
+        let elements = descriptor.get_elements_to_surround(db, &file, start, end);
+        if elements.is_empty() {
+            continue;
+        }
+        if let Some(found) = descriptor
+            .get_surrounders()
+            .iter()
+            .find(|it| it.class_name() == surrounder)
+        {
+            target = Some((*found, elements));
+            break;
+        }
+    }
+    let Some((surrounder, elements)) = target else {
+        return Err(HookError::Unsupported(format!(
+            "surrounder `{surrounder}` is not ported or has nothing to surround"
+        )));
+    };
+    let mut ctx = ActionContext::new(db).with_editor(editor);
+    let range = surrounder.surround_elements(&mut ctx, &elements);
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot surround: {error}")))?;
+    if let Some(range) = range {
+        editor.remove_selection();
+        editor.move_caret_to_offset(range.start());
+        editor.set_selection(range.start(), range.end());
+    }
+    Ok(())
+}
+
+/// The "Inline" action: the first inline handler able to inline the target element.
+fn inline(ctx: &mut RefactoringContext<'_>) -> HookResult<()> {
+    let db = ctx.db;
+    let root = ctx.file.syntax(db);
+    let offset = ctx.editor.caret_offset();
+    let token = find_element_at(&root, offset)
+        .or_else(|| find_element_at(&root, offset.checked_sub(TextSize::new(1))?));
+    if let Some(token) = &token
+        && RsInlineFunctionHandler
+            .is_available_on_element_in_editor_and_file(db, token, ctx.editor, &ctx.file)
+    {
+        RsInlineFunctionHandler.invoke(ctx);
+        return Ok(());
+    }
+    let target = find_target_element(db, ctx.editor)
+        .ok_or_else(|| failed("Cannot perform refactoring. There is no element to inline"))?;
+    if RsInlineValueHandler.can_inline_element(db, &target) {
+        RsInlineValueHandler.inline_element(ctx, &target);
+        return Ok(());
+    }
+    if RsInlineTypeAliasHandler.can_inline_element(db, &target)
+        && let Some(type_alias) = target.cast::<PsiNode<RsTypeAlias>>()
+    {
+        RsInlineTypeAliasHandler.inline_element(ctx, &type_alias);
+        return Ok(());
+    }
+    Err(failed(
+        "Cannot perform refactoring. The element cannot be inlined",
+    ))
+}
+
+/// The "Move" action on top level items, into the module at the `/*target*/` marker of
+/// `target_file` (`MOVE_TARGET_MOD_KEY`).
+const TARGET_MARKER: &str = "/*target*/";
+
+fn move_top_level_items(
+    ctx: &mut RefactoringContext<'_>,
+    options: &serde_json::Value,
+) -> HookResult<()> {
+    let db = ctx.db;
+    let target_file = options
+        .get("target_file")
+        .and_then(|it| it.as_str())
+        .ok_or_else(|| failed("no `target_file` option"))?;
+    let target_path = rover_base::vfs::VfsPath::parse(target_file);
+    let target_id = db
+        .vfs()
+        .file_id(&target_path)
+        .ok_or_else(|| failed(format!("no file {target_file}")))?;
+    let text = db.file_text(target_id).unwrap_or_default();
+    let offset = text
+        .find(TARGET_MARKER)
+        .ok_or_else(|| failed("no `/*target*/` marker"))?;
+    // `extractMultipleMarkerOffsets` removes the marker from the file.
+    let mut change = Change::new();
+    change.set_file_text(target_path, text.replacen(TARGET_MARKER, "", 1));
+    db.apply_change(change)
+        .map_err(|error| failed(format!("cannot remove the target marker: {error}")))?;
+    ctx.editor.sync_with_db(db);
+    let target_root = db
+        .rust_syntax(target_id)
+        .ok_or_else(|| failed("the target is not a Rust file"))?;
+    let target_mod = match find_element_at(&target_root, TextSize::new(offset as u32)) {
+        Some(token) => token
+            .parent_ancestors()
+            .find_map(|node| AnyRsMod::from_psi_node(PsiNode::new(RsNode::from(node)))),
+        None => AnyRsMod::from_psi_node(PsiNode::new(RsNode::from(target_root))),
+    }
+    .ok_or_else(|| failed("no module at the `/*target*/` marker"))?;
+    let file = rs_file_base(db, ctx.editor)?;
+    ctx.file = file.clone();
+    file.syntax(db)
+        .tree_root()
+        .user_data()
+        .put(&MOVE_TARGET_MOD_KEY, target_mod);
+    // `MoveHandler`: the handler is tried on the leaf at the caret and its ancestors.
+    let root = file.syntax(db);
+    let caret = ctx.editor.caret_offset();
+    let Some(token) = find_element_at(&root, caret)
+        .or_else(|| find_element_at(&root, caret.checked_sub(TextSize::new(1))?))
+    else {
+        return Err(failed("Move is not available at the caret"));
+    };
+    for node in token.parent_ancestors() {
+        let element = PsiNode::new(RsNode::from(node));
+        if RsMoveTopLevelItemsHandler.try_to_move(ctx, &element) {
+            return Ok(());
+        }
+    }
+    Err(failed("Move is not available at the caret"))
+}
+
+pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    let file = rs_file_base(db, editor)?;
+    let hints_before = editor.error_hints().len();
+    let mut ui = MockRefactoringUi::new();
+    let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
+    match request.kind.as_str() {
+        "inline" => inline(&mut ctx)?,
+        "move_top_level_items" => move_top_level_items(&mut ctx, &request.options)?,
+        other => {
+            return Err(HookError::Unsupported(format!(
+                "refactoring `{other}` is not supported"
+            )));
+        }
+    }
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot apply the refactoring: {error}")))?;
+    drop(ctx);
+    if !ui.shown_conflicts().is_empty() {
+        let conflicts: Vec<String> = ui
+            .shown_conflicts()
+            .iter()
+            .flatten()
+            .map(|it| it.message.clone())
+            .collect();
+        return Err(failed(conflicts.join("\n")));
+    }
+    if let Some(hint) = editor.error_hints().get(hints_before) {
+        return Err(failed(hint.text.clone()));
+    }
+    Ok(())
+}

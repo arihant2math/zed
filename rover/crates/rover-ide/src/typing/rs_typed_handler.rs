@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/typing/RsTypedHandler.kt
 
-use rover_base::text::{TextRange, TextSize};
+use rover_base::text::TextSize;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -8,11 +8,9 @@ use rover_syntax::generated::SyntaxKind::{self, COLONCOLON, FLOAT_LITERAL, INTEG
 use rover_syntax::generated::SyntaxKind::{DOT_EXPR, STRING_LITERAL, WHITE_SPACE};
 use rover_syntax::generated::nodes::RsPat;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::adjust_line_indent;
 use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::typing::utils::TypedHandlerResult;
 
 /// Whether a scheduled popup is still wanted once the document is committed, given the
@@ -171,51 +169,6 @@ fn leaf_kind_at(db: &RoverDb, file: &RsFile, offset: TextSize) -> Option<SyntaxK
     let root = file.syntax_node(db);
     let leaf = find_element_at(root.syntax(), offset)?;
     SyntaxKind::from_raw(leaf.kind())
-}
-
-/// Reindents the line containing `offset` according to the code style, leaving the rest of the
-/// text alone, IntelliJ's `CodeStyleManager.adjustLineIndent`.
-fn adjust_line_indent(
-    db: &RoverDb,
-    editor: &mut Editor,
-    offset: TextSize,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let Some(root) = db.rust_syntax(editor.file_id()) else {
-        return Ok(());
-    };
-    let text = editor.text();
-    let offset = usize::from(offset);
-    let line_start = text[..offset].rfind('\n').map_or(0, |newline| newline + 1);
-    let indent_end = line_start
-        + text[line_start..]
-            .find(|c: char| c != ' ' && c != '\t')
-            .unwrap_or(text.len() - line_start);
-    let line_range = TextRange::new(
-        TextSize::new(line_start as u32),
-        TextSize::new(indent_end.max(offset) as u32),
-    );
-
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, text, &[line_range], settings.common_settings());
-    let indent_range = TextRange::new(line_range.start(), TextSize::new(indent_end as u32));
-    let Some(indel) = edit.iter().find(|indel| {
-        indel.delete.end() == indent_range.end() && indel.delete.start() <= indent_range.start()
-    }) else {
-        return Ok(());
-    };
-    let Some(new_break) = indel.insert.rfind('\n') else {
-        return Ok(());
-    };
-    let new_indent = &indel.insert[new_break + 1..];
-    if text[indent_range] != *new_indent {
-        editor.replace_string(indent_range, new_indent)?;
-        editor.commit(db)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

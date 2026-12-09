@@ -1,4 +1,5 @@
 pub mod blocks;
+pub mod code_style_manager;
 pub mod impl_;
 pub mod processors;
 pub mod rs_alignment_strategy;

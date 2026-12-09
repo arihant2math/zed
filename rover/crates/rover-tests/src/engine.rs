@@ -1,0 +1,250 @@
+//! [`RoverEngine`]: the harness hooks implemented with the Rover engine, the way the
+//! intellij-rust test bases drive the IntelliJ platform.
+
+mod completion;
+mod editing;
+mod highlight;
+mod join_lines;
+mod presentation;
+mod project;
+mod resolve;
+mod types;
+
+use rover_base::ids::FileId;
+use rover_base::openapiext::Testmark;
+use rover_base::text::{TextRange, TextSize};
+use rover_db::RoverDb;
+use rover_ide::framework::{
+    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
+};
+use rover_syntax::ptr::NodeKey;
+use rover_test_harness::fixture::TestFixture;
+use rover_test_harness::hooks::{
+    CompletionOutcome, HighlightRequest, HookResult, MacroExpansionScope, RefactoringRequest,
+    ResolveOutcome, TestEngineHooks,
+};
+use rover_test_harness::markers::HintMarker;
+
+/// The Rover engine behind the harness hooks.
+#[derive(Debug, Default)]
+pub struct RoverEngine {
+    _private: (),
+}
+
+impl RoverEngine {
+    pub fn new() -> RoverEngine {
+        RoverEngine::default()
+    }
+}
+
+impl TestEngineHooks for RoverEngine {
+    fn on_project_created(&self, fixture: &TestFixture) {
+        project::on_project_created(fixture);
+    }
+
+    fn on_project_disposed(&self, fixture: &TestFixture) {
+        project::on_project_disposed(fixture);
+    }
+
+    fn set_macro_expansion_enabled(&self, db: &RoverDb, enabled: bool) -> HookResult<()> {
+        project::set_macro_expansion_enabled(db, enabled)
+    }
+
+    fn set_macro_expansion_scope(
+        &self,
+        db: &RoverDb,
+        scope: MacroExpansionScope,
+        cache_key: &str,
+    ) -> HookResult<()> {
+        project::set_macro_expansion_scope(db, scope, cache_key)
+    }
+
+    fn update_macro_expansions(&self, db: &RoverDb) -> HookResult<()> {
+        project::update_macro_expansions(db)
+    }
+
+    fn expand_macro_at(&self, db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<String> {
+        project::expand_macro_at(db, file, offset)
+    }
+
+    fn resolve_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<ResolveOutcome> {
+        resolve::resolve_at(db, file, offset)
+    }
+
+    fn named_element_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<NodeKey>> {
+        resolve::named_element_at(db, file, offset)
+    }
+
+    fn expr_type_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        types::expr_type_at(db, file, offset)
+    }
+
+    fn inference_errors(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
+        types::inference_errors(db, file)
+    }
+
+    fn untypified_expressions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
+        types::untypified_expressions(db, file)
+    }
+
+    fn highlight(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        request: &HighlightRequest,
+    ) -> HookResult<Vec<Annotation>> {
+        highlight::highlight(db, file, request)
+    }
+
+    fn available_intentions(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        request: &HighlightRequest,
+    ) -> HookResult<Vec<String>> {
+        highlight::available_intentions(db, editor, request)
+    }
+
+    fn apply_intention(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        request: &HighlightRequest,
+        name: &str,
+    ) -> HookResult<Option<String>> {
+        highlight::apply_intention(db, editor, request, name)
+    }
+
+    fn is_intention_available(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        intention: &str,
+    ) -> HookResult<bool> {
+        highlight::is_intention_available(db, editor, intention)
+    }
+
+    fn invoke_intention(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        intention: &str,
+    ) -> HookResult<Option<String>> {
+        highlight::invoke_intention(db, editor, intention)
+    }
+
+    fn complete(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        invocation_count: u32,
+        auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        completion::complete(db, editor, invocation_count, auto_insert_single)
+    }
+
+    fn select_completion(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        lookup_string: &str,
+        completion_char: char,
+    ) -> HookResult<()> {
+        completion::select_completion(db, editor, lookup_string, completion_char)
+    }
+
+    fn reformat(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        range: Option<TextRange>,
+    ) -> HookResult<()> {
+        editing::reformat(db, editor, range)
+    }
+
+    fn type_text(&self, db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
+        editing::type_text(db, editor, text)
+    }
+
+    fn perform_editor_action(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        action_id: &str,
+    ) -> HookResult<()> {
+        editing::perform_editor_action(db, editor, action_id)
+    }
+
+    fn surrounders(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
+        editing::surrounders(db, editor)
+    }
+
+    fn surround_with(&self, db: &RoverDb, editor: &mut Editor, surrounder: &str) -> HookResult<()> {
+        editing::surround_with(db, editor, surrounder)
+    }
+
+    fn refactor(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        request: &RefactoringRequest,
+    ) -> HookResult<()> {
+        editing::refactor(db, editor, request)
+    }
+
+    fn line_markers(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
+        presentation::line_markers(db, file)
+    }
+
+    fn inlay_hints(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        kind: InlayHintKind,
+    ) -> HookResult<Vec<HintMarker>> {
+        presentation::inlay_hints(db, file, kind)
+    }
+
+    fn folding_regions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
+        presentation::folding_regions(db, file)
+    }
+
+    fn structure_view(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<StructureViewElement>> {
+        presentation::structure_view(db, file)
+    }
+
+    fn documentation(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+        presentation::documentation(db, editor)
+    }
+
+    fn quick_navigation_info(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+        presentation::quick_navigation_info(db, editor)
+    }
+
+    fn mir_dump(&self, db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String> {
+        presentation::mir_dump(db, file, fn_name)
+    }
+
+    fn run_configurations(&self, db: &RoverDb, editor: &Editor) -> HookResult<String> {
+        presentation::run_configurations(db, editor)
+    }
+
+    fn testmark(&self, name: &str) -> Option<&'static Testmark> {
+        project::testmark(name)
+    }
+}

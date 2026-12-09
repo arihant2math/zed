@@ -562,9 +562,11 @@ impl TestFixture {
         let code_insight_settings = Arc::new(RwLock::new(RsCodeInsightSettings::default()));
         db.register_service(code_insight_settings.clone());
 
+        let project_settings = Arc::new(RustProjectSettingsService::default());
+        db.register_service(project_settings.clone());
         let cargo_projects = Arc::new(TestCargoProjectsServiceImpl::new(
             vfs,
-            Arc::new(RustProjectSettingsService::default()),
+            project_settings,
             Arc::new(RsProjectTaskQueueService::default()),
             Arc::new(RecordingNotificationSink::default()),
         ));
@@ -1090,6 +1092,16 @@ impl TestFixture {
             .find(text)
             .unwrap_or_else(|| panic!("`{text}` is not in the open file"));
         TextRange::at(TextSize::from(start as u32), TextSize::of(text))
+    }
+}
+
+impl Drop for TestFixture {
+    fn drop(&mut self) {
+        let hooks = self.hooks.clone();
+        let fixture = &*self;
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            hooks.on_project_disposed(fixture)
+        }));
     }
 }
 

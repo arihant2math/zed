@@ -14,15 +14,17 @@ use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use smol_str::SmolStr;
 
+use crate::corpus::take_recorded_panic;
 use crate::descriptors::ProjectDescriptor;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
     HighlightFlags, MirBuildTestBase, RsAnnotationTestBase, RsCompletionTestBase,
-    RsFormatterTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    RsDocumentationTestBase, RsFoldingTestBase, RsFormatterTestBase, RsInlayHintsTestBase,
+    RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
+    RsLineMarkerProviderTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase,
+    RsResolveTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, engine_hooks};
 use crate::test_wrapping::TestWrapping;
@@ -408,9 +410,10 @@ pub fn test_config(
             "WithDisabledMacroExpansion" => config.disabled_macro_expansion = true,
             "CheckTestmarkHit" | "CheckTestmarkNotHit" => {
                 for arg in args {
-                    let symbol = arg
-                        .symbol_name()
-                        .ok_or_else(|| Unsupported::new(format!("bad testmark {arg:?}")))?;
+                    let symbol = match arg {
+                        Arg::Symbol { name } => name.strip_suffix("::class").unwrap_or(name),
+                        _ => return Err(Unsupported::new(format!("bad testmark {arg:?}"))),
+                    };
                     let testmark = hooks.testmark(symbol).ok_or_else(|| {
                         Unsupported::new(format!("testmark `{symbol}` is not registered"))
                     })?;
@@ -470,8 +473,50 @@ fn highlight_flags(call: &Call, defaults: HighlightFlags) -> HighlightFlags {
     }
 }
 
+/// The inspection of intermediate test bases that pass it to `RsInspectionsTestBase` themselves.
+const INSPECTIONS_OF_BASES: &[(&str, &str)] = &[
+    ("AutoImportFixTestBase", "RsUnresolvedReferenceInspection"),
+    (
+        "ConvertToTyUsingTraitMethodFixTestBase",
+        "RsTypeCheckInspection",
+    ),
+    ("RsSSRTestBase", "SSBasedInspection"),
+];
+
+/// The annotator and inspection classes of an overridden `createAnnotationFixture`, e.g.
+/// `RsAnnotationTestFixture(this, myFixture, annotatorClasses = listOf(A::class, B::class))`.
+fn custom_annotation_fixture_classes(file: &CorpusFile) -> Option<Vec<String>> {
+    let helper = file
+        .helpers
+        .iter()
+        .find(|it| it.contains("fun createAnnotationFixture"))?;
+    let class = regex::Regex::new(r"(\w+)::class").expect("invariant: a valid regex");
+    Some(
+        class
+            .captures_iter(helper)
+            .map(|it| it[1].to_owned())
+            .collect(),
+    )
+}
+
 fn annotation_base(ctx: &DriverContext<'_>) -> RsAnnotationTestBase {
-    let symbols = ctx.file.base_class_symbols();
+    let mut symbols: Vec<String> = ctx
+        .file
+        .base_class_symbols()
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    if symbols.is_empty() {
+        if let Some(classes) = custom_annotation_fixture_classes(ctx.file) {
+            symbols = classes;
+        } else if let Some((_, inspection)) = INSPECTIONS_OF_BASES
+            .iter()
+            .find(|(base, _)| ctx.file.class_chain().any(|it| it == *base))
+        {
+            symbols.push((*inspection).to_owned());
+        }
+    }
+    let symbols: Vec<&str> = symbols.iter().map(String::as_str).collect();
     let is_inspection = ctx
         .file
         .base_classes
@@ -729,6 +774,16 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_text_test(call.string(0)?, call.string(1)?),
+        "checkNotChanged" => RsFormatterTestBase::new()
+            .with_config(config)
+            .named(name)
+            .check_not_changed(call.string(0)?),
+        "doTest" if class_is("RsFormatterTestBase") && call.positional().is_empty() => {
+            RsFormatterTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test(name)
+        }
         "checkByText" if class_is("RsInlayTypeHintsTestBase") => {
             RsInlayHintsTestBase::new(rover_ide::framework::InlayHintKind::Type)
                 .with_config(config)
@@ -736,6 +791,34 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .check_by_text(call.string(0)?)
         }
         other => return Err(Unsupported::new(format!("no editing driver for `{other}`"))),
+    }
+    Ok(())
+}
+
+fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let config = ctx.config.clone();
+    let name = ctx.method.name.as_str();
+    match (ctx.file.class.as_str(), call.callee.as_str()) {
+        ("RsQuickDocumentationTest", "doTest") => RsDocumentationTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.optional_string(1)),
+        ("RsQuickNavigationInfoTest", "doTest") => RsDocumentationTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_quick_navigation_test(call.string(0)?, call.string(1)?),
+        ("RsFoldingBuilderTest", "doTest") if call.positional().is_empty() => {
+            RsFoldingTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test(name)
+        }
+        (class, callee) => {
+            return Err(Unsupported::new(format!(
+                "no presentation driver for `{class}.{callee}`"
+            )));
+        }
     }
     Ok(())
 }
@@ -800,7 +883,12 @@ pub enum Outcome {
     NonLiteral,
     /// No driver, an unknown annotation argument, or an engine hook that is not wired.
     Unsupported(String),
+    /// `@Ignore`d upstream.
+    Ignored(String),
+    /// An assertion of the test failed.
     Failed(String),
+    /// The engine panicked.
+    Panicked(String),
 }
 
 /// The outcome of one test method with its identity.
@@ -828,14 +916,14 @@ impl CorpusReport {
     pub fn failures(&self) -> impl Iterator<Item = &MethodResult> {
         self.results
             .iter()
-            .filter(|it| matches!(it.outcome, Outcome::Failed(_)))
+            .filter(|it| matches!(it.outcome, Outcome::Failed(_) | Outcome::Panicked(_)))
     }
 
     pub fn summary(&self) -> String {
         format!(
             "{} passed, {} failed, {} skipped, {} unsupported, {} non-literal",
             self.count(|it| *it == Outcome::Passed),
-            self.count(|it| matches!(it, Outcome::Failed(_))),
+            self.count(|it| matches!(it, Outcome::Failed(_) | Outcome::Panicked(_))),
             self.count(|it| matches!(it, Outcome::Skipped(_))),
             self.count(|it| matches!(it, Outcome::Unsupported(_))),
             self.count(|it| *it == Outcome::NonLiteral),
@@ -919,6 +1007,11 @@ impl CorpusRunner {
             runner.register("RsStatementUpDownMoverTestBase", callee, editing_driver);
         }
         runner.register("RsFormatterTestBase", "doTextTest", editing_driver);
+        runner.register("RsFormatterTestBase", "doTest", editing_driver);
+        runner.register("RsFormatterTestBase", "checkNotChanged", editing_driver);
+        runner.register("RsQuickDocumentationTest", "doTest", presentation_driver);
+        runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
+        runner.register("RsFoldingBuilderTest", "doTest", presentation_driver);
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
@@ -944,6 +1037,14 @@ impl CorpusRunner {
 
     /// Runs one test method.
     pub fn run_method(&self, file: &CorpusFile, method: &TestMethod) -> Outcome {
+        let ignored = file
+            .class_annotations
+            .iter()
+            .chain(&method.annotations)
+            .any(|it| it.name == "Ignore");
+        if ignored {
+            return Outcome::Ignored("ignored upstream".to_owned());
+        }
         if !method.fully_literal {
             return Outcome::NonLiteral;
         }
@@ -968,6 +1069,7 @@ impl CorpusRunner {
                 }
             }
         }
+        take_recorded_panic();
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
             for (call, driver) in &drivers {
                 let ctx = DriverContext {
@@ -989,7 +1091,18 @@ impl CorpusRunner {
             (Err(payload), expectation) => match payload.downcast::<HookError>() {
                 Ok(error) => Outcome::Unsupported(error.to_string()),
                 Err(_) if expectation == Expectation::Failure => Outcome::Passed,
-                Err(payload) => Outcome::Failed(panic_message(payload.as_ref())),
+                Err(payload) => {
+                    let message = panic_message(payload.as_ref());
+                    match take_recorded_panic() {
+                        Some(recorded) if !recorded.is_test_failure() => {
+                            Outcome::Panicked(format!(
+                                "panicked at {}:{}:{}: {message}",
+                                recorded.file, recorded.line, recorded.column
+                            ))
+                        }
+                        _ => Outcome::Failed(message),
+                    }
+                }
             },
         }
     }
@@ -1126,7 +1239,7 @@ mod tests {
         };
         assert_eq!(
             test_config(&file, &unknown_testmark, &UnwiredEngine).unwrap_err(),
-            Unsupported::new("testmark `Foo` is not registered")
+            Unsupported::new("testmark `Marks.Foo` is not registered")
         );
     }
 

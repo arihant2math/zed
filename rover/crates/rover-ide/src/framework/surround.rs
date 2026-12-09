@@ -19,6 +19,11 @@ pub trait Surrounder: Send + Sync {
         ctx: &mut ActionContext<'_>,
         elements: &[SyntaxElement],
     ) -> Option<TextRange>;
+
+    /// The name of the surrounder type, e.g. `RsWithIfSurrounder`, identifying it in tests.
+    fn class_name(&self) -> &'static str {
+        crate::framework::action::short_type_name(std::any::type_name::<Self>())
+    }
 }
 
 /// Describes the elements a group of surrounders applies to.

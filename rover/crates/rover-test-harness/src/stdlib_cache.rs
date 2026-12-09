@@ -361,8 +361,17 @@ fn build_proc_macro_package() -> Result<CargoWorkspaceDataPackage, String> {
         .join("testData")
         .join(TEST_PROC_MACROS);
     let target = std::env::temp_dir().join(format!("rover-{TEST_PROC_MACROS}"));
-    copy_dir(&sources, &target)
-        .map_err(|error| format!("cannot copy {}: {error}", sources.display()))?;
+    if !target.join("Cargo.toml").exists() {
+        // Test binaries run in parallel processes: copy into a private directory first and
+        // move it into place atomically, so that no process sees a partial copy.
+        let staging =
+            std::env::temp_dir().join(format!("rover-{TEST_PROC_MACROS}-{}", std::process::id()));
+        copy_dir(&sources, &staging)
+            .map_err(|error| format!("cannot copy {}: {error}", sources.display()))?;
+        if std::fs::rename(&staging, &target).is_err() {
+            let _ = std::fs::remove_dir_all(&staging);
+        }
+    }
     let project_dir = Utf8PathBuf::from_path_buf(target)
         .map_err(|path| format!("non UTF-8 path {}", path.display()))?;
     let _build_scripts =

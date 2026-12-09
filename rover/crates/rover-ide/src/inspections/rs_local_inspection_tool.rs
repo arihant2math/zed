@@ -1,9 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/RsLocalInspectionTool.kt
 
 use rover_base::openapiext::is_unit_test_mode;
+use rover_base::text::TextRange;
 use rover_cargo::project::settings::RustProjectSettingsService;
 use rover_core::crate_::CrateGraphServiceExt;
-use rover_core::psi::element::{PsiElement, PsiNodeRepr};
+use rover_core::macros::rs_expanded_element::{
+    RsExpandedElementPsiElementExt, RsExpandedElementRsPossibleMacroCallExt,
+};
+use rover_core::psi::element::{PsiElement, PsiNode, PsiNodeRepr, RsNode};
+use rover_core::psi::ext::{CfgUtilsExt, RsPossibleMacroCall};
 use rover_core::psi::ext::{PsiElementExt, RsElementExt};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_core::resolve2::find_file_inclusion_points_for;
@@ -12,7 +17,9 @@ use rover_db::index::SourceRootKind;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::{SyntaxElement, TreeOrigin};
 
-use crate::framework::annotator::{HighlightSeverity, LocalInspection, ProblemDescriptor};
+use crate::framework::annotator::{
+    AnnotationSession, HighlightSeverity, LocalInspection, MacroExpansionMapper, ProblemDescriptor,
+};
 
 pub use crate::framework::annotator::RsProblemsHolder;
 
@@ -163,3 +170,56 @@ fn is_deeply_enabled_by_cfg(db: &RoverDb, file: &RsFile) -> bool {
     }
     picked.mod_data.is_deeply_enabled_by_cfg()
 }
+
+/// Maps problems found in macro expansions back to the macro calls, the `existsAfterExpansion`
+/// and `findCorrespondingElementAndRangeExpandedFrom` logic of `RsProblemsHolder`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RsMacroExpansionMapper;
+
+impl MacroExpansionMapper for RsMacroExpansionMapper {
+    fn exists_after_expansion(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+        element.exists_after_expansion(db)
+    }
+
+    fn map_to_macro_call(
+        &self,
+        db: &RoverDb,
+        element: &PsiNode<RsNode>,
+        range_in_element: TextRange,
+    ) -> Option<(PsiNode<RsNode>, TextRange)> {
+        let macro_call = element.find_macro_call_expanded_from_non_recursive(db)?;
+        let leaf = element.find_element_expanded_from(db, true)?;
+        let source_range = macro_call
+            .map_range_from_expansion_to_call_body(
+                db,
+                range_in_element + element.text_range().start(),
+            )
+            .into_iter()
+            .exactly_one()?;
+        let source = leaf
+            .parent_ancestors()
+            .find(|it| it.text_range().contains_range(source_range))?;
+        let start = source.text_range().start();
+        Some((PsiNode::new(RsNode::from(source)), source_range - start))
+    }
+
+    fn macro_call_path(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> Option<PsiNode<RsNode>> {
+        let call = element.find_macro_call_expanded_from_non_recursive(db)?;
+        Some(call.path(db)?.upcast())
+    }
+}
+
+/// The annotation session of a file with macro expansions mapped to the macro calls.
+pub fn rs_annotation_session(file_id: rover_base::ids::FileId) -> AnnotationSession {
+    AnnotationSession::new(file_id)
+        .with_expansion_mapper(std::sync::Arc::new(RsMacroExpansionMapper))
+}
+
+trait ExactlyOne: Iterator + Sized {
+    fn exactly_one(mut self) -> Option<Self::Item> {
+        let first = self.next()?;
+        self.next().is_none().then_some(first)
+    }
+}
+
+impl<I: Iterator> ExactlyOne for I {}
