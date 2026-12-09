@@ -2,39 +2,80 @@
 
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use rover_base::mod_tracker::AtomicModificationCounter;
 use rover_base::stdext::HashCode;
+use rover_base::user_data::Key;
 use rover_db::RoverDb;
+use rover_db::cache::{CacheKey, CacheNs, Deps};
 use rover_syntax::generated::nodes::{RsMacro, RsMacroBody, RsMetaItem};
 use rover_syntax::literal::MacroBraces;
+use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxToken;
+use rustc_hash::FxHashMap;
 
-use crate::psi::element::{PsiNode, RsNode};
+use crate::psi::element::{PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
-    QueryAttributes, RsMacroDefinitionBase, RsModificationTrackerOwner, StubbedAttributeProperty,
+    PsiElementPsiNodeExt, QueryAttributes, RsDocAndAttributeOwnerExt, RsMacroDefinitionBase,
+    RsMacroDefinitionBaseRsDocAndAttributeOwnerExt, RsModificationTrackerOwner,
+    StubbedAttributeProperty,
 };
+use crate::psi::rs_psi_factory::RsPsiFactory;
 use crate::stubs::common::RsMetaItemPsiOrStub;
 use crate::stubs::stub_implementations::{RsMacroStub, RsStubNode};
 
 impl RsModificationTrackerOwner for PsiNode<RsMacro> {
     fn modification_tracker(&self, db: &RoverDb) -> Arc<AtomicModificationCounter> {
-        todo!()
+        let syntax = self.syntax(db);
+        let trackers = syntax
+            .tree_root()
+            .user_data()
+            .get_or_insert_with(&MODIFICATION_TRACKERS, Default::default);
+        trackers.lock().entry(self.node_key()).or_default().clone()
     }
 
     /// Increments the local counter and forces the Rust structure modification tracker to be
     /// incremented as well.
-    fn inc_modification_count(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
-        todo!()
+    fn inc_modification_count(&self, db: &RoverDb, _element: &PsiNode<RsNode>) -> bool {
+        self.modification_tracker(db).increment();
+        false
     }
 }
 
+type ModificationTrackers = Mutex<FxHashMap<NodeKey, Arc<AtomicModificationCounter>>>;
+
+static MODIFICATION_TRACKERS: Key<ModificationTrackers> = Key::new("RsMacro.modificationTracker");
+
+const MACRO_BODY_STUBBED: CacheNs = CacheNs::new("RsMacro.macroBodyStubbed");
+const MACRO_BODY_HASH_KEY: CacheNs = CacheNs::new("MACRO_BODY_HASH_KEY");
+
 impl RsMacroDefinitionBase for PsiNode<RsMacro> {
     fn macro_body_stubbed(&self, db: &RoverDb) -> Option<PsiNode<RsMacroBody>> {
-        todo!()
+        let Some(stub) = self.green_stub(db) else {
+            return self.macro_body(db);
+        };
+        let text = stub.macro_body.clone()?;
+        let tracker = self.modification_tracker(db);
+        let key =
+            CacheKey::new(MACRO_BODY_STUBBED, self.node_key()).with_discriminator(tracker.get());
+        db.cached(key, Deps::NONE, || {
+            RsPsiFactory::new()
+                .create_macro_body(&text)
+                .map(PsiNode::new)
+        })
     }
 
     fn body_hash(&self, db: &RoverDb) -> Option<HashCode> {
-        todo!()
+        if let Some(stub) = self.green_stub(db) {
+            return stub.body_hash;
+        }
+        let tracker = self.modification_tracker(db);
+        let key =
+            CacheKey::new(MACRO_BODY_HASH_KEY, self.node_key()).with_discriminator(tracker.get());
+        db.cached(key, Deps::NONE, || {
+            let body = self.macro_body(db)?.text(db);
+            Some(HashCode::compute(&body))
+        })
     }
 
     fn has_rustc_builtin_macro(&self, db: &RoverDb) -> bool {
@@ -42,7 +83,10 @@ impl RsMacroDefinitionBase for PsiNode<RsMacro> {
     }
 
     fn preferred_braces(&self, db: &RoverDb) -> MacroBraces {
-        todo!()
+        match self.green_stub(db) {
+            Some(stub) => stub.preferred_braces,
+            None => self.guess_preferred_braces(db),
+        }
     }
 }
 
@@ -61,11 +105,13 @@ pub trait RsMacroExt {
 
 impl RsMacroExt for PsiNode<RsMacro> {
     fn macro_rules(&self, db: &RoverDb) -> SyntaxToken {
-        todo!()
+        self.syntax_node(db)
+            .identifier()
+            .expect("invariant: the grammar guarantees the `macro_rules` identifier")
     }
 
     fn macro_body(&self, db: &RoverDb) -> Option<PsiNode<RsMacroBody>> {
-        todo!()
+        self.child_of_type(db)
     }
 
     fn has_macro_export(&self, db: &RoverDb) -> bool {
@@ -73,7 +119,7 @@ impl RsMacroExt for PsiNode<RsMacro> {
     }
 
     fn is_rustc_doc_only_macro(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.query_attributes(db).is_rustc_doc_only_macro(db)
     }
 }
 

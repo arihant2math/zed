@@ -13,6 +13,7 @@ pub trait RsMacroBindingExt {
 
 impl RsMacroBindingExt for PsiNode<RsMacroBinding> {
     fn fragment_specifier(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        let identifier = self.syntax_node(db).identifier()?;
+        Some(SmolStr::new(identifier.text()))
     }
 }

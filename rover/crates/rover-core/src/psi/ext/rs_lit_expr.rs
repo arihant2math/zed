@@ -3,10 +3,14 @@
 use rover_base::text::TextSize;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsLitExpr;
+use rover_syntax::green::{GreenNode, GreenToken};
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::token_type::RS_ALL_STRING_LITERALS;
 
+use crate::injected::{ElementManipulator as _, RsStringLiteralManipulator};
 use crate::psi::element::PsiNode;
-use crate::stubs::stub_implementations::RsStubLiteralKind;
+use crate::stubs::stub_implementations::{RsStubLiteralKind, RsStubPayload};
 
 pub trait RsLitExprExt {
     /// The kind and value of the literal, from the stub when available.
@@ -59,18 +63,42 @@ pub trait RsLitExprExt {
 
 impl RsLitExprExt for PsiNode<RsLitExpr> {
     fn stub_kind(&self, db: &RoverDb) -> Option<RsStubLiteralKind> {
-        todo!()
+        if let Some(stub) = self.stub(db)
+            && let Some(RsStubPayload::LitExpr(stub)) = stub.payload::<RsStubPayload>()
+        {
+            return stub.kind.clone();
+        }
+        RsStubLiteralKind::of_lit_expr(&self.syntax(db))
     }
 
     fn is_valid_host(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.syntax(db)
+            .children_with_tokens()
+            .any(|child| RS_ALL_STRING_LITERALS.contains(child.kind()))
     }
 
     fn update_text(&self, db: &RoverDb, editor: &mut SyntaxEditor, text: &str) {
-        todo!()
+        let Some(value) = self.syntax(db).first_child_or_token() else {
+            return;
+        };
+        let SyntaxElement::Token(value) = value else {
+            debug_assert!(false, "the first child of a literal is a leaf");
+            return;
+        };
+        let green = GreenNode::new(
+            self.raw_kind(),
+            [GreenToken::new(value.kind(), text).into()],
+        );
+        let Some(new_value) = SyntaxNode::new_detached(green).first_token() else {
+            return;
+        };
+        editor.replace(value, new_value);
     }
 
     fn contains_offset(&self, db: &RoverDb, offset: TextSize) -> bool {
-        todo!()
+        RsStringLiteralManipulator
+            .get_range_in_element(db, self)
+            .shift_right(self.text_range().start())
+            .contains_inclusive(offset)
     }
 }

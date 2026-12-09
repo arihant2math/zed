@@ -7,16 +7,17 @@ use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{RsReferenceElement, RsReferenceElementBase};
-use crate::resolve::ref_::RsReference;
+use crate::resolve::ref_::{RsMacroBodyReferenceDelegateImpl, RsReference};
 
 impl RsReferenceElementBase for PsiNode<RsMacroBodyQuoteIdent> {
     /// The quote identifier token.
     fn reference_name_element(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        self.syntax_node(db).quote_identifier()
     }
 
     fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        let name_element = self.reference_name_element(db)?;
+        Some(SmolStr::new(name_element.text()))
     }
 }
 
@@ -25,6 +26,8 @@ impl RsReferenceElement for PsiNode<RsMacroBodyQuoteIdent> {
 
     /// A reference that delegates to the references of the macro expansion.
     fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
-        todo!()
+        Some(Box::new(RsMacroBodyReferenceDelegateImpl::new(
+            self.upcast(),
+        )))
     }
 }
