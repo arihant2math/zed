@@ -3,11 +3,13 @@
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsPat, RsPatBinding};
 
-use crate::dfa::borrowck::{BorrowCheckContext, LoanPath, MoveData, MoveKind, MovePlace};
-use crate::dfa::{Cmt, MoveReason, MutateMode};
-use crate::psi::element::PsiNode;
+use crate::dfa::borrowck::{
+    BorrowCheckContext, LoanPath, LoanPathKind, MoveData, MoveKind, MovePlace,
+};
+use crate::dfa::{Categorization, Cmt, InteriorKind, MoveReason, MutateMode};
+use crate::psi::element::{FromPsiNode, PsiNode};
 use crate::psi::ext::{AnyRsElement, AnyRsStructOrEnumItemElement};
-use crate::types::ty::Ty;
+use crate::types::ty::{Ty, TyKind};
 
 pub struct GatherMoveContext<'a, 'db> {
     pub db: &'db RoverDb,
@@ -33,7 +35,16 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
     }
 
     pub fn gather_declaration(&mut self, binding: &PsiNode<RsPatBinding>, variable_type: Ty) {
-        todo!()
+        let declaration = AnyRsElement::from(binding.clone());
+        let loan_path = LoanPath::new(
+            LoanPathKind::Var {
+                declaration: declaration.clone(),
+            },
+            variable_type,
+            declaration.clone(),
+        );
+        self.move_data
+            .add_move(self.db, &loan_path, &declaration, MoveKind::Declared);
     }
 
     pub fn gather_move_from_expr(&mut self, element: &AnyRsElement, cmt: &Cmt, move_reason: MoveReason) {
@@ -51,11 +62,34 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
     }
 
     pub fn gather_move_from_pat(&mut self, move_pat: &PsiNode<RsPat>, cmt: &Cmt) {
-        todo!()
+        let pat_move_place = match move_pat.syntax_node(self.db) {
+            RsPat::PatIdent(pat_ident) => pat_ident
+                .pat_binding()
+                .map(|binding| MovePlace {
+                    name: PsiNode::new(binding).into(),
+                }),
+            _ => None,
+        };
+        let move_info = GatherMoveInfo {
+            element: AnyRsElement::from_psi_node(move_pat.upcast())
+                .expect("invariant: every Rust PSI element is an AnyRsElement"),
+            kind: MoveKind::MovePat,
+            cmt: cmt.clone(),
+            move_place: pat_move_place,
+        };
+        self.gather_move(&move_info);
     }
 
     fn gather_move(&mut self, move_info: &GatherMoveInfo) {
-        todo!()
+        if let Some(from) = self.get_illegal_move_origin(&move_info.cmt) {
+            self.bccx.report_move_error(from);
+        } else {
+            let Some(loan_path) = LoanPath::compute_for(&move_info.cmt) else {
+                return;
+            };
+            self.move_data
+                .add_move(self.db, &loan_path, &move_info.element, move_info.kind);
+        }
     }
 
     pub fn gather_assignment(
@@ -65,11 +99,45 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
         assignee: &AnyRsElement,
         mode: MutateMode,
     ) {
-        todo!()
+        self.move_data
+            .add_assignment(self.db, &loan_path, assign, assignee, mode);
     }
 
     fn get_illegal_move_origin(&self, cmt: &Cmt) -> Option<Cmt> {
-        todo!()
+        match cmt.category.as_ref()? {
+            Categorization::Rvalue { .. } | Categorization::Local { .. } => None,
+            Categorization::Deref { cmt: base, .. } => {
+                if base.ty.is_box(self.db) {
+                    None
+                } else {
+                    Some(cmt.clone())
+                }
+            }
+            Categorization::StaticItem => Some(cmt.clone()),
+            Categorization::Interior(interior) => match interior.kind {
+                InteriorKind::Field { .. } | InteriorKind::Pattern => {
+                    self.illegal_move_origin_via_base(cmt, &interior.cmt)
+                }
+                InteriorKind::Index => Some(cmt.clone()),
+            },
+            Categorization::Downcast { cmt: base, .. } => {
+                self.illegal_move_origin_via_base(cmt, base)
+            }
+        }
+    }
+
+    fn illegal_move_origin_via_base(&self, cmt: &Cmt, base: &Cmt) -> Option<Cmt> {
+        match base.ty.kind() {
+            TyKind::Adt(adt) => {
+                if adt.item.has_destructor(self.db) {
+                    Some(cmt.clone())
+                } else {
+                    self.get_illegal_move_origin(base)
+                }
+            }
+            TyKind::Slice(_) => Some(cmt.clone()),
+            _ => self.get_illegal_move_origin(base),
+        }
     }
 }
 
@@ -90,6 +158,6 @@ pub trait GatherMovesTyExt {
 
 impl GatherMovesTyExt for Ty {
     fn is_adt_with_destructor(&self, db: &RoverDb) -> bool {
-        todo!()
+        matches!(self.kind(), TyKind::Adt(adt) if adt.item.has_destructor(db))
     }
 }

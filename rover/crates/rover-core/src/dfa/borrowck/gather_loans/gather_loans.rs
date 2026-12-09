@@ -4,10 +4,13 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsPat, RsPatBinding};
 
 use crate::dfa::borrowck::gather_loans::gather_moves::GatherMoveContext;
-use crate::dfa::borrowck::{BorrowCheckContext, MoveData};
-use crate::dfa::{Cmt, ConsumeMode, Delegate, MatchMode, MutateMode};
+use crate::dfa::borrowck::{BorrowCheckContext, LoanPath, MoveData};
+use crate::dfa::{
+    Cmt, ConsumeMode, Delegate, ExprUseWalker, MatchMode, MemoryCategorizationContext, MutateMode,
+};
 use crate::psi::element::PsiNode;
 use crate::psi::ext::AnyRsElement;
+use crate::types::extensions::ExtensionsRsPatBindingExt;
 
 pub struct GatherLoanContext<'a, 'db> {
     bccx: &'a BorrowCheckContext<'db>,
@@ -29,11 +32,21 @@ impl<'a, 'db> GatherLoanContext<'a, 'db> {
         cmt: &Cmt,
         mode: MutateMode,
     ) {
-        todo!()
+        // `loan_path` may be `None` with e.g. `*foo() = 5`
+        // In such cases, there is no need to check for conflicts with moves etc, just ignore
+        let Some(loan_path) = LoanPath::compute_for(cmt) else {
+            return;
+        };
+        // Some mutability and aliasability checks will be there (not implemented yet)
+        self.gmcx
+            .gather_assignment(loan_path, assignment, &cmt.element, mode);
     }
 
-    pub fn check(self) -> MoveData {
-        todo!()
+    pub fn check(mut self) -> MoveData {
+        let bccx = self.bccx;
+        let mc = MemoryCategorizationContext::new(&bccx.impl_lookup, &*bccx.inference);
+        ExprUseWalker::new(&mut self, mc).consume_body(&bccx.body);
+        self.gmcx.into_move_data()
     }
 }
 
@@ -53,7 +66,8 @@ impl Delegate for GatherLoanContext<'_, '_> {
     }
 
     fn declaration_without_init(&mut self, binding: &PsiNode<RsPatBinding>) {
-        todo!()
+        let ty = binding.type_(self.gmcx.db);
+        self.gmcx.gather_declaration(binding, ty);
     }
 
     fn mutate(&mut self, assignment_element: &AnyRsElement, assignee_cmt: &Cmt, mode: MutateMode) {
