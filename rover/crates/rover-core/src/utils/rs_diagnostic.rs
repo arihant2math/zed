@@ -1,3 +1,5 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/utils/RsDiagnostic.kt
+//!
 //! Diagnostics produced by the semantic engine, as pure data.
 //!
 //! The engine reports an [`RsDiagnostic`] with [`FixDescriptor`]s describing the quick fixes;
@@ -5,21 +7,51 @@
 
 use std::any::Any;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
+use indexmap::{IndexMap, IndexSet};
+use rover_base::bundle::RsBundle;
+use rover_base::colors::RsColor;
 use rover_base::text::TextRange;
+use rover_cargo::toolchain::impl_::rustc_version::RustcVersion;
+use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsAssocTypeBinding, RsBlockExpr, RsCallExpr, RsCastExpr, RsConstant, RsContExpr, RsEnumVariant,
     RsExpr, RsFunction, RsImplItem, RsLifetime, RsLitExpr, RsMatchExpr, RsMetaItem, RsModDeclItem,
     RsPat, RsPatBinding, RsPatField, RsPatTupleStruct, RsPolybound, RsSelfParameter,
-    RsStructLiteralField, RsTraitRef, RsTraitType, RsTypeReference, RsValueParameterList, RsVis,
-    RsVisRestriction,
+    RsStructLiteralField, RsTraitItem, RsTraitRef, RsTraitType, RsTypeReference,
+    RsValueParameterList, RsVis, RsVisRestriction,
 };
 use rover_syntax::ptr::NodeKey;
+use rustc_hash::FxBuildHasher;
 use smol_str::SmolStr;
 
-use crate::psi::element::{AnyRsElement, AnyRsItemElement, PsiNode, RsFileNode, RsNode};
-use crate::types::ty::ty::{Ty, TypeVisitable, TypeVisitor};
+use crate::check_match::pattern::Pattern;
+use crate::lang_core::compiler_feature::CompilerFeature;
+use crate::psi::element::{
+    AnyRsElement, AnyRsItemElement, AnyRsMod, PsiElement, PsiNode, RsElement, RsFileNode, RsNode,
+};
+use crate::psi::ext::AnyRsQualifiedNamedElement;
+use crate::resolve::scope_entry::Namespace;
+use crate::resolve::{ImplLookup, KnownItems};
+use crate::types::ty::ty::{
+    Mutability, Ty, TyKind, TyReference, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
+};
+
+static REF_STR_TY: LazyLock<Ty> = LazyLock::new(|| {
+    Ty::new(TyKind::Reference(TyReference::new(
+        Ty::str(),
+        Mutability::Immutable,
+    )))
+});
+
+static MUT_REF_STR_TY: LazyLock<Ty> = LazyLock::new(|| {
+    Ty::new(TyKind::Reference(TyReference::new(
+        Ty::str(),
+        Mutability::Mutable,
+    )))
+});
 
 /// A diagnostic reported for `element` (or for the range from `element` to `end_element`).
 #[derive(Debug, Clone)]
@@ -50,6 +82,122 @@ impl RsDiagnostic {
         }
     }
 
+    /// `TypeError` for `element`, capturing the rendering of the types right away if they
+    /// contain inference variables.
+    pub fn type_error(
+        db: &RoverDb,
+        element: &impl PsiElement,
+        expected_ty: Ty,
+        actual_ty: Ty,
+    ) -> RsDiagnostic {
+        RsDiagnostic::new(
+            element.node_key(),
+            RsDiagnosticKind::TypeError(TypeError::new(db, element, expected_ty, actual_ty)),
+        )
+    }
+
+    /// `DuplicateEnumDiscriminant`, reported for the discriminant expression of `variant` (or
+    /// for `variant` itself if it has none).
+    pub fn duplicate_enum_discriminant(
+        db: &RoverDb,
+        variant: PsiNode<RsEnumVariant>,
+        id: i64,
+    ) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// `ReprForEmptyEnumError`, reported for the name of the path of the meta item of `attr`
+    /// (or for the meta item itself if it has no path).
+    pub fn repr_for_empty_enum_error(db: &RoverDb, attr: PsiNode<RsNode>) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// `DuplicateDefinitionError` for an item named `item_name` in `item_namespace` defined
+    /// more than once in `scope`:
+    ///
+    /// - `E0428`: item vs item
+    /// - `E0255`: item vs import
+    /// - `E0260`: item vs extern crate
+    /// - `E0252`: import vs import
+    /// - `E0254`: import vs extern crate
+    /// - `E0259`: extern crate vs extern crate
+    pub fn duplicate_definition_error(
+        element: NodeKey,
+        item_namespace: Namespace,
+        item_name: SmolStr,
+        scope: &impl PsiElement,
+        error_code: RsErrorCode,
+    ) -> RsDiagnostic {
+        RsDiagnostic::new(
+            element,
+            RsDiagnosticKind::DuplicateDefinitionError {
+                item_type: item_namespace.item_name().into(),
+                item_name,
+                scope_type: format_scope(scope).into(),
+                error_code,
+            },
+        )
+    }
+
+    /// `IncorrectVisibilityRestriction`, reported for the path of `vis_restriction`.
+    pub fn incorrect_visibility_restriction(
+        db: &RoverDb,
+        vis_restriction: PsiNode<RsVisRestriction>,
+    ) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// `AsyncNonMoveClosureWithParameters`, reported for the range from the `async` keyword to
+    /// the end of `parameter_list`.
+    pub fn async_non_move_closure_with_parameters(
+        async_element: NodeKey,
+        parameter_list: PsiNode<RsValueParameterList>,
+    ) -> RsDiagnostic {
+        RsDiagnostic::with_end_element(
+            async_element,
+            Some(parameter_list.node_key()),
+            RsDiagnosticKind::AsyncNonMoveClosureWithParameters { parameter_list },
+        )
+    }
+
+    /// `ModuleNotFound`, reported for the name of `mod_decl`.
+    pub fn module_not_found(db: &RoverDb, mod_decl: PsiNode<RsModDeclItem>) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// `NonExhaustiveMatch`, reported for the `match` keyword of `match_expr`. `patterns` are
+    /// the missing patterns.
+    pub fn non_exhaustive_match(
+        db: &RoverDb,
+        match_expr: PsiNode<RsMatchExpr>,
+        patterns: Vec<Pattern>,
+    ) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// `ExpectedFunction`, reported for the callee of `call_expr`.
+    pub fn expected_function(db: &RoverDb, call_expr: PsiNode<RsCallExpr>) -> RsDiagnostic {
+        todo!()
+    }
+
+    /// The range the diagnostic is reported for: from the start of `element` to the end of
+    /// `end_element`, or the range of `element`.
+    pub fn text_range(&self) -> TextRange {
+        match self.end_element {
+            Some(end_element) => {
+                TextRange::new(self.element.ptr.range.start(), end_element.ptr.range.end())
+            }
+            None => self.element.ptr.range,
+        }
+    }
+
+    /// Computes the severity, error code, messages and fixes of the diagnostic. The fixes are
+    /// the [`FixDescriptor`]s the diagnostic carries; fixes computed from the code are added by
+    /// the IDE layer.
+    pub fn prepare(&self, db: &RoverDb) -> PreparedAnnotation {
+        todo!()
+    }
+
     pub fn inspection_class(&self) -> RsDiagnosticInspectionClass {
         match self.kind {
             RsDiagnosticKind::TypeError(_) => RsDiagnosticInspectionClass::RsTypeCheckInspection,
@@ -77,6 +225,102 @@ pub struct TypeError {
     pub expected_ty: Ty,
     pub actual_ty: Ty,
     pub description: Option<String>,
+}
+
+impl TypeError {
+    pub fn new(
+        db: &RoverDb,
+        element: &impl PsiElement,
+        expected_ty: Ty,
+        actual_ty: Ty,
+    ) -> TypeError {
+        todo!()
+    }
+
+    pub fn is_actual_ty_numeric(&self) -> bool {
+        todo!()
+    }
+
+    /// Whether `expected_ty: From<actual_ty>` holds.
+    pub fn is_from_actual_impl_for_expected(
+        &self,
+        items: &KnownItems,
+        lookup: &ImplLookup<'_>,
+    ) -> bool {
+        todo!()
+    }
+
+    /// The `Error` type of `ty: TryFrom<actual_ty>`, if it holds.
+    pub fn err_ty_of_try_from_actual_impl_for_ty(
+        &self,
+        ty: &Ty,
+        items: &KnownItems,
+        lookup: &ImplLookup<'_>,
+    ) -> Option<Ty> {
+        todo!()
+    }
+
+    /// The `Err` type of `ty: FromStr` if `actual_ty` coerces to `str`.
+    pub fn if_actual_is_str_get_err_ty_of_from_str_impl_for_ty(
+        &self,
+        ty: &Ty,
+        items: &KnownItems,
+        lookup: &ImplLookup<'_>,
+    ) -> Option<Ty> {
+        todo!()
+    }
+
+    /// Whether `actual_ty` (or a type it dereferences to) is `ToOwned<Owned = expected_ty>`.
+    pub fn is_to_owned_impl_with_expected_for_actual(
+        &self,
+        items: &KnownItems,
+        lookup: &ImplLookup<'_>,
+    ) -> bool {
+        todo!()
+    }
+
+    pub fn is_to_string_impl_for_actual(
+        &self,
+        items: &KnownItems,
+        lookup: &ImplLookup<'_>,
+    ) -> bool {
+        todo!()
+    }
+
+    /// Whether `actual_ty` (or a type it dereferences to) implements `trait_<ty.referenced>`.
+    pub fn is_trait_with_ty_subst_impl_for_actual(
+        &self,
+        lookup: &ImplLookup<'_>,
+        trait_: Option<&PsiNode<RsTraitItem>>,
+        ty: &TyReference,
+    ) -> bool {
+        todo!()
+    }
+
+    /// Tries to find a "path" from `actual_ty` to `expected_ty` through dereferences and
+    /// references, returned as the number of dereferences and the mutabilities of the
+    /// references to apply after them.
+    ///
+    /// The coercion sequence of `actual_ty` is matched against the types that lead to
+    /// `expected_ty` by adding references: for `expected_ty = &mut &i32` these are
+    /// `&mut &i32`, `&i32` and `i32`, reached with the references `[mutable, immutable]` cut
+    /// at index 0, 1 and 2 respectively. The first type of the coercion sequence that is
+    /// among them gives the path, which is rejected if a final mutable reference contradicts
+    /// the mutability of `element`.
+    pub fn deref_ref_path_from_actual_to_expected(
+        &self,
+        db: &RoverDb,
+        lookup: &ImplLookup<'_>,
+        element: &impl RsElement,
+    ) -> Option<(usize, Vec<Mutability>)> {
+        todo!()
+    }
+}
+
+impl TypeFoldable for TypeError {
+    fn super_fold_with<F: TypeFolder>(&self, folder: &mut F) -> TypeError {
+        todo!()
+    }
 }
 
 impl TypeVisitable for TypeError {
@@ -349,6 +593,7 @@ pub enum RsDiagnosticKind {
     },
     NonExhaustiveMatch {
         match_expr: PsiNode<RsMatchExpr>,
+        patterns: Vec<Pattern>,
     },
     ExpectedFunction {
         call_expr: PsiNode<RsCallExpr>,
@@ -576,6 +821,48 @@ pub enum RsDiagnosticKind {
     },
 }
 
+/// The presentation of a diagnostic, computed by [`RsDiagnostic::prepare`].
+#[derive(Debug, Clone)]
+pub struct PreparedAnnotation {
+    pub severity: Severity,
+    pub error_code: Option<RsErrorCode>,
+    pub header: String,
+    pub description: String,
+    pub fixes: Vec<QuickFixWithRange>,
+    pub text_attributes: Option<RsColor>,
+}
+
+impl PreparedAnnotation {
+    pub fn new(
+        severity: Severity,
+        error_code: Option<RsErrorCode>,
+        header: String,
+        description: String,
+        fixes: Vec<QuickFixWithRange>,
+        text_attributes: Option<RsColor>,
+    ) -> PreparedAnnotation {
+        PreparedAnnotation {
+            severity,
+            error_code,
+            header,
+            description,
+            fixes,
+            text_attributes,
+        }
+    }
+
+    /// The plain text message: the header followed by the error code.
+    pub fn message(&self) -> String {
+        simple_header(self.error_code, &self.header)
+    }
+
+    /// The HTML tooltip: the header with a link to the error code explanation, followed by
+    /// the description.
+    pub fn full_description(&self) -> String {
+        todo!()
+    }
+}
+
 /// A quick fix that is only available in `availability_range`, if given.
 #[derive(Debug, Clone)]
 pub struct QuickFixWithRange {
@@ -624,6 +911,30 @@ impl fmt::Debug for IdeFix {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("IdeFix")
     }
+}
+
+impl QuickFixWithRange {
+    pub fn new(fix: FixDescriptor, availability_range: Option<TextRange>) -> QuickFixWithRange {
+        QuickFixWithRange {
+            fix,
+            availability_range,
+        }
+    }
+}
+
+fn list_of_fixes(fixes: impl IntoIterator<Item = Option<FixDescriptor>>) -> Vec<QuickFixWithRange> {
+    fixes
+        .into_iter()
+        .flatten()
+        .map(|fix| QuickFixWithRange::new(fix, None))
+        .collect()
+}
+
+fn to_quick_fix_info(fixes: &[FixDescriptor]) -> Vec<QuickFixWithRange> {
+    fixes
+        .iter()
+        .map(|fix| QuickFixWithRange::new(fix.clone(), None))
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -676,5 +987,156 @@ impl RsErrorCode {
 impl fmt::Display for RsErrorCode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.code())
+    }
+}
+
+fn simple_header(error: Option<RsErrorCode>, description: &str) -> String {
+    match error {
+        Some(error) => RsBundle::message("inspection.message.", &[&description, &error.code()]),
+        None => description.to_owned(),
+    }
+}
+
+fn html_header(error: Option<RsErrorCode>, description: &str) -> String {
+    match error {
+        Some(error) => format!(
+            "{description} [<a href='{}'>{}</a>]",
+            error.info_url(),
+            error.code()
+        ),
+        None => description.to_owned(),
+    }
+}
+
+/// The kind of scope `DuplicateDefinitionError` reports a name to be defined in.
+fn format_scope(scope: &impl PsiElement) -> &'static str {
+    match scope.kind() {
+        SyntaxKind::BLOCK => "block",
+        SyntaxKind::FOREIGN_MOD_ITEM => "module",
+        SyntaxKind::TRAIT_ITEM => "trait",
+        SyntaxKind::ENUM_BODY => "enum",
+        _ if AnyRsMod::can_cast(scope.raw_kind()) => "module",
+        _ => "scope",
+    }
+}
+
+/// The error code of `UnknownMemberInTraitError`; `member` is an `RsAbstractable`.
+fn unknown_member_in_trait_error_code(member: &PsiNode<RsNode>) -> RsErrorCode {
+    match member.kind() {
+        SyntaxKind::TYPE_ALIAS => RsErrorCode::E0437,
+        SyntaxKind::CONSTANT => RsErrorCode::E0438,
+        _ => RsErrorCode::E0407,
+    }
+}
+
+/// The error code of `MismatchMemberInTraitImplError`; `member` is an `RsAbstractable`.
+fn mismatch_member_in_trait_impl_error_code(member: &PsiNode<RsNode>) -> RsErrorCode {
+    match member.kind() {
+        SyntaxKind::TYPE_ALIAS => RsErrorCode::E0325,
+        SyntaxKind::CONSTANT => RsErrorCode::E0323,
+        _ => RsErrorCode::E0324,
+    }
+}
+
+/// The name of the increment or decrement operator `element` belongs to, for
+/// `RustHasNoIncDecOperator`.
+fn inc_dec_operator_name(db: &RoverDb, element: &AnyRsElement) -> &'static str {
+    todo!()
+}
+
+/// The `TypeError` description: the expected and the found type, rendered with qualified
+/// names where their short names would be ambiguous.
+fn expected_found(
+    db: &RoverDb,
+    element: &impl PsiElement,
+    expected_ty: &Ty,
+    actual_ty: &Ty,
+) -> String {
+    todo!()
+}
+
+/// The declaration of `self_parameter` without its type: `self`, `&self`, `mut self` or
+/// `&mut self`.
+fn canonical_decl(db: &RoverDb, self_parameter: &PsiNode<RsSelfParameter>) -> String {
+    todo!()
+}
+
+fn rendered(
+    db: &RoverDb,
+    ty: &Ty,
+    use_qualified_name: &IndexSet<AnyRsQualifiedNamedElement, FxBuildHasher>,
+) -> String {
+    todo!()
+}
+
+/// The items referenced by `tys` that have to be rendered with qualified names in the context
+/// of `element`.
+fn get_conflicting_names(
+    db: &RoverDb,
+    element: &impl PsiElement,
+    tys: &[Ty],
+) -> IndexSet<AnyRsQualifiedNamedElement, FxBuildHasher> {
+    todo!()
+}
+
+/// The ABIs accepted in `extern "..."`, with the compiler features required to use them.
+pub static SUPPORTED_CALLING_CONVENTIONS: LazyLock<
+    IndexMap<&'static str, Option<&'static CompilerFeature>>,
+> = LazyLock::new(|| {
+    [
+        ("Rust", None),
+        ("C", None),
+        ("C-unwind", Some(CompilerFeature::c_unwind())),
+        ("cdecl", None),
+        ("stdcall", None),
+        ("stdcall-unwind", Some(CompilerFeature::c_unwind())),
+        ("fastcall", None),
+        ("vectorcall", Some(CompilerFeature::abi_vectorcall())),
+        ("thiscall", Some(CompilerFeature::abi_thiscall())),
+        ("thiscall-unwind", Some(CompilerFeature::c_unwind())),
+        ("aapcs", None),
+        ("win64", None),
+        ("sysv64", None),
+        ("ptx-kernel", Some(CompilerFeature::abi_ptx())),
+        (
+            "msp430-interrupt",
+            Some(CompilerFeature::abi_msp430_interrupt()),
+        ),
+        ("x86-interrupt", Some(CompilerFeature::abi_x86_interrupt())),
+        ("amdgpu-kernel", Some(CompilerFeature::abi_amdgpu_kernel())),
+        ("efiapi", Some(CompilerFeature::abi_efiapi())),
+        ("avr-interrupt", Some(CompilerFeature::abi_avr_interrupt())),
+        (
+            "avr-non-blocking-interrupt",
+            Some(CompilerFeature::abi_avr_interrupt()),
+        ),
+        (
+            "C-cmse-nonsecure-call",
+            Some(CompilerFeature::abi_c_cmse_nonsecure_call()),
+        ),
+        ("wasm", Some(CompilerFeature::wasm_abi())),
+        ("system", None),
+        ("system-unwind", Some(CompilerFeature::c_unwind())),
+        ("rust-intrinsic", Some(CompilerFeature::intrinsics())),
+        ("rust-call", Some(CompilerFeature::unboxed_closures())),
+        (
+            "platform-intrinsic",
+            Some(CompilerFeature::platform_intrinsics()),
+        ),
+        ("unadjusted", Some(CompilerFeature::abi_unadjusted())),
+    ]
+    .into_iter()
+    .collect()
+});
+
+pub trait RsDiagnosticRsElementExt: RsElement {
+    /// Whether unstable features can be used at the element: always in the standard library,
+    /// elsewhere only with a nightly toolchain of `version`.
+    fn are_unstable_features_available(&self, db: &RoverDb, version: &RustcVersion) -> bool;
+}
+
+impl<T: RsElement> RsDiagnosticRsElementExt for T {
+    fn are_unstable_features_available(&self, db: &RoverDb, version: &RustcVersion) -> bool {
+        todo!()
     }
 }
