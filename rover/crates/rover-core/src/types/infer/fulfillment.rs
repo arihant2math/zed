@@ -6,11 +6,14 @@ use std::rc::Rc;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::resolve::ImplLookup;
+use rover_base::cancel::check_canceled_current;
+
+use crate::resolve::{ImplLookup, SelectionResult};
+use crate::types::infer::fold::FoldExt;
 use crate::types::infer::type_inference::{RsInferenceContext, TyWithObligations};
 use crate::types::trait_ref::TraitRef;
 use crate::types::ty::{
-    Ty, TyKind, TyProjection, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
+    Ty, TyInfer, TyKind, TyProjection, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -38,7 +41,13 @@ impl Predicate {
 
 impl fmt::Display for Predicate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        match self {
+            Predicate::Trait { trait_, .. } => write!(f, "{trait_:?}"),
+            Predicate::Projection { projection_ty, ty } => {
+                write!(f, "{projection_ty:?} == {ty:?}")
+            }
+            Predicate::Equate { ty1, ty2 } => write!(f, "{ty1:?} == {ty2:?}"),
+        }
     }
 }
 
@@ -221,15 +230,74 @@ impl ObligationForest {
         obligation: PendingPredicateObligation,
         parent: Option<&Rc<ObligationForestNode>>,
     ) {
-        todo!()
+        if !self
+            .done_cache
+            .insert(obligation.obligation.predicate.clone())
+        {
+            return;
+        }
+        let node = Rc::new(ObligationForestNode::new(self.next_node_id, obligation));
+        self.next_node_id += 1;
+        self.nodes.push(Rc::clone(&node));
+
+        if self.trace_obligations {
+            match parent {
+                None => self.roots.push(node),
+                Some(parent) => self
+                    .parent_to_children
+                    .entry(parent.id)
+                    .or_default()
+                    .push(node),
+            }
+        }
     }
 
     pub fn process_obligations(
         &mut self,
-        processor: impl FnMut(&mut PendingPredicateObligation) -> ProcessPredicateResult,
+        mut processor: impl FnMut(&mut PendingPredicateObligation) -> ProcessPredicateResult,
         break_on_first_error: bool,
     ) -> ProcessObligationsResult {
-        todo!()
+        let mut has_errors = false;
+        let mut stalled = true;
+        for index in 0..self.nodes.len() {
+            check_canceled_current();
+            let node = Rc::clone(&self.nodes[index]);
+            if node.state.get() != NodeState::Pending {
+                continue;
+            }
+
+            let result = processor(&mut node.obligation.borrow_mut());
+            match result {
+                ProcessPredicateResult::NoChanges => {}
+                ProcessPredicateResult::Ok(children) => {
+                    stalled = false;
+                    node.state.set(NodeState::Success);
+                    for child in children {
+                        self.register_obligation_at(child, Some(&node));
+                    }
+                }
+                ProcessPredicateResult::Err => {
+                    has_errors = true;
+                    stalled = false;
+                    node.state.set(NodeState::Error);
+                    if break_on_first_error {
+                        return ProcessObligationsResult {
+                            has_errors,
+                            stalled,
+                        };
+                    }
+                }
+            }
+        }
+
+        if !stalled {
+            self.nodes.retain(|it| it.state.get() == NodeState::Pending);
+        }
+
+        ProcessObligationsResult {
+            has_errors,
+            stalled,
+        }
     }
 }
 
@@ -267,7 +335,11 @@ impl FulfillmentContext {
         ctx: &RsInferenceContext<'_>,
         obligation: Obligation,
     ) {
-        todo!()
+        let obligation =
+            PendingPredicateObligation::new(ctx.resolve_type_vars_if_possible(&obligation));
+        self.obligations
+            .borrow_mut()
+            .register_obligation_at(obligation, None);
     }
 
     pub fn register_predicate_obligations(
@@ -285,7 +357,11 @@ impl FulfillmentContext {
         ctx: &RsInferenceContext<'db>,
         lookup: &ImplLookup<'db>,
     ) {
-        todo!()
+        let mut obligations = self.obligations.borrow_mut();
+        while !obligations
+            .process_obligations(|it| Self::process_predicate(ctx, lookup, it), false)
+            .stalled
+        {}
     }
 
     pub fn select_until_error<'db>(
@@ -293,7 +369,17 @@ impl FulfillmentContext {
         ctx: &RsInferenceContext<'db>,
         lookup: &ImplLookup<'db>,
     ) -> bool {
-        todo!()
+        let mut obligations = self.obligations.borrow_mut();
+        loop {
+            let res = obligations
+                .process_obligations(|it| Self::process_predicate(ctx, lookup, it), true);
+            if res.has_errors {
+                return false;
+            }
+            if res.stalled {
+                return true;
+            }
+        }
     }
 
     fn process_predicate<'db>(
@@ -301,7 +387,72 @@ impl FulfillmentContext {
         lookup: &ImplLookup<'db>,
         pending_obligation: &mut PendingPredicateObligation,
     ) -> ProcessPredicateResult {
-        todo!()
+        if !pending_obligation.stalled_on.is_empty() {
+            let nothing_changed = pending_obligation
+                .stalled_on
+                .iter()
+                .all(|it| ctx.shallow_resolve(it) == *it);
+            if nothing_changed {
+                return ProcessPredicateResult::NoChanges;
+            }
+            pending_obligation.stalled_on = Vec::new();
+        }
+
+        let obligation = &mut pending_obligation.obligation;
+        obligation.predicate = ctx.resolve_type_vars_if_possible(&obligation.predicate);
+        let recursion_depth = obligation.recursion_depth;
+
+        match &obligation.predicate {
+            Predicate::Trait { trait_, constness } => {
+                if matches!(trait_.self_ty.kind(), TyKind::Infer(TyInfer::TyVar(_))) {
+                    return ProcessPredicateResult::NoChanges;
+                }
+
+                match lookup.select_with_constness(trait_, *constness, recursion_depth) {
+                    SelectionResult::Err => ProcessPredicateResult::Err,
+                    SelectionResult::Ambiguous(_) => {
+                        pending_obligation.stalled_on = Self::trait_ref_type_vars(ctx, trait_);
+                        ProcessPredicateResult::NoChanges
+                    }
+                    SelectionResult::Ok(selection) => ProcessPredicateResult::Ok(
+                        selection
+                            .nested_obligations
+                            .into_iter()
+                            .map(PendingPredicateObligation::new)
+                            .collect(),
+                    ),
+                }
+            }
+            Predicate::Equate { ty1, ty2 } => {
+                let _ = ctx.combine_types(ty1, ty2);
+                ProcessPredicateResult::Ok(Vec::new())
+            }
+            Predicate::Projection { projection_ty, ty } => {
+                if matches!(projection_ty.type_.kind(), TyKind::Infer(TyInfer::TyVar(_))) {
+                    return ProcessPredicateResult::NoChanges;
+                }
+                match ctx.opt_normalize_projection_type(lookup, projection_ty, recursion_depth) {
+                    None => {
+                        pending_obligation.stalled_on =
+                            Self::trait_ref_type_vars(ctx, &projection_ty.trait_ref());
+                        ProcessPredicateResult::NoChanges
+                    }
+                    Some(result) => {
+                        if ctx.combine_types(ty, &result.value).is_ok() {
+                            ProcessPredicateResult::Ok(
+                                result
+                                    .obligations
+                                    .into_iter()
+                                    .map(PendingPredicateObligation::new)
+                                    .collect(),
+                            )
+                        } else {
+                            ProcessPredicateResult::Err
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Registers the obligations of `ty` and returns its value.
@@ -311,7 +462,11 @@ impl FulfillmentContext {
     }
 
     fn trait_ref_type_vars(ctx: &RsInferenceContext<'_>, ref_: &TraitRef) -> Vec<Ty> {
-        todo!()
+        ctx.resolve_type_vars_if_possible(ref_)
+            .collect_infer_tys()
+            .into_iter()
+            .map(Ty::from)
+            .collect()
     }
 }
 
