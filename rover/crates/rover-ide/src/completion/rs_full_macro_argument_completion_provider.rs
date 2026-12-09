@@ -2,10 +2,13 @@
 
 use rover_base::openapiext::Testmark;
 use rover_core::lang_core::DbPsiPattern;
+use rover_core::macros::RsExpandedElementSyntaxTokenExt;
+use rover_core::psi::attr_cache::AttrCache;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMacroArgument;
 use rover_syntax::pattern::{ProcessingContext, psi_element, psi_element_of};
 
+use crate::completion::rs_completion_contributor::rerun_completion;
 use crate::completion::rs_completion_provider::RsCompletionProvider;
 use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
 
@@ -23,10 +26,28 @@ impl CompletionProvider for RsFullMacroArgumentCompletionProvider {
         &self,
         db: &RoverDb,
         parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        let position = &parameters.position;
+        let Some(dst_element) = position
+            .find_expansion_elements(db, &AttrCache::NoCache)
+            .and_then(|elements| elements.into_iter().next())
+        else {
+            return;
+        };
+        let Some(offset_in_position) = parameters.offset.checked_sub(position.text_range().start())
+        else {
+            return;
+        };
+        let dst_offset = dst_element.text_range().start() + offset_in_position;
+        RsFullMacroArgumentCompletionProviderTestmarks::TOUCHED.hit();
+        let parameters = CompletionParameters {
+            position: dst_element,
+            offset: dst_offset,
+            ..parameters.clone()
+        };
+        rerun_completion(db, &parameters, result);
     }
 }
 
