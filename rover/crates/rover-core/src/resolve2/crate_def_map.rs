@@ -16,11 +16,19 @@ use smol_str::SmolStr;
 use crate::crate_::CratePersistentId;
 use crate::psi::RsProcMacroKind;
 use crate::psi::element::AnyRsMod;
+use crate::psi::ext::RsMod;
+use crate::psi::hardcoded_proc_macro_properties::get_hardcode_proc_macro_properties;
 use crate::psi::rs_file::{Attributes, RsFile};
 use crate::resolve::scope_entry::{Namespace, Namespaces};
 use crate::resolve2::crate_modification_tracker::CrateMetaData;
-use crate::resolve2::def_collector::{DeclMacro2DefInfo, MacroCallLightInfo, MacroDefInfo};
+use crate::resolve2::def_collector::{
+    DeclMacro2DefInfo, DeclMacroDefInfo, DefCollectorVisItemsExt, MacroCallLightInfo, MacroDefInfo,
+    ProcMacroDefInfo, push_resolution_from_import,
+};
+use crate::resolve2::file_modification_tracker::FileModificationTrackerExt;
+use crate::resolve2::hanging_mod_data::find_hanging_mod_data;
 use crate::resolve2::mod_collector::LegacyMacros;
+use crate::resolve2::path_resolution::PathResolutionDeclMacroDefInfoListExt;
 use crate::resolve2::util::{GlobImportGraph, PerNsHashMap, SmartListMap};
 use rover_base::stdext::HashCode;
 
@@ -160,7 +168,17 @@ impl CrateDefMap {
         path: &ModPath,
         hanging_mod_data: Option<&Arc<ModData>>,
     ) -> Option<Arc<ModData>> {
-        todo!()
+        match hanging_mod_data {
+            None => {
+                let Some(def_map) = self.get_def_map(path.crate_) else {
+                    tracing::error!(target: RESOLVE_LOG, "Can't find ModData for path {path}");
+                    return None;
+                };
+                def_map.root.get_child_mod_data(&path.segments)
+            }
+            Some(hanging_mod_data) => find_hanging_mod_data(path, hanging_mod_data)
+                .or_else(|| self.get_mod_data(path, hanging_mod_data.context.as_ref())),
+        }
     }
 
     pub fn try_cast_to_mod_data(
@@ -168,19 +186,67 @@ impl CrateDefMap {
         types: &VisItem,
         hanging_mod_data: Option<&Arc<ModData>>,
     ) -> Option<Arc<ModData>> {
-        todo!()
+        if !types.is_mod_or_enum {
+            return None;
+        }
+        self.get_mod_data(&types.path, hanging_mod_data)
     }
 
     pub fn get_mod_data_rs_mod(&self, db: &RoverDb, mod_: &AnyRsMod) -> Option<Arc<ModData>> {
-        todo!()
+        if let AnyRsMod::File(file) = mod_ {
+            let original_file = RsFile::new(file.clone()).original_file(db);
+            let file_id = original_file.as_file()?.file_id()?;
+            return self
+                .file_infos
+                .read()
+                .get(&file_id)
+                .map(|file_info| file_info.mod_data.clone());
+        }
+        let parent_mod = mod_.super_(db)?;
+        let parent_mod_data = self.get_mod_data_rs_mod(db, &parent_mod)?;
+        let name = mod_.mod_name(db)?;
+        parent_mod_data.child_modules.read().get(&name).cloned()
     }
 
     pub fn get_macro_info(&self, macro_def: &VisItem) -> Option<MacroDefInfo> {
-        todo!()
+        let def_map = self.get_def_map(macro_def.crate_())?;
+        def_map.do_get_macro_info(macro_def)
     }
 
     fn do_get_macro_info(&self, macro_def: &VisItem) -> Option<MacroDefInfo> {
-        todo!()
+        let containing_mod = self.get_mod_data(&macro_def.containing_mod(), None)?;
+        let name = macro_def.name();
+        let proc_macro_kind = containing_mod.proc_macros.read().get(name).copied();
+        if let Some(proc_macro_kind) = proc_macro_kind {
+            let kind = get_hardcode_proc_macro_properties(&self.meta_data.name, name);
+            return Some(MacroDefInfo::Proc(Arc::new(ProcMacroDefInfo {
+                crate_: containing_mod.crate_,
+                path: macro_def.path.clone(),
+                proc_macro_kind,
+                proc_macro_artifact: self.meta_data.proc_macro_artifact.clone(),
+                kind,
+            })));
+        }
+        if let Some(macro2) = containing_mod.macros2.read().get(name) {
+            return Some(MacroDefInfo::Decl2(macro2.clone()));
+        }
+        let legacy_macros = containing_mod.legacy_macros.read();
+        let Some(macro_infos) = legacy_macros.get(name) else {
+            tracing::error!(target: RESOLVE_LOG, "Can't find definition for macro {macro_def}");
+            return None;
+        };
+        let decl_macros: Vec<Arc<DeclMacroDefInfo>> = macro_infos
+            .iter()
+            .filter_map(|info| match info {
+                MacroDefInfo::Decl(def) => Some(def.clone()),
+                MacroDefInfo::Decl2(_) | MacroDefInfo::Proc(_) => None,
+            })
+            .collect();
+        if decl_macros.is_empty() {
+            tracing::error!(target: RESOLVE_LOG, "Can't find declarative definition for macro {macro_def}");
+            return None;
+        }
+        Some(MacroDefInfo::Decl(decl_macros.single_public_or_first()))
     }
 
     /// Imports all exported macros from another crate.
@@ -189,7 +255,22 @@ impl CrateDefMap {
     /// only all `#[macro_export]` macros, but also all aliases created by `use` in the root
     /// module, ignoring the visibility of `use`.
     pub fn import_all_macros_exported(&self, from: &CrateDefMap) {
-        todo!()
+        let exported: Vec<(SmolStr, PerNs)> = from
+            .root
+            .visible_items
+            .read()
+            .entries()
+            .map(|(name, def)| (name.clone(), def))
+            .collect();
+        for (name, def) in exported {
+            // `macro_use` only brings things into legacy scope.
+            for macro_def in &def.macros {
+                let Some(macro_info) = from.get_macro_info(macro_def) else {
+                    continue;
+                };
+                self.root.add_legacy_macro(name.clone(), macro_info);
+            }
+        }
     }
 
     pub fn add_visited_file(
@@ -200,7 +281,26 @@ impl CrateDefMap {
         file_hash: HashCode,
         include_macro_index: Option<MacroIndex>,
     ) {
-        todo!()
+        let Some(file_id) = file.file_id() else {
+            tracing::error!(target: RESOLVE_LOG, "Visited file without a file id in {self}");
+            return;
+        };
+        let mut file_infos = self.file_infos.write();
+        if let Some(existing) = file_infos.get(&file_id) {
+            if !mod_data.is_deeply_enabled_by_cfg() && existing.mod_data.is_deeply_enabled_by_cfg()
+            {
+                return;
+            }
+        }
+        file_infos.insert(
+            file_id,
+            FileInfo {
+                modification_stamp: file.modification_stamp_for_resolve(db),
+                mod_data: mod_data.clone(),
+                hash: file_hash,
+                include_macro_index,
+            },
+        );
     }
 }
 
@@ -514,19 +614,36 @@ impl ModData {
     }
 
     pub fn get_visible_item(&self, name: &str) -> PerNs {
-        todo!()
+        self.visible_items.read().get(name).unwrap_or(PerNs::EMPTY)
     }
 
     pub fn get_visible_items(
         &self,
         filter_visibility: impl Fn(&Visibility) -> bool,
     ) -> Vec<(SmolStr, PerNs)> {
-        todo!()
+        let mut items: Vec<(SmolStr, PerNs)> = self
+            .visible_items
+            .read()
+            .entries()
+            .map(|(name, def)| (name.clone(), def.filter_visibility(&filter_visibility)))
+            .filter(|(_, def)| !def.is_empty())
+            .collect();
+        let unnamed_trait_imports = self.unnamed_trait_imports.read();
+        items.extend(
+            unnamed_trait_imports
+                .iter()
+                .filter(|(_, visibility)| filter_visibility(visibility))
+                .map(|(path, visibility)| {
+                    let trait_ = VisItem::new(path.clone(), visibility.clone(), false, true, true);
+                    (SmolStr::new_static("_"), PerNs::types(trait_))
+                }),
+        );
+        items
     }
 
     /// Returns `true` if [`ModData::visible_items`] were changed.
     pub fn add_visible_item(&self, name: &str, def: PerNs) -> bool {
-        todo!()
+        push_resolution_from_import(self, name, def)
     }
 
     pub fn as_vis_item(&self) -> VisItem {
@@ -568,7 +685,7 @@ impl ModData {
     }
 
     pub fn add_legacy_macro(&self, name: SmolStr, def_info: MacroDefInfo) {
-        todo!()
+        self.legacy_macros.write().add_value(name, def_info);
     }
 
     pub fn add_legacy_macros(&self, defs: &LegacyMacros) {
@@ -667,11 +784,28 @@ impl PerNs {
     }
 
     pub fn or(&self, other: &PerNs) -> PerNs {
-        todo!()
+        if self.is_empty() {
+            return other.clone();
+        }
+        if other.is_empty() {
+            return self.clone();
+        }
+        PerNs::new(
+            PerNs::or_vis_items(&self.types, &other.types),
+            PerNs::or_vis_items(&self.values, &other.values),
+            PerNs::or_vis_items(&self.macros, &other.macros),
+        )
     }
 
     fn or_vis_items(this: &[VisItem], other: &[VisItem]) -> Vec<VisItem> {
-        todo!()
+        if this.is_empty() || other.is_empty() {
+            return if this.is_empty() { other } else { this }.to_vec();
+        }
+        if other.visibility_type().is_wider(this.visibility_type()) {
+            other.to_vec()
+        } else {
+            this.to_vec()
+        }
     }
 
     pub fn map_items(&self, f: impl Fn(&VisItem) -> VisItem) -> PerNs {
@@ -687,7 +821,28 @@ impl PerNs {
     /// - If all items have [`Visibility::CfgDisabled`] visibility, keeps only one item for
     ///   performance reasons.
     pub fn adjust_multiresolve(&self) -> PerNs {
-        todo!()
+        if self.types.len() <= 1 && self.values.len() <= 1 && self.macros.len() <= 1 {
+            return self.clone();
+        }
+        fn adjust(items: &[VisItem]) -> Vec<VisItem> {
+            let visibility_type = match items.iter().map(|it| it.visibility.type_()).max() {
+                Some(visibility_type) if items.len() > 1 => visibility_type,
+                _ => return items.to_vec(),
+            };
+            if visibility_type == VisibilityType::CfgDisabled {
+                return vec![items[0].clone()];
+            }
+            items
+                .iter()
+                .filter(|it| it.visibility.type_() == visibility_type)
+                .cloned()
+                .collect()
+        }
+        PerNs::new(
+            adjust(&self.types),
+            adjust(&self.values),
+            adjust(&self.macros),
+        )
     }
 
     pub fn get_vis_items(&self, namespace: Namespace) -> &[VisItem] {
@@ -838,7 +993,23 @@ impl Visibility {
     }
 
     pub fn is_strictly_more_permissive(&self, other: &Visibility) -> bool {
-        todo!()
+        match (self, other) {
+            (Visibility::Restricted(in_mod), Visibility::Restricted(other_in_mod)) => {
+                let (Some(in_mod), Some(other_in_mod)) = (in_mod.upgrade(), other_in_mod.upgrade())
+                else {
+                    return false;
+                };
+                in_mod.crate_ == other_in_mod.crate_
+                    && !Arc::ptr_eq(&in_mod, &other_in_mod)
+                    && other_in_mod.parents().any(|it| Arc::ptr_eq(&it, &in_mod))
+            }
+            (Visibility::Public, _) => !matches!(other, Visibility::Public),
+            (Visibility::Restricted(_), _) => {
+                matches!(other, Visibility::Invisible | Visibility::CfgDisabled)
+            }
+            (Visibility::Invisible, _) => matches!(other, Visibility::CfgDisabled),
+            (Visibility::CfgDisabled, _) => false,
+        }
     }
 
     pub fn intersect(&self, other: &Visibility) -> Visibility {
