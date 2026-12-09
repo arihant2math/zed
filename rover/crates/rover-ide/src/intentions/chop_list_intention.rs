@@ -1,32 +1,153 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/ChopListIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::PsiElementSyntaxElementExt;
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransactionError;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsBlockFields, RsEnumBody, RsEnumVariant, RsExpr, RsNamedFieldDecl, RsStructLiteralBody,
     RsStructLiteralField, RsValueArgumentList, RsValueParameter, RsValueParameterList,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::text_edit::TextEdit;
 
-use crate::framework::action::{ActionContext, InvokeInside};
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::framework::action::{ActionContext, InvokeInside, find_element_at};
 use crate::framework::editor::Editor;
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::intentions::{ListIntentionBase, RsElementBaseIntentionAction};
+use crate::utils::PsiModificationUtil;
 
 /// Puts every element of a list on its own line.
 pub trait ChopListIntentionBase: ListIntentionBase {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<PsiNode<Self::List>> {
-        todo!()
+        let list = self.list_context(db, element)?;
+        let elements = self.get_elements(db, &list);
+        let (_, init) = elements.split_last()?;
+        if init.is_empty()
+            || init
+                .iter()
+                .all(|it| self.has_line_break_after(db, &list, it))
+        {
+            return None;
+        }
+        if !PsiModificationUtil::can_replace(db, &SyntaxElement::Node(list.syntax(db))) {
+            return None;
+        }
+        Some(list)
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: PsiNode<Self::List>) {
-        todo!()
+        let db = ctx.db;
+        let Some(file_id) = applicable.file_id() else {
+            return;
+        };
+        let start_offset = applicable.text_range().start();
+
+        let elements = self.get_elements(db, &applicable);
+        let Some(last) = elements.last() else {
+            return;
+        };
+        let mut builder = TextEdit::builder();
+        if !self.has_line_break_after(db, &applicable, last) {
+            builder.insert(
+                self.get_end_element(db, &applicable, last)
+                    .text_range()
+                    .end(),
+                "\n",
+            );
+        }
+        for element in &elements {
+            if !self.has_line_break_before(element) {
+                builder.insert(element.text_range().start(), "\n");
+            }
+        }
+        let edit = match builder.finish() {
+            Ok(edit) => edit,
+            Err(error) => {
+                tracing::error!("cannot put list elements on separate lines: {error}");
+                return;
+            }
+        };
+        let applied = match ctx.editor() {
+            Some(editor) => editor.apply_edit(&edit).map_err(PsiTransactionError::from),
+            None => ctx
+                .transaction
+                .add_file_edit(file_id, edit)
+                .map_err(PsiTransactionError::from),
+        };
+        if let Err(error) = applied.and_then(|()| ctx.commit()) {
+            tracing::error!("cannot put list elements on separate lines: {error}");
+            return;
+        }
+
+        let Some(root) = db.rust_syntax(file_id) else {
+            return;
+        };
+        let Some(list) =
+            find_element_at(&root, start_offset).and_then(|token| self.list_context(db, &token))
+        else {
+            return;
+        };
+        if let Err(error) = adjust_line_indent(ctx, file_id, list.text_range()) {
+            tracing::error!("cannot adjust the indent of the list: {error}");
+        }
     }
+}
+
+/// Reformats the indentation of the lines inside `range`, leaving other whitespace alone.
+fn adjust_line_indent(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    range: TextRange,
+) -> Result<(), PsiTransactionError> {
+    let db = ctx.db;
+    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
+        return Ok(());
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let formatting = format_ranges(&*model, &text, &[range], settings.common_settings());
+    let mut builder = TextEdit::builder();
+    for indel in formatting.iter() {
+        if !range.contains_range(indel.delete) {
+            continue;
+        }
+        let old = &text[indel.delete];
+        let (Some(old_break), Some(new_break)) = (old.rfind('\n'), indel.insert.rfind('\n')) else {
+            continue;
+        };
+        let old_indent = &old[old_break + 1..];
+        let new_indent = &indel.insert[new_break + 1..];
+        if old_indent != new_indent {
+            let start = indel.delete.end() - TextSize::of(old_indent);
+            builder.replace(TextRange::new(start, indel.delete.end()), new_indent);
+        }
+    }
+    ctx.transaction.add_file_edit(file_id, builder.finish()?)?;
+    ctx.commit()
+}
+
+/// The comma following `element`, skipping comments, or `element` itself.
+fn end_element(element: &SyntaxElement) -> SyntaxElement {
+    element
+        .get_next_non_comment_sibling()
+        .filter(|next| next.kind() == SyntaxKind::COMMA.raw())
+        .unwrap_or_else(|| element.clone())
 }
 
 macro_rules! impl_chop_list_intention {
@@ -125,7 +246,11 @@ impl ListIntentionBase for ChopLiteralFieldListIntention {
         db: &RoverDb,
         context: &PsiNode<RsStructLiteralBody>,
     ) -> Vec<SyntaxElement> {
-        todo!()
+        let body = context.syntax_node(db);
+        body.struct_literal_field_list()
+            .map(|field| SyntaxElement::Node(field.syntax().clone()))
+            .chain(body.dotdot().map(SyntaxElement::Token))
+            .collect()
     }
 
     fn get_end_element(
@@ -134,7 +259,13 @@ impl ListIntentionBase for ChopLiteralFieldListIntention {
         ctx: &PsiNode<RsStructLiteralBody>,
         element: &SyntaxElement,
     ) -> SyntaxElement {
-        todo!()
+        if element.kind() != SyntaxKind::DOTDOT.raw() {
+            return end_element(element);
+        }
+        match ctx.syntax_node(db).expr() {
+            Some(expr) => end_element(&SyntaxElement::Node(expr.syntax().clone())),
+            None => element.clone(),
+        }
     }
 }
 
