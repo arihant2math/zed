@@ -214,7 +214,7 @@ impl<'a> MirBorrowCheckVisitor<'a> {
     }
 
     fn element_at(location: &MirLocation) -> Option<AnyRsElement> {
-        let reference = location.source().span.reference().cloned()?;
+        let reference = location.source().span.reference()?.node()?.clone();
         AnyRsElement::from_psi_node(reference)
     }
 

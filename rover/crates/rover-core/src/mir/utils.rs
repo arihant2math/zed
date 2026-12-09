@@ -69,11 +69,11 @@ pub trait UtilsPsiElementExt {
 
 impl<T: PsiElement + ?Sized> UtilsPsiElementExt for T {
     fn as_span(&self) -> MirSpan {
-        MirSpan::Full(self.psi())
+        MirSpan::Full(self.psi().into())
     }
 
     fn as_start_span(&self) -> MirSpan {
-        MirSpan::Start(self.psi())
+        MirSpan::Start(self.psi().into())
     }
 }
 

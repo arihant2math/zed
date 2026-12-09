@@ -1269,7 +1269,7 @@ fn element_of<N: AstNode>(node: &PsiNode<N>) -> AnyRsElement {
 /// The element a span points into, which is the element of the scope built for it.
 fn span_element(span: &MirSpan) -> Result<AnyRsElement, ThirError> {
     span.reference()
-        .and_then(|reference| AnyRsElement::from_psi_node(reference.clone()))
+        .and_then(|reference| AnyRsElement::from_psi_node(reference.node()?.clone()))
         .ok_or_else(|| malformed("Span without a Rust element"))
 }
 

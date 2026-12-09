@@ -18,8 +18,8 @@ use crate::mir::schemas::{
     MirBinaryOperatorExt, MirBinding, MirBindingForm, MirBindingMode, MirBorrowKind, MirCandidate,
     MirCastTy, MirCategory, MirClearCrossCrate, MirConstValue, MirConstant, MirLocal,
     MirLocalForNode, MirLocalInfo, MirMatchPair, MirOperand, MirPlace, MirProjectionElem,
-    MirRvalue, MirScalar, MirScalarInt, MirSourceInfo, MirSourceScope, MirSpan, MirVarBindingForm,
-    MirVarDebugInfo,
+    MirRvalue, MirScalar, MirScalarInt, MirSourceInfo, MirSourceScope, MirSpan, MirSpanReference,
+    MirVarBindingForm, MirVarDebugInfo,
 };
 use crate::mir::{
     UtilsArithmeticOpExt, UtilsPsiElementExt, UtilsScopeExt, UtilsScopeTreeExt, UtilsTyExt,
@@ -1147,13 +1147,14 @@ impl<'db> MirBuilder<'db> {
             .collect::<Vec<_>>();
         let match_has_guard = candidates.iter().any(|it| it.has_guard);
 
-        let match_expr = span
+        let match_keyword = span
             .reference()
-            .and_then(|it| it.cast::<RsMatchExpr>())
+            .and_then(|it| it.node()?.cast::<RsMatchExpr>())
+            .and_then(|it| it.syntax_node(self.db).match_())
             .ok_or_else(|| {
                 illegal_state("The span of a match does not refer to a match expression")
             })?;
-        let match_start_span = MirSpan::Start(match_expr.upcast());
+        let match_start_span = MirSpan::Full(MirSpanReference::token(&match_keyword));
         self.lower_match_tree(
             block,
             &scrutinee.span,
