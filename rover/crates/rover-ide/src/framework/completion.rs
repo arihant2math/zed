@@ -12,6 +12,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
 use rover_db::RoverDb;
 use rover_db::edit::Document;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::pattern::{ProcessingContext, PsiPattern};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
@@ -100,8 +101,10 @@ fn is_identifier_part(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
-/// The identifier prefix before `offset` in `position`, IntelliJ's
-/// `CompletionData.findPrefixStatic`.
+/// The prefix before `offset` in `position`, IntelliJ's `CompletionData.findPrefixStatic`.
+///
+/// Number literals have no references, so their prefix is the whole text before the caret, as in
+/// `CompletionData.findPrefixDefault`; other tokens get the identifier prefix.
 pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     let range = position.text_range();
     if !range.contains_inclusive(offset) {
@@ -109,6 +112,10 @@ pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     }
     let text = position.text();
     let before = &text[..usize::from(offset - range.start())];
+    let kind = position.kind();
+    if kind == SyntaxKind::INTEGER_LITERAL.raw() || kind == SyntaxKind::FLOAT_LITERAL.raw() {
+        return before.to_owned();
+    }
     let start = before
         .char_indices()
         .rev()
