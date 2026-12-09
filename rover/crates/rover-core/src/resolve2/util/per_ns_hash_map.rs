@@ -4,7 +4,7 @@ use crate::resolve::Namespace;
 use crate::resolve2::{ModData, ModPath, PerNs, VisItem, Visibility};
 
 use super::t_hash_map_base::{THashMapBase, THashMapValues};
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 
 /// A memory-optimized `HashMap<K, PerNs>`.
 ///
@@ -16,6 +16,7 @@ use std::sync::Weak;
 pub type PerNsHashMap<K> = THashMapBase<K, PerNsValues>;
 
 /// A [`PerNs`] stored in a slot of a [`PerNsHashMap`].
+#[derive(Clone)]
 enum PerNsItem {
     /// The path of the single [`VisItem`]; its other fields are encoded in the mask of the slot.
     Single(ModPath),
@@ -24,6 +25,7 @@ enum PerNsItem {
 }
 
 /// The value storage of a [`PerNsHashMap`].
+#[derive(Clone)]
 pub struct PerNsValues {
     containing_mod: Weak<ModData>,
     root_mod: Weak<ModData>,
@@ -42,11 +44,42 @@ impl THashMapValues for PerNsValues {
     type ValueRef<'a> = PerNs;
 
     fn get_value_at_index(&self, index: usize) -> Option<PerNs> {
-        todo!()
+        let path = match self.items[index].as_ref()? {
+            PerNsItem::PerNs(per_ns) => return Some(per_ns.clone()),
+            PerNsItem::Single(path) => path,
+        };
+        let mask = self.masks[index];
+        let vis_item = VisItem {
+            path: path.clone(),
+            visibility: self.decode_visibility(mask),
+            is_mod_or_enum: decode_is_mod_or_enum(mask),
+            is_trait: decode_is_trait(mask),
+            is_from_named_import: decode_is_from_named_import(mask),
+        };
+        let vis_items = vec![vis_item];
+        Some(match decode_namespace(mask) {
+            Namespace::Values => PerNs::new(Vec::new(), vis_items, Vec::new()),
+            Namespace::Macros => PerNs::new(Vec::new(), Vec::new(), vis_items),
+            _ => PerNs::new(vis_items, Vec::new(), Vec::new()),
+        })
     }
 
     fn set_value_at_index(&mut self, index: usize, value: PerNs) -> Option<PerNs> {
-        todo!()
+        let old = self.get_value_at_index(index);
+        let encoded = value
+            .as_single_vis_item()
+            .and_then(|(vis_item, namespace)| {
+                let mask = self.encode_mask(vis_item, namespace)?;
+                Some((vis_item.path.clone(), mask))
+            });
+        match encoded {
+            Some((path, mask)) => {
+                self.items[index] = Some(PerNsItem::Single(path));
+                self.masks[index] = mask;
+            }
+            None => self.items[index] = Some(PerNsItem::PerNs(value)),
+        }
+        old
     }
 
     fn create_new_arrays(&mut self, capacity: usize) {
@@ -55,7 +88,13 @@ impl THashMapValues for PerNsValues {
     }
 
     fn rehash(&mut self, new_capacity: usize, moves: &[(usize, usize)]) {
-        todo!()
+        let mut old_items = std::mem::take(&mut self.items);
+        let old_masks = std::mem::take(&mut self.masks);
+        self.create_new_arrays(new_capacity);
+        for &(new_index, old_index) in moves {
+            self.items[new_index] = old_items[old_index].take();
+            self.masks[new_index] = old_masks[old_index];
+        }
     }
 }
 
@@ -63,11 +102,67 @@ impl PerNsValues {
     /// Encodes all fields of `vis_item` except its path, or returns `None` if its visibility is
     /// restricted to a module other than the containing module, its parent and the crate root.
     fn encode_mask(&self, vis_item: &VisItem, namespace: Namespace) -> Option<u8> {
-        todo!()
+        let namespace_mask = if vis_item.is_mod_or_enum {
+            0
+        } else if vis_item.is_trait {
+            1
+        } else {
+            match namespace {
+                Namespace::Types => 2,
+                Namespace::Values => 3,
+                Namespace::Macros => 4,
+                Namespace::Lifetimes => return None,
+            }
+        };
+
+        let visibility_mask = match &vis_item.visibility {
+            Visibility::CfgDisabled => 0,
+            Visibility::Invisible => 1,
+            Visibility::Public => 2,
+            Visibility::Restricted(scope) => {
+                if Weak::ptr_eq(scope, &self.containing_mod) {
+                    // private
+                    3
+                } else {
+                    let scope = scope.upgrade()?;
+                    if scope.is_crate_root() {
+                        // pub(crate)
+                        4
+                    } else {
+                        // pub(super)
+                        let parent = self.containing_mod.upgrade()?.parent()?;
+                        if !Arc::ptr_eq(&scope, &parent) {
+                            return None;
+                        }
+                        5
+                    }
+                }
+            }
+        };
+
+        let is_from_named_import_mask = u8::from(vis_item.is_from_named_import);
+        Some(namespace_mask | (visibility_mask << 3) | (is_from_named_import_mask << 6))
     }
 
     fn decode_visibility(&self, mask: u8) -> Visibility {
-        todo!()
+        match (mask >> 3) & 0b111 {
+            0 => Visibility::CfgDisabled,
+            1 => Visibility::Invisible,
+            2 => Visibility::Public,
+            3 => Visibility::Restricted(self.containing_mod.clone()),
+            4 => Visibility::Restricted(self.root_mod.clone()),
+            5 => match self.containing_mod.upgrade().and_then(|it| it.parent()) {
+                Some(parent) => parent.visibility_in_self(),
+                None => {
+                    tracing::error!("Inconsistent mask in PerNsHashMap {mask:#b}");
+                    Visibility::Invisible
+                }
+            },
+            _ => {
+                tracing::error!("Inconsistent visibility in PerNsHashMap mask {mask:#b}");
+                Visibility::Invisible
+            }
+        }
     }
 }
 
@@ -114,6 +209,18 @@ pub trait PerNsHashMapExt {
 
 impl PerNsHashMapExt for PerNs {
     fn as_single_vis_item(&self) -> Option<(&VisItem, Namespace)> {
-        todo!()
+        if self.types.len() + self.values.len() + self.macros.len() != 1 {
+            return None;
+        }
+        if let [item] = self.types.as_slice() {
+            return Some((item, Namespace::Types));
+        }
+        if let [item] = self.values.as_slice() {
+            return Some((item, Namespace::Values));
+        }
+        if let [item] = self.macros.as_slice() {
+            return Some((item, Namespace::Macros));
+        }
+        None
     }
 }
