@@ -2,11 +2,14 @@
 
 use rover_core::lang_core::DbPsiPattern;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsPatStruct;
 use rover_syntax::pattern::{ProcessingContext, psi_element, psi_element_of};
 
 use crate::completion::rs_completion_provider::RsCompletionProvider;
-use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use crate::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 
 /// Completes `..` in struct patterns.
 #[derive(Debug, Clone, Copy, Default)]
@@ -15,12 +18,26 @@ pub struct RsStructPatRestCompletionProvider;
 impl CompletionProvider for RsStructPatRestCompletionProvider {
     fn add_completion_variants(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        let Some(pat) = parameters
+            .position
+            .parent_ancestors()
+            .find_map(RsPatStruct::cast)
+        else {
+            return;
+        };
+        if pat
+            .syntax()
+            .children()
+            .any(|child| child.text().to_string() == "..")
+        {
+            return;
+        }
+        result.add_element(LookupElement::create(".."));
     }
 }
 

@@ -5,7 +5,9 @@ use rover_db::RoverDb;
 use rover_syntax::pattern::ProcessingContext;
 
 use crate::completion::rs_completion_provider::RsCompletionProvider;
-use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use crate::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 
 /// Completes `'static` in lifetimes.
 #[derive(Debug, Clone, Copy, Default)]
@@ -14,12 +16,12 @@ pub struct RsStaticLifetimeCompletionProvider;
 impl CompletionProvider for RsStaticLifetimeCompletionProvider {
     fn add_completion_variants(
         &self,
-        db: &RoverDb,
-        parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _db: &RoverDb,
+        _parameters: &CompletionParameters,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        result.add_element(LookupElement::create("'static").bold());
     }
 }
 
