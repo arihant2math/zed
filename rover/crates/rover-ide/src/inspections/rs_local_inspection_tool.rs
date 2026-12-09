@@ -1,8 +1,16 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/RsLocalInspectionTool.kt
 
-use rover_core::psi::rs_file::RsFile;
+use rover_base::openapiext::is_unit_test_mode;
+use rover_cargo::project::settings::RustProjectSettingsService;
+use rover_core::crate_::CrateGraphServiceExt;
+use rover_core::psi::element::{PsiElement, PsiNodeRepr};
+use rover_core::psi::ext::{PsiElementExt, RsElementExt};
+use rover_core::psi::rs_file::{RsFile, RsFileBase};
+use rover_core::resolve2::find_file_inclusion_points_for;
 use rover_db::RoverDb;
-use rover_syntax::red::SyntaxElement;
+use rover_db::index::SourceRootKind;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::red::{SyntaxElement, TreeOrigin};
 
 use crate::framework::annotator::{HighlightSeverity, LocalInspection, ProblemDescriptor};
 
@@ -78,10 +86,80 @@ impl<T: RsLocalInspectionTool> LocalInspection for T {
     /// Visits the element if its file is applicable, see [`is_applicable_to`]; on the root of
     /// the file, also registers the problems found by [`RsLocalInspectionTool::check_file`].
     fn visit(&self, db: &RoverDb, element: &SyntaxElement, holder: &mut RsProblemsHolder<'_>) {
-        todo!()
+        let Some(file) = RsFile::from_file_id(db, holder.file_id()) else {
+            return;
+        };
+        if !is_applicable_to(db, &file, RsLocalInspectionTool::is_syntax_only(self)) {
+            return;
+        }
+        RsLocalInspectionTool::visit(self, db, element, holder);
+        if element.as_node().is_some_and(|node| node.is_root()) {
+            let problems = self.check_file(db, &file, holder.is_on_the_fly());
+            for problem in problems {
+                holder.holder.register_problem(problem);
+            }
+        }
     }
 }
 
 fn is_applicable_to(db: &RoverDb, file: &RsFile, is_syntax_only: bool) -> bool {
-    todo!()
+    if is_syntax_only {
+        return true;
+    }
+    if !is_deeply_enabled_by_cfg(db, file) {
+        return false;
+    }
+    if is_unit_test_mode() {
+        return true;
+    }
+    file.cargo_workspace(db).is_some()
+        && file.crate_root(db).is_some()
+        && db
+            .try_service::<RustProjectSettingsService>()
+            .is_some_and(|settings| settings.toolchain().is_some())
+}
+
+/// Whether the file is not disabled by `cfg` in any of its parent modules, `RsFile.isDeeplyEnabledByCfg`.
+fn is_deeply_enabled_by_cfg(db: &RoverDb, file: &RsFile) -> bool {
+    match file.original_file(db) {
+        RsFileBase::File(original) if original != *file => {
+            return is_deeply_enabled_by_cfg(db, &original);
+        }
+        RsFileBase::CodeFragment(_) => return true,
+        RsFileBase::File(_) => {}
+    }
+    let origin = match file.psi_node().repr() {
+        PsiNodeRepr::Stub { file_id, .. } => TreeOrigin::Physical(*file_id),
+        PsiNodeRepr::Ast(node) => node.syntax().origin().clone(),
+    };
+    if let TreeOrigin::Doctest { host_file, .. } = origin {
+        return RsFile::from_file_id(db, host_file)
+            .is_none_or(|host| is_deeply_enabled_by_cfg(db, &host));
+    }
+    let Some(file_id) = origin.file_id() else {
+        return file
+            .psi()
+            .context(db)
+            .and_then(|context| context.containing_rs_file_skipping_code_fragments(db))
+            .filter(|context_file| context_file != file)
+            .is_none_or(|context_file| is_deeply_enabled_by_cfg(db, &context_file));
+    };
+    if db.source_root(file_id) == SourceRootKind::MacroExpansion {
+        return true;
+    }
+    let inclusion_points = find_file_inclusion_points_for(db, file);
+    let Some(picked) = inclusion_points
+        .iter()
+        .min_by_key(|point| point.mod_data.crate_)
+    else {
+        return true;
+    };
+    let crate_graph = db.crate_graph();
+    if crate_graph
+        .find_crate_by_id(db, picked.mod_data.crate_)
+        .is_none()
+    {
+        return true;
+    }
+    picked.mod_data.is_deeply_enabled_by_cfg()
 }
