@@ -12,7 +12,7 @@ pub use crate::macros::proc::RsProcMacroData;
 
 use crate::macros::builtin::BuiltinMacroExpander;
 use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
-use crate::psi::ext::AnyRsMacroDefinitionBase;
+use crate::psi::ext::{AnyRsMacroDefinitionBase, RsMacroDefinitionBase};
 
 /// The definition of a macro of any kind, as needed to expand calls of the macro.
 #[derive(Debug, Clone)]
@@ -91,7 +91,10 @@ impl RsDeclMacroData {
 
     /// The data of the macro definition `def`, whose body is taken from its stub if possible.
     pub fn from_def(db: &RoverDb, def: &AnyRsMacroDefinitionBase) -> RsDeclMacroData {
-        todo!()
+        let macro_body = def
+            .macro_body_stubbed(db)
+            .and_then(|body| body.try_syntax_node(db));
+        RsDeclMacroData::new(move || macro_body)
     }
 
     pub fn macro_body(&self) -> Option<&RsMacroBody> {

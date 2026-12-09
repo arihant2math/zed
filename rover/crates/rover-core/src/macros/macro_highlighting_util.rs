@@ -1,10 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroHighlightingUtil.kt
 
 use rover_db::RoverDb;
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 
 use crate::macros::macro_expansion::MacroExpansion;
-use crate::psi::ext::AnyRsPossibleMacroCall;
+use crate::psi::ext::{AnyRsPossibleMacroCall, CfgUtilsExt, RsPossibleMacroCallExt};
 
 pub trait MacroHighlightingUtilExt {
     /// The macro call and its expansion, if the expansion should be highlighted: special
@@ -23,7 +23,23 @@ impl MacroHighlightingUtilExt for AnyRsPossibleMacroCall {
         db: &RoverDb,
         ancestor_macro: Option<&MacroCallPreparedForHighlighting>,
     ) -> Option<MacroCallPreparedForHighlighting> {
-        todo!()
+        if let AnyRsPossibleMacroCall::MacroCall(call) = self
+            && call.syntax_node(db).macro_argument().is_none()
+        {
+            // special macros should not be highlighted
+            return None;
+        }
+        if !self.exists_after_expansion(db) {
+            return None;
+        }
+        let expansion = self.expansion(db)?;
+        let is_deeply_attr_macro = ancestor_macro.is_none_or(|it| it.is_deeply_attr_macro)
+            && matches!(self, AnyRsPossibleMacroCall::MetaItem(_));
+        Some(MacroCallPreparedForHighlighting {
+            macro_call: self.clone(),
+            expansion,
+            is_deeply_attr_macro,
+        })
     }
 }
 
@@ -47,6 +63,23 @@ impl MacroCallPreparedForHighlighting {
 
     /// All elements of the expansion file.
     pub fn elements_for_error_highlighting(&self, db: &RoverDb) -> Vec<SyntaxElement> {
-        todo!()
+        let root = self.expansion.file.psi_node().syntax(db);
+        if root.text_range().is_empty() {
+            return Vec::new();
+        }
+        let mut elements = Vec::new();
+        collect_post_order(&root, &mut elements);
+        elements.push(SyntaxElement::Node(root));
+        elements
+    }
+}
+
+/// Collects the descendants of `node`, children before their parents.
+fn collect_post_order(node: &SyntaxNode, elements: &mut Vec<SyntaxElement>) {
+    for child in node.children_with_tokens() {
+        if let SyntaxElement::Node(child) = &child {
+            collect_post_order(child, elements);
+        }
+        elements.push(child);
     }
 }

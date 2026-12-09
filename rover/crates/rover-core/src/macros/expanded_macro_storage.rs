@@ -7,7 +7,7 @@ use rover_base::stdext::HashCode;
 use rover_db::RoverDb;
 
 use crate::macros::decl::DeclMacroExpander;
-use crate::macros::macro_expansion_file_system::FsException;
+use crate::macros::macro_expansion_file_system::{FsException, MacroExpansionFileSystem};
 use crate::macros::proc::ProcMacroExpander;
 use crate::macros::range_map::RangeMap;
 
@@ -36,14 +36,54 @@ pub trait ExpandedMacroStorageExt {
 
 impl ExpandedMacroStorageExt for FileId {
     fn write_range_map(&self, db: &RoverDb, ranges: RangeMap) -> Result<(), FsException> {
-        todo!()
+        let path = expansion_path(db, *self)
+            .ok_or_else(|| FsException::ItemNotFound(format!("{self:?}")))?;
+        MacroExpansionFileSystem::get_instance(db).write_range_map(&path, Some(Arc::new(ranges)))
     }
 
     fn load_range_map(&self, db: &RoverDb) -> Option<Arc<RangeMap>> {
-        todo!()
+        let path = expansion_path(db, *self)?;
+        MacroExpansionFileSystem::get_instance(db).range_map(&path)
     }
 
     fn extract_mix_hash_and_macro_storage_version(&self, db: &RoverDb) -> Option<(HashCode, i32)> {
-        todo!()
+        let path = db.file_path(*self)?;
+        parse_expansion_file_name(path.name())
+    }
+}
+
+pub(crate) fn parse_expansion_file_name(name: &str) -> Option<(HashCode, i32)> {
+    let first_underscore = name.find('_')?;
+    let last_underscore = first_underscore + 1 + name[first_underscore + 1..].find('_')?;
+    let mix_hash = HashCode::from_hex_string(&name[..first_underscore])?;
+    let version = name
+        .len()
+        .checked_sub(".rs".len())
+        .and_then(|end| name.get(last_underscore + 1..end))
+        .and_then(|version| version.parse().ok())
+        .unwrap_or(-1);
+    Some((mix_hash, version))
+}
+
+fn expansion_path(db: &RoverDb, file: FileId) -> Option<String> {
+    let path = db.file_path(file)?;
+    path.is_macro().then(|| path.as_str().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_expansion_file_name() {
+        let hash = HashCode::compute("a");
+        let name = format!("{}_3_{MACRO_STORAGE_VERSION}.rs", hash);
+        assert_eq!(
+            parse_expansion_file_name(&name),
+            Some((hash, MACRO_STORAGE_VERSION))
+        );
+        let name = format!("{}_3_x.rs", hash);
+        assert_eq!(parse_expansion_file_name(&name), Some((hash, -1)));
+        assert_eq!(parse_expansion_file_name("foo.rs"), None);
     }
 }
