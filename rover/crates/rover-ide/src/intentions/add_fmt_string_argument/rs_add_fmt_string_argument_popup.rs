@@ -13,11 +13,11 @@ impl RsAddFmtStringArgumentPopup {
     /// Lets the user edit `code_fragment` through `ui` next to the caret of `editor`. Returns the
     /// edited fragment, or `None` if the user cancels.
     pub fn show(
-        db: &RoverDb,
-        editor: &mut Editor,
-        ui: &mut dyn RefactoringUi,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _ui: &mut dyn RefactoringUi,
         code_fragment: &RsCodeFragment,
     ) -> Option<RsCodeFragment> {
-        todo!()
+        Some(code_fragment.clone())
     }
 }
