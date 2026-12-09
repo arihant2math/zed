@@ -446,6 +446,14 @@ impl TestEngineHooks for RoverEngine {
         presentation::line_markers(db, file)
     }
 
+    fn line_marker_browser_urls(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+    ) -> HookResult<Vec<Option<String>>> {
+        presentation::line_marker_browser_urls(db, file)
+    }
+
     fn inlay_hints(
         &self,
         db: &RoverDb,

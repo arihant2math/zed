@@ -4016,6 +4016,77 @@ impl RsLineMarkerProviderTestBase {
 }
 
 test_base!(
+    /// `CargoTomlLineMarkerProviderTestBase`: `LineMarkerTestHelper` on `Cargo.toml`, whose lines
+    /// end with `# - tooltip1,tooltip2` for the expected gutter markers.
+    CargoTomlLineMarkerProviderTestBase {}
+);
+
+impl Default for CargoTomlLineMarkerProviderTestBase {
+    fn default() -> Self {
+        CargoTomlLineMarkerProviderTestBase::new()
+    }
+}
+
+impl CargoTomlLineMarkerProviderTestBase {
+    pub fn new() -> CargoTomlLineMarkerProviderTestBase {
+        CargoTomlLineMarkerProviderTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTestByText(source)`.
+    #[track_caller]
+    pub fn do_test_by_text(&self, source: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("Cargo.toml", source);
+            RsLineMarkerProviderTestBase::check(fixture);
+        });
+    }
+
+    /// `CargoCrateDocLineMarkerProviderTest.doTest(source, expectedUrls)`: `doTestByText`, then
+    /// the URLs the browser is asked to open when the navigation handlers of the markers are
+    /// invoked one after another.
+    #[track_caller]
+    pub fn do_crate_doc_test(&self, source: &str, expected_urls: &[&str]) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("Cargo.toml", source);
+            RsLineMarkerProviderTestBase::check(fixture);
+            let urls = expect_hook(
+                fixture
+                    .hooks()
+                    .line_marker_browser_urls(fixture.db(), fixture.file_id()),
+            );
+            let mut last_url: Option<String> = None;
+            let mut actual = Vec::new();
+            for url in urls {
+                if url.is_some() {
+                    last_url = url;
+                }
+                let url = last_url
+                    .clone()
+                    .expect("the navigation handler of a line marker opened no URL");
+                actual.push(url);
+            }
+            assert_eq!(expected_urls, actual);
+        });
+    }
+
+    /// `CargoCrateDocLineMarkerProviderTest.doCustomUrlTest(source, docBaseUrl, expectedUrls)`:
+    /// `doTest` with `doc_base_url` as the external documentation base URL.
+    #[track_caller]
+    pub fn do_crate_doc_custom_url_test(
+        &self,
+        source: &str,
+        doc_base_url: &str,
+        expected_urls: &[&str],
+    ) {
+        with_external_documentation_base_url(doc_base_url, || {
+            self.do_crate_doc_test(source, expected_urls);
+        });
+    }
+}
+
+test_base!(
     /// `RsInlayTypeHintsTestBase` and the other inlay hint test bases: `<hint text="..."/>`
     /// (or `/*hint text="..."*/`) markers.
     RsInlayHintsTestBase {

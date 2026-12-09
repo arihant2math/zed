@@ -23,21 +23,21 @@ use crate::file_tree::file_tree_from_text;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::{GoldenDir, dirs};
 use crate::harness::{
-    AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
-    MirBuildTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
-    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
-    RsConsoleCompletionTestBase, RsControlFlowGraphTestBase,
-    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
-    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
-    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
-    RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
-    RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
-    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute,
+    AutoImportFixTestBase, CargoTomlLineMarkerProviderTestBase, ExtractFunctionAnswers,
+    HighlightFlags, ImplementMemberSelection, MirBuildTestBase, ProcMacroAttributeTestBase,
+    RsAddImportOnCopyPasteTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
+    RsCompletionSortingTestBase, RsCompletionTestBase, RsConsoleCompletionTestBase,
+    RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase,
+    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest,
+    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
+    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMacroExpansionTestBase, RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase,
+    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
+    RsParsingTestBase, RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    StructMemberSelection, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1657,6 +1657,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test_enter_with_caret(call.string(0)?, call.string(1)?),
+        "doTestByText" if class_is("CargoTomlLineMarkerProviderTestBase") => {
+            CargoTomlLineMarkerProviderTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_by_text(call.string(0)?)
+        }
         "doTestByText" if class_is("RsLineMarkerProviderTestBase") => {
             RsLineMarkerProviderTestBase::new()
                 .with_config(config)
@@ -1825,6 +1831,34 @@ fn struct_member_selections(call: &Call) -> Result<Vec<StructMemberSelection>, U
             ))
         })
         .collect()
+}
+
+/// `CargoCrateDocLineMarkerProviderTest.doTest(source, vararg expectedUrls)` and
+/// `doCustomUrlTest(source, docBaseUrl, vararg expectedUrls)`.
+fn cargo_crate_doc_line_marker_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let strings = |from: usize| -> Result<Vec<&str>, Unsupported> {
+        call.positional()
+            .into_iter()
+            .skip(from)
+            .map(|it| {
+                it.as_str().ok_or_else(|| {
+                    Unsupported::new(format!("`{}` needs string arguments", call.callee))
+                })
+            })
+            .collect()
+    };
+    let base = CargoTomlLineMarkerProviderTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "doTest" => base.do_crate_doc_test(call.string(0)?, &strings(1)?),
+        "doCustomUrlTest" => {
+            base.do_crate_doc_custom_url_test(call.string(0)?, call.string(1)?, &strings(2)?)
+        }
+        other => return Err(Unsupported::new(format!("unknown helper `{other}`"))),
+    }
+    Ok(())
 }
 
 fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2406,6 +2440,18 @@ impl CorpusRunner {
         );
         runner.register(
             "RsLineMarkerProviderTestBase",
+            "doTestByText",
+            editing_driver,
+        );
+        for callee in ["doTest", "doCustomUrlTest"] {
+            runner.register(
+                "CargoCrateDocLineMarkerProviderTest",
+                callee,
+                cargo_crate_doc_line_marker_driver,
+            );
+        }
+        runner.register(
+            "CargoTomlLineMarkerProviderTestBase",
             "doTestByText",
             editing_driver,
         );

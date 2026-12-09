@@ -24,14 +24,16 @@ use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodT
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
 use rover_ide::line_markers::{
     CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
-    RsCrateDocLineMarkerProvider, RsImplsLineMarkerProvider, RsRecursiveCallLineMarkerProvider,
-    RsTraitItemImplLineMarkerProvider,
+    GutterIconNavigationHandler, RsCrateDocLineMarkerProvider, RsImplsLineMarkerProvider,
+    RsRecursiveCallLineMarkerProvider, RsTraitItemImplLineMarkerProvider,
 };
 use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_test_harness::hooks::{HookError, HookResult, ParameterInfoHandlerKind};
 use rover_test_harness::markers::HintMarker;
+use rover_toml::toml::{CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider};
 
 use super::resolve::{
     adjust_offset, element_at_caret, element_at_marker, find_target_element,
@@ -50,16 +52,66 @@ fn root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
 /// `DaemonCodeAnalyzerImpl.getLineMarkers` after highlighting: the markers of all line marker
 /// providers and run line marker contributors.
 pub fn line_markers(db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
-    let root = root(db, file)?;
+    Ok(line_markers_with_handlers(db, file)?
+        .into_iter()
+        .map(|(marker, _)| marker)
+        .collect())
+}
+
+/// The URLs the navigation handlers of [`line_markers`] open in the browser.
+pub fn line_marker_browser_urls(db: &RoverDb, file: FileId) -> HookResult<Vec<Option<String>>> {
+    Ok(line_markers_with_handlers(db, file)?
+        .into_iter()
+        .map(|(_, handler)| handler.map(|GutterIconNavigationHandler::OpenUrl(url)| url))
+        .collect())
+}
+
+/// The line markers of `file` in document order, with the browser navigation handlers of
+/// those that have one.
+fn line_markers_with_handlers(
+    db: &RoverDb,
+    file: FileId,
+) -> HookResult<Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)>> {
+    let mut markers = match db.parse_toml_file(file) {
+        Some(toml) => toml_line_markers(db, toml.syntax()),
+        None => rust_line_markers(db, &root(db, file)?),
+    };
+    markers.sort_by_key(|(marker, _)| marker.range.start());
+    Ok(markers)
+}
+
+fn toml_line_markers(
+    db: &RoverDb,
+    root: &SyntaxNode,
+) -> Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)> {
+    let elements: Vec<SyntaxElement> = root.descendants_with_tokens().collect();
+    let mut markers: Vec<_> = CargoCrateDocLineMarkerProvider
+        .collect_slow_line_markers(db, &elements)
+        .into_iter()
+        .map(|it| (it.info, it.nav_handler))
+        .collect();
+    markers.extend(
+        CargoFeatureLineMarkerProvider
+            .collect_slow_line_markers(db, &elements)
+            .into_iter()
+            .map(|it| (it.info, None)),
+    );
+    markers
+}
+
+fn rust_line_markers(
+    db: &RoverDb,
+    root: &SyntaxNode,
+) -> Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)> {
     let elements: Vec<SyntaxElement> = root.descendants_with_tokens().collect();
     let trait_items = RsTraitItemImplLineMarkerProvider::default();
     let mut markers = Vec::new();
     for element in &elements {
         if let Some(marker) = RsCrateDocLineMarkerProvider.get_line_marker_info(db, element) {
-            markers.push(marker.info);
+            markers.push((marker.info, marker.nav_handler));
         }
         if let Some(marker) = trait_items.collect_navigation_markers(db, element) {
-            markers.push(marker);
+            markers.push((marker, None));
         }
         for info in [
             CargoExecutableRunLineMarkerContributor.get_info(db, element),
@@ -68,28 +120,26 @@ pub fn line_markers(db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo
         .into_iter()
         .flatten()
         {
-            markers.push(LineMarkerInfo {
-                range: element.text_range(),
-                icon: rover_base::icons::RsIcons::TEST_MARK,
-                tooltip: Some(info.tooltip),
-                alignment: rover_ide::framework::GutterIconAlignment::Center,
-                targets: Vec::new(),
-            });
+            markers.push((
+                LineMarkerInfo {
+                    range: element.text_range(),
+                    icon: rover_base::icons::RsIcons::TEST_MARK,
+                    tooltip: Some(info.tooltip),
+                    alignment: rover_ide::framework::GutterIconAlignment::Center,
+                    targets: Vec::new(),
+                },
+                None,
+            ));
         }
     }
-    markers.extend(
-        RsImplsLineMarkerProvider
-            .collect_slow_line_markers(db, &elements)
-            .into_iter()
-            .map(|it| it.info),
-    );
-    markers.extend(
-        RsRecursiveCallLineMarkerProvider
-            .collect_slow_line_markers(db, &elements)
-            .into_iter()
-            .map(|it| it.info),
-    );
-    Ok(markers)
+    for marker in RsImplsLineMarkerProvider
+        .collect_slow_line_markers(db, &elements)
+        .into_iter()
+        .chain(RsRecursiveCallLineMarkerProvider.collect_slow_line_markers(db, &elements))
+    {
+        markers.push((marker.info, marker.nav_handler));
+    }
+    markers
 }
 
 /// `InlayPresentation.toString()`: sequences in brackets, separated by spaces.

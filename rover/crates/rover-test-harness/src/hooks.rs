@@ -1044,6 +1044,16 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("line_markers"))
     }
 
+    /// For each marker of [`TestEngineHooks::line_markers`], in the same order, the URL that
+    /// invoking its navigation handler opens in the browser, `None` if it opens none.
+    fn line_marker_browser_urls(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+    ) -> HookResult<Vec<Option<String>>> {
+        Err(HookError::Unwired("line_marker_browser_urls"))
+    }
+
     /// The inlay hints of a file rendered like IntelliJ's `LinearOrderInlayRenderer.toString()`,
     /// e.g. `[:  i32]`.
     fn inlay_hints(
