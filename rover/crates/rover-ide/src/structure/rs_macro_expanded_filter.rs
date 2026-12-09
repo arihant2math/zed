@@ -2,6 +2,8 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::icons::RsIcons;
+use rover_core::macros::RsExpandedElementPsiElementExt;
+use rover_core::psi::element::PsiElement;
 use rover_db::RoverDb;
 
 use crate::structure::{ActionPresentationData, Filter, RsStructureViewElement};
@@ -28,7 +30,7 @@ impl Filter for RsMacroExpandedFilter {
     }
 
     fn is_visible(&self, db: &RoverDb, tree_node: &RsStructureViewElement) -> bool {
-        todo!()
+        !tree_node.value().psi().is_expanded_from_macro(db)
     }
 
     fn is_reverted(&self) -> bool {

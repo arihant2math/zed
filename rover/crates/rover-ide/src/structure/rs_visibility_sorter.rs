@@ -4,8 +4,10 @@ use std::cmp::Ordering;
 
 use rover_base::bundle::RsBundle;
 use rover_base::icons::RsIcons;
-use rover_core::psi::ext::RsVisibility;
+use rover_core::psi::element::{AnyRsElement, AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement};
+use rover_core::psi::ext::{AnyRsFieldDecl, RsVisibility, RsVisible};
 use rover_db::RoverDb;
+use rover_syntax::generated::nodes::RsEnumVariant;
 
 use crate::structure::{ActionPresentationData, RsStructureViewElement, Sorter};
 
@@ -36,8 +38,27 @@ impl RsVisibilitySorter {
     pub const ID: &str = "STRUCTURE_VIEW_VISIBILITY_SORTER";
 
     fn get_ordering(&self, db: &RoverDb, x: &RsStructureViewElement) -> Order {
-        todo!()
+        match visibility(db, x.value()) {
+            Some(visibility) => Order::from_visibility(&visibility),
+            None => Order::Unknown,
+        }
     }
+}
+
+/// The visibility of the elements that have one, IntelliJ-Rust's `RsVisible`.
+fn visibility(db: &RoverDb, element: &AnyRsElement) -> Option<RsVisibility> {
+    let psi = element.psi();
+    if let Some(mod_) = AnyRsMod::from_psi_node(psi.clone()) {
+        return Some(mod_.visibility(db));
+    }
+    if let Some(item) = AnyRsItemElement::from_psi_node(psi.clone()) {
+        return Some(item.visibility(db));
+    }
+    if let Some(field) = AnyRsFieldDecl::from_psi_node(psi.clone()) {
+        return Some(field.visibility(db));
+    }
+    psi.cast::<RsEnumVariant>()
+        .map(|variant| variant.visibility(db))
 }
 
 impl Sorter for RsVisibilitySorter {
