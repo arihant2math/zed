@@ -14,6 +14,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxBuildHasher;
 
+use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, inserted_ranges};
 use crate::framework::refactoring::RefactoringUi;
 use crate::refactoring::change_signature::{
     RsChangeFunctionSignatureConfig, RsChangeSignatureUsageProcessor, RsFunctionUsage,
@@ -67,6 +68,7 @@ impl RsChangeSignatureProcessor {
         let mut change_info = self.change_info.clone();
         let mut change_function = true;
         let mut pending = order_usages(usages);
+        let mut inserted = InsertedRanges::default();
         loop {
             let mut round = Round::default();
             if change_function {
@@ -101,9 +103,10 @@ impl RsChangeSignatureProcessor {
 
             if deferred.is_empty() {
                 for (file_id, edit) in round.edits {
+                    inserted.add(file_id, &edit);
                     transaction.add_file_edit(file_id, edit)?;
                 }
-                return Ok(());
+                return inserted.reformat(db, transaction);
             }
 
             let function = TrackedRange::of(&change_info.config.function);
@@ -115,6 +118,7 @@ impl RsChangeSignatureProcessor {
                 })
                 .collect();
             for (file_id, edit) in &round.edits {
+                inserted.add(*file_id, edit);
                 transaction.add_file_edit(*file_id, edit.clone())?;
             }
             transaction.commit_to_db(db)?;
@@ -213,6 +217,49 @@ impl Round {
             }
             Err(_) => false,
         }
+    }
+}
+
+/// The text inserted by the edits of the refactoring, reformatted once all edits are made,
+/// like IntelliJ's postponed formatting of generated PSI.
+#[derive(Default)]
+struct InsertedRanges {
+    ranges: IndexMap<FileId, Vec<TextRange>, FxBuildHasher>,
+}
+
+impl InsertedRanges {
+    /// Records the text inserted by `edit`, moving the ranges recorded before through it.
+    fn add(&mut self, file_id: FileId, edit: &TextEdit) {
+        let ranges = self.ranges.entry(file_id).or_default();
+        ranges.retain_mut(|range| {
+            let mapped = map_offset(edit, range.start())
+                .zip(map_offset(edit, range.end()))
+                .and_then(|(start, end)| TextRange::try_new(start, end));
+            match mapped {
+                Some(mapped) => {
+                    *range = mapped;
+                    true
+                }
+                None => false,
+            }
+        });
+        ranges.extend(inserted_ranges(edit));
+    }
+
+    /// Commits the edits of `transaction` and adds the edits reformatting the inserted text.
+    fn reformat(
+        self,
+        db: &RoverDb,
+        transaction: &mut PsiTransaction,
+    ) -> Result<(), PsiTransactionError> {
+        if self.ranges.values().all(Vec::is_empty) {
+            return Ok(());
+        }
+        transaction.commit_to_db(db)?;
+        for (file_id, ranges) in &self.ranges {
+            add_reformat_edit(db, transaction, *file_id, ranges)?;
+        }
+        Ok(())
     }
 }
 

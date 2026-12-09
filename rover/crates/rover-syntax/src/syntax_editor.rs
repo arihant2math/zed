@@ -1,3 +1,4 @@
+use std::iter;
 use std::mem;
 use std::ops::RangeInclusive;
 
@@ -95,12 +96,16 @@ impl SyntaxEditor {
             self.errors.push(SyntaxEditorError::InvalidRange(range));
             return;
         }
-        let rest: Vec<SyntaxElement> = first
-            .siblings_with_tokens(Direction::Next)
-            .skip(1)
-            .take_while(|sibling| sibling != last)
-            .chain((first != last).then(|| last.clone()))
-            .collect();
+        let rest: Vec<SyntaxElement> = if first == last {
+            Vec::new()
+        } else {
+            first
+                .siblings_with_tokens(Direction::Next)
+                .skip(1)
+                .take_while(|sibling| sibling != last)
+                .chain(iter::once(last.clone()))
+                .collect()
+        };
         self.replace_with_many(first.clone(), new);
         for sibling in rest {
             self.delete(sibling);
@@ -488,6 +493,11 @@ mod tests {
         editor.delete_all(SyntaxElement::from(a)..=SyntaxElement::from(b));
         editor.append_child(&list, new_item("only"));
         check(editor, "only c");
+
+        let mut editor = SyntaxEditor::new(root.clone());
+        let [a, _] = items(&root).try_into().unwrap();
+        editor.delete_all(SyntaxElement::from(a.clone())..=SyntaxElement::from(a));
+        check(editor, ", b c");
     }
 
     #[test]

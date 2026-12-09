@@ -10,7 +10,7 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ExtensionsRsExprExt;
 use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
-use rover_db::edit::PsiTransactionError;
+use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsMatchArm, RsMatchBody, RsMatchExpr};
 use rover_syntax::red::SyntaxElement;
@@ -323,7 +323,18 @@ pub(crate) fn reformat_ranges(
     file_id: FileId,
     ranges: &[TextRange],
 ) -> Result<(), PsiTransactionError> {
-    let Some(root) = ctx.db.rust_syntax(file_id) else {
+    add_reformat_edit(ctx.db, &mut ctx.transaction, file_id, ranges)?;
+    ctx.commit()
+}
+
+/// Adds to `transaction` the edit reformatting `ranges` of the file as committed to `db`.
+pub(crate) fn add_reformat_edit(
+    db: &RoverDb,
+    transaction: &mut PsiTransaction,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Result<(), PsiTransactionError> {
+    let Some(root) = db.rust_syntax(file_id) else {
         return Ok(());
     };
     let settings = CodeStyleSettings::new(
@@ -332,8 +343,8 @@ pub(crate) fn reformat_ranges(
     );
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, &root.text(), ranges, settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
+    transaction.add_file_edit(file_id, edit)?;
+    Ok(())
 }
 
 /// Commits the edit built by `editor` and reformats the code it inserted.
@@ -345,7 +356,8 @@ pub(crate) fn apply_and_reformat(
     reformat_ranges(ctx, file_id, &inserted)
 }
 
-fn inserted_ranges(edit: &TextEdit) -> Vec<TextRange> {
+/// The ranges of the text `edit` inserts, in the edited text.
+pub(crate) fn inserted_ranges(edit: &TextEdit) -> Vec<TextRange> {
     let mut shift = 0i64;
     let mut ranges = Vec::new();
     for indel in edit.iter() {
