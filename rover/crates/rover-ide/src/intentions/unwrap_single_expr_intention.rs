@@ -1,14 +1,21 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/UnwrapSingleExprIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::TextSize;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::{RsBlockExprExt, RsBlockExt, RsStmtRsExprStmtExt};
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsBlockExpr, RsExpr};
-use rover_syntax::red::SyntaxToken;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsBlockExpr, RsExpr, RsExprStmt, RsMatchArm};
+use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
+use crate::utils::PsiModificationUtil;
 
 /// Removes the braces around a block consisting of a single expression or a single statement
 /// of type `()`.
@@ -48,10 +55,65 @@ impl RsElementBaseIntentionAction for UnwrapSingleExprIntention {
         editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<UnwrapSingleExprIntentionContext> {
-        todo!()
+        let block_expr = PsiNode::new(element.parent_ancestors().find_map(RsBlockExpr::cast)?);
+        if block_expr.is_unsafe(db)
+            || block_expr.is_async(db)
+            || block_expr.is_try(db)
+            || block_expr.is_const(db)
+        {
+            return None;
+        }
+        let block = PsiNode::new(block_expr.syntax_node(db).block()?);
+
+        let single_statement = block.single_stmt(db)?.cast::<RsExprStmt>()?;
+        if !PsiModificationUtil::can_replace(db, &SyntaxElement::Node(block_expr.syntax(db))) {
+            return None;
+        }
+        let expr = single_statement.expr(db)?;
+        let text = if single_statement.is_tail_stmt(db) {
+            RsBundle::message("intention.name.remove.braces.from.single.expression", &[])
+        } else if expr.type_(db).is_unit() {
+            RsBundle::message(
+                "intention.name.remove.braces.from.single.expression.statement",
+                &[],
+            )
+        } else {
+            return None;
+        };
+        Some(UnwrapSingleExprIntentionContext {
+            block_expr,
+            expr,
+            text,
+        })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: UnwrapSingleExprIntentionContext) {
-        todo!()
+        let db = ctx.db;
+        let block_syntax = applicable.block_expr.syntax(db);
+        let mut editor = SyntaxEditor::new(block_syntax.clone());
+        if let Some(arm) = block_syntax.parent().and_then(RsMatchArm::cast)
+            && arm.comma().is_none()
+        {
+            editor.append_child(arm.syntax(), RsPsiFactory::new().create_comma());
+        }
+
+        let expr_range = applicable.expr.text_range();
+        let relative_caret_position = ctx.editor().map(|editor| {
+            editor
+                .caret_offset()
+                .raw()
+                .saturating_sub(expr_range.start().raw())
+                .min(expr_range.len().raw())
+        });
+        let start = applicable.block_expr.text_range().start();
+
+        editor.replace(block_syntax, applicable.expr.syntax(db));
+        if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+            tracing::error!("cannot remove braces from the expression: {error}");
+            return;
+        }
+        if let (Some(editor), Some(relative)) = (ctx.editor(), relative_caret_position) {
+            editor.move_caret_to_offset(start + TextSize::new(relative));
+        }
     }
 }
