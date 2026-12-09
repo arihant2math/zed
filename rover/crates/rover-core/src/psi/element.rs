@@ -10,6 +10,9 @@ use std::hash::{Hash, Hasher};
 use std::iter;
 use std::sync::Arc;
 
+use parking_lot::Mutex;
+use rustc_hash::FxHashMap;
+
 use rover_base::ids::{FileId, StubId, TreeId};
 use rover_base::text::TextRange;
 use rover_base::user_data::Key;
@@ -370,6 +373,9 @@ impl<N: AstNode> PsiNode<N> {
         let Some(parent) = syntax.parent() else {
             return tree_context(db, &syntax);
         };
+        if let Some(context) = element_context(&syntax) {
+            return Some(context);
+        }
         if parent.is_root() && is_expanded_element_kind(syntax.kind()) {
             let context = match parent.origin() {
                 TreeOrigin::CodeFragment { .. } => None,
@@ -509,6 +515,32 @@ impl fmt::Debug for StubRef {
 /// the element a code fragment was created in, or the element an in-memory macro expansion or a
 /// synthetic item is placed into.
 pub static TREE_CONTEXT: Key<AnyRsElement> = Key::new("TREE_CONTEXT");
+
+/// The contexts of the elements nested in a tree that are not its top-level elements, such as
+/// the elements of an expression, pattern, type or statement expansion that are wrapped into an
+/// item to be parsed.
+static ELEMENT_CONTEXTS: Key<Mutex<FxHashMap<SyntaxNodePtr, AnyRsElement>>> =
+    Key::new("org.rust.lang.core.psi.RS_EXPANSION_CONTEXT");
+
+/// Places the element `node` into `context`: the whole tree if `node` is its top-level element,
+/// only the element otherwise.
+pub fn set_element_context(node: &SyntaxNode, context: AnyRsElement) {
+    if node.parent().is_none_or(|parent| parent.is_root()) {
+        set_tree_context(node, context);
+        return;
+    }
+    node.tree_root()
+        .user_data()
+        .get_or_insert_with(&ELEMENT_CONTEXTS, Mutex::default)
+        .lock()
+        .insert(SyntaxNodePtr::new(node), context);
+}
+
+pub fn element_context(syntax: &SyntaxNode) -> Option<PsiNode<RsNode>> {
+    let contexts = syntax.tree_root().user_data().get(&ELEMENT_CONTEXTS)?;
+    let context = contexts.lock().get(&SyntaxNodePtr::new(syntax)).cloned();
+    context.map(|context| context.psi())
+}
 
 /// Places the tree of `root` into `context`, IntelliJ-Rust's `RsExpandedElement.setContext`.
 pub fn set_tree_context(root: &SyntaxNode, context: AnyRsElement) {

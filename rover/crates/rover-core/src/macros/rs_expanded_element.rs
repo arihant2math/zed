@@ -23,7 +23,7 @@ use crate::macros::range_map::{MappedTextRange, RangeMap, StickTo};
 use crate::psi::attr_cache::AttrCache;
 use crate::psi::element::{
     AnyRsElement, AnyRsItemElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
-    TREE_CONTEXT, is_expanded_element_kind, set_tree_context,
+    TREE_CONTEXT, element_context, is_expanded_element_kind, set_element_context, set_tree_context,
 };
 use crate::psi::ext::{
     AnyRsAttrProcMacroOwner, AnyRsPossibleMacroCall, PsiElementExt, RsMetaItemExt,
@@ -57,6 +57,9 @@ pub trait RsExpandedElement: RsElement {
         }
         if let Some(node) = psi.as_ast() {
             let syntax = node.syntax();
+            if let Some(context) = element_context(syntax) {
+                return Some(context);
+            }
             let is_top_level = match syntax.parent() {
                 None => true,
                 Some(parent) => parent.is_root() && is_expanded_element_kind(syntax.kind()),
@@ -79,7 +82,7 @@ pub trait RsExpandedElement: RsElement {
 
     /// Internal. Use [`RsExpandedElement::set_context`].
     fn set_expanded_element_context(&self, db: &RoverDb, context: &AnyRsElement) {
-        set_tree_context(&self.syntax(db), context.clone());
+        set_element_context(&self.syntax(db), context.clone());
     }
 
     /// The macro call that directly expanded to this element, or `None` if this element is
