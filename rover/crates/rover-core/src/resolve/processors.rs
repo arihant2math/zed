@@ -1,15 +1,23 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve/Processors.kt
 
+use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::toolchain::RustChannel;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsPath;
+use rover_syntax::generated::nodes::{RsEnumVariant, RsFunction, RsPath, RsUseItem};
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::psi::RsStability;
 use crate::psi::element::{
-    AnyRsElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement,
+    AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
+    RsElement,
 };
-use crate::psi::ext::{AnyRsAbstractable, AnyRsOuterAttributeOwner};
+use crate::psi::ext::{
+    AnyRsAbstractable, AnyRsDocAndAttributeOwner, AnyRsFieldDecl, AnyRsOuterAttributeOwner,
+    RsAbstractableExt, RsAbstractableOwner, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
+    RsNamedElement, RsReferenceElementBase, RsVisibilityRsVisibleExt,
+};
+use crate::psi::rs_file::RsFileBase;
 use crate::resolve::impl_lookup::TraitImplSource;
 use crate::resolve::path_resolution_context::PathResolutionContext;
 use crate::resolve::ref_::MethodResolveVariant;
@@ -18,8 +26,9 @@ use crate::resolve::scope_entry::{
     Namespaces, ScopeEntry, ScopeEntryWithVisibility, SimpleScopeEntry, VisibilityFilter,
     VisibilityStatus,
 };
+use crate::types::infer::FoldExt;
 use crate::types::substitution::Substitution;
-use crate::types::ty::Ty;
+use crate::types::ty::{Ty, TyInfer, TyKind, TypeFoldable, TypeFolder};
 
 /// A callback over `T` values; returns `true` to stop the processing.
 pub type RsProcessor<'a, T> = dyn FnMut(T) -> bool + 'a;
@@ -561,7 +570,18 @@ pub fn collect_path_resolve_variants(
     path: &PsiNode<RsPath>,
     f: impl FnOnce(&mut RsResolveProcessor<'_>) -> bool,
 ) -> Vec<RsPathResolveResult<AnyRsElement>> {
-    todo!()
+    let Some(reference_name) = path.reference_name(db) else {
+        return Vec::new();
+    };
+    let mut processor = SinglePathResolveVariantsCollector {
+        db,
+        ctx,
+        names: FxHashSet::from_iter([reference_name.clone()]),
+        reference_name,
+        result: Vec::new(),
+    };
+    f(&mut processor);
+    processor.result
 }
 
 struct SinglePathResolveVariantsCollector<'a, 'db> {
@@ -574,7 +594,10 @@ struct SinglePathResolveVariantsCollector<'a, 'db> {
 
 impl RsResolveProcessorBase<AnyScopeEntry> for SinglePathResolveVariantsCollector<'_, '_> {
     fn process(&mut self, entry: AnyScopeEntry) -> bool {
-        todo!()
+        if entry.name() == self.reference_name {
+            collect_path_scope_entry(self.db, self.ctx, &mut self.result, &entry);
+        }
+        false
     }
 
     fn names(&self) -> Option<&FxHashSet<SmolStr>> {
@@ -589,7 +612,30 @@ pub fn collect_multiple_path_resolve_variants(
     paths: &[PsiNode<RsPath>],
     f: impl FnOnce(&mut RsResolveProcessor<'_>) -> bool,
 ) -> FxHashMap<PsiNode<RsPath>, Vec<RsPathResolveResult<AnyRsElement>>> {
-    todo!()
+    let mut name_by_path = Vec::with_capacity(paths.len());
+    let mut result_by_name = FxHashMap::default();
+    for path in paths {
+        let Some(name) = path.reference_name(db) else {
+            continue;
+        };
+        result_by_name.entry(name.clone()).or_insert_with(Vec::new);
+        name_by_path.push((path.clone(), name));
+    }
+    let mut processor = MultiplePathsResolveVariantsCollector {
+        db,
+        ctx,
+        names: result_by_name.keys().cloned().collect(),
+        result_by_name,
+    };
+    f(&mut processor);
+    let result_by_name = processor.result_by_name;
+    name_by_path
+        .into_iter()
+        .map(|(path, name)| {
+            let list = result_by_name.get(&name).cloned().unwrap_or_default();
+            (path, list)
+        })
+        .collect()
 }
 
 struct MultiplePathsResolveVariantsCollector<'a, 'db> {
@@ -601,7 +647,10 @@ struct MultiplePathsResolveVariantsCollector<'a, 'db> {
 
 impl RsResolveProcessorBase<AnyScopeEntry> for MultiplePathsResolveVariantsCollector<'_, '_> {
     fn process(&mut self, entry: AnyScopeEntry) -> bool {
-        todo!()
+        if let Some(list) = self.result_by_name.get_mut(entry.name()) {
+            collect_path_scope_entry(self.db, self.ctx, list, &entry);
+        }
+        false
     }
 
     fn names(&self) -> Option<&FxHashSet<SmolStr>> {
@@ -615,13 +664,54 @@ fn collect_path_scope_entry(
     result: &mut Vec<RsPathResolveResult<AnyRsElement>>,
     e: &AnyScopeEntry,
 ) {
-    todo!()
+    let element = e.element();
+    if !exists_after_expansion(db, &element) {
+        return;
+    }
+    let visibility_status = e.get_visibility_status_from(db, &ctx.context);
+    if visibility_status == VisibilityStatus::CfgDisabled {
+        return;
+    }
+    let is_visible = visibility_status == VisibilityStatus::Visible;
+    result.push(RsPathResolveResult::new(
+        element,
+        fold_ty_infer_with_ty_placeholder(e.subst()),
+        is_visible,
+        e.namespaces(),
+    ));
+}
+
+/// Whether the element is not a [`RsDocAndAttributeOwner`](crate::psi::ext::RsDocAndAttributeOwner)
+/// or exists after cfg and attribute macro expansion.
+fn exists_after_expansion(db: &RoverDb, element: &AnyRsElement) -> bool {
+    element
+        .cast::<AnyRsDocAndAttributeOwner>()
+        .is_none_or(|owner| owner.exists_after_expansion_self(db))
 }
 
 /// Replaces the type variables incorrectly created during name resolution with
 /// `TyPlaceholder` (for `_` types) or `TyUnknown`.
 fn fold_ty_infer_with_ty_placeholder(subst: &Substitution) -> Substitution {
-    todo!()
+    subst.fold_with(&mut TyInferToTyPlaceholderFolder)
+}
+
+struct TyInferToTyPlaceholderFolder;
+
+impl TypeFolder for TyInferToTyPlaceholderFolder {
+    fn fold_ty(&mut self, ty: Ty) -> Ty {
+        let folded_ty = match ty.kind() {
+            TyKind::Infer(TyInfer::TyVar(var)) => match &var.origin {
+                Some(origin) if matches!(origin.kind(), TyKind::Placeholder(_)) => origin.clone(),
+                _ => Ty::unknown(),
+            },
+            _ => ty,
+        };
+        if folded_ty.has_ty_infer() {
+            folded_ty.super_fold_with(self)
+        } else {
+            folded_ty
+        }
+    }
 }
 
 /// The elements of the entries named `reference_name` that exist after cfg expansion.
@@ -630,7 +720,18 @@ pub fn collect_resolve_variants(
     reference_name: Option<&str>,
     f: impl FnOnce(&mut RsResolveProcessor<'_>) -> bool,
 ) -> Vec<AnyRsElement> {
-    todo!()
+    let Some(reference_name) = reference_name else {
+        return Vec::new();
+    };
+    let reference_name = SmolStr::new(reference_name);
+    let mut processor = ResolveVariantsCollector {
+        db,
+        names: FxHashSet::from_iter([reference_name.clone()]),
+        reference_name,
+        result: Vec::new(),
+    };
+    f(&mut processor);
+    processor.result
 }
 
 struct ResolveVariantsCollector<'a> {
@@ -642,7 +743,13 @@ struct ResolveVariantsCollector<'a> {
 
 impl RsResolveProcessorBase<AnyScopeEntry> for ResolveVariantsCollector<'_> {
     fn process(&mut self, entry: AnyScopeEntry) -> bool {
-        todo!()
+        if entry.name() == self.reference_name {
+            let element = entry.element();
+            if exists_after_expansion(self.db, &element) {
+                self.result.push(element);
+            }
+        }
+        false
     }
 
     fn names(&self) -> Option<&FxHashSet<SmolStr>> {
@@ -656,7 +763,18 @@ pub fn collect_resolve_variants_as_scope_entries<T: ScopeEntry>(
     reference_name: Option<&str>,
     f: impl FnOnce(&mut dyn RsResolveProcessorBase<T>) -> bool,
 ) -> Vec<T> {
-    todo!()
+    let Some(reference_name) = reference_name else {
+        return Vec::new();
+    };
+    let reference_name = SmolStr::new(reference_name);
+    let mut processor = ResolveVariantsAsScopeEntriesCollector {
+        db,
+        names: FxHashSet::from_iter([reference_name.clone()]),
+        reference_name,
+        result: Vec::new(),
+    };
+    f(&mut processor);
+    processor.result
 }
 
 struct ResolveVariantsAsScopeEntriesCollector<'a, T> {
@@ -668,7 +786,11 @@ struct ResolveVariantsAsScopeEntriesCollector<'a, T> {
 
 impl<T: ScopeEntry> RsResolveProcessorBase<T> for ResolveVariantsAsScopeEntriesCollector<'_, T> {
     fn process(&mut self, entry: T) -> bool {
-        todo!()
+        if entry.name() == self.reference_name && exists_after_expansion(self.db, &entry.element())
+        {
+            self.result.push(entry);
+        }
+        false
     }
 
     fn names(&self) -> Option<&FxHashSet<SmolStr>> {
@@ -690,7 +812,15 @@ pub fn pick_first_resolve_entry(
     reference_name: Option<&str>,
     f: impl FnOnce(&mut RsResolveProcessor<'_>) -> bool,
 ) -> Option<AnyScopeEntry> {
-    todo!()
+    let reference_name = SmolStr::new(reference_name?);
+    let mut processor = PickFirstScopeEntryCollector {
+        db,
+        names: FxHashSet::from_iter([reference_name.clone()]),
+        reference_name,
+        result: None,
+    };
+    f(&mut processor);
+    processor.result
 }
 
 struct PickFirstScopeEntryCollector<'a> {
@@ -702,7 +832,12 @@ struct PickFirstScopeEntryCollector<'a> {
 
 impl RsResolveProcessorBase<AnyScopeEntry> for PickFirstScopeEntryCollector<'_> {
     fn process(&mut self, entry: AnyScopeEntry) -> bool {
-        todo!()
+        if entry.name() == self.reference_name && exists_after_expansion(self.db, &entry.element())
+        {
+            self.result = Some(entry);
+            return true;
+        }
+        false
     }
 
     fn names(&self) -> Option<&FxHashSet<SmolStr>> {
@@ -824,7 +959,10 @@ impl<P: RsResolveProcessorBase<AnyScopeEntry> + ?Sized> ProcessorsRsResolveProce
         e: &AnyRsNamedElement,
         namespaces: Namespaces,
     ) -> bool {
-        todo!()
+        let Some(name) = e.name(db) else {
+            return false;
+        };
+        self.process_simple(&name, namespaces, e.clone())
     }
 
     fn process_all(
@@ -853,7 +991,21 @@ pub fn process_all_with_subst(
     namespaces: Namespaces,
     processor: &mut RsResolveProcessor<'_>,
 ) -> bool {
-    todo!()
+    for e in elements {
+        let Some(name) = e.name(db) else {
+            continue;
+        };
+        let entry = SimpleScopeEntry {
+            name,
+            element: e.clone().into(),
+            namespaces,
+            subst: subst.clone(),
+        };
+        if processor.process(entry.into()) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Skips test functions and the elements that are disabled by `#[cfg]`.
@@ -865,7 +1017,14 @@ pub fn filter_not_cfg_disabled_items_and_test_functions<'a>(
 }
 
 fn is_not_cfg_disabled_item_or_test_function(db: &RoverDb, e: &AnyScopeEntry) -> bool {
-    todo!()
+    let element = e.element();
+    if element
+        .cast::<PsiNode<RsFunction>>()
+        .is_some_and(|function| function.is_test(db))
+    {
+        return false;
+    }
+    exists_after_expansion(db, &element)
 }
 
 /// Skips the completion variants that are not visible from `context` or should be hidden
@@ -875,10 +1034,14 @@ pub fn filter_completion_variants_by_visibility<'a>(
     context: &AnyRsElement,
     processor: &'a mut RsResolveProcessor<'_>,
 ) -> impl RsResolveProcessorBase<AnyScopeEntry> + 'a {
+    let is_debugger_fragment = matches!(
+        context.containing_file(db),
+        Some(RsFileBase::CodeFragment(fragment)) if fragment.is_debugger_fragment()
+    );
     let context = context.clone();
     let context_mod = context.containing_mod(db);
     processor.wrap_with_filter(move |e| {
-        is_visible_completion_variant(db, &context, context_mod.as_ref(), e)
+        is_debugger_fragment || is_visible_completion_variant(db, &context, context_mod.as_ref(), e)
     })
 }
 
@@ -888,7 +1051,40 @@ fn is_visible_completion_variant(
     context_mod: Option<&AnyRsMod>,
     e: &AnyScopeEntry,
 ) -> bool {
-    todo!()
+    let element = e.element();
+    if let Some(context_mod) = context_mod
+        && is_visible_element_from(db, &element, context_mod) == Some(false)
+    {
+        return false;
+    }
+    if !e.is_visible_from(db, context) {
+        return false;
+    }
+    if let Some(context_mod) = context_mod
+        && let Some(owner) = element.cast::<AnyRsOuterAttributeOwner>()
+        && owner.should_hide_element_in_completion(db, context, context_mod)
+    {
+        return false;
+    }
+    true
+}
+
+/// Whether `element` is visible from `mod_`, or `None` if the element has no visibility
+/// (is not an `RsVisible`).
+fn is_visible_element_from(db: &RoverDb, element: &AnyRsElement, mod_: &AnyRsMod) -> Option<bool> {
+    if let Some(it) = element.cast::<AnyRsMod>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<AnyRsItemElement>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<AnyRsFieldDecl>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<PsiNode<RsEnumVariant>>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    None
 }
 
 /// Skips attribute and derive procedural macros.
@@ -900,7 +1096,11 @@ pub fn filter_not_attribute_and_derive_proc_macros<'a>(
 }
 
 fn is_attribute_or_derive_proc_macro(db: &RoverDb, e: &AnyScopeEntry) -> bool {
-    todo!()
+    e.element()
+        .cast::<PsiNode<RsFunction>>()
+        .is_some_and(|function| {
+            function.is_proc_macro_def(db) && !function.is_bang_proc_macro_def(db)
+        })
 }
 
 /// Passes only attribute procedural macros.
@@ -912,7 +1112,9 @@ pub fn filter_attribute_proc_macros<'a>(
 }
 
 fn is_attribute_proc_macro(db: &RoverDb, e: &AnyScopeEntry) -> bool {
-    todo!()
+    e.element()
+        .cast::<PsiNode<RsFunction>>()
+        .is_some_and(|function| function.is_attribute_proc_macro_def(db))
 }
 
 /// Passes only derive procedural macros.
@@ -924,7 +1126,9 @@ pub fn filter_derive_proc_macros<'a>(
 }
 
 fn is_derive_proc_macro(db: &RoverDb, e: &AnyScopeEntry) -> bool {
-    todo!()
+    e.element()
+        .cast::<PsiNode<RsFunction>>()
+        .is_some_and(|function| function.is_custom_derive_proc_macro_def(db))
 }
 
 pub trait ProcessorsRsOuterAttributeOwnerExt {
@@ -945,12 +1149,62 @@ impl ProcessorsRsOuterAttributeOwnerExt for AnyRsOuterAttributeOwner {
         context: &AnyRsElement,
         context_mod: &AnyRsMod,
     ) -> bool {
-        todo!()
+        if self.containing_mod(db).as_ref() == Some(context_mod) {
+            return false;
+        }
+
+        if self.query_attributes(db).is_doc_hidden(db) {
+            let is_derive_macro_in_import =
+                context.ancestor_strict::<PsiNode<RsUseItem>>(db).is_some()
+                    && self
+                        .cast::<PsiNode<RsFunction>>()
+                        .is_some_and(|function| function.is_custom_derive_proc_macro_def(db))
+                    && self.containing_crate(db) != context_mod.containing_crate(db);
+            if !is_derive_macro_in_import {
+                return true;
+            }
+        }
+
+        let Some(rustc_channel) = context_mod
+            .cargo_project(db)
+            .and_then(|project| Some(project.rustc_info()?.version.as_ref()?.channel))
+        else {
+            return false;
+        };
+        let show_unstable_items =
+            rustc_channel != RustChannel::Stable && rustc_channel != RustChannel::Beta;
+        if show_unstable_items {
+            return false;
+        }
+        if self.containing_crate(db).origin() != PackageOrigin::Stdlib {
+            return false;
+        }
+
+        stability(db, self) != RsStability::Stable
     }
 }
 
 /// The own stability of the item, or the stability of its impl or trait member. The absence
 /// of `#[stable]` in stdlib means the item is unstable.
 fn stability(db: &RoverDb, owner: &AnyRsOuterAttributeOwner) -> RsStability {
-    todo!()
+    if let Some(stability) = owner.query_attributes(db).stability(db) {
+        return stability;
+    }
+
+    if let Some(abstractable) = owner.cast::<AnyRsAbstractable>()
+        && let RsAbstractableOwner::Impl { impl_, .. } = abstractable.owner(db)
+    {
+        let owner_stability = impl_.query_attributes(db).stability(db);
+        if owner_stability != Some(RsStability::Stable) {
+            return owner_stability.unwrap_or(RsStability::Unstable);
+        }
+        if let Some(super_item) = abstractable.super_item(db) {
+            return super_item
+                .query_attributes(db)
+                .stability(db)
+                .unwrap_or(RsStability::Unstable);
+        }
+    }
+
+    RsStability::Unstable
 }
