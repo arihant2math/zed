@@ -15,6 +15,7 @@ use rover_syntax::generated::nodes::{RsAssertMacroArgument, RsBinaryExpr, RsExpr
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::HighlightSeverity;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
@@ -200,7 +201,7 @@ impl LocalQuickFix for SpecializedAssertQuickFix {
                 .unwrap_or_else(|| call.syntax().clone()),
         );
         editor.replace(call.syntax().clone(), new_assert.syntax().clone());
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = apply_and_reformat(ctx, editor) {
             tracing::error!("cannot convert to `{}`: {error}", self.assert_name);
         }
     }
