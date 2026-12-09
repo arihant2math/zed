@@ -21,6 +21,7 @@ mod inlay_hints;
 pub mod json_language_server_ext;
 pub mod log_store;
 pub mod lsp_ext_command;
+pub mod rover_ext;
 pub mod rust_analyzer_ext;
 mod semantic_tokens;
 pub mod vue_language_server_ext;
@@ -1402,6 +1403,7 @@ impl LocalLspStore {
         vue_language_server_ext::register_requests(lsp_store.clone(), language_server);
         json_language_server_ext::register_requests(lsp_store.clone(), language_server);
         rust_analyzer_ext::register_notifications(lsp_store.clone(), language_server);
+        rover_ext::register_notifications(lsp_store.clone(), language_server);
         clangd_ext::register_notifications(lsp_store, language_server, adapter);
     }
 
@@ -5244,6 +5246,7 @@ impl LspStore {
         client.add_entity_request_handler(Self::handle_lsp_ext_cancel_flycheck);
         client.add_entity_request_handler(Self::handle_lsp_ext_run_flycheck);
         client.add_entity_request_handler(Self::handle_lsp_ext_clear_flycheck);
+        client.add_entity_request_handler(Self::handle_lsp_ext_custom_request);
         client.add_entity_request_handler(Self::handle_lsp_command::<lsp_ext_command::ExpandMacro>);
         client
             .add_entity_request_handler(Self::handle_lsp_command::<emmet_ext::ExpandAbbreviation>);
@@ -12074,7 +12077,8 @@ impl LspStore {
 
                 non_lsp @ proto::update_language_server::Variant::StatusUpdate(_)
                 | non_lsp @ proto::update_language_server::Variant::RegisteredForBuffer(_)
-                | non_lsp @ proto::update_language_server::Variant::MetadataUpdated(_) => {
+                | non_lsp @ proto::update_language_server::Variant::MetadataUpdated(_)
+                | non_lsp @ proto::update_language_server::Variant::CustomNotification(_) => {
                     cx.emit(LspStoreEvent::LanguageServerUpdate {
                         language_server_id,
                         name: envelope

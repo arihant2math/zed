@@ -6774,6 +6774,44 @@ impl Project {
             })
     }
 
+    /// Finds the `rover` language server for the buffer, or the project's only `rover` server.
+    pub fn find_rover_server_id(
+        &self,
+        buffer: Option<&Buffer>,
+        cx: &App,
+    ) -> Option<LanguageServerId> {
+        lsp_store::rover_ext::find_language_server(
+            self,
+            buffer,
+            &[lsp_store::rover_ext::ROVER_SERVER_NAME],
+            cx,
+        )
+    }
+
+    pub fn request_custom_lsp(
+        &self,
+        server_id: LanguageServerId,
+        method: String,
+        params: serde_json::Value,
+        cx: &App,
+    ) -> Task<Result<serde_json::Value>> {
+        self.lsp_store
+            .read(cx)
+            .request_custom(server_id, method, params, cx)
+    }
+
+    pub fn notify_custom_lsp(
+        &self,
+        server_id: LanguageServerId,
+        method: String,
+        params: serde_json::Value,
+        cx: &App,
+    ) -> Task<Result<()>> {
+        self.lsp_store
+            .read(cx)
+            .notify_custom(server_id, method, params, cx)
+    }
+
     #[cfg(feature = "test-support")]
     pub fn has_language_servers_for(&self, buffer: &Buffer, cx: &mut App) -> bool {
         self.lsp_store.update(cx, |this, cx| {

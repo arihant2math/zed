@@ -5,7 +5,10 @@ use language::{Buffer, ServerHealth};
 use lsp::{LanguageServer, LanguageServerId, LanguageServerName};
 use rpc::proto;
 
-use crate::{LspStore, LspStoreEvent, Project, ProjectPath, lsp_store};
+use crate::{
+    LspStore, LspStoreEvent, Project, ProjectPath, lsp_store,
+    lsp_store::rover_ext::{self, ROVER_SERVER_NAME},
+};
 
 pub const RUST_ANALYZER_NAME: LanguageServerName = LanguageServerName::new_static("rust-analyzer");
 pub const CARGO_DIAGNOSTICS_SOURCE_NAME: &str = "rustc";
@@ -242,31 +245,13 @@ fn find_rust_analyzer_server(
     cx: &mut AsyncApp,
 ) -> Option<LanguageServerId> {
     project.read_with(cx, |project, cx| {
-        buffer
-            .and_then(|buffer| {
-                project.language_server_id_for_name(buffer.read(cx), &RUST_ANALYZER_NAME, cx)
-            })
-            // If no rust-analyzer found for the current buffer (e.g. `settings.json`), fall back to the project lookup
-            // and use project's rust-analyzer if it's the only one.
-            .or_else(|| {
-                let rust_analyzer_servers = project
-                    .lsp_store()
-                    .read(cx)
-                    .language_server_statuses
-                    .iter()
-                    .filter_map(|(server_id, server_status)| {
-                        if server_status.name == RUST_ANALYZER_NAME {
-                            Some(*server_id)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<_>>();
-                if rust_analyzer_servers.len() == 1 {
-                    rust_analyzer_servers.first().copied()
-                } else {
-                    None
-                }
-            })
+        // If no Rust server is found for the current buffer (e.g. `settings.json`), fall back to the project lookup
+        // and use the project's Rust server if it's the only one.
+        rover_ext::find_language_server(
+            project,
+            buffer.map(|buffer| buffer.read(cx)),
+            &[ROVER_SERVER_NAME, RUST_ANALYZER_NAME],
+            cx,
+        )
     })
 }
