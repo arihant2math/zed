@@ -2,9 +2,13 @@
 
 use rover_base::bundle::RsBundle;
 use rover_db::RoverDb;
-use rover_ide::framework::annotator::{HighlightSeverity, LocalInspection, RsProblemsHolder};
-use rover_syntax::red::SyntaxElement;
-use rover_syntax::toml_syntax::TomlKeyValue;
+use rover_base::bundle::RsTomlBundle;
+use rover_ide::framework::annotator::{
+    HighlightSeverity, LocalInspection, ProblemDescriptor, ProblemHighlightType, RsProblemsHolder,
+};
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::toml_syntax::{TomlKeyValue, TomlLiteralKind, TomlValue};
 
 use crate::inspections::toml_local_inspection_tool_base::{TomlLocalInspectionToolBase, TomlVisitor};
 
@@ -46,13 +50,65 @@ struct Visitor<'a, 'h> {
 }
 
 impl TomlVisitor for Visitor<'_, '_> {
-    fn visit_key_value(&mut self, db: &RoverDb, element: &TomlKeyValue) {
-        todo!()
+    fn visit_key_value(&mut self, _db: &RoverDb, element: &TomlKeyValue) {
+        let Some(key) = element.key() else {
+            return;
+        };
+        let mut segments = key.segments();
+        let (Some(segment), None) = (segments.next(), segments.next()) else {
+            return;
+        };
+        if segment.name().as_deref() != Some("keywords") {
+            return;
+        }
+        let Some(TomlValue::Array(keywords_array)) = element.value() else {
+            return;
+        };
+        let keywords: Vec<TomlValue> = keywords_array.elements().collect();
+        if keywords.len() > 5 {
+            self.register(
+                keywords_array.syntax(),
+                RsTomlBundle::message("rust.too.many.keywords", &[]),
+            );
+        }
+        for keyword in &keywords {
+            let TomlValue::Literal(literal) = keyword else {
+                continue;
+            };
+            let Some(TomlLiteralKind::String(string)) = literal.kind() else {
+                continue;
+            };
+            if string.value().is_some_and(|value| !is_valid_keyword(&value)) {
+                self.register(
+                    literal.syntax(),
+                    RsTomlBundle::message("rust.invalid.keyword", &[]),
+                );
+            }
+        }
+    }
+}
+
+impl Visitor<'_, '_> {
+    fn register(&mut self, element: &SyntaxNode, message: String) {
+        self.holder.holder.register_problem(ProblemDescriptor::new(
+            element.text_range(),
+            message,
+            ProblemHighlightType::GenericErrorOrWarning,
+            Vec::new(),
+        ));
     }
 }
 
 /// Whether `keyword` is accepted by crates.io: ASCII text starting with a letter, containing
 /// only letters, numbers, `_` or `-`, with at most 20 characters.
 fn is_valid_keyword(keyword: &str) -> bool {
-    todo!()
+    if keyword.is_empty() || keyword.encode_utf16().count() > 20 {
+        return false;
+    }
+    if !keyword.starts_with(char::is_alphabetic) {
+        return false;
+    }
+    keyword
+        .chars()
+        .all(|char| char.is_alphanumeric() || char == '_' || char == '-')
 }
