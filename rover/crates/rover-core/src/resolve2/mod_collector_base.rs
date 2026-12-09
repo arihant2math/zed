@@ -2,18 +2,27 @@
 
 use std::io::{self, Write};
 
-use rover_base::stdext::HashCode;
+use rover_base::stdext::{HashCode, HashCodeDataOutputExt, IoDataOutputExt};
+use rover_base::text::TextSize;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
 use smol_str::SmolStr;
 
 use crate::crate_::CrateRef;
 use crate::macros::MacroCallBody;
-use crate::psi::RsProcMacroKind;
 use crate::psi::element::{PsiNode, RsNode};
+use crate::psi::ext::{
+    EXTERN_CRATE_HAS_MACRO_USE_PROP, HAS_MACRO_EXPORT_LOCAL_INNER_MACROS_PROP,
+    HAS_MACRO_EXPORT_PROP, HAS_PRELUDE_IMPORT_PROP, HAS_RUSTC_BUILTIN_MACRO_PROP,
+    IS_PROC_MACRO_DEF_PROP, MACRO2_HAS_RUSTC_BUILTIN_MACRO_PROP, MOD_DECL_HAS_MACRO_USE_PROP,
+    MOD_ITEM_HAS_MACRO_USE_PROP, RsDocAndAttributeOwnerRsStubNodeExt, RsMacroCallRsStubNodeExt,
+};
+use crate::psi::{ProcMacroAttribute, RsProcMacroKind, RsProcMacroPsiUtil};
 use crate::resolve::scope_entry::Namespaces;
 use crate::resolve2::file_modification_tracker::Writeable;
-use crate::stubs::stub_implementations::RsStubNode;
+use crate::resolve2::util::PathUtilExt;
+use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub};
+use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload, RsVisStubKind};
 
 /// This is used:
 /// - when collecting explicit items: filling `ModData` + calculating the hash
@@ -51,11 +60,63 @@ impl<'a> ModCollectorBase<'a> {
 
     /// `items_owner` - an `RsMod` or an `RsForeignModItem`.
     fn collect_elements(&mut self, items_owner: RsStubNode<'_>) {
-        todo!()
+        // `#[macro_use] extern crate` is hoisted to import macros before collecting any other
+        // items. This is processed eagerly instead of being deferred to resolving.
+        for item in items_owner.children() {
+            if item.kind() == SyntaxKind::EXTERN_CRATE_ITEM {
+                self.collect_extern_crate(item);
+            }
+        }
+
+        let mut macro_index_in_parent = 0;
+        for item in items_owner.children() {
+            if item.kind() != SyntaxKind::EXTERN_CRATE_ITEM {
+                self.collect_element(item, macro_index_in_parent);
+            }
+            if item.has_macro_index() {
+                macro_index_in_parent += 1;
+            }
+        }
     }
 
     fn collect_element(&mut self, element: RsStubNode<'_>, macro_index_in_parent: i32) {
-        todo!()
+        if element.payload().as_attr_proc_macro_owner().is_some() {
+            let owner = StubAttrProcMacroOwner {
+                stub: element,
+                crate_: self.crate_,
+            };
+            let attrs_and_derives: Vec<AttrInfo<'_>> =
+                ProcMacroAttribute::get_proc_macro_attribute_without_resolve(
+                    self.db,
+                    &owner,
+                    element.payload().as_attribute_owner(),
+                    Some(&**self.crate_),
+                    true,
+                    None,
+                    false,
+                )
+                .into_iter()
+                .flat_map(|attribute| match attribute {
+                    ProcMacroAttribute::Attr { attr, index } => vec![AttrInfo {
+                        attr,
+                        index: index as i32,
+                    }],
+                    ProcMacroAttribute::Derive { derives } => derives
+                        .into_iter()
+                        .map(|attr| AttrInfo { attr, index: -1 })
+                        .collect(),
+                })
+                .collect();
+
+            if !attrs_and_derives.is_empty() {
+                self.collect_proc_macro_call(element, &attrs_and_derives, macro_index_in_parent);
+                if attrs_and_derives.iter().any(|info| info.index != -1) {
+                    return;
+                }
+            }
+        }
+
+        self.collect_element_without_attr_macros(element, macro_index_in_parent);
     }
 
     fn collect_element_without_attr_macros(
@@ -63,35 +124,197 @@ impl<'a> ModCollectorBase<'a> {
         element: RsStubNode<'_>,
         macro_index_in_parent: i32,
     ) {
-        todo!()
+        match element.payload() {
+            // Impls are not named elements, so they are not needed for name resolution.
+            RsStubPayload::ImplItem(_) => {}
+
+            RsStubPayload::ForeignMod(_) => self.collect_elements(element),
+
+            RsStubPayload::UseItem(_) => self.collect_use_item(element),
+            RsStubPayload::ExternCrateItem(_) => {
+                tracing::error!("extern crates are processed eagerly");
+            }
+
+            RsStubPayload::MacroCall(_) => self.collect_macro_call(element, macro_index_in_parent),
+            RsStubPayload::Macro(_) => self.collect_macro_def(element, macro_index_in_parent),
+            RsStubPayload::Macro2(_) => self.collect_macro2_def(element),
+
+            // Must come after the macro stubs, which are named stubs too.
+            payload if payload.as_named().is_some() => {
+                self.collect_item(element, macro_index_in_parent)
+            }
+
+            // Attributes or the visibility when the items owner is a mod item, the ABI when it
+            // is a foreign mod item, etc.
+            _ => {}
+        }
     }
 
     fn collect_use_item(&mut self, use_item: RsStubNode<'_>) {
-        todo!()
+        let visibility = VisibilityLight::from(use_item);
+        let has_prelude_import = self.has_prelude_import(use_item);
+        let is_deeply_enabled_by_cfg =
+            self.is_deeply_enabled_by_cfg && use_item.is_enabled_by_cfg_self(self.db, self.crate_);
+        let visitor = &mut *self.visitor;
+        use_item.for_each_leaf_speck(
+            &mut |use_path: Vec<SmolStr>,
+                  alias: Option<SmolStr>,
+                  is_star_import: bool,
+                  offset_in_expansion: i32| {
+                // Ignore `use self;`
+                if alias.is_none() && matches!(use_path.as_slice(), [single] if single == "self") {
+                    return;
+                }
+                let Some(name_in_scope) = alias.or_else(|| use_path.last().cloned()) else {
+                    return;
+                };
+                let import = ImportLight {
+                    use_path,
+                    name_in_scope,
+                    visibility: visibility.clone(),
+                    offset_in_expansion,
+                    is_deeply_enabled_by_cfg,
+                    is_glob: is_star_import,
+                    is_extern_crate: false,
+                    is_macro_use: false,
+                    is_prelude: has_prelude_import,
+                };
+                visitor.collect_import(&import);
+            },
+        );
     }
 
     fn collect_extern_crate(&mut self, extern_crate: RsStubNode<'_>) {
-        todo!()
+        let Some(name) = extern_crate.name() else {
+            return;
+        };
+        let name_in_scope = extern_crate
+            .alias()
+            .and_then(|alias| alias.name())
+            .unwrap_or(name);
+        if name == "self" && name_in_scope == "self" {
+            return;
+        }
+        let import = ImportLight {
+            use_path: vec![SmolStr::new(name)],
+            name_in_scope: SmolStr::new(name_in_scope),
+            visibility: VisibilityLight::from(extern_crate),
+            offset_in_expansion: -1,
+            is_deeply_enabled_by_cfg: self.is_deeply_enabled_by_cfg
+                && extern_crate.is_enabled_by_cfg_self(self.db, self.crate_),
+            is_glob: false,
+            is_extern_crate: true,
+            is_macro_use: self.extern_crate_has_macro_use(extern_crate),
+            is_prelude: false,
+        };
+        self.visitor.collect_import(&import);
     }
 
     fn collect_item(&mut self, item: RsStubNode<'_>, macro_index_in_parent: i32) {
-        todo!()
+        match item.kind() {
+            SyntaxKind::ENUM_ITEM | SyntaxKind::MOD_ITEM | SyntaxKind::MOD_DECL_ITEM => {
+                self.collect_mod_or_enum(item, macro_index_in_parent)
+            }
+            _ => self.collect_simple_item(item),
+        }
     }
 
     fn collect_mod_or_enum(&mut self, item: RsStubNode<'_>, macro_index_in_parent: i32) {
-        todo!()
+        if item.payload().as_attribute_owner().is_none() {
+            return;
+        }
+        let Some(name) = item.name() else {
+            return;
+        };
+
+        let (has_macro_use, path_attribute) = match item.kind() {
+            SyntaxKind::MOD_ITEM => (self.mod_item_has_macro_use(item), self.path_attribute(item)),
+            SyntaxKind::MOD_DECL_ITEM => {
+                (self.mod_decl_has_macro_use(item), self.path_attribute(item))
+            }
+            _ => (false, None),
+        };
+        let item_light = ModOrEnumItemLight {
+            name: SmolStr::new(name),
+            visibility: VisibilityLight::from(item),
+            is_deeply_enabled_by_cfg: self.is_deeply_enabled_by_cfg
+                && item.is_enabled_by_cfg_self(self.db, self.crate_),
+            macro_index_in_parent,
+            is_mod_item: item.kind() == SyntaxKind::MOD_ITEM,
+            is_mod_decl: item.kind() == SyntaxKind::MOD_DECL_ITEM,
+            has_macro_use,
+            path_attribute,
+        };
+        self.visitor.collect_mod_or_enum_item(&item_light, item);
     }
 
     fn collect_simple_item(&mut self, item: RsStubNode<'_>) {
-        todo!()
+        let Some(item_light) = self.lower_simple_item(item) else {
+            return;
+        };
+        self.visitor.collect_simple_item(&item_light);
     }
 
     fn lower_simple_item(&self, item: RsStubNode<'_>) -> Option<SimpleItemLight> {
-        todo!()
+        debug_assert!(!matches!(
+            item.kind(),
+            SyntaxKind::ENUM_ITEM | SyntaxKind::MOD_ITEM | SyntaxKind::MOD_DECL_ITEM
+        ));
+        item.payload().as_attribute_owner()?;
+
+        let (proc_macro_name, proc_macro_kind) =
+            if item.kind() == SyntaxKind::FUNCTION && self.is_proc_macro_def(item) {
+                self.proc_macro_name_and_kind(item)
+            } else {
+                (None, None)
+            };
+        let name = proc_macro_name.or_else(|| item.name().map(SmolStr::new))?;
+
+        Some(SimpleItemLight {
+            name,
+            visibility: VisibilityLight::from(item),
+            is_deeply_enabled_by_cfg: self.is_deeply_enabled_by_cfg
+                && item.is_enabled_by_cfg_self(self.db, self.crate_),
+            namespaces: self.namespaces(item),
+            is_trait: item.kind() == SyntaxKind::TRAIT_ITEM,
+            proc_macro_kind,
+        })
     }
 
     fn collect_macro_call(&mut self, call: RsStubNode<'_>, macro_index_in_parent: i32) {
-        todo!()
+        let is_call_deeply_enabled_by_cfg =
+            self.is_deeply_enabled_by_cfg && call.is_enabled_by_cfg_self(self.db, self.crate_);
+        if !is_call_deeply_enabled_by_cfg {
+            return;
+        }
+        let RsStubPayload::MacroCall(stub) = call.payload() else {
+            return;
+        };
+        let Some(body) = call
+            .get_include_macro_argument(self.db, self.crate_)
+            .or_else(|| stub.macro_body.as_deref().map(String::from))
+        else {
+            return;
+        };
+        let Some(path_stub) = call.path() else {
+            return;
+        };
+        let Some(path) = path_stub.get_path_with_adjusted_dollar_crate() else {
+            return;
+        };
+        let body_text_range = stub.body_text_range();
+        let call_light = MacroCallLight {
+            path,
+            body,
+            body_hash: stub.body_hash,
+            macro_index_in_parent,
+            path_offset_in_expansion: path_start_offset(path_stub),
+            body_start_offset_in_expansion: body_text_range
+                .map_or(-1, |range| offset_to_i32(range.start())),
+            body_end_offset_in_expansion: body_text_range
+                .map_or(-1, |range| offset_to_i32(range.end())),
+        };
+        self.visitor.collect_macro_call(&call_light, call);
     }
 
     fn collect_proc_macro_call(
@@ -100,50 +323,234 @@ impl<'a> ModCollectorBase<'a> {
         attrs_and_derives: &[AttrInfo<'_>],
         macro_index_in_parent: i32,
     ) {
-        todo!()
+        let is_call_deeply_enabled_by_cfg =
+            self.is_deeply_enabled_by_cfg && item.is_enabled_by_cfg_self(self.db, self.crate_);
+        if !is_call_deeply_enabled_by_cfg {
+            return;
+        }
+        let Some(stub) = item.payload().as_attr_proc_macro_owner() else {
+            return;
+        };
+        let Some(raw_body) = stub.stubbed_text() else {
+            return;
+        };
+        let mut attrs = Vec::with_capacity(attrs_and_derives.len());
+        for info in attrs_and_derives {
+            let Some(attr_path) = info.attr.path() else {
+                return;
+            };
+            let Some(path) = attr_path.get_path_with_adjusted_dollar_crate() else {
+                return;
+            };
+            attrs.push(ProcMacroCallLightAttrInfo {
+                path,
+                index: info.index,
+                path_start_offset_in_expansion: path_start_offset(attr_path),
+            });
+        }
+        let has_attr_macro = attrs.iter().any(|attr| attr.index != -1);
+
+        let payload = item.payload();
+        let original_item = if has_attr_macro
+            && payload.as_named().is_some()
+            && RsProcMacroPsiUtil::can_fall_back_attr_macro_to_original_item_rs_attr_proc_macro_owner_stub(payload)
+        {
+            self.lower_simple_item(item)
+        } else {
+            None
+        };
+        let body_start_offset = offset_to_i32(stub.start_offset());
+        let body_len = i32::try_from(raw_body.len()).unwrap_or(i32::MAX);
+        let call_light = ProcMacroCallLight {
+            attrs,
+            body: raw_body.to_owned(),
+            body_hash: stub.stubbed_text_hash(),
+            end_of_attrs_offset: offset_to_i32(stub.end_of_attrs_offset()),
+            macro_index_in_parent,
+            body_start_offset_in_expansion: body_start_offset,
+            body_end_offset_in_expansion: body_start_offset.saturating_add(body_len),
+            original_item,
+            fixup_rust_syntax_errors: has_attr_macro && item.kind() == SyntaxKind::FUNCTION,
+        };
+        self.visitor.collect_proc_macro_call(&call_light);
     }
 
     fn collect_macro_def(&mut self, def: RsStubNode<'_>, macro_index_in_parent: i32) {
-        todo!()
+        let is_def_deeply_enabled_by_cfg =
+            self.is_deeply_enabled_by_cfg && def.is_enabled_by_cfg_self(self.db, self.crate_);
+        if !is_def_deeply_enabled_by_cfg {
+            return;
+        }
+        let RsStubPayload::Macro(stub) = def.payload() else {
+            return;
+        };
+        let (Some(name), Some(body)) = (&stub.name, &stub.macro_body) else {
+            return;
+        };
+        let crate_ = Some(self.crate_);
+        let def_light = MacroDefLight {
+            name: name.clone(),
+            body: body.to_string(),
+            body_hash: stub.body_hash,
+            has_macro_export: HAS_MACRO_EXPORT_PROP.get_by_stub(self.db, def, crate_),
+            has_local_inner_macros: HAS_MACRO_EXPORT_LOCAL_INNER_MACROS_PROP
+                .get_by_stub(self.db, def, crate_),
+            has_rustc_builtin_macro: HAS_RUSTC_BUILTIN_MACRO_PROP.get_by_stub(self.db, def, crate_),
+            macro_index_in_parent,
+        };
+        self.visitor.collect_macro_def(&def_light);
     }
 
     fn collect_macro2_def(&mut self, def: RsStubNode<'_>) {
-        todo!()
+        let is_def_deeply_enabled_by_cfg =
+            self.is_deeply_enabled_by_cfg && def.is_enabled_by_cfg_self(self.db, self.crate_);
+        if !is_def_deeply_enabled_by_cfg {
+            return;
+        }
+        let RsStubPayload::Macro2(stub) = def.payload() else {
+            return;
+        };
+        let Some(name) = &stub.name else {
+            return;
+        };
+        let def_light = Macro2DefLight {
+            name: name.clone(),
+            visibility: VisibilityLight::from(def),
+            body: stub.macro_body.to_string(),
+            body_hash: stub.body_hash,
+            has_rustc_builtin_macro: MACRO2_HAS_RUSTC_BUILTIN_MACRO_PROP.get_by_stub(
+                self.db,
+                def,
+                Some(self.crate_),
+            ),
+        };
+        self.visitor.collect_macro2_def(&def_light);
     }
 
     /// `RsExternCrateItemStub.hasMacroUse`
     fn extern_crate_has_macro_use(&self, extern_crate: RsStubNode<'_>) -> bool {
-        todo!()
+        EXTERN_CRATE_HAS_MACRO_USE_PROP.get_by_stub(self.db, extern_crate, Some(self.crate_))
     }
 
     /// `RsModItemStub.hasMacroUse`
     fn mod_item_has_macro_use(&self, mod_item: RsStubNode<'_>) -> bool {
-        todo!()
+        MOD_ITEM_HAS_MACRO_USE_PROP.get_by_stub(self.db, mod_item, Some(self.crate_))
     }
 
     /// `RsModDeclItemStub.hasMacroUse`
     fn mod_decl_has_macro_use(&self, mod_decl: RsStubNode<'_>) -> bool {
-        todo!()
+        MOD_DECL_HAS_MACRO_USE_PROP.get_by_stub(self.db, mod_decl, Some(self.crate_))
     }
 
     fn path_attribute(&self, item: RsStubNode<'_>) -> Option<SmolStr> {
-        todo!()
+        item.get_query_attributes(self.db, Some(self.crate_), false)
+            .lookup_string_value_for_key(self.db, "path")
+            .map(SmolStr::from)
     }
 
     fn is_proc_macro_def(&self, function: RsStubNode<'_>) -> bool {
-        todo!()
+        IS_PROC_MACRO_DEF_PROP.get_by_stub(self.db, function, Some(self.crate_))
     }
 
     fn proc_macro_name_and_kind(
         &self,
         function: RsStubNode<'_>,
     ) -> (Option<SmolStr>, Option<RsProcMacroKind>) {
-        todo!()
+        let attributes = function.get_query_attributes(self.db, Some(self.crate_), false);
+        let kind = RsProcMacroKind::from_def_attributes(self.db, &attributes);
+        let name = attributes
+            .get_first_arg_of_singular_attribute(self.db, "proc_macro_derive")
+            .or_else(|| function.name().map(SmolStr::new));
+        (name, kind)
     }
 
     fn has_prelude_import(&self, use_item: RsStubNode<'_>) -> bool {
-        todo!()
+        HAS_PRELUDE_IMPORT_PROP.get_by_stub(self.db, use_item, Some(self.crate_))
     }
+
+    /// The namespaces of the element of `stub`, `StubElement.getNamespaces`.
+    fn namespaces(&self, stub: RsStubNode<'_>) -> Namespaces {
+        match stub.kind() {
+            SyntaxKind::MOD_ITEM
+            | SyntaxKind::MOD_DECL_ITEM
+            | SyntaxKind::ENUM_ITEM
+            | SyntaxKind::TRAIT_ITEM
+            | SyntaxKind::TYPE_PARAMETER
+            | SyntaxKind::TYPE_ALIAS => Namespaces::TYPES,
+
+            SyntaxKind::CONSTANT => Namespaces::VALUES,
+            SyntaxKind::FUNCTION => {
+                if self.is_proc_macro_def(stub) {
+                    Namespaces::MACROS
+                } else {
+                    Namespaces::VALUES
+                }
+            }
+
+            SyntaxKind::ENUM_VARIANT => Namespaces::TYPES_N_VALUES,
+
+            SyntaxKind::STRUCT_ITEM => {
+                if stub.block_fields().is_none() {
+                    Namespaces::TYPES_N_VALUES
+                } else {
+                    Namespaces::TYPES
+                }
+            }
+
+            SyntaxKind::LIFETIME_PARAMETER => Namespaces::LIFETIMES,
+
+            SyntaxKind::MACRO | SyntaxKind::MACRO_2 => Namespaces::MACROS,
+
+            _ => Namespaces::TYPES_N_VALUES,
+        }
+    }
+}
+
+/// An attribute procedural macro owner stub viewed as an `RsAttrProcMacroOwnerPsiOrStub`.
+struct StubAttrProcMacroOwner<'s, 'c> {
+    stub: RsStubNode<'s>,
+    crate_: &'c CrateRef,
+}
+
+impl<'s> RsAttributeOwnerPsiOrStub<RsStubNode<'s>> for StubAttrProcMacroOwner<'s, '_> {
+    fn raw_meta_items(&self, _db: &RoverDb) -> impl Iterator<Item = RsStubNode<'s>> {
+        self.stub.raw_meta_items().into_iter()
+    }
+
+    fn raw_outer_meta_items(&self, _db: &RoverDb) -> impl Iterator<Item = RsStubNode<'s>> {
+        self.stub.raw_outer_meta_items().into_iter()
+    }
+
+    fn containing_crate(&self, _db: &RoverDb) -> CrateRef {
+        self.crate_.clone()
+    }
+}
+
+impl<'s> RsAttrProcMacroOwnerPsiOrStub<RsStubNode<'s>> for StubAttrProcMacroOwner<'s, '_> {}
+
+fn path_start_offset(path: RsStubNode<'_>) -> i32 {
+    path.path_stub().map_or_else(
+        || offset_to_i32(path.text_range().start()),
+        |stub| offset_to_i32(stub.start_offset),
+    )
+}
+
+fn offset_to_i32(offset: TextSize) -> i32 {
+    i32::try_from(u32::from(offset)).unwrap_or(i32::MAX)
+}
+
+/// `IOUtil.writeUTF`: a length-prefixed UTF-8 string.
+fn write_utf(data: &mut dyn Write, value: &str) -> io::Result<()> {
+    const LONG_STRING_MARKER: u8 = 0xFF;
+    if value.len() < usize::from(LONG_STRING_MARKER) {
+        data.write_all(&[value.len() as u8])?;
+    } else {
+        let len = i32::try_from(value.len())
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        data.write_all(&[LONG_STRING_MARKER])?;
+        data.write_var_int(len)?;
+    }
+    data.write_all(value.as_bytes())
 }
 
 pub trait ModVisitor {
@@ -230,13 +637,41 @@ pub enum VisibilityLight {
 impl VisibilityLight {
     /// `item` - an `RsVisibilityOwner` stub.
     pub fn from(item: RsStubNode<'_>) -> VisibilityLight {
-        todo!()
+        let Some(vis) = item.find_child_by_kind(SyntaxKind::VIS) else {
+            return VisibilityLight::Private;
+        };
+        let RsStubPayload::Vis(vis_stub) = vis.payload() else {
+            return VisibilityLight::Private;
+        };
+        match vis_stub.kind {
+            RsVisStubKind::Pub => VisibilityLight::Public,
+            RsVisStubKind::Crate => VisibilityLight::RestrictedCrate,
+            RsVisStubKind::Restricted => {
+                let Some(path) = vis.get_restricted_path() else {
+                    return VisibilityLight::RestrictedCrate;
+                };
+                match path.as_slice() {
+                    [] => VisibilityLight::RestrictedCrate,
+                    [single] if single == "crate" => VisibilityLight::RestrictedCrate,
+                    [single] if single == "self" => VisibilityLight::Private,
+                    _ => VisibilityLight::Restricted { in_path: path },
+                }
+            }
+        }
     }
 }
 
 impl Writeable for VisibilityLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        match self {
+            VisibilityLight::Public => data.write_all(&[0]),
+            VisibilityLight::RestrictedCrate => data.write_all(&[1]),
+            VisibilityLight::Private => data.write_all(&[2]),
+            VisibilityLight::Restricted { in_path } => {
+                data.write_all(&[3])?;
+                write_path(data, in_path)
+            }
+        }
     }
 }
 
@@ -281,7 +716,26 @@ impl ItemLight for SimpleItemLight {
 
 impl Writeable for SimpleItemLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_utf(data, &self.name)?;
+        self.visibility.write_to(data)?;
+
+        let mut flags = 0;
+        if self.namespaces.contains(Namespaces::TYPES) {
+            flags |= Self::NAMESPACE_TYPES_MASK;
+        }
+        if self.namespaces.contains(Namespaces::VALUES) {
+            flags |= Self::NAMESPACE_VALUES_MASK;
+        }
+        if self.namespaces.contains(Namespaces::MACROS) {
+            flags |= Self::NAMESPACE_MACROS_MASK;
+        }
+        if self.is_trait {
+            flags |= Self::TRAIT_MASK;
+        }
+        if self.is_deeply_enabled_by_cfg {
+            flags |= Self::IS_DEEPLY_ENABLED_BY_CFG_MASK;
+        }
+        data.write_all(&[flags])
     }
 }
 
@@ -324,7 +778,32 @@ impl ItemLight for ModOrEnumItemLight {
 
 impl Writeable for ModOrEnumItemLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_utf(data, &self.name)?;
+        self.visibility.write_to(data)?;
+        data.write_var_int(self.macro_index_in_parent)?;
+
+        let mut flags = 0;
+        if self.is_deeply_enabled_by_cfg {
+            flags |= Self::IS_DEEPLY_ENABLED_BY_CFG_MASK;
+        }
+        if self.is_mod_item {
+            flags |= Self::IS_MOD_ITEM_MASK;
+        }
+        if self.is_mod_decl {
+            flags |= Self::IS_MOD_DECL_MASK;
+        }
+        if self.has_macro_use {
+            flags |= Self::HAS_MACRO_USE_MASK;
+        }
+        if self.path_attribute.is_some() {
+            flags |= Self::PATH_ATTRIBUTE_MASK;
+        }
+        data.write_all(&[flags])?;
+
+        if let Some(path_attribute) = &self.path_attribute {
+            write_utf(data, path_attribute)?;
+        }
+        Ok(())
     }
 }
 
@@ -352,7 +831,27 @@ impl ImportLight {
 
 impl Writeable for ImportLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_path(data, &self.use_path)?;
+        write_utf(data, &self.name_in_scope)?;
+        self.visibility.write_to(data)?;
+
+        let mut flags = 0;
+        if self.is_deeply_enabled_by_cfg {
+            flags |= Self::IS_DEEPLY_ENABLED_BY_CFG_MASK;
+        }
+        if self.is_glob {
+            flags |= Self::IS_GLOB_MASK;
+        }
+        if self.is_extern_crate {
+            flags |= Self::IS_EXTERN_CRATE_MASK;
+        }
+        if self.is_macro_use {
+            flags |= Self::IS_MACRO_USE_MASK;
+        }
+        if self.is_prelude {
+            flags |= Self::IS_PRELUDE_MASK;
+        }
+        data.write_all(&[flags])
     }
 }
 
@@ -376,7 +875,9 @@ pub struct MacroCallLight {
 
 impl Writeable for MacroCallLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_path(data, &self.path)?;
+        data.write_hash_code_nullable(self.body_hash.as_ref())?;
+        data.write_var_int(self.macro_index_in_parent)
     }
 }
 
@@ -405,7 +906,11 @@ pub struct ProcMacroCallLight {
 
 impl Writeable for ProcMacroCallLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        match &self.body_hash {
+            Some(body_hash) => data.write_hash_code_nullable(Some(body_hash))?,
+            None => write_utf(data, &self.body)?,
+        }
+        data.write_var_int(self.macro_index_in_parent)
     }
 }
 
@@ -443,7 +948,21 @@ impl MacroDefLight {
 
 impl Writeable for MacroDefLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_utf(data, &self.name)?;
+        data.write_hash_code_nullable(self.body_hash.as_ref())?;
+        data.write_var_int(self.macro_index_in_parent)?;
+
+        let mut flags = 0;
+        if self.has_macro_export {
+            flags |= Self::HAS_MACRO_EXPORT_MASK;
+        }
+        if self.has_local_inner_macros {
+            flags |= Self::HAS_LOCAL_INNER_MACROS_MASK;
+        }
+        if self.has_rustc_builtin_macro {
+            flags |= Self::HAS_RUSTC_BUILTIN_MACRO_MASK;
+        }
+        data.write_all(&[flags])
     }
 }
 
@@ -458,12 +977,20 @@ pub struct Macro2DefLight {
 
 impl Writeable for Macro2DefLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        todo!()
+        write_utf(data, &self.name)?;
+        self.visibility.write_to(data)?;
+        data.write_hash_code(&self.body_hash)?;
+        data.write_all(&[u8::from(self.has_rustc_builtin_macro)])
     }
 }
 
 fn write_path(data: &mut dyn Write, path: &[SmolStr]) -> io::Result<()> {
-    todo!()
+    for segment in path {
+        write_utf(data, segment)?;
+        // `DataOutput.writeChar(':')`
+        data.write_all(&[0, b':'])?;
+    }
+    Ok(())
 }
 
 pub trait ModCollectorBaseStubElementExt {
@@ -483,6 +1010,24 @@ pub trait ModCollectorBasePsiElementExt {
 
 impl ModCollectorBasePsiElementExt for PsiNode<RsNode> {
     fn has_macro_index(&self) -> bool {
-        todo!()
+        matches!(
+            self.kind(),
+            SyntaxKind::MOD_DECL_ITEM
+                | SyntaxKind::EXTERN_CRATE_ITEM
+                | SyntaxKind::USE_ITEM
+                | SyntaxKind::STRUCT_ITEM
+                | SyntaxKind::ENUM_ITEM
+                | SyntaxKind::MOD_ITEM
+                | SyntaxKind::TRAIT_ITEM
+                | SyntaxKind::IMPL_ITEM
+                | SyntaxKind::TRAIT_ALIAS
+                | SyntaxKind::FUNCTION
+                | SyntaxKind::CONSTANT
+                | SyntaxKind::TYPE_ALIAS
+                | SyntaxKind::FOREIGN_MOD_ITEM
+                | SyntaxKind::MACRO
+                | SyntaxKind::MACRO_2
+                | SyntaxKind::MACRO_CALL
+        )
     }
 }
