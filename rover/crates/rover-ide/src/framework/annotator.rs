@@ -1,0 +1,767 @@
+//! Annotators and local inspections with the holders collecting their results, replacing
+//! IntelliJ's `Annotator`, `AnnotationHolder`, `LocalInspectionTool`, `ProblemsHolder` and
+//! `ProblemDescriptor`, together with IntelliJ-Rust's `RsAnnotationHolder` and `RsProblemsHolder`
+//! wrappers that map elements expanded from macros back to the macro calls.
+
+use std::fmt;
+use std::sync::Arc;
+
+use rover_base::colors::RsColor;
+use rover_base::ids::FileId;
+use rover_base::text::TextRange;
+use rover_base::user_data::UserDataMap;
+use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_db::RoverDb;
+use rover_syntax::ptr::NodeKey;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use serde::{Deserialize, Serialize};
+use smol_str::SmolStr;
+
+use crate::framework::action::LocalQuickFix;
+
+/// The severity of an annotation, IntelliJ's `HighlightSeverity`, ordered from the weakest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum HighlightSeverity {
+    Information,
+    /// Highlighting without a message, e.g. semantic coloring.
+    TextAttributes,
+    WeakWarning,
+    Warning,
+    Error,
+}
+
+/// How a problem is highlighted, IntelliJ's `ProblemHighlightType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ProblemHighlightType {
+    /// Highlighted according to the severity of the inspection.
+    GenericErrorOrWarning,
+    LikeUnknownSymbol,
+    LikeDeprecated,
+    LikeMarkedForRemoval,
+    LikeUnusedSymbol,
+    Error,
+    Warning,
+    GenericError,
+    WeakWarning,
+    /// Not highlighted; only offered as a fix at the caret. Reported in the editor only.
+    Information,
+    PossibleProblem,
+}
+
+impl ProblemHighlightType {
+    /// The severity of a problem of this type reported by an inspection of `default` severity.
+    pub fn severity(self, default: HighlightSeverity) -> HighlightSeverity {
+        match self {
+            ProblemHighlightType::Error | ProblemHighlightType::GenericError => {
+                HighlightSeverity::Error
+            }
+            ProblemHighlightType::Warning => HighlightSeverity::Warning,
+            ProblemHighlightType::WeakWarning => HighlightSeverity::WeakWarning,
+            ProblemHighlightType::Information => HighlightSeverity::Information,
+            ProblemHighlightType::GenericErrorOrWarning
+            | ProblemHighlightType::LikeUnknownSymbol
+            | ProblemHighlightType::LikeDeprecated
+            | ProblemHighlightType::LikeMarkedForRemoval
+            | ProblemHighlightType::LikeUnusedSymbol
+            | ProblemHighlightType::PossibleProblem => default,
+        }
+    }
+}
+
+/// A highlighted range of a file with an optional message and fixes.
+pub struct Annotation {
+    pub range: TextRange,
+    pub severity: HighlightSeverity,
+    /// `None` for silent annotations, which only highlight.
+    pub message: Option<String>,
+    pub tooltip: Option<String>,
+    pub highlight_kind: Option<ProblemHighlightType>,
+    pub text_attributes: Option<RsColor>,
+    pub error_code: Option<SmolStr>,
+    pub after_end_of_line: bool,
+    pub needs_update_on_typing: bool,
+    pub fixes: Vec<Box<dyn LocalQuickFix>>,
+}
+
+impl Annotation {
+    pub fn new(
+        range: TextRange,
+        severity: HighlightSeverity,
+        message: Option<String>,
+    ) -> Annotation {
+        Annotation {
+            range,
+            severity,
+            message,
+            tooltip: None,
+            highlight_kind: None,
+            text_attributes: None,
+            error_code: None,
+            after_end_of_line: false,
+            needs_update_on_typing: false,
+            fixes: Vec::new(),
+        }
+    }
+
+    /// The tooltip of the annotation, its message unless set explicitly.
+    pub fn tooltip(&self) -> Option<&str> {
+        self.tooltip.as_deref().or(self.message.as_deref())
+    }
+}
+
+impl fmt::Debug for Annotation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Annotation")
+            .field("range", &self.range)
+            .field("severity", &self.severity)
+            .field("message", &self.message)
+            .field("highlight_kind", &self.highlight_kind)
+            .field("text_attributes", &self.text_attributes)
+            .field("error_code", &self.error_code)
+            .field("fixes", &self.fixes)
+            .finish()
+    }
+}
+
+/// Maps elements of macro expansions back to the code they are expanded from.
+pub trait MacroExpansionMapper: Send + Sync {
+    /// Whether the element is present in the code after macro expansion and `cfg` evaluation,
+    /// IntelliJ-Rust's `existsAfterExpansion`.
+    fn exists_after_expansion(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool;
+
+    /// The element of the macro call `element` (an element of a macro expansion) is expanded
+    /// from, together with the range in it corresponding to `range_in_element`, IntelliJ-Rust's
+    /// `findCorrespondingElementAndRangeExpandedFrom`.
+    fn map_to_macro_call(
+        &self,
+        db: &RoverDb,
+        element: &PsiNode<RsNode>,
+        range_in_element: TextRange,
+    ) -> Option<(PsiNode<RsNode>, TextRange)>;
+
+    /// The path of the macro call that directly expanded to `element`, IntelliJ-Rust's
+    /// `findMacroCallExpandedFromNonRecursive()?.path`.
+    fn macro_call_path(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> Option<PsiNode<RsNode>>;
+}
+
+/// The context of one annotation or inspection run over a file, IntelliJ's `AnnotationSession`.
+pub struct AnnotationSession {
+    pub file_id: FileId,
+    pub is_on_the_fly: bool,
+    pub user_data: UserDataMap,
+    pub expansion_mapper: Option<Arc<dyn MacroExpansionMapper>>,
+}
+
+impl AnnotationSession {
+    pub fn new(file_id: FileId) -> AnnotationSession {
+        AnnotationSession {
+            file_id,
+            is_on_the_fly: true,
+            user_data: UserDataMap::new(),
+            expansion_mapper: None,
+        }
+    }
+
+    pub fn batch_mode(mut self) -> AnnotationSession {
+        self.is_on_the_fly = false;
+        self
+    }
+
+    pub fn with_expansion_mapper(
+        mut self,
+        mapper: Arc<dyn MacroExpansionMapper>,
+    ) -> AnnotationSession {
+        self.expansion_mapper = Some(mapper);
+        self
+    }
+
+    fn exists_after_expansion(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+        self.expansion_mapper
+            .as_ref()
+            .is_none_or(|mapper| mapper.exists_after_expansion(db, element))
+    }
+
+    fn is_in_file(&self, element: &impl PsiElement) -> bool {
+        element.tree_id().file_id() == Some(self.file_id)
+    }
+
+    /// The range of the file corresponding to `range_in_element` of `element`, mapping elements
+    /// of macro expansions to the macro calls; `None` if the range has no counterpart in the file.
+    fn map_range(
+        &self,
+        db: &RoverDb,
+        element: &PsiNode<RsNode>,
+        range_in_element: TextRange,
+    ) -> Option<TextRange> {
+        let element_start = element.text_range().start();
+        if self.is_in_file(element) {
+            return Some(range_in_element + element_start);
+        }
+        let (source, range) =
+            self.expansion_mapper
+                .as_ref()?
+                .map_to_macro_call(db, element, range_in_element)?;
+        self.is_in_file(&source)
+            .then(|| range + source.text_range().start())
+    }
+}
+
+/// Collects the annotations of a file, IntelliJ's `AnnotationHolder`.
+pub struct AnnotationHolder {
+    session: AnnotationSession,
+    current_element: Option<TextRange>,
+    annotations: Vec<Annotation>,
+}
+
+impl AnnotationHolder {
+    pub fn new(session: AnnotationSession) -> AnnotationHolder {
+        AnnotationHolder {
+            session,
+            current_element: None,
+            annotations: Vec::new(),
+        }
+    }
+
+    pub fn session(&self) -> &AnnotationSession {
+        &self.session
+    }
+
+    pub fn is_batch_mode(&self) -> bool {
+        !self.session.is_on_the_fly
+    }
+
+    /// Sets the element being annotated, the default range of new annotations.
+    pub fn set_current_element(&mut self, range: TextRange) {
+        self.current_element = Some(range);
+    }
+
+    pub fn new_annotation(
+        &mut self,
+        severity: HighlightSeverity,
+        message: impl Into<String>,
+    ) -> AnnotationBuilder<'_> {
+        self.builder(severity, Some(message.into()))
+    }
+
+    /// An annotation without a message that only highlights its range.
+    pub fn new_silent_annotation(&mut self, severity: HighlightSeverity) -> AnnotationBuilder<'_> {
+        self.builder(severity, None)
+    }
+
+    fn builder(
+        &mut self,
+        severity: HighlightSeverity,
+        message: Option<String>,
+    ) -> AnnotationBuilder<'_> {
+        let range = self.current_element.unwrap_or_default();
+        AnnotationBuilder {
+            annotation: Annotation::new(range, severity, message),
+            holder: self,
+        }
+    }
+
+    pub fn annotations(&self) -> &[Annotation] {
+        &self.annotations
+    }
+
+    pub fn into_annotations(self) -> Vec<Annotation> {
+        self.annotations
+    }
+}
+
+/// Builds an annotation; the annotation is added to the holder by [`AnnotationBuilder::create`].
+#[must_use = "the annotation is only added by `create`"]
+pub struct AnnotationBuilder<'h> {
+    holder: &'h mut AnnotationHolder,
+    annotation: Annotation,
+}
+
+impl AnnotationBuilder<'_> {
+    pub fn range(mut self, range: TextRange) -> Self {
+        self.annotation.range = range;
+        self
+    }
+
+    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        self.annotation.tooltip = Some(tooltip.into());
+        self
+    }
+
+    pub fn highlight_type(mut self, highlight_type: ProblemHighlightType) -> Self {
+        self.annotation.highlight_kind = Some(highlight_type);
+        self
+    }
+
+    pub fn text_attributes(mut self, color: RsColor) -> Self {
+        self.annotation.text_attributes = Some(color);
+        self
+    }
+
+    pub fn error_code(mut self, code: impl Into<SmolStr>) -> Self {
+        self.annotation.error_code = Some(code.into());
+        self
+    }
+
+    pub fn after_end_of_line(mut self) -> Self {
+        self.annotation.after_end_of_line = true;
+        self
+    }
+
+    pub fn needs_update_on_typing(mut self) -> Self {
+        self.annotation.needs_update_on_typing = true;
+        self
+    }
+
+    pub fn with_fix(mut self, fix: Box<dyn LocalQuickFix>) -> Self {
+        self.annotation.fixes.push(fix);
+        self
+    }
+
+    pub fn create(self) {
+        self.holder.annotations.push(self.annotation);
+    }
+}
+
+/// IntelliJ-Rust's `RsAnnotationHolder`: annotates elements, skipping those that do not exist
+/// after macro expansion.
+pub struct RsAnnotationHolder<'h> {
+    pub holder: &'h mut AnnotationHolder,
+}
+
+impl<'h> RsAnnotationHolder<'h> {
+    pub fn new(holder: &'h mut AnnotationHolder) -> RsAnnotationHolder<'h> {
+        RsAnnotationHolder { holder }
+    }
+
+    pub fn current_annotation_session(&self) -> &AnnotationSession {
+        self.holder.session()
+    }
+
+    pub fn create_error_annotation(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        message: Option<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        if let Some(builder) = self.new_error_annotation(db, element, message, fixes) {
+            builder.create();
+        }
+    }
+
+    pub fn create_weak_warning_annotation(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        message: Option<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        if let Some(builder) = self.new_weak_warning_annotation(db, element, message, fixes) {
+            builder.create();
+        }
+    }
+
+    pub fn new_error_annotation(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        message: Option<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) -> Option<AnnotationBuilder<'_>> {
+        self.new_annotation(db, element, HighlightSeverity::Error, message, fixes)
+    }
+
+    pub fn new_weak_warning_annotation(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        message: Option<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) -> Option<AnnotationBuilder<'_>> {
+        self.new_annotation(db, element, HighlightSeverity::WeakWarning, message, fixes)
+    }
+
+    pub fn new_annotation(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        severity: HighlightSeverity,
+        message: Option<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) -> Option<AnnotationBuilder<'_>> {
+        let element = element.psi();
+        let session = self.holder.session();
+        if !session.exists_after_expansion(db, &element) {
+            return None;
+        }
+        let range =
+            session.map_range(db, &element, TextRange::up_to(element.text_range().len()))?;
+        let mut builder = match message {
+            Some(message) => self.holder.new_annotation(severity, message),
+            None => self.holder.new_silent_annotation(severity),
+        };
+        builder = builder.range(range);
+        for fix in fixes {
+            builder = builder.with_fix(fix);
+        }
+        Some(builder)
+    }
+}
+
+/// A problem found by an inspection, IntelliJ's `ProblemDescriptor`.
+pub struct ProblemDescriptor {
+    /// The range of the problem in the file.
+    pub range: TextRange,
+    /// The element the problem is reported on.
+    pub element: Option<NodeKey>,
+    pub description: String,
+    pub highlight_type: ProblemHighlightType,
+    pub is_on_the_fly: bool,
+    pub after_end_of_line: bool,
+    pub fixes: Vec<Box<dyn LocalQuickFix>>,
+}
+
+impl ProblemDescriptor {
+    pub fn new(
+        range: TextRange,
+        description: impl Into<String>,
+        highlight_type: ProblemHighlightType,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) -> ProblemDescriptor {
+        ProblemDescriptor {
+            range,
+            element: None,
+            description: description.into(),
+            highlight_type,
+            is_on_the_fly: true,
+            after_end_of_line: false,
+            fixes,
+        }
+    }
+}
+
+impl fmt::Debug for ProblemDescriptor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProblemDescriptor")
+            .field("range", &self.range)
+            .field("description", &self.description)
+            .field("highlight_type", &self.highlight_type)
+            .field("fixes", &self.fixes)
+            .finish()
+    }
+}
+
+/// Collects the problems an inspection finds in a file, IntelliJ's `ProblemsHolder`.
+pub struct ProblemsHolder {
+    session: AnnotationSession,
+    problems: Vec<ProblemDescriptor>,
+}
+
+impl ProblemsHolder {
+    pub fn new(session: AnnotationSession) -> ProblemsHolder {
+        ProblemsHolder {
+            session,
+            problems: Vec::new(),
+        }
+    }
+
+    pub fn session(&self) -> &AnnotationSession {
+        &self.session
+    }
+
+    pub fn file_id(&self) -> FileId {
+        self.session.file_id
+    }
+
+    pub fn is_on_the_fly(&self) -> bool {
+        self.session.is_on_the_fly
+    }
+
+    pub fn register_problem(&mut self, mut descriptor: ProblemDescriptor) {
+        descriptor.is_on_the_fly = self.session.is_on_the_fly;
+        self.problems.push(descriptor);
+    }
+
+    pub fn problems(&self) -> &[ProblemDescriptor] {
+        &self.problems
+    }
+
+    pub fn into_problems(self) -> Vec<ProblemDescriptor> {
+        self.problems
+    }
+}
+
+/// IntelliJ-Rust's `RsProblemsHolder`: reports problems on elements, mapping elements expanded
+/// from macros to the macro calls and skipping elements that do not exist after expansion.
+pub struct RsProblemsHolder<'h> {
+    pub holder: &'h mut ProblemsHolder,
+}
+
+impl<'h> RsProblemsHolder<'h> {
+    pub fn new(holder: &'h mut ProblemsHolder) -> RsProblemsHolder<'h> {
+        RsProblemsHolder { holder }
+    }
+
+    pub fn file_id(&self) -> FileId {
+        self.holder.file_id()
+    }
+
+    pub fn is_on_the_fly(&self) -> bool {
+        self.holder.is_on_the_fly()
+    }
+
+    pub fn register_problem(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        description: impl Into<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        self.register_problem_with_highlight_type(
+            db,
+            element,
+            description,
+            ProblemHighlightType::GenericErrorOrWarning,
+            fixes,
+        );
+    }
+
+    pub fn register_problem_with_highlight_type(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        description: impl Into<String>,
+        highlight_type: ProblemHighlightType,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        let range_in_element = TextRange::up_to(element.text_range().len());
+        self.register(
+            db,
+            &element.psi(),
+            range_in_element,
+            description.into(),
+            highlight_type,
+            fixes,
+        );
+    }
+
+    /// Reports a problem spanning from `start_element` to `end_element`.
+    pub fn register_problem_with_end_element(
+        &mut self,
+        db: &RoverDb,
+        start_element: &impl PsiElement,
+        end_element: &impl PsiElement,
+        description: impl Into<String>,
+        highlight_type: ProblemHighlightType,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        let start = start_element.psi();
+        let end = end_element.psi();
+        if start == end {
+            self.register_problem_with_highlight_type(
+                db,
+                &start,
+                description,
+                highlight_type,
+                fixes,
+            );
+            return;
+        }
+        let session = self.holder.session();
+        if !session.exists_after_expansion(db, &start)
+            || !self.is_problem_with_type_allowed(highlight_type)
+        {
+            return;
+        }
+        let fixes = self.filter_fixes(&start, fixes);
+        let start_range = session.map_range(db, &start, TextRange::up_to(start.text_range().len()));
+        let end_range = session.map_range(db, &end, TextRange::up_to(end.text_range().len()));
+        let (Some(start_range), Some(end_range)) = (start_range, end_range) else {
+            return;
+        };
+        let mut descriptor = ProblemDescriptor::new(
+            start_range.cover(end_range),
+            description,
+            highlight_type,
+            fixes,
+        );
+        descriptor.element = Some(start.node_key());
+        self.holder.register_problem(descriptor);
+    }
+
+    /// Reports a problem on a part of `element`. When the part of an expanded element has no
+    /// counterpart in the macro call and `always_show_in_macros` is set, the problem is reported
+    /// on the path of the macro call instead.
+    pub fn register_problem_with_range_in_element(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        range_in_element: TextRange,
+        message: impl Into<String>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+        always_show_in_macros: bool,
+    ) {
+        let element = element.psi();
+        let message = message.into();
+        let session = self.holder.session();
+        if !session.exists_after_expansion(db, &element) {
+            return;
+        }
+        if session.map_range(db, &element, range_in_element).is_none() && always_show_in_macros {
+            let path = session
+                .expansion_mapper
+                .as_ref()
+                .and_then(|mapper| mapper.macro_call_path(db, &element));
+            if let Some(path) = path {
+                let range = TextRange::up_to(path.text_range().len());
+                self.register_problem_with_range_in_element(db, &path, range, message, fixes, true);
+            }
+            return;
+        }
+        self.register(
+            db,
+            &element,
+            range_in_element,
+            message,
+            ProblemHighlightType::GenericErrorOrWarning,
+            fixes,
+        );
+    }
+
+    pub fn register_problem_with_highlight_type_and_range(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        message: impl Into<String>,
+        highlight_type: ProblemHighlightType,
+        range_in_element: TextRange,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        self.register(
+            db,
+            &element.psi(),
+            range_in_element,
+            message.into(),
+            highlight_type,
+            fixes,
+        );
+    }
+
+    fn register(
+        &mut self,
+        db: &RoverDb,
+        element: &PsiNode<RsNode>,
+        range_in_element: TextRange,
+        description: String,
+        highlight_type: ProblemHighlightType,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        let session = self.holder.session();
+        if !session.exists_after_expansion(db, element)
+            || !self.is_problem_with_type_allowed(highlight_type)
+        {
+            return;
+        }
+        let Some(range) = session.map_range(db, element, range_in_element) else {
+            return;
+        };
+        let fixes = self.filter_fixes(element, fixes);
+        let mut descriptor = ProblemDescriptor::new(range, description, highlight_type, fixes);
+        descriptor.element = Some(element.node_key());
+        self.holder.register_problem(descriptor);
+    }
+
+    fn is_problem_with_type_allowed(&self, highlight_type: ProblemHighlightType) -> bool {
+        highlight_type != ProblemHighlightType::Information || self.holder.is_on_the_fly()
+    }
+
+    /// Fixes of problems in macro expansions are only kept if they can modify macro calls, and
+    /// only on the fly.
+    fn filter_fixes(
+        &self,
+        element: &PsiNode<RsNode>,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) -> Vec<Box<dyn LocalQuickFix>> {
+        if self.holder.session().is_in_file(element) {
+            return fixes;
+        }
+        if !self.holder.is_on_the_fly() {
+            return Vec::new();
+        }
+        fixes
+            .into_iter()
+            .filter(|fix| fix.supports_macros())
+            .collect()
+    }
+}
+
+/// Annotates syntax elements, IntelliJ's `Annotator`. Called for every node and token of a
+/// file.
+pub trait Annotator: Send + Sync {
+    fn annotate(&self, db: &RoverDb, element: &SyntaxElement, holder: &mut AnnotationHolder);
+}
+
+/// An inspection reporting problems in a file, IntelliJ's `LocalInspectionTool`. Its visitor is
+/// called for every node and token of a file.
+pub trait LocalInspection: Send + Sync {
+    /// The identifier of the inspection, used to suppress it.
+    fn short_name(&self) -> &'static str;
+
+    fn display_name(&self) -> String;
+
+    /// The severity of the problems of the inspection reported as
+    /// [`ProblemHighlightType::GenericErrorOrWarning`].
+    fn default_severity(&self) -> HighlightSeverity {
+        HighlightSeverity::Warning
+    }
+
+    fn is_enabled_by_default(&self) -> bool {
+        true
+    }
+
+    /// Syntax-only inspections apply to any Rust file, the others only to files of a
+    /// workspace that are included in the module tree.
+    fn is_syntax_only(&self) -> bool {
+        false
+    }
+
+    fn visit(&self, db: &RoverDb, element: &SyntaxElement, holder: &mut RsProblemsHolder<'_>);
+}
+
+/// Runs `annotators` over every element of the tree of `root`.
+pub fn annotate_tree(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    annotators: &[&dyn Annotator],
+    holder: &mut AnnotationHolder,
+) {
+    for element in root.descendants_with_tokens() {
+        holder.set_current_element(element.text_range());
+        for annotator in annotators {
+            annotator.annotate(db, &element, holder);
+        }
+    }
+}
+
+/// Runs `inspection` over every element of the tree of `root`.
+pub fn inspect_tree(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    inspection: &dyn LocalInspection,
+    holder: &mut ProblemsHolder,
+) {
+    let mut holder = RsProblemsHolder::new(holder);
+    for element in root.descendants_with_tokens() {
+        inspection.visit(db, &element, &mut holder);
+    }
+}
+
+/// The range of `element` relative to its start, IntelliJ's `TextRange(0, element.textLength)`.
+pub fn range_in_element(element: &impl PsiElement) -> TextRange {
+    TextRange::up_to(element.text_range().len())
+}
+
+/// The offset of a range relative to an element.
+pub fn shift_into_element(range: TextRange, element: &impl PsiElement) -> Option<TextRange> {
+    range.checked_sub(element.text_range().start())
+}
