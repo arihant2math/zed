@@ -11,6 +11,7 @@ mod presentation;
 mod project;
 mod resolve;
 mod types;
+mod typing;
 
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
@@ -219,7 +220,7 @@ impl TestEngineHooks for RoverEngine {
     }
 
     fn type_text(&self, db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
-        editing::type_text(db, editor, text)
+        typing::type_text(db, editor, text)
     }
 
     fn perform_editor_action(

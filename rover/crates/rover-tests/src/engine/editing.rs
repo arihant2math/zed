@@ -59,10 +59,6 @@ pub fn reformat(db: &RoverDb, editor: &mut Editor, range: Option<TextRange>) -> 
     commit_editor(db, editor)
 }
 
-pub fn type_text(_db: &RoverDb, _editor: &mut Editor, _text: &str) -> HookResult<()> {
-    Err(HookError::Unwired("type_text"))
-}
-
 pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str) -> HookResult<()> {
     match action_id {
         "MoveStatementUp" => move_statement(db, editor, false),
