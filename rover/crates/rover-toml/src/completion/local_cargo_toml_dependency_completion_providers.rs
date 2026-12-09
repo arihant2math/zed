@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/completion/LocalCargoTomlDependencyCompletionProviders.kt
 
+use std::iter;
 use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
@@ -8,7 +9,6 @@ use rover_base::openapiext::is_feature_enabled;
 use rover_base::text::TextSize;
 use rover_core::psi::completion_utils::original_element;
 use rover_core::psi::element::PsiNode;
-use rover_core::psi::ext::PsiElementSyntaxElementExt;
 use rover_db::RoverDb;
 use rover_ide::completion::lookup_elements::LookupElementsInsertionContextExt;
 use rover_ide::framework::completion::{
@@ -20,7 +20,8 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::toml_syntax::{
-    TomlHeaderOwner, TomlInlineTable, TomlKeySegment, TomlKeyValue, TomlKeyValueOwner, TomlTable,
+    TomlHeaderOwner, TomlInlineTable, TomlKeySegment, TomlKeyValue, TomlKeyValueOwner, TomlSyntaxKind,
+    TomlTable,
 };
 
 use crate::completion::cargo_dependencies_prefix_matcher::CargoDependenciesPrefixMatcher;
@@ -413,6 +414,14 @@ pub trait LocalCargoTomlDependencyCompletionProvidersExt {
     fn get_dependency_key(&self) -> Option<TomlKeySegment>;
 }
 
+fn prev_non_whitespace_sibling(element: &SyntaxElement) -> Option<SyntaxElement> {
+    iter::successors(
+        element.prev_sibling_or_token(),
+        SyntaxElement::prev_sibling_or_token,
+    )
+    .find(|it| it.kind() != TomlSyntaxKind::WHITESPACE.raw())
+}
+
 impl LocalCargoTomlDependencyCompletionProvidersExt for TomlKeyValue {
     fn get_dependency_key(&self) -> Option<TomlKeySegment> {
         let parent = self.syntax().parent()?;
@@ -422,9 +431,8 @@ impl LocalCargoTomlDependencyCompletionProvidersExt for TomlKeyValue {
             .and_then(|key| key.segments().last());
         let dependency = table_dependency.or_else(|| {
             TomlInlineTable::cast(parent.clone())?;
-            SyntaxElement::from(parent)
-                .get_prev_non_whitespace_sibling()?
-                .get_prev_non_whitespace_sibling()?
+            let key = prev_non_whitespace_sibling(&SyntaxElement::from(parent))?;
+            prev_non_whitespace_sibling(&key)?
                 .into_node()?
                 .children()
                 .find_map(TomlKeySegment::cast)

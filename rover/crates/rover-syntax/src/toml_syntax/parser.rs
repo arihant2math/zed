@@ -125,24 +125,34 @@ impl<'t> Parser<'t> {
     }
 
     /// Parses `key = value`, followed by the rest of the line when `until_line_end` is set. The
-    /// current token must start a key.
-    fn key_value(&mut self, value_end: TokenSet, until_line_end: bool) {
+    /// current token must start a key. Returns whether the value is missing because the next
+    /// key follows right after the `=`, which is how a new entry of an inline table starts.
+    fn key_value(&mut self, value_end: TokenSet, until_line_end: bool) -> bool {
+        let mut next_key_follows = false;
         self.start(TOML_KEY_VALUE);
         self.key();
         if self.current(LexMode::Key) == EQ && !self.newline_before() {
             self.bump(LexMode::Key);
-            if self.at_eof() || self.newline_before() {
+            next_key_follows = !until_line_end
+                && !self.at_eof()
+                && !self.newline_before()
+                && self.current(LexMode::Value) == BARE_KEY;
+            if self.at_eof() || self.newline_before() || next_key_follows {
                 self.error("expected a value");
             } else {
                 self.value(value_end);
             }
         } else {
             self.error("expected `=`");
+            if self.at_value_on_same_line() {
+                self.value(value_end);
+            }
         }
         if until_line_end {
             self.line_end();
         }
         self.finish();
+        next_key_follows
     }
 
     /// Parses a possibly dotted key. The current token must start a key segment.
@@ -165,6 +175,12 @@ impl<'t> Parser<'t> {
         self.start(TOML_KEY_SEGMENT);
         self.bump(LexMode::Key);
         self.finish();
+    }
+
+    fn at_value_on_same_line(&mut self) -> bool {
+        let kind = self.current(LexMode::Value);
+        (TOML_LITERALS.contains(kind.raw()) || matches!(kind, L_BRACKET | L_CURLY))
+            && !self.newline_before()
     }
 
     fn at_key_on_same_line(&mut self) -> bool {
@@ -243,7 +259,10 @@ impl<'t> Parser<'t> {
                     break;
                 }
                 kind if TOML_KEY_SEGMENT_TOKENS.contains(kind.raw()) => {
-                    self.key_value(INLINE_TABLE_VALUE_END, false)
+                    if self.key_value(INLINE_TABLE_VALUE_END, false) {
+                        after_separator = true;
+                        continue;
+                    }
                 }
                 _ => {
                     self.error_bump("expected a key", LexMode::Key);
