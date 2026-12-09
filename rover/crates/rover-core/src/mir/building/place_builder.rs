@@ -6,6 +6,7 @@ use rover_syntax::generated::nodes::RsEnumItem;
 use crate::mir::building::PlaceBase;
 use crate::mir::schemas::{MirLocal, MirPlace, MirProjectionElem, PlaceElem};
 use crate::psi::element::PsiNode;
+use crate::psi::ext::{RsEnumItemExt, RsNamedElement};
 use crate::thir::{MirFieldIndex, MirVariantIndex};
 use crate::types::ty::Ty;
 
@@ -67,6 +68,11 @@ impl PlaceBuilder {
         item: &PsiNode<RsEnumItem>,
         variant_index: MirVariantIndex,
     ) -> PlaceBuilder {
-        todo!()
+        let variants = item.variants(db);
+        let name = variants[variant_index].name(db);
+        self.project(MirProjectionElem::Downcast {
+            name,
+            variant_index,
+        })
     }
 }
