@@ -10,6 +10,7 @@ use rover_base::openapiext::testmark::Testmark;
 use rover_base::stdext::recursion_guard;
 use rover_db::RoverDb;
 use rover_db::cache::{CacheKey, CacheNs};
+use rover_db::relocate::{Relocate, TreeRelocation};
 use rover_syntax::generated::nodes::{
     RsAssocTypeBinding, RsBinaryExpr, RsDefaultParameterValue, RsDotExpr, RsEnumItem, RsExpr,
     RsFieldLookup, RsFunction, RsImplItem, RsIndexExpr, RsMethodCall, RsNamedFieldDecl,
@@ -368,6 +369,26 @@ impl RsInferenceResult {
 
     pub fn timestamp(&self) -> Instant {
         self.timestamp
+    }
+}
+
+/// The result stays the same result, with its timestamp, when it follows its nodes to the
+/// reparsed tree of an edited file.
+impl Relocate for RsInferenceResult {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<RsInferenceResult> {
+        Some(RsInferenceResult {
+            expr_types: self.expr_types.relocate(relocation)?,
+            pat_types: self.pat_types.relocate(relocation)?,
+            pat_field_types: self.pat_field_types.relocate(relocation)?,
+            expected_expr_types: self.expected_expr_types.relocate(relocation)?,
+            resolved_paths: self.resolved_paths.relocate(relocation)?,
+            resolved_methods: self.resolved_methods.relocate(relocation)?,
+            resolved_fields: self.resolved_fields.relocate(relocation)?,
+            adjustments: self.adjustments.relocate(relocation)?,
+            overloaded_operators: self.overloaded_operators.relocate(relocation)?,
+            diagnostics: self.diagnostics.relocate(relocation)?,
+            timestamp: self.timestamp,
+        })
     }
 }
 

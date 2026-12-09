@@ -16,6 +16,7 @@ use rover_syntax::ptr::NodeKey;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use crate::db::RoverDb;
+use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 
 /// The namespace of a cached value, the equivalent of the `Key` a `CachedValue` is stored
@@ -186,11 +187,25 @@ impl Default for CacheConfig {
     }
 }
 
+type AnyValue = Box<dyn Any + Send + Sync>;
+
+/// Moves a value of a known type to the reparsed tree of its file.
+type RelocateFn = fn(&(dyn Any + Send + Sync), &TreeRelocation) -> Option<AnyValue>;
+
+fn relocate_value<T: Relocate + Send + Sync + 'static>(
+    value: &(dyn Any + Send + Sync),
+    relocation: &TreeRelocation,
+) -> Option<AnyValue> {
+    let value = value.downcast_ref::<T>()?.relocate(relocation)?;
+    Some(Box::new(value))
+}
+
 struct CacheEntry {
-    value: Box<dyn Any + Send + Sync>,
+    value: AnyValue,
     deps: Deps,
     stamp: u64,
     last_access: AtomicU64,
+    relocate: Option<RelocateFn>,
 }
 
 #[derive(Default)]
@@ -235,6 +250,36 @@ impl CacheStorage {
     where
         T: Clone + Send + Sync + 'static,
     {
+        self.get_or_compute_impl(revisions, key, deps, None, compute)
+    }
+
+    /// Like [`CacheStorage::get_or_compute`], but a value cached for a node is moved to the
+    /// reparsed tree instead of being dropped when its file changes without touching the node
+    /// and without changing any dependency, see [`CacheStorage::relocate_tree`].
+    pub fn get_or_compute_relocatable<T>(
+        &self,
+        revisions: &DbRevisions,
+        key: CacheKey,
+        deps: Deps,
+        compute: impl FnOnce() -> T,
+    ) -> T
+    where
+        T: Relocate + Clone + Send + Sync + 'static,
+    {
+        self.get_or_compute_impl(revisions, key, deps, Some(relocate_value::<T>), compute)
+    }
+
+    fn get_or_compute_impl<T>(
+        &self,
+        revisions: &DbRevisions,
+        key: CacheKey,
+        deps: Deps,
+        relocate: Option<RelocateFn>,
+        compute: impl FnOnce() -> T,
+    ) -> T
+    where
+        T: Clone + Send + Sync + 'static,
+    {
         if let Some(value) = self.get(revisions, &key) {
             return value;
         }
@@ -242,7 +287,7 @@ impl CacheStorage {
         let stack = mark_stack();
         let value = compute();
         if stack.may_cache_now() {
-            self.insert(key, deps, stamp, value.clone());
+            self.insert(key, deps, stamp, relocate, Box::new(value.clone()));
         }
         value
     }
@@ -287,12 +332,20 @@ impl CacheStorage {
         }
     }
 
-    fn insert<T: Send + Sync + 'static>(&self, key: CacheKey, deps: Deps, stamp: u64, value: T) {
+    fn insert(
+        &self,
+        key: CacheKey,
+        deps: Deps,
+        stamp: u64,
+        relocate: Option<RelocateFn>,
+        value: AnyValue,
+    ) {
         let entry = CacheEntry {
-            value: Box::new(value),
+            value,
             deps,
             stamp,
             last_access: AtomicU64::new(self.tick()),
+            relocate,
         };
         let config = self.config();
         match key.owner.tree_id() {
@@ -335,6 +388,60 @@ impl CacheStorage {
     /// Drops all values owned by nodes of `tree_id` or by the tree itself.
     pub fn drop_tree(&self, tree_id: TreeId) {
         self.trees.remove(&tree_id);
+    }
+
+    /// Drops the values of the tree of `relocation` like [`CacheStorage::drop_tree`], except
+    /// for the valid relocatable values cached for nodes the change of the tree left
+    /// untouched, which are moved to the new tree. The content revision of the file changes
+    /// from `old_content_rev` to `new_content_rev`; the relocated values stay valid as long as
+    /// their other dependencies do.
+    pub fn relocate_tree(
+        &self,
+        revisions: &DbRevisions,
+        relocation: &TreeRelocation,
+        old_content_rev: u64,
+        new_content_rev: u64,
+    ) {
+        let tree_id = relocation.tree_id();
+        let Some((_, caches)) = self.trees.remove(&tree_id) else {
+            return;
+        };
+        let mut relocated = FileCaches::default();
+        for (key, entry) in caches.entries {
+            let Some(relocate) = entry.relocate else {
+                continue;
+            };
+            let CacheOwner::Node(node) = key.owner else {
+                continue;
+            };
+            if entry.stamp != stamp(revisions, &key, entry.deps) {
+                continue;
+            }
+            let Some(node) = relocation.relocate_owner(node) else {
+                continue;
+            };
+            let Some(value) = relocate(&*entry.value, relocation) else {
+                continue;
+            };
+            let key = CacheKey {
+                owner: CacheOwner::Node(node),
+                ..key
+            };
+            let stamp = entry
+                .stamp
+                .wrapping_add(new_content_rev.wrapping_sub(old_content_rev));
+            relocated.entries.insert(
+                key,
+                CacheEntry {
+                    value,
+                    stamp,
+                    ..entry
+                },
+            );
+        }
+        if !relocated.entries.is_empty() {
+            self.trees.insert(tree_id, relocated);
+        }
     }
 
     pub fn clear(&self) {

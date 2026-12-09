@@ -116,6 +116,17 @@ macro_rules! any_rs_enum {
             }
         }
 
+        impl rover_db::relocate::Relocate for $name {
+            fn relocate(&self, relocation: &rover_db::relocate::TreeRelocation) -> Option<$name> {
+                <$name as $crate::psi::element::FromPsiNode>::from_psi_node(
+                    rover_db::relocate::Relocate::relocate(
+                        &$crate::psi::element::PsiElement::psi(self),
+                        relocation,
+                    )?,
+                )
+            }
+        }
+
         impl PartialEq for $name {
             fn eq(&self, other: &$name) -> bool {
                 self.node_key() == other.node_key()

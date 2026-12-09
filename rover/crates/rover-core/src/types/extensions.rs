@@ -132,7 +132,9 @@ pub fn self_inference_result(
             }
         }
     }
-    cached_for_owner(db, owner, TYPE_INFERENCE_KEY, || infer_types_in(db, owner))
+    let key = CacheKey::new(TYPE_INFERENCE_KEY, owner.node_key());
+    let deps = owner.create_cached_result(db, ()).1;
+    db.cached_relocatable(key, deps, || infer_types_in(db, owner))
 }
 
 /// The value cached for `owner` until the dependencies of its inference results change.

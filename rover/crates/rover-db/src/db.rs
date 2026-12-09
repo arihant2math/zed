@@ -33,6 +33,7 @@ use crate::index::{
     erase_file_indexer,
 };
 use crate::macro_overlay::MacroExpansionOverlay;
+use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 use crate::services::ServiceRegistry;
 use crate::stubs::{StubBuilderFn, StubTree};
@@ -198,6 +199,8 @@ struct FileUpdate {
     source_root: SourceRootKind,
     new: Option<Arc<FileData>>,
     structural: bool,
+    /// How the nodes of the loaded tree moved, for a change that is not structural.
+    relocation: Option<TreeRelocation>,
     entries: Vec<IndexEntry>,
 }
 
@@ -579,7 +582,15 @@ impl RoverDb {
                 continue;
             }
             content_changed = true;
-            self.caches.drop_tree(TreeId::from_file(file_id));
+            match &update.relocation {
+                Some(relocation) if !update.structural => self.caches.relocate_tree(
+                    &self.revisions,
+                    relocation,
+                    self.revisions.file_content_rev(file_id).0,
+                    revision.0,
+                ),
+                _ => self.caches.drop_tree(TreeId::from_file(file_id)),
+            }
             match &update.new {
                 Some(data) => {
                     self.files.insert(data.clone());
@@ -666,6 +677,7 @@ impl RoverDb {
                 source_root: old.source_root(),
                 new: None,
                 structural: kind == FileKind::Rust,
+                relocation: None,
                 entries: Vec::new(),
             });
         };
@@ -676,6 +688,7 @@ impl RoverDb {
         let source_root = hooks.source_root(file_id, &path);
         let data = FileData::new(file_id, path, source_root, text).mark_indexed();
         let mut new_tree = None;
+        let mut relocation = None;
         let structural = match (&old, &hooks.structure_classifier) {
             _ if !content_changed || kind != FileKind::Rust => false,
             (None, _) | (_, None) => true,
@@ -687,6 +700,15 @@ impl RoverDb {
                 let edits = consistent_edits(old.text(), data.text(), edits);
                 let structural = classifier(file_id, Some(&old_tree), &parse.syntax_node(), &edits);
                 if old.is_ast_loaded() {
+                    if !structural {
+                        relocation = Some(TreeRelocation::new(
+                            file_id,
+                            old_tree,
+                            old.text(),
+                            parse.syntax_node(),
+                            data.text(),
+                        ));
+                    }
                     data.set_rust_parse(parse);
                 } else {
                     new_tree = Some(parse.syntax_node());
@@ -702,6 +724,7 @@ impl RoverDb {
             source_root,
             new: Some(Arc::new(data)),
             structural,
+            relocation,
             entries,
         })
     }
@@ -1119,6 +1142,17 @@ impl RoverDb {
             .get_or_compute(&self.revisions, key, deps, compute)
     }
 
+    /// Like [`RoverDb::cached`], but a value cached for a node outlives a change of its file
+    /// that leaves the node untouched and is not a Rust structure modification: it is moved
+    /// to the reparsed tree with [`Relocate`].
+    pub fn cached_relocatable<T>(&self, key: CacheKey, deps: Deps, compute: impl FnOnce() -> T) -> T
+    where
+        T: Relocate + Clone + Send + Sync + 'static,
+    {
+        self.caches
+            .get_or_compute_relocatable(&self.revisions, key, deps, compute)
+    }
+
     /// Like [`RoverDb::cached`], but returns `None` on a recursive request of `key`.
     pub fn cached_preventing_recursion<T>(
         &self,
@@ -1360,7 +1394,7 @@ mod tests {
     use rover_base::cancel::check_canceled_current;
     use rover_base::text::{TextRange, TextSize};
     use rover_syntax::generated::SyntaxKind;
-    use rover_syntax::ptr::SyntaxNodePtr;
+    use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
     use rover_syntax::red::SyntaxElement;
     use smol_str::SmolStr;
 
@@ -1547,6 +1581,49 @@ mod tests {
 
         db.drop_psi_caches();
         assert_eq!(db.caches().global_entry_count(), 0);
+    }
+
+    #[test]
+    fn relocatable_values_follow_nodes_untouched_by_body_edits() {
+        let db = indexed_db();
+        let file = write(&db, "/main.rs", "fn foo() { 1; }\nfn bar() { 2; }\n");
+        let functions = || -> Vec<NodeKey> {
+            let root = db.rust_syntax(file).unwrap();
+            root.children().map(|it| it.node_key()).collect()
+        };
+        let cached = |key: NodeKey, relocatable: bool, value: &'static str| {
+            let cache_key = CacheKey::new(NS, key);
+            if relocatable {
+                db.cached_relocatable(cache_key, Deps::RUST_STRUCTURE, || (key, value))
+            } else {
+                db.cached(cache_key, Deps::RUST_STRUCTURE, || (key, value))
+            }
+        };
+        let [foo, bar] = functions()[..] else {
+            panic!("expected two functions");
+        };
+        cached(foo, true, "foo1");
+        cached(bar, true, "bar1");
+        db.cached(
+            CacheKey::new(NS, bar).with_discriminator(1),
+            Deps::NONE,
+            || 1,
+        );
+
+        insert_at(&db, file, "1", "10");
+        let [new_foo, new_bar] = functions()[..] else {
+            panic!("expected two functions");
+        };
+        assert_eq!(new_bar.ptr.range, bar.ptr.range + TextSize::new(2));
+        assert_eq!(db.caches().tree_entry_count(TreeId::from_file(file)), 1);
+        assert_eq!(cached(new_foo, true, "foo2"), (new_foo, "foo2"));
+        assert_eq!(cached(new_bar, true, "bar2"), (new_bar, "bar1"));
+        let discriminated = CacheKey::new(NS, new_bar).with_discriminator(1);
+        assert_eq!(db.cached(discriminated, Deps::NONE, || 2), 2);
+
+        insert_at(&db, file, "fn bar", "struct X;\n");
+        let bar = functions()[2];
+        assert_eq!(cached(bar, true, "bar3"), (bar, "bar3"));
     }
 
     #[test]

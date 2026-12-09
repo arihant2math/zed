@@ -13,6 +13,7 @@ pub mod rs_psi_substitution;
 pub use self::rs_psi_substitution::*;
 pub mod rs_psi_type_impl_util;
 pub use self::rs_psi_type_impl_util::*;
+pub mod relocate;
 pub mod rvalue_scopes;
 pub use self::rvalue_scopes::*;
 pub use self::substitution::*;

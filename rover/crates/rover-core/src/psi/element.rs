@@ -17,6 +17,7 @@ use rover_base::ids::{FileId, StubId, TreeId};
 use rover_base::text::TextRange;
 use rover_base::user_data::Key;
 use rover_db::RoverDb;
+use rover_db::relocate::{Relocate, TreeRelocation};
 use rover_db::stubs::{StubNodeData, StubTree};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::{SyntaxKind, nodes};
@@ -110,6 +111,29 @@ impl<N: AstNode> PsiNode<N> {
         }
         let root = db.rust_syntax(file_id)?;
         N::cast(ptr.to_node(&root)?).map(PsiNode::new)
+    }
+
+    /// The handle of the node of the reparsed tree of an edited file this node corresponds to.
+    /// Nodes of the edited file become AST-backed, since its syntax tree is loaded.
+    fn relocate_node(&self, relocation: &TreeRelocation) -> Option<PsiNode<N>> {
+        let node = match &self.0 {
+            PsiNodeRepr::Ast(node) => relocation.relocate_node(node.syntax())?,
+            &PsiNodeRepr::Stub {
+                file_id,
+                stub_id,
+                ptr,
+            } => {
+                if TreeId::from_file(file_id) != relocation.tree_id() {
+                    return Some(PsiNode(PsiNodeRepr::Stub {
+                        file_id,
+                        stub_id,
+                        ptr,
+                    }));
+                }
+                relocation.relocate_ptr(ptr)?
+            }
+        };
+        N::cast(node).map(PsiNode::new)
     }
 
     pub fn repr(&self) -> &PsiNodeRepr<N> {
@@ -405,6 +429,12 @@ impl<N: AstNode> PsiNode<N> {
             }
         }
         Some(PsiNode::new(RsNode(parent)))
+    }
+}
+
+impl<N: AstNode> Relocate for PsiNode<N> {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<PsiNode<N>> {
+        self.relocate_node(relocation)
     }
 }
 
@@ -953,6 +983,12 @@ macro_rules! any_rs_enum {
                 }
             }
         )+
+
+        impl Relocate for $name {
+            fn relocate(&self, relocation: &TreeRelocation) -> Option<$name> {
+                $name::from_psi_node(self.psi().relocate(relocation)?)
+            }
+        }
 
         impl PartialEq for $name {
             fn eq(&self, other: &$name) -> bool {
