@@ -4,6 +4,7 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsAssocTypeBinding, RsPath, RsTypeAlias};
 
 use crate::psi::element::{PsiElement, PsiNode};
+use crate::psi::ext::RsReferenceElement;
 use crate::types::BoundElement;
 
 pub trait RsAssocTypeBindingExt {
@@ -26,6 +27,8 @@ impl RsAssocTypeBindingExt for PsiNode<RsAssocTypeBinding> {
         &self,
         db: &RoverDb,
     ) -> Option<BoundElement<PsiNode<RsTypeAlias>>> {
-        todo!()
+        let path = self.path(db)?;
+        let reference = RsReferenceElement::reference(&path, db)?;
+        reference.advanced_resolve(db)?.downcast()
     }
 }

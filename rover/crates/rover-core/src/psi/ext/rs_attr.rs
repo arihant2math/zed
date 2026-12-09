@@ -3,7 +3,9 @@
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsInnerAttr, RsMetaItem, RsOuterAttr};
 
-use crate::psi::element::{PsiNode, RsElement};
+use rover_syntax::generated::SyntaxKind;
+
+use crate::psi::element::{FromPsiNode, PsiNode, RsElement};
 use crate::psi::ext::AnyRsDocAndAttributeOwner;
 
 /// An inner or outer attribute.
@@ -46,6 +48,23 @@ pub trait RsAttrExt: RsAttr {
 
 impl<T: RsAttr + ?Sized> RsAttrExt for T {
     fn owner(&self, db: &RoverDb) -> Option<AnyRsDocAndAttributeOwner> {
-        todo!()
+        let parent = self.parent(db)?;
+        match self.kind() {
+            SyntaxKind::OUTER_ATTR => AnyRsDocAndAttributeOwner::from_psi_node(parent),
+            SyntaxKind::INNER_ATTR => match parent.kind() {
+                SyntaxKind::MEMBERS => AnyRsDocAndAttributeOwner::from_psi_node(parent.parent(db)?),
+                SyntaxKind::BLOCK => match parent.parent(db) {
+                    Some(grand_parent) if grand_parent.kind() == SyntaxKind::FUNCTION => {
+                        AnyRsDocAndAttributeOwner::from_psi_node(grand_parent)
+                    }
+                    _ => AnyRsDocAndAttributeOwner::from_psi_node(parent),
+                },
+                _ => AnyRsDocAndAttributeOwner::from_psi_node(parent),
+            },
+            kind => {
+                tracing::error!("Unsupported attribute type: {kind:?}");
+                None
+            }
+        }
     }
 }

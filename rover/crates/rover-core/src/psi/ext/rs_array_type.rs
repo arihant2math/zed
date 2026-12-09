@@ -5,6 +5,8 @@ use rover_syntax::generated::nodes::RsArrayType;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::PsiElementPsiNodeExt;
+use crate::types::ty::{Ty, TyInteger};
+use crate::utils::evaluation::ConstExprEvaluatorRsExprExt;
 
 pub trait RsArrayTypeExt {
     /// Whether the type is a slice `[T]` rather than an array `[T; N]`.
@@ -23,6 +25,8 @@ impl RsArrayTypeExt for PsiNode<RsArrayType> {
     }
 
     fn array_size(&self, db: &RoverDb) -> Option<i64> {
-        todo!()
+        self.expr(db)?
+            .evaluate(db, &Ty::integer(TyInteger::USize), None)
+            .as_long()
     }
 }

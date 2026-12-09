@@ -18,14 +18,32 @@ pub trait RsArrayExprExt {
 
 impl RsArrayExprExt for PsiNode<RsArrayExpr> {
     fn initializer(&self, db: &RoverDb) -> Option<PsiNode<RsExpr>> {
-        todo!()
+        let [initializer, _size] = repeat_array_exprs(db, self)?;
+        Some(initializer)
     }
 
     fn size_expr(&self, db: &RoverDb) -> Option<PsiNode<RsExpr>> {
-        todo!()
+        let [_initializer, size] = repeat_array_exprs(db, self)?;
+        Some(size)
     }
 
     fn array_elements(&self, db: &RoverDb) -> Option<Vec<PsiNode<RsExpr>>> {
-        todo!()
+        if has_semicolon(db, self) {
+            None
+        } else {
+            Some(self.expr_list(db))
+        }
     }
+}
+
+fn has_semicolon(db: &RoverDb, array: &PsiNode<RsArrayExpr>) -> bool {
+    array.syntax_node(db).semicolon().is_some()
+}
+
+/// The initializer and the size of `[initializer; size]`.
+fn repeat_array_exprs(db: &RoverDb, array: &PsiNode<RsArrayExpr>) -> Option<[PsiNode<RsExpr>; 2]> {
+    if !has_semicolon(db, array) {
+        return None;
+    }
+    array.expr_list(db).try_into().ok()
 }

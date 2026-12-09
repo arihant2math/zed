@@ -7,9 +7,10 @@ use rover_syntax::generated::nodes::{
     RsTypeAlias, RsUseItem,
 };
 
-use crate::psi::element::PsiNode;
-use crate::psi::ext::{RsDocAndAttributeOwner, RsOuterAttributeOwner};
+use crate::psi::element::{FromPsiNode, PsiNode, RsNode};
+use crate::psi::ext::{RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsOuterAttributeOwner};
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
+use crate::stubs::stub_implementations::RsStubPayload;
 
 /// An element that can hold attribute or derive procedural macro attributes, see
 /// `RsAttrProcMacroOwnerStub` for the stub side.
@@ -19,7 +20,7 @@ pub trait RsAttrProcMacroOwner: RsOuterAttributeOwner {
         &self,
         db: &RoverDb,
     ) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
-        todo!()
+        get_proc_macro_attribute(db, &self.psi(), false)
     }
 
     /// Like [`RsAttrProcMacroOwner::proc_macro_attribute`], with derive macros included.
@@ -27,8 +28,22 @@ pub trait RsAttrProcMacroOwner: RsOuterAttributeOwner {
         &self,
         db: &RoverDb,
     ) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
-        todo!()
+        get_proc_macro_attribute(db, &self.psi(), true)
     }
+}
+
+fn get_proc_macro_attribute(
+    db: &RoverDb,
+    owner: &PsiNode<RsNode>,
+    with_derives: bool,
+) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
+    let owner = AnyRsAttrProcMacroOwner::from_psi_node(owner.clone())?;
+    let stub = owner.attribute_stub(db);
+    let stub = stub
+        .as_ref()
+        .and_then(|stub| stub.payload::<RsStubPayload>())
+        .and_then(RsStubPayload::as_attribute_owner);
+    ProcMacroAttribute::get_proc_macro_attribute(db, &owner, stub, None, with_derives, false)
 }
 
 any_rs_enum! {
