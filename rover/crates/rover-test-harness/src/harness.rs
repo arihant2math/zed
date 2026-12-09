@@ -427,6 +427,37 @@ impl RsResolveTestBase {
         });
     }
 
+    /// `RsMultiResolveTest.doTest(code)`: the reference at `//^` multi-resolves to exactly two
+    /// elements, and `isReferenceTo` holds for both.
+    #[track_caller]
+    pub fn check_multi_resolve(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_file(code, "main.rs");
+            let marker = fixture.find_marker("^");
+            assert!(marker.data.is_empty(), "Did not expect marker data");
+            let reference = expect_hook(fixture.hooks().multi_resolve_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+                fixture.config().follow_macro_expansions,
+            ))
+            .expect("No reference element at the `^` marker");
+            let variants = reference
+                .variants
+                .unwrap_or_else(|| panic!("Failed to get reference for `{}`", reference.text));
+            let resolved: Vec<&str> = variants.iter().map(|it| it.element.text.as_str()).collect();
+            assert!(variants.len() == 2, "Expected 2 variants, got {resolved:?}");
+            for variant in &variants {
+                assert!(
+                    variant.is_reference_to,
+                    "Incorrect `isReferenceTo` implementation for the reference of `{}`: \
+                     not a reference to `{}`",
+                    reference.text, variant.element.text,
+                );
+            }
+        });
+    }
+
     /// `stubOnlyResolve`: like [`RsResolveTestBase::resolve_by_file_tree`], failing if the
     /// syntax tree of any file but the one with the caret is loaded.
     #[track_caller]

@@ -45,9 +45,9 @@ use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
     FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
-    ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
-    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind, TestEngineHooks,
-    TypeReferenceTypes, TypeRenderMode,
+    MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext, RefactoringRequest,
+    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
+    TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -129,6 +129,16 @@ impl TestEngineHooks for RoverEngine {
         follow_macro_expansions: bool,
     ) -> HookResult<Option<ReferenceElement>> {
         resolve::resolve_reference_of(db, file, offset, psi_class, follow_macro_expansions)
+    }
+
+    fn multi_resolve_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        follow_macro_expansions: bool,
+    ) -> HookResult<Option<MultiResolvedReference>> {
+        resolve::multi_resolve_at(db, file, offset, follow_macro_expansions)
     }
 
     fn named_element_at(

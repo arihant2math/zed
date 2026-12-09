@@ -1030,6 +1030,14 @@ fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn multi_resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsResolveTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check_multi_resolve(ctx.call.string(0)?);
+    Ok(())
+}
+
 fn typification_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let base = RsTypificationTestBase::new()
@@ -2187,6 +2195,7 @@ impl CorpusRunner {
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
         runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);
+        runner.register("RsMultiResolveTest", "doTest", multi_resolve_driver);
         runner.register("RsTypificationTestBase", "testExpr", typification_driver);
         runner.register(
             "RsTypificationTestBase",

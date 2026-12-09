@@ -122,6 +122,23 @@ pub enum ResolveOutcome {
     Ambiguous(Vec<ResolvedElement>),
 }
 
+/// A variant of `reference.multiResolve()` of a reference element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MultiResolveVariant {
+    pub element: ResolvedElement,
+    /// `reference.isReferenceTo(element)`.
+    pub is_reference_to: bool,
+}
+
+/// A reference element with what its reference multi-resolves to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MultiResolvedReference {
+    /// The text of the reference element.
+    pub text: String,
+    /// The variants of `reference.multiResolve()`; `None` if the element has no reference.
+    pub variants: Option<Vec<MultiResolveVariant>>,
+}
+
 /// How `RsTypeResolvingTest` renders the type of a type reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TypeRenderMode {
@@ -531,6 +548,19 @@ pub trait TestEngineHooks: Send + Sync {
         _follow_macro_expansions: bool,
     ) -> HookResult<ResolveOutcome> {
         Err(HookError::Unwired("resolve_at"))
+    }
+
+    /// `findElementInEditor<RsReferenceElement>()` followed by `reference.multiResolve()` and
+    /// `reference.isReferenceTo` of each variant; `None` if no reference element contains
+    /// `offset`. `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
+    fn multi_resolve_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _follow_macro_expansions: bool,
+    ) -> HookResult<Option<MultiResolvedReference>> {
+        Err(HookError::Unwired("multi_resolve_at"))
     }
 
     /// `findElementInFile<T>()` followed by `reference.resolve()`: the innermost element of the

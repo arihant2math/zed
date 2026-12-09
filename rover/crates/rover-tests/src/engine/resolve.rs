@@ -19,7 +19,8 @@ use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::toml_syntax::TomlKeySegment;
 use rover_test_harness::hooks::{
-    FoundUsage, HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
+    FoundUsage, HookError, HookResult, MultiResolveVariant, MultiResolvedReference,
+    ReferenceElement, ResolveOutcome, ResolvedElement,
 };
 use rover_toml::resolve::{
     CargoTomlReference, CargoTomlReferenceContributor, RsCargoTomlIntegrationReferenceContributor,
@@ -272,6 +273,35 @@ pub fn resolve_reference_of(
     Ok(element.map(|element| ReferenceElement {
         text: element.text(db),
         resolved: resolve_reference(db, &element),
+    }))
+}
+
+/// The reference element at `offset` with the variants of `reference.multiResolve()` and
+/// whether `reference.isReferenceTo` holds for each of them.
+pub fn multi_resolve_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    follow_macro_expansions: bool,
+) -> HookResult<Option<MultiResolvedReference>> {
+    let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+        it.is_reference_element()
+    })?;
+    Ok(element.map(|element| {
+        let variants = element.reference(db).map(|reference| {
+            reference
+                .multi_resolve(db)
+                .iter()
+                .map(|it| MultiResolveVariant {
+                    element: resolved_element(db, it),
+                    is_reference_to: reference.is_reference_to(db, it),
+                })
+                .collect()
+        });
+        MultiResolvedReference {
+            text: element.text(db),
+            variants,
+        }
     }))
 }
 
