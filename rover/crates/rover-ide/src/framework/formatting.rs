@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use rover_base::text::{TextRange, TextSize};
 use rover_syntax::green::RawSyntaxKind;
+use rover_syntax::red::SyntaxElement;
 use rover_syntax::text_edit::{Indel, TextEdit};
 use rover_syntax::token_set::TokenSet;
 use rustc_hash::FxHashMap;
@@ -562,6 +563,11 @@ pub trait Block {
 
     /// The kind of the syntax node of the block, for [`SpacingBuilder`] rules.
     fn node_kind(&self) -> Option<RawSyntaxKind> {
+        None
+    }
+
+    /// The syntax element backing the block, IntelliJ's `(block as? ASTBlock)?.node`.
+    fn ast_node(&self) -> Option<SyntaxElement> {
         None
     }
 

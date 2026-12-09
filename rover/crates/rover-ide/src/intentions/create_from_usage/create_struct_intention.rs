@@ -283,11 +283,11 @@ mod tests {
     fn inserts_struct_before_item() {
         assert_eq!(
             insert_struct("fn main() {}", "struct Foo {\na: i32,\nb: bool\n}"),
-            "struct Foo {\n    a: i32,\n    b: bool\n}\nfn main() {}"
+            "struct Foo {\n    a: i32,\n    b: bool\n}\n\nfn main() {}"
         );
         assert_eq!(
             insert_struct("use a;\n\nfn main() {}", "struct Foo {\n\n}"),
-            "use a;\n\nstruct Foo {}\nfn main() {}"
+            "use a;\n\nstruct Foo {}\n\nfn main() {}"
         );
     }
 }

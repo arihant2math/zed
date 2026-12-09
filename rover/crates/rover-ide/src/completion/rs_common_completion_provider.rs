@@ -7,7 +7,7 @@ use parking_lot::RwLock;
 use rover_base::openapiext::Testmark;
 use rover_base::settings::RsCodeInsightSettings;
 use rover_base::stdext::MultiMap;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::Key;
 use rover_core::import::{
     ImportCandidate, ImportCandidatesCollector, ImportContext, ImportContextExt, Type,
@@ -68,6 +68,7 @@ use rover_syntax::names_validator::RsNamesValidator;
 use rover_syntax::pattern::{ProcessingContext, psi_element};
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 use rover_syntax::token_set::TokenSet;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
@@ -79,6 +80,10 @@ use crate::completion::lookup_elements::{
 use crate::completion::rs_completion_provider::RsCompletionProvider;
 use crate::completion::rs_lookup_element::{ElementKind, RsLookupElementProperties};
 use crate::completion::rs_macro_completion_provider::FORCE_OUT_OF_SCOPE_COMPLETION;
+use crate::formatter::CodeStyleSettings;
+use crate::formatter::code_style_manager::reformat_editor;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::framework::CommonCodeStyleSettings;
 use crate::framework::completion::{
     CompletionParameters, CompletionProvider, CompletionResultSet, InsertHandler, InsertionContext,
     LookupElement, OffsetKey,
@@ -1436,9 +1441,36 @@ fn import_at_inserted_element(context: &mut InsertionContext<'_>, candidate: &Im
     let mut editor = SyntaxEditor::new(element.syntax(db));
     candidate.import(db, &mut editor, &element);
     let edit = editor.finish_text_edit();
+    let Some(range) = edited_range(&edit) else {
+        return;
+    };
     if let Err(error) = context.editor.apply_edit(&edit) {
         tracing::error!("failed to insert the import: {error}");
+        return;
     }
+    let settings = db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
+        Arc::new(CodeStyleSettings::new(
+            CommonCodeStyleSettings::default(),
+            RsCodeStyleSettings::default(),
+        ))
+    });
+    if let Err(error) = reformat_editor(context.editor, Some(range), &settings) {
+        tracing::error!("failed to reformat the import: {error}");
+    }
+}
+
+/// The range of the text after applying `edit` that covers all its insertions.
+fn edited_range(edit: &TextEdit) -> Option<TextRange> {
+    let mut delta = 0i64;
+    let mut range: Option<TextRange> = None;
+    for indel in edit.iter() {
+        let start = i64::from(u32::from(indel.delete.start())) + delta;
+        let len = indel.insert.len() as i64;
+        delta += len - i64::from(u32::from(indel.delete.len()));
+        let indel_range = TextRange::at(TextSize::new(start as u32), TextSize::new(len as u32));
+        range = Some(range.map_or(indel_range, |range| range.cover(indel_range)));
+    }
+    range
 }
 
 /// Runs `f` with a processor that adds a completion item for every scope entry it receives.

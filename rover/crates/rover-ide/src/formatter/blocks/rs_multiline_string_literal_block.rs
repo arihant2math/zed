@@ -56,6 +56,10 @@ impl Block for RsMultilineStringLiteralBlock {
         Some(self.node.kind())
     }
 
+    fn ast_node(&self) -> Option<SyntaxElement> {
+        Some(self.node.clone())
+    }
+
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
         let text = self.node.text();
         let line = |start: usize, end: usize| -> Box<dyn Block> {

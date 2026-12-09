@@ -245,8 +245,7 @@ impl<B: Block> SpacingExt for B {
 
 /// The syntax element of a block backed by one, IntelliJ's `(block as? ASTBlock)?.node`.
 fn ast_node(block: &dyn Block) -> Option<SyntaxElement> {
-    let _ = block;
-    None
+    block.ast_node()
 }
 
 struct SpacingContext<'a> {

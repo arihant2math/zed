@@ -163,6 +163,10 @@ impl Block for RsFmtBlock {
         Some(self.node.kind())
     }
 
+    fn ast_node(&self) -> Option<SyntaxElement> {
+        Some(self.node.clone())
+    }
+
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
         self.cached_sub_blocks()
             .iter()

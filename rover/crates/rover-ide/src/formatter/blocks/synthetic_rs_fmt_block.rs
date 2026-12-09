@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use rover_base::text::TextRange;
 use rover_syntax::green::RawSyntaxKind;
+use rover_syntax::red::SyntaxElement;
 
 use crate::formatter::RsFmtContext;
 use crate::formatter::impl_::*;
@@ -20,6 +21,10 @@ impl Block for SharedBlock {
 
     fn node_kind(&self) -> Option<RawSyntaxKind> {
         self.0.node_kind()
+    }
+
+    fn ast_node(&self) -> Option<SyntaxElement> {
+        self.0.ast_node()
     }
 
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
@@ -100,6 +105,10 @@ impl Block for SyntheticRsFmtBlock {
 
     fn node_kind(&self) -> Option<RawSyntaxKind> {
         self.representative.as_ref()?.node_kind()
+    }
+
+    fn ast_node(&self) -> Option<SyntaxElement> {
+        self.representative.as_ref()?.ast_node()
     }
 
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
