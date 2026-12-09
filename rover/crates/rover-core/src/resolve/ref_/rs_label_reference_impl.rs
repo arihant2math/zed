@@ -6,6 +6,7 @@ use rover_syntax::generated::nodes::RsLabel;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::resolve::name_resolution::resolve_label_reference;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
 use crate::resolve::ref_::rs_reference_cached::RsReferenceCached;
@@ -53,7 +54,7 @@ impl RsReference for RsLabelReferenceImpl {
 
 impl RsReferenceCached for RsLabelReferenceImpl {
     fn resolve_inner(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        resolve_label_reference(db, &self.base.element, false)
     }
 
     fn cache_dependency(&self) -> ResolveCacheDependency {

@@ -6,6 +6,9 @@ use rover_syntax::generated::nodes::RsPath;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::ext::RsReferenceElementBase;
+use crate::resolve::name_resolution::process_proc_macro_resolve_variants;
+use crate::resolve::processors::collect_resolve_variants;
 use crate::resolve::ref_::rs_path_reference::RsPathReference;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
@@ -52,7 +55,11 @@ impl RsReference for RsAttributeProcMacroReferenceImpl {
 
 impl RsReferenceCached for RsAttributeProcMacroReferenceImpl {
     fn resolve_inner(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        let element = &self.base.element;
+        let name = element.reference_name(db);
+        collect_resolve_variants(db, name.as_deref(), |processor| {
+            process_proc_macro_resolve_variants(db, element, processor, false)
+        })
     }
 }
 

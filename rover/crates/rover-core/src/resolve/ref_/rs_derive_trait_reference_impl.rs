@@ -6,6 +6,11 @@ use rover_syntax::generated::nodes::{RsPath, RsTraitItem};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::ext::{RsReferenceElementBase, RsTraitItemExt};
+use crate::resolve::name_resolution::{
+    process_derive_trait_resolve_variants, process_proc_macro_resolve_variants,
+};
+use crate::resolve::processors::collect_resolve_variants;
 use crate::resolve::ref_::rs_path_reference::RsPathReference;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
@@ -60,7 +65,17 @@ impl RsReference for RsDeriveTraitReferenceImpl {
 
 impl RsReferenceCached for RsDeriveTraitReferenceImpl {
     fn resolve_inner(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        let derived_traits: Vec<_> = resolve_to_derived_trait(db, &self.base.element)
+            .into_iter()
+            .filter(|it| it.is_known_derivable(db))
+            .collect();
+        if !derived_traits.is_empty() {
+            return derived_traits
+                .into_iter()
+                .map(AnyRsElement::TraitItem)
+                .collect();
+        }
+        resolve_to_proc_macro(db, &self.base.element)
     }
 }
 
@@ -71,9 +86,25 @@ impl RsPathReference for RsDeriveTraitReferenceImpl {
 }
 
 fn resolve_to_derived_trait(db: &RoverDb, path: &PsiNode<RsPath>) -> Vec<PsiNode<RsTraitItem>> {
-    todo!()
+    let Some(trait_name) = path.reference_name(db) else {
+        return Vec::new();
+    };
+    collect_resolve_variants(db, Some(&trait_name), |processor| {
+        process_derive_trait_resolve_variants(db, path, &trait_name, processor)
+    })
+    .into_iter()
+    .filter_map(|it| match it {
+        AnyRsElement::TraitItem(it) => Some(it),
+        _ => None,
+    })
+    .collect()
 }
 
 fn resolve_to_proc_macro(db: &RoverDb, path: &PsiNode<RsPath>) -> Vec<AnyRsElement> {
-    todo!()
+    let Some(trait_name) = path.reference_name(db) else {
+        return Vec::new();
+    };
+    collect_resolve_variants(db, Some(&trait_name), |processor| {
+        process_proc_macro_resolve_variants(db, path, processor, false)
+    })
 }

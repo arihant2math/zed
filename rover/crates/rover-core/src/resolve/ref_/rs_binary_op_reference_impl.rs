@@ -6,10 +6,17 @@ use rover_syntax::generated::nodes::RsBinaryOp;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::ext::{
+    AnyOverloadableBinaryOperator, BinaryOperator, BoolOp, OverloadableBinaryOperator,
+    RsExprRsBinaryOpExt,
+};
+use crate::resolve::name_resolution::process_binary_op_variants;
+use crate::resolve::processors::collect_resolve_variants;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
 use crate::resolve::ref_::rs_reference_cached::RsReferenceCached;
 use crate::resolve::ref_::rs_resolve_cache::ResolveCacheDependency;
+use crate::types::consts::const_::AssignmentOp;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsBinaryOpReferenceImpl {
@@ -52,10 +59,34 @@ impl RsReference for RsBinaryOpReferenceImpl {
 
 impl RsReferenceCached for RsBinaryOpReferenceImpl {
     fn resolve_inner(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        let element = &self.base.element;
+        let Some(operator) = overloadable_operator(element.operator_type(db)) else {
+            return Vec::new();
+        };
+        collect_resolve_variants(db, Some(operator.fn_name()), |processor| {
+            process_binary_op_variants(db, element, operator, processor)
+        })
     }
 
     fn cache_dependency(&self) -> ResolveCacheDependency {
         ResolveCacheDependency::LocalAndRustStructure
+    }
+}
+
+fn overloadable_operator(operator: BinaryOperator) -> Option<AnyOverloadableBinaryOperator> {
+    match operator {
+        BinaryOperator::Arithmetic(op) => Some(AnyOverloadableBinaryOperator::Arithmetic(op)),
+        BinaryOperator::Bool(BoolOp::Equality(op)) => {
+            Some(AnyOverloadableBinaryOperator::Equality(op))
+        }
+        BinaryOperator::Bool(BoolOp::Comparison(op)) => {
+            Some(AnyOverloadableBinaryOperator::Comparison(op))
+        }
+        BinaryOperator::Assignment(AssignmentOp::ArithmeticAssignment(op)) => {
+            Some(AnyOverloadableBinaryOperator::ArithmeticAssignment(op))
+        }
+        BinaryOperator::Bool(BoolOp::Logic(_)) | BinaryOperator::Assignment(AssignmentOp::Eq) => {
+            None
+        }
     }
 }
