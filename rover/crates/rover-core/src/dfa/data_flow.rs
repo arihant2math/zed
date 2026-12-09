@@ -3,6 +3,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use rover_base::graph::Direction;
 use rover_db::RoverDb;
 use rustc_hash::FxHashMap;
 
@@ -44,7 +45,22 @@ impl<O: DataFlowOperator> DataFlowContext<O> {
         bits_per_element: usize,
         flow_direction: FlowDirection,
     ) -> DataFlowContext<O> {
-        todo!()
+        let words_per_element = bits_per_element.div_ceil(Self::BITS_PER_INT);
+        let size = cfg.graph.nodes_count() * words_per_element;
+        let cfg_table = cfg.build_local_index(db);
+        let on_entry = vec![oper.neutral_element(); size];
+        DataFlowContext {
+            cfg,
+            oper,
+            bits_per_element,
+            flow_direction,
+            words_per_element,
+            gens: vec![0; size],
+            scope_kills: vec![0; size],
+            action_kills: vec![0; size],
+            on_entry,
+            cfg_table,
+        }
     }
 
     fn get_cfg_nodes(&self, element: &AnyRsElement) -> &[CFGNode] {
@@ -61,27 +77,53 @@ impl<O: DataFlowOperator> DataFlowContext<O> {
     }
 
     fn set_bit(words: &mut [i32], bit: usize) -> bool {
-        todo!()
+        let word = bit / Self::BITS_PER_INT;
+        let bit_mask = 1i32 << (bit % Self::BITS_PER_INT);
+        let old_value = words[word];
+        let new_value = old_value | bit_mask;
+        words[word] = new_value;
+        old_value != new_value
     }
 
     pub fn add_gen(&mut self, element: &AnyRsElement, bit: usize) {
-        todo!()
+        let nodes = self.cfg_table.get(element).map_or(&[][..], Vec::as_slice);
+        for &node in nodes {
+            let range = self.get_range(node);
+            Self::set_bit(&mut self.gens[range], bit);
+        }
     }
 
     pub fn add_kill(&mut self, kind: KillFrom, element: &AnyRsElement, bit: usize) {
-        todo!()
+        let nodes = self.cfg_table.get(element).map_or(&[][..], Vec::as_slice);
+        for &node in nodes {
+            let range = self.get_range(node);
+            match kind {
+                KillFrom::ScopeEnd => Self::set_bit(&mut self.scope_kills[range], bit),
+                KillFrom::Execution => Self::set_bit(&mut self.action_kills[range], bit),
+            };
+        }
     }
 
     pub fn apply_gen_kill(&self, node: CFGNode, bits: &[i32]) -> Vec<i32> {
-        todo!()
+        let range = self.get_range(node);
+        let mut result = bits.to_vec();
+        Union.bitwise(&mut result, &self.gens[range.clone()]);
+        Subtract.bitwise(&mut result, &self.action_kills[range.clone()]);
+        Subtract.bitwise(&mut result, &self.scope_kills[range]);
+        result
     }
 
     pub fn each_bit_on_entry(
         &self,
         element: &AnyRsElement,
-        predicate: impl FnMut(usize) -> bool,
+        mut predicate: impl FnMut(usize) -> bool,
     ) -> bool {
-        todo!()
+        if !self.has_bit_set_for_element(element) {
+            return true;
+        }
+        self.get_cfg_nodes(element)
+            .iter()
+            .all(|&node| self.each_bit_for_node(EntryOrExit::Entry, node, &mut predicate))
     }
 
     fn each_bit_for_node(
@@ -90,27 +132,99 @@ impl<O: DataFlowOperator> DataFlowContext<O> {
         node: CFGNode,
         predicate: &mut impl FnMut(usize) -> bool,
     ) -> bool {
-        todo!()
+        if self.bits_per_element == 0 {
+            return true;
+        }
+
+        let on_entry = &self.on_entry[self.get_range(node)];
+        match e {
+            EntryOrExit::Entry => self.each_bit(on_entry, predicate),
+            EntryOrExit::Exit => self.each_bit(&self.apply_gen_kill(node, on_entry), predicate),
+        }
     }
 
     pub fn each_gen_bit(
         &self,
         element: &AnyRsElement,
-        predicate: impl FnMut(usize) -> bool,
+        mut predicate: impl FnMut(usize) -> bool,
     ) -> bool {
-        todo!()
+        if !self.has_bit_set_for_element(element) || self.bits_per_element == 0 {
+            return true;
+        }
+        self.get_cfg_nodes(element)
+            .iter()
+            .all(|&node| self.each_bit(&self.gens[self.get_range(node)], &mut predicate))
     }
 
     fn each_bit(&self, words: &[i32], predicate: &mut impl FnMut(usize) -> bool) -> bool {
-        todo!()
+        for (index, &word) in words.iter().enumerate() {
+            if word == 0 {
+                continue;
+            }
+            let base_index = index * Self::BITS_PER_INT;
+            for offset in 0..Self::BITS_PER_INT {
+                if word & (1i32 << offset) != 0 {
+                    let bit_index = base_index + offset;
+                    if bit_index >= self.bits_per_element {
+                        return true;
+                    } else if !predicate(bit_index) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
     }
 
     pub fn add_kills_from_flow_exits(&mut self) {
-        todo!()
+        if self.bits_per_element == 0 {
+            return;
+        }
+
+        let cfg = Arc::clone(&self.cfg);
+        cfg.graph.for_each_edge(|edge| {
+            let flow_exit_range = self.get_range(edge.source);
+            let mut kills = self.scope_kills[flow_exit_range.clone()].to_vec();
+
+            let mut changed = false;
+            for element in &edge.data.exiting_scopes {
+                let Some(cfg_nodes) = self.cfg_table.get(element) else {
+                    continue;
+                };
+                for &node in cfg_nodes {
+                    let node_kills = &self.scope_kills[self.get_range(node)];
+                    changed |= Union.bitwise(&mut kills, node_kills);
+                }
+            }
+            if changed {
+                self.scope_kills[flow_exit_range].copy_from_slice(&kills);
+            }
+        });
     }
 
     pub fn propagate(&mut self) {
-        todo!()
+        if self.bits_per_element == 0 {
+            return;
+        }
+
+        let cfg = Arc::clone(&self.cfg);
+        let flow_direction = self.flow_direction;
+        let mut ordered_nodes: Vec<CFGNode> = cfg
+            .graph
+            .nodes_in_post_order(cfg.entry, Direction::Outgoing)
+            .iter()
+            .map(|node| node.index)
+            .collect();
+        if flow_direction == FlowDirection::Forward {
+            // walking in reverse post-order
+            ordered_nodes.reverse();
+        }
+
+        let mut propagation_context = PropagationContext::new(self, true, flow_direction);
+        while propagation_context.changed {
+            propagation_context.changed = false;
+            propagation_context.walk_cfg(&ordered_nodes);
+        }
     }
 }
 
@@ -134,19 +248,44 @@ impl<'a, O: DataFlowOperator> PropagationContext<'a, O> {
     }
 
     fn walk_cfg(&mut self, ordered_nodes: &[CFGNode]) {
-        todo!()
+        for &node in ordered_nodes {
+            let context = &*self.data_flow_context;
+            let on_entry = &context.on_entry[context.get_range(node)];
+            let result = context.apply_gen_kill(node, on_entry);
+            match self.flow_direction {
+                FlowDirection::Forward => {
+                    self.propagate_bits_into_graph_successors_of(&result, node)
+                }
+                FlowDirection::Backward => {
+                    self.propagate_bits_into_graph_predecessors_of(&result, node)
+                }
+            }
+        }
     }
 
     fn propagate_bits_into_graph_successors_of(&mut self, pred_bits: &[i32], node: CFGNode) {
-        todo!()
+        let cfg = Arc::clone(&self.data_flow_context.cfg);
+        for edge in cfg.graph.outgoing_edges(node) {
+            self.propagate_bits_into_entry_set_for(pred_bits, edge.target);
+        }
     }
 
     fn propagate_bits_into_graph_predecessors_of(&mut self, pred_bits: &[i32], node: CFGNode) {
-        todo!()
+        let cfg = Arc::clone(&self.data_flow_context.cfg);
+        for edge in cfg.graph.incoming_edges(node) {
+            self.propagate_bits_into_entry_set_for(pred_bits, edge.source);
+        }
     }
 
     fn propagate_bits_into_entry_set_for(&mut self, pred_bits: &[i32], node: CFGNode) {
-        todo!()
+        let context = &mut *self.data_flow_context;
+        let range = context.get_range(node);
+        if context
+            .oper
+            .bitwise(&mut context.on_entry[range], pred_bits)
+        {
+            self.changed = true;
+        }
     }
 }
 
