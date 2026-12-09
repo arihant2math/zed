@@ -4,16 +4,21 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsBlock, RsPat, RsPatBinding};
+use rover_syntax::generated::nodes::{RsBlock, RsExpr, RsPat, RsPatBinding, RsValueParameter};
 use rustc_hash::FxHashMap;
 
 use crate::dfa::{
-    BitwiseOperator, Cmt, ConsumeMode, ControlFlowGraph, DataFlowContext, DataFlowOperator,
-    Delegate, MatchMode, MutateMode,
+    BitwiseOperator, Categorization, Cmt, ConsumeMode, ControlFlowGraph, DataFlowContext,
+    DataFlowOperator, Delegate, ExprUseWalker, FlowDirection, KillFrom, MatchMode,
+    MemoryCategorizationContext, MutateMode,
 };
-use crate::psi::element::{AnyRsElement, AnyRsInferenceContextOwner, PsiNode};
+use crate::psi::element::{
+    AnyRsElement, AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode,
+};
+use crate::psi::ext::RsInferenceContextOwnerExt;
 use crate::resolve::ImplLookup;
 use crate::types::infer::RsInferenceResult;
+use crate::types::{ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeclarationKind {
@@ -85,14 +90,29 @@ impl<'db> LivenessContext<'db> {
     }
 
     pub fn check(mut self) -> Liveness {
-        todo!()
+        let liveness_data = GatherLivenessContext::new(&self).gather();
+        let cfg = self.cfg.clone();
+        let mut flowed_liveness = FlowedLivenessData::build_for(&mut self, liveness_data, &cfg);
+        flowed_liveness.collect_dead_declarations();
+        flowed_liveness.collect_last_usages();
+        Liveness {
+            dead_declarations: self.dead_declarations,
+            last_usages: self.last_usages,
+        }
     }
 
     pub fn build_for(
         db: &'db RoverDb,
         owner: &AnyRsInferenceContextOwner,
     ) -> Option<LivenessContext<'db>> {
-        todo!()
+        let body = owner.body(db)?.cast::<PsiNode<RsBlock>>()?;
+        let cfg = owner.control_flow_graph(db)?;
+        Some(LivenessContext::new(
+            db,
+            owner.self_inference_result(db),
+            body,
+            cfg,
+        ))
     }
 }
 
@@ -134,15 +154,46 @@ impl<'a, 'db> FlowedLivenessData<'a, 'db> {
     }
 
     pub fn collect_dead_declarations(&mut self) {
-        todo!()
+        for usage_path in &self.liveness_data.paths {
+            let UsagePath::Base(base) = usage_path else {
+                continue;
+            };
+            let declaration = AnyRsElement::from(base.declaration.clone());
+            if self.is_dead_on_entry(usage_path, &declaration) {
+                let kind = usage_path.declaration_kind(self.ctx.db);
+                self.ctx
+                    .register_dead_declaration(base.declaration.clone(), kind);
+            }
+        }
     }
 
     pub fn collect_last_usages(&mut self) {
-        todo!()
+        for usage in &self.liveness_data.usages {
+            if self.is_dead_on_entry(&usage.path, &usage.element) {
+                self.ctx
+                    .register_last_usage(usage.path.declaration().clone(), usage.element.clone());
+            }
+        }
     }
 
     fn is_dead_on_entry(&self, usage_path: &UsagePath, element: &AnyRsElement) -> bool {
-        todo!()
+        let mut is_dead = true;
+        self.dfcx_live_paths.each_bit_on_entry(element, |index| {
+            let path = &self.liveness_data.paths[index];
+            // declaration/assignment of `a`, use of `a`
+            if usage_path == path {
+                is_dead = false;
+            } else {
+                // declaration/assignment of `a`, use of `a.b.c`
+                let is_each_extension_dead = self
+                    .liveness_data
+                    .each_base_path(path, |it| it != usage_path);
+                if !is_each_extension_dead {
+                    is_dead = false;
+                }
+            }
+            is_dead
+        })
     }
 
     pub fn build_for(
@@ -150,7 +201,17 @@ impl<'a, 'db> FlowedLivenessData<'a, 'db> {
         liveness_data: LivenessData,
         cfg: &ControlFlowGraph,
     ) -> FlowedLivenessData<'a, 'db> {
-        todo!()
+        debug_assert!(std::ptr::eq(&*ctx.cfg, cfg));
+        let mut dfcx_live_paths = DataFlowContext::new(
+            ctx.db,
+            ctx.cfg.clone(),
+            LiveDataFlowOperator,
+            liveness_data.paths.len(),
+            FlowDirection::Backward,
+        );
+        liveness_data.add_gen_kills(&mut dfcx_live_paths);
+        dfcx_live_paths.propagate();
+        FlowedLivenessData::new(ctx, liveness_data, dfcx_live_paths)
     }
 }
 
@@ -167,20 +228,33 @@ impl<'a, 'db> GatherLivenessContext<'a, 'db> {
         }
     }
 
-    pub fn gather(self) -> LivenessData {
-        todo!()
+    pub fn gather(mut self) -> LivenessData {
+        let ctx = self.ctx;
+        let mc = MemoryCategorizationContext::new(&ctx.impl_lookup, &*ctx.inference);
+        ExprUseWalker::new(&mut self, mc).consume_body(&ctx.body);
+        self.liveness_data
     }
 }
 
 impl Delegate for GatherLivenessContext<'_, '_> {
-    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: ConsumeMode) {
-        todo!()
+    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, _mode: ConsumeMode) {
+        self.liveness_data.add_usage(self.ctx.db, element, cmt);
     }
 
     fn matched_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: MatchMode) {}
 
-    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: ConsumeMode) {
-        todo!()
+    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, _mode: ConsumeMode) {
+        let db = self.ctx.db;
+        for binding in pat.descendants_of_type::<PsiNode<RsPatBinding>>(db) {
+            self.liveness_data.add_declaration(&binding);
+        }
+        let element = AnyRsElement::from_psi_node(pat.upcast())
+            .expect("invariant: every pattern is an AnyRsElement");
+        self.liveness_data.add_usage(db, &element, cmt);
+    }
+
+    fn consumes_non_consuming_pats(&self) -> bool {
+        true
     }
 
     fn declaration_without_init(&mut self, binding: &PsiNode<RsPatBinding>) {
@@ -188,11 +262,14 @@ impl Delegate for GatherLivenessContext<'_, '_> {
     }
 
     fn mutate(&mut self, assignment_element: &AnyRsElement, assignee_cmt: &Cmt, mode: MutateMode) {
-        todo!()
+        if mode == MutateMode::WriteAndRead {
+            self.liveness_data
+                .add_usage(self.ctx.db, assignment_element, assignee_cmt);
+        }
     }
 
     fn use_element(&mut self, element: &AnyRsElement, cmt: &Cmt) {
-        todo!()
+        self.liveness_data.add_usage(self.ctx.db, element, cmt);
     }
 }
 
@@ -223,11 +300,39 @@ impl UsagePath {
     }
 
     pub fn declaration_kind(&self, db: &RoverDb) -> DeclarationKind {
-        todo!()
+        if self
+            .base()
+            .declaration
+            .ancestor_or_self::<PsiNode<RsValueParameter>>(db)
+            .is_some()
+        {
+            DeclarationKind::Parameter
+        } else {
+            DeclarationKind::Variable
+        }
     }
 
     pub fn compute_for(db: &RoverDb, cmt: &Cmt) -> Option<UsagePath> {
-        todo!()
+        match cmt.category.as_ref()? {
+            Categorization::Rvalue { .. } => {
+                let expr = cmt.element.cast::<PsiNode<RsExpr>>()?;
+                let declaration = expr.declaration(db)?.cast::<PsiNode<RsPatBinding>>()?;
+                Some(UsagePath::Base(UsagePathBase { declaration }))
+            }
+            Categorization::Local { declaration } => {
+                let declaration = declaration.cast::<PsiNode<RsPatBinding>>()?;
+                Some(UsagePath::Base(UsagePathBase { declaration }))
+            }
+            category @ Categorization::Deref { .. } => {
+                let base_cmt = category.unwrap_derefs()?;
+                UsagePath::compute_for(db, &base_cmt)
+            }
+            Categorization::Interior(interior) => {
+                let parent = UsagePath::compute_for(db, &interior.cmt)?;
+                Some(UsagePath::Extend(Box::new(parent)))
+            }
+            _ => None,
+        }
     }
 
     pub fn render(&self, db: &RoverDb) -> String {
@@ -312,11 +417,33 @@ impl LivenessData {
     }
 
     pub fn add_gen_kills(&self, dfcx_liveness: &mut LivenessDataFlow) {
-        todo!()
+        for usage in &self.usages {
+            let bit = *self
+                .path_to_index
+                .get(&usage.path)
+                .expect("invariant: usage paths are registered in path_to_index");
+            dfcx_liveness.add_gen(&usage.element, bit);
+        }
+        for declaration in &self.declarations {
+            let bit = *self
+                .path_to_index
+                .get(&UsagePath::Base(declaration.path.clone()))
+                .expect("invariant: declaration paths are registered in path_to_index");
+            dfcx_liveness.add_kill(KillFrom::ScopeEnd, &declaration.element, bit);
+        }
     }
 
     pub fn add_usage(&mut self, db: &RoverDb, element: &AnyRsElement, cmt: &Cmt) {
-        todo!()
+        let Some(usage_path) = UsagePath::compute_for(db, cmt) else {
+            return;
+        };
+        if !self.path_to_index.contains_key(&usage_path) {
+            return;
+        }
+        self.usages.insert(Usage {
+            path: usage_path,
+            element: element.clone(),
+        });
     }
 
     pub fn add_declaration(&mut self, element: &PsiNode<RsPatBinding>) {
