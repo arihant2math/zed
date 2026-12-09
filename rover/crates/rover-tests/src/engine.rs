@@ -6,6 +6,7 @@ mod completion;
 mod dfa;
 mod editing;
 mod highlight;
+mod highlight_usages;
 mod join_lines;
 mod mir_pretty_printer;
 mod paste;
@@ -314,6 +315,10 @@ impl TestEngineHooks for RoverEngine {
 
     fn structure_view(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<StructureViewElement>> {
         presentation::structure_view(db, file)
+    }
+
+    fn highlight_usages(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<TextRange>> {
+        highlight_usages::highlight_usages(db, editor)
     }
 
     fn documentation(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {

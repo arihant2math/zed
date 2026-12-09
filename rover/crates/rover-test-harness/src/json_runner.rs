@@ -24,8 +24,8 @@ use crate::harness::{
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
     RsCompletionTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
     RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
-    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
+    RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
     RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
@@ -1264,6 +1264,15 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_quick_navigation_test(call.string(0)?, call.string(1)?),
+        ("RsHighlightExitPointsHandlerFactoryTest", "doTest") => {
+            let usages = (1..call.positional().len())
+                .map(|index| call.string(index))
+                .collect::<Result<Vec<_>, _>>()?;
+            RsHighlightUsagesTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test(call.string(0)?, &usages)
+        }
         ("RsFoldingBuilderTest", "doTest") if call.positional().is_empty() => {
             RsFoldingTestBase::new()
                 .with_config(config)
@@ -1643,6 +1652,11 @@ impl CorpusRunner {
         runner.register("RsQuickDocumentationTest", "doTest", presentation_driver);
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
         runner.register("RsFoldingBuilderTest", "doTest", presentation_driver);
+        runner.register(
+            "RsHighlightExitPointsHandlerFactoryTest",
+            "doTest",
+            presentation_driver,
+        );
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
         runner.register("RsMacroExpansionTestBase", "doTest", macro_expansion_driver);
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);

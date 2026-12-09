@@ -161,6 +161,32 @@ pub fn assert_same_lines(expected: &str, actual: &str) {
     );
 }
 
+/// `UsefulTestCase.assertSameElements`: `actual` and `expected` have the same size and the same
+/// elements, in any order.
+#[track_caller]
+pub fn assert_same_elements<T: Eq + std::hash::Hash + std::fmt::Display>(
+    actual: &[T],
+    expected: &[T],
+) {
+    fn as_set<T: Eq + std::hash::Hash>(items: &[T]) -> std::collections::HashSet<&T> {
+        items.iter().collect()
+    }
+    if actual.len() != expected.len() || as_set(actual) != as_set(expected) {
+        let lines = |items: &[T]| {
+            items
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        panic!(
+            "elements differ\n--- expected\n{}\n--- actual\n{}\n---",
+            lines(expected),
+            lines(actual)
+        );
+    }
+}
+
 /// `UsefulTestCase.assertSameLinesWithFile`: compares `actual` with the contents of
 /// `expected_file`. With `ROVER_OVERWRITE_TEST_DATA` set, a missing file is written instead.
 #[track_caller]

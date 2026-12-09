@@ -721,6 +721,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("structure_view"))
     }
 
+    /// The ranges `HighlightUsagesHandler.invoke` highlights for the caret (or selection) of
+    /// `editor`, one per highlighter of the markup model.
+    fn highlight_usages(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<TextRange>> {
+        Err(HookError::Unwired("highlight_usages"))
+    }
+
     /// The quick documentation of the element at the caret, as HTML.
     fn documentation(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Option<String>> {
         Err(HookError::Unwired("documentation"))

@@ -34,7 +34,7 @@ use crate::markers::{
     replace_highlighting_xml_tags_with_rust_comments, replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
-use crate::util::{assert_same_lines, trim_indent};
+use crate::util::{assert_same_elements, assert_same_lines, trim_indent};
 
 /// Generates a test base struct holding an [`RsTestBase`] and forwarding its builder methods.
 macro_rules! test_base {
@@ -2372,6 +2372,42 @@ impl RsStructureViewTestBase {
                 trim_indent(expected).trim_end(),
                 print_structure("main.rs", &children).trim_end(),
             );
+        });
+    }
+}
+
+test_base!(
+    /// `RsHighlightExitPointsHandlerFactoryTest`: the texts `HighlightUsagesHandler.invoke`
+    /// highlights for the caret.
+    RsHighlightUsagesTestBase {}
+);
+
+impl Default for RsHighlightUsagesTestBase {
+    fn default() -> Self {
+        RsHighlightUsagesTestBase::new()
+    }
+}
+
+impl RsHighlightUsagesTestBase {
+    pub fn new() -> RsHighlightUsagesTestBase {
+        RsHighlightUsagesTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(check, *usages)`: the highlighted texts are `usages`, in any order.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, usages: &[&str]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let ranges = expect_hook(
+                fixture
+                    .hooks()
+                    .highlight_usages(fixture.db(), fixture.editor()),
+            );
+            let text = fixture.file_text();
+            let actual: Vec<&str> = ranges.iter().map(|range| &text[*range]).collect();
+            assert_same_elements(&actual, usages);
         });
     }
 }
