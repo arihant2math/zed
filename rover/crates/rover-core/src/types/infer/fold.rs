@@ -67,7 +67,7 @@ pub trait FoldExt: TypeFoldable {
         impl TypeFolder for Folder {
             fn fold_ty(&mut self, ty: Ty) -> Ty {
                 let folded = match ty.kind() {
-                    TyKind::Placeholder(_) => TyInfer::ty_var(None),
+                    TyKind::Placeholder(_) => TyInfer::ty_var(Some(ty.clone())),
                     _ => ty,
                 };
                 if folded.has_ty_placeholder() {
