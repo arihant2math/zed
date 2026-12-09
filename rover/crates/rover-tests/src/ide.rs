@@ -20,6 +20,7 @@ mod structure;
 mod surround_with;
 mod template;
 mod typing;
+mod word_selection;
 
 use rover_test_harness::json_runner::CorpusRunner;
 
@@ -44,4 +45,5 @@ pub fn register(runner: &mut CorpusRunner) {
     surround_with::register(runner);
     template::register(runner);
     typing::register(runner);
+    word_selection::register(runner);
 }

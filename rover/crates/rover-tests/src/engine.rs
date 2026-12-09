@@ -20,6 +20,7 @@ mod rename;
 pub(crate) mod resolve;
 mod run_configurations;
 mod runconfig;
+mod select_word;
 mod toml_unresolved_reference;
 pub(crate) mod types;
 mod typing;
