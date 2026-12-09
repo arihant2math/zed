@@ -8,6 +8,7 @@ use rover_base::icons::{RsIcon, RsIcons};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_core::import::ImportCandidate;
+use rover_core::presentation::get_presentation;
 use rover_db::RoverDb;
 
 thread_local! {
@@ -29,7 +30,19 @@ pub fn show_items_to_import_chooser(
     db: &RoverDb,
     items: &[ImportCandidate],
 ) -> Option<ImportCandidate> {
-    todo!()
+    let ui = if is_unit_test_mode() {
+        let mock = MOCK.with(|mock| mock.borrow().clone());
+        if mock.is_none() {
+            let paths: Vec<_> = items.iter().map(|it| it.info.use_path()).collect();
+            tracing::error!(
+                "Multiple items: {paths:?}. You should set mock ui via `with_mock_import_item_ui`"
+            );
+        }
+        mock
+    } else {
+        db.try_service::<dyn ImportItemUi>()
+    };
+    ui?.choose_item(db, items)
 }
 
 pub fn with_mock_import_item_ui(mock_ui: Arc<dyn ImportItemUi>, action: impl FnOnce()) {
@@ -68,7 +81,15 @@ pub struct ImportCandidateLocation {
 
 impl ImportCandidatePresentation {
     pub fn new(db: &RoverDb, candidate: &ImportCandidate) -> ImportCandidatePresentation {
-        todo!()
+        ImportCandidatePresentation {
+            text: candidate.info.use_path().to_owned(),
+            icon: get_presentation(db, &candidate.item)
+                .icon
+                .unwrap_or(RsIcons::RUST_FILE),
+            item_name: candidate.item_name().to_string(),
+            container_text: import_candidate_container_text(candidate),
+            location: import_candidate_location(candidate),
+        }
     }
 }
 
