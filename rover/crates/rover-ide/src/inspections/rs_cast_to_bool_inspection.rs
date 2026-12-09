@@ -10,6 +10,8 @@ use rover_syntax::generated::nodes::RsCastExpr;
 use rover_syntax::red::SyntaxElement;
 
 use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::fixes::compare_with_zero_fix::CompareWithZeroFix;
+use crate::framework::action::LocalQuickFix;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -78,12 +80,17 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
                 Severity::Error => ProblemHighlightType::GenericError,
                 Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
             };
+            let fixes: Vec<Box<dyn LocalQuickFix>> =
+                CompareWithZeroFix::create_if_compatible(db, &cast_expr)
+                    .into_iter()
+                    .map(|fix| Box::new(fix) as Box<dyn LocalQuickFix>)
+                    .collect();
             self.holder.register_problem_with_highlight_type(
                 db,
                 &cast_expr,
                 prepared.full_description(),
                 highlight_type,
-                Vec::new(),
+                fixes,
             );
         }
     }
