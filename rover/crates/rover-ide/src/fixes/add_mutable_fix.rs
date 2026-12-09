@@ -13,6 +13,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsRefLikeType, RsValueParameter};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -141,7 +142,7 @@ pub fn update_mutable(ctx: &mut ActionContext<'_>, binding: &AnyRsNamedElement, 
 }
 
 fn add_edit(ctx: &mut ActionContext<'_>, editor: SyntaxEditor) {
-    if let Err(error) = ctx.add_syntax_edit(editor) {
+    if let Err(error) = apply_and_reformat(ctx, editor) {
         tracing::error!("cannot make a binding mutable: {error}");
     }
 }
