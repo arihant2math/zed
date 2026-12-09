@@ -4,7 +4,7 @@ use rover_core::psi::element::PsiElement;
 use rover_db::RoverDb;
 
 use super::rs_template_builder::RsTemplateBuilder;
-use crate::framework::editor::Editor;
+use crate::framework::editor::{Editor, TemplateResult};
 
 pub trait EditorExtExt {
     /// Runs an inline template over `elements_to_replace` inside `owner`. `on_finish` is called
@@ -35,7 +35,20 @@ impl EditorExtExt for Editor {
         elements_to_replace: impl IntoIterator<Item = impl PsiElement>,
         on_finish: Option<Box<dyn FnOnce() + Send>>,
     ) {
-        todo!()
+        let Some(mut tpl) = self.new_template_builder(db, owner) else {
+            return;
+        };
+        for element in elements_to_replace {
+            tpl.replace_element(db, &element, None);
+        }
+        if let Some(on_finish) = on_finish {
+            tpl.with_result_listener(move |result| {
+                if result == TemplateResult::Finished {
+                    on_finish();
+                }
+            });
+        }
+        tpl.run_inline(db);
     }
 
     fn new_template_builder(
@@ -43,7 +56,11 @@ impl EditorExtExt for Editor {
         db: &RoverDb,
         context: &impl PsiElement,
     ) -> Option<RsTemplateBuilder<'_>> {
-        todo!()
+        let contextual_psi_file = match self.macro_expansion_context() {
+            Some(context) => context.original_file.clone(),
+            None => context.containing_file(db)?,
+        };
+        Some(RsTemplateBuilder::new(contextual_psi_file, self))
     }
 
     fn can_run_template_for(&self, db: &RoverDb, element: &impl PsiElement) -> bool {
