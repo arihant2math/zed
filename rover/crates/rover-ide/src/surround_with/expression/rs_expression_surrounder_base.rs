@@ -1,13 +1,20 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/surroundWith/expression/RsExpressionSurrounderBase.kt
 
+use rover_base::ids::FileId;
 use rover_base::text::TextRange;
+use rover_base::text::TextSize;
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsExpr;
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 
-use crate::framework::{ActionContext, Surrounder};
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::framework::{ActionContext, CommonCodeStyleSettings, Surrounder, format_ranges};
 
 /// A [`Surrounder`] that wraps the selected expression into the template expression of
 /// type [`Self::Expr`]. The expression is moved to the place returned by
@@ -44,8 +51,90 @@ impl<T: RsExpressionSurrounderBase> Surrounder for T {
         ctx: &mut ActionContext<'_>,
         elements: &[SyntaxElement],
     ) -> Option<TextRange> {
-        let _ = (ctx, elements);
-        todo!()
+        let expression = target_expr(elements).expect("invariant: the surrounder is applicable");
+        let db = ctx.db;
+        let template = self.create_template();
+        let wrapped = self.get_wrapped_expression(&template);
+
+        let old = expression.syntax(db);
+        let start = old.text_range().start();
+        let file_id = old.file_id()?;
+
+        let mut editor = SyntaxEditor::new(old.clone());
+        editor.replace(wrapped.syntax().clone(), old.clone());
+        editor.replace(old, template.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+            tracing::error!("cannot surround the expression: {error}");
+            return None;
+        }
+
+        let new_expression = restore_node::<T::Expr>(db, file_id, start)?;
+        self.do_postprocess_and_get_selection_range(
+            ctx,
+            &PsiNode::new(RsNode::from(new_expression)),
+        )
+    }
+}
+
+/// The node of type `N` that starts at `offset` in the current version of the file.
+fn restore_node<N: AstNode>(db: &RoverDb, file_id: FileId, offset: TextSize) -> Option<SyntaxNode> {
+    let token = db
+        .rust_syntax(file_id)?
+        .token_at_offset(offset)
+        .right_biased()?;
+    token
+        .parent()?
+        .ancestors()
+        .find(|node| node.text_range().start() == offset && N::can_cast(node.kind()))
+}
+
+/// Reformats the code of `expression`, IntelliJ's `CodeInsightUtilCore.forcePsiPostprocessAndRestoreElement`,
+/// and returns the node of type `N` that replaces it.
+pub(super) fn force_psi_postprocess_and_restore_element<N: AstNode>(
+    ctx: &mut ActionContext<'_>,
+    expression: &PsiNode<RsNode>,
+) -> Option<N> {
+    let db = ctx.db;
+    let file_id = expression.file_id()?;
+    let range = expression.text_range();
+    if let Err(error) = reformat(ctx, file_id, range) {
+        tracing::error!("cannot reformat the surrounded expression: {error}");
+    }
+    restore_node::<N>(db, file_id, range.start()).and_then(N::cast)
+}
+
+fn reformat(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    range: TextRange,
+) -> Result<(), PsiTransactionError> {
+    let db = ctx.db;
+    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
+        return Ok(());
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()
+}
+
+/// Deletes the text of `range`, through the editor if there is one.
+pub(super) fn delete_text(ctx: &mut ActionContext<'_>, file_id: FileId, range: TextRange) {
+    let result = match ctx.editor() {
+        Some(editor) => editor
+            .delete_string(range)
+            .map_err(PsiTransactionError::from),
+        None => ctx
+            .transaction
+            .add_file_edit(file_id, TextEdit::delete(range))
+            .map_err(PsiTransactionError::from),
+    };
+    if let Err(error) = result {
+        tracing::error!("cannot delete the template body: {error}");
     }
 }
 

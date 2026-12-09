@@ -7,9 +7,12 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsIfExpr};
 
-use super::rs_expression_surrounder_base::RsExpressionSurrounderBase;
+use super::rs_expression_surrounder_base::{
+    RsExpressionSurrounderBase, delete_text, force_psi_postprocess_and_restore_element,
+};
 use crate::framework::ActionContext;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -45,7 +48,20 @@ impl RsExpressionSurrounderBase for RsWithIfExpSurrounder {
         ctx: &mut ActionContext<'_>,
         expression: &PsiNode<RsNode>,
     ) -> Option<TextRange> {
-        let _ = (ctx, expression);
-        todo!()
+        let db = ctx.db;
+        let file_id = expression.file_id()?;
+        RsIfExpr::cast(expression.syntax(db))?.block()?;
+        let block =
+            force_psi_postprocess_and_restore_element::<RsIfExpr>(ctx, expression)?.block()?;
+        let rbrace = block.rbrace().expect("Incomplete block in if surrounder");
+        let lbrace = block.lbrace().expect("Incomplete block in if surrounder");
+
+        let offset = lbrace.text_range().end();
+        delete_text(
+            ctx,
+            file_id,
+            TextRange::new(offset, rbrace.text_range().start()),
+        );
+        Some(TextRange::empty(offset))
     }
 }

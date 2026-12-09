@@ -10,6 +10,7 @@ use super::rs_with_not_surrounder::RsWithNotSurrounder;
 use super::rs_with_parentheses_surrounder::RsWithParenthesesSurrounder;
 use super::rs_with_while_exp_surrounder::RsWithWhileExpSurrounder;
 use crate::framework::{SurroundDescriptor, Surrounder};
+use crate::utils::search_by_offset::find_expression_in_range;
 
 static SURROUNDERS: [&dyn Surrounder; 4] = [
     &RsWithParenthesesSurrounder,
@@ -29,8 +30,10 @@ impl SurroundDescriptor for RsExpressionSurroundDescriptor {
         start_offset: TextSize,
         end_offset: TextSize,
     ) -> Vec<SyntaxElement> {
-        let _ = (db, file, start_offset, end_offset);
-        todo!()
+        find_expression_in_range(db, file, start_offset, end_offset)
+            .map(|expr| SyntaxElement::Node(expr.syntax(db)))
+            .into_iter()
+            .collect()
     }
 
     fn get_surrounders(&self) -> &'static [&'static dyn Surrounder] {
