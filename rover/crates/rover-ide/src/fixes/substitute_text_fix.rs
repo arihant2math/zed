@@ -3,12 +3,14 @@
 use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::text_edit::TextEdit;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
-use crate::framework::action::ActionContext;
+use crate::framework::action::{ActionContext, find_element_at};
 
 /// Replaces `range` of a file with `substitution`, or deletes it if there is no substitution.
 #[derive(Debug, Clone)]
@@ -28,7 +30,15 @@ impl SubstituteTextFix {
         range: TextRange,
         substitution: Option<String>,
     ) -> Option<SubstituteTextFix> {
-        todo!()
+        let root = file.syntax(db);
+        let element = SyntaxElement::Token(find_element_at(&root, range.start())?);
+        Some(SubstituteTextFix {
+            fix_name,
+            element,
+            file_id: root.file_id()?,
+            range,
+            substitution,
+        })
     }
 
     /// Deletes `range` of `file`; `None` if there is no element at the start of the range.
@@ -86,6 +96,13 @@ impl RsQuickFixBase for SubstituteTextFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &SyntaxElement) {
-        todo!()
+        let file_id = element.file_id().unwrap_or(self.file_id);
+        let edit = match &self.substitution {
+            Some(text) => TextEdit::replace(self.range, text.clone()),
+            None => TextEdit::delete(self.range),
+        };
+        if let Err(error) = ctx.transaction.add_file_edit(file_id, edit) {
+            tracing::error!("cannot substitute text: {error}");
+        }
     }
 }

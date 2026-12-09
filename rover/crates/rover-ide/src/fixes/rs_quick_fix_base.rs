@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/RsQuickFixBase.kt
 
+use rover_base::text::{TextRange, TextSize};
 use rover_core::macros::rs_expanded_element::{
     RsExpandedElementPsiElementExt, RsExpandedElementSyntaxTokenExt,
 };
@@ -9,12 +10,15 @@ use rover_core::psi::element::{
 use rover_core::psi::ext::{
     AnyRsAbstractable, AnyRsFunctionOrLambda, AnyRsLabelReferenceOwner, AnyRsMethodOrPath,
 };
+use rover_core::psi::rs_file::RsFileBase;
 use rover_core::types::ty::AnyRsStructOrEnumItemElement;
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransaction;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxElement;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
+use crate::intentions::util::macros::IntentionInMacroUtil;
 
 /// The element a quick fix is created for: a typed PSI handle or, for fixes of tokens, a
 /// syntax element.
@@ -168,7 +172,110 @@ fn invoke_inside_macro_expansion<T: RsQuickFixBase + ?Sized>(
     ctx: &mut ActionContext<'_>,
     expanded_element: &T::Element,
 ) {
-    todo!()
+    let db = ctx.db;
+    let Some(syntax) = expanded_element.to_syntax_element(db) else {
+        return;
+    };
+    let Some(enclosing) = enclosing_element(db, &syntax) else {
+        return;
+    };
+    let Some(original_file) = original_file(ctx, &enclosing) else {
+        return;
+    };
+    let offset_in_enclosing = syntax.text_range().start() - enclosing.text_range().start();
+    IntentionInMacroUtil::run_action_inside_macro_expansion_copy(
+        db,
+        ctx.editor.as_deref_mut(),
+        &original_file,
+        &enclosing,
+        |editor_copy, enclosing_copy| {
+            let Some(element_copy) =
+                counterpart_in_copy(db, enclosing_copy, &syntax, offset_in_enclosing)
+                    .and_then(T::Element::from_syntax_element)
+            else {
+                return false;
+            };
+            let mut copy_ctx = ActionContext {
+                db,
+                editor: editor_copy,
+                ui: None,
+                transaction: PsiTransaction::new(),
+            };
+            fix.invoke(&mut copy_ctx, &element_copy);
+            let editor_modified = copy_ctx
+                .editor
+                .as_deref()
+                .is_some_and(|editor| editor.document().is_modified());
+            if editor_modified || copy_ctx.transaction.has_pending_edits() {
+                if let Err(err) = copy_ctx.commit() {
+                    tracing::error!("failed to commit changes in a macro expansion copy: {err}");
+                    return false;
+                }
+            }
+            true
+        },
+    );
+}
+
+/// The closest element containing `element`, standing for it where an element is required.
+fn enclosing_element(db: &RoverDb, element: &SyntaxElement) -> Option<AnyRsElement> {
+    let node = match element {
+        SyntaxElement::Node(node) => node.clone(),
+        SyntaxElement::Token(token) => token.parent()?,
+    };
+    PsiNode::new(RsNode::from(node))
+        .ancestors(db)
+        .find_map(AnyRsElement::from_psi_node)
+}
+
+/// The file the fix is applied in: the file of the editor, or else the file of the macro call
+/// `expanded_element` is expanded from.
+fn original_file(ctx: &ActionContext<'_>, expanded_element: &AnyRsElement) -> Option<RsFileBase> {
+    let db = ctx.db;
+    ctx.editor
+        .as_deref()
+        .and_then(|editor| RsFileBase::from_file_id(db, editor.file_id()))
+        .or_else(|| {
+            expanded_element
+                .macro_call_expanded_from_sequence(db)
+                .last()?
+                .containing_file(db)
+        })
+}
+
+/// The element of the copy of the expansion that corresponds to `element`, which is
+/// `offset_in_enclosing` after the start of the element `enclosing_copy` is a copy of.
+fn counterpart_in_copy(
+    db: &RoverDb,
+    enclosing_copy: &AnyRsElement,
+    element: &SyntaxElement,
+    offset_in_enclosing: TextSize,
+) -> Option<SyntaxElement> {
+    let enclosing = enclosing_copy.syntax(db);
+    let range = TextRange::at(
+        enclosing.text_range().start() + offset_in_enclosing,
+        element.text_range().len(),
+    );
+    let kind = element.kind();
+    let covering = enclosing.covering_element(range);
+    match element {
+        SyntaxElement::Token(_) => match covering {
+            SyntaxElement::Token(token) if token.kind() == kind && token.text_range() == range => {
+                Some(SyntaxElement::Token(token))
+            }
+            _ => None,
+        },
+        SyntaxElement::Node(_) => {
+            let start = match covering {
+                SyntaxElement::Node(node) => node,
+                SyntaxElement::Token(token) => token.parent()?,
+            };
+            start
+                .ancestors()
+                .find(|node| node.kind() == kind && node.text_range() == range)
+                .map(SyntaxElement::Node)
+        }
+    }
 }
 
 /// Implements [`RsQuickFixBase`] for a wrapper of another fix by delegating to the wrapped fix,
