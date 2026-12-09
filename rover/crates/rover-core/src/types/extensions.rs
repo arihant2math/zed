@@ -3,26 +3,35 @@
 use std::sync::Arc;
 
 use rover_db::RoverDb;
-use rover_db::cache::CacheNs;
+use rover_db::cache::{CacheKey, CacheNs};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsExpr, RsPat, RsPatBinding, RsPatField, RsStructLiteralField, RsTypeReference,
+    RsBlock, RsCallExpr, RsConstant, RsDotExpr, RsExpr, RsIndexExpr, RsPat, RsPatBinding,
+    RsPatField, RsPathExpr, RsStructLiteral, RsStructLiteralField, RsTypeReference,
 };
 
 use crate::dfa::borrowck::BorrowCheckResult;
-use crate::dfa::liveness::Liveness;
+use crate::dfa::borrowck::BorrowCheckContext;
+use crate::dfa::liveness::{Liveness, LivenessContext};
 use crate::dfa::{Cmt, ControlFlowGraph, MemoryCategorizationContext};
-use crate::mir::borrowck::MirBorrowCheckResult;
+use crate::mir::borrowck::{MirBorrowCheckResult, do_mir_borrow_check};
+use crate::mir::extensions::ExtensionsExt as _;
 use crate::psi::element::{
     AnyRsElement, AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
-use crate::psi::ext::{RsNamedElement, RsTraitOrImpl};
+use crate::psi::ext::{
+    AnyRsGenericDeclaration, AnyRsItemElement, AnyRsTraitOrImpl, AnyRsTypeDeclarationElement, RsAbstractableExt,
+    RsGenericDeclarationExt, CfgUtilsExt as _, RsIndexExprExt, RsInferenceContextOwnerExt, RsNamedElement, RsReferenceElement as _, RsStructLiteralFieldExt,
+    RsTraitOrImpl, RsTypeDeclarationElement, RsTypeReferenceExt,
+};
 use crate::resolve::ImplLookup;
 use crate::resolve::known_items::*;
 use crate::types::infer::{
-    Adjustment, ExpectedType, RsInferenceContext, RsInferenceData, RsInferenceResult, TyLowering,
+    Adjustment, ExpectedType, FoldExt as _, RsInferenceContext, RsInferenceData, RsInferenceResult,
+    TyLowering, infer_types_in,
 };
-use crate::types::ty::ty::Ty;
+use crate::types::regions::get_region_scope_tree;
+use crate::types::ty::ty::{Ty, TyTypeParameter};
 
 const TYPE_INFERENCE_KEY: CacheNs = CacheNs::new("org.rust.lang.core.types.TYPE_INFERENCE_KEY");
 const BORROW_CHECKER_KEY: CacheNs = CacheNs::new("org.rust.lang.core.types.BORROW_CHECKER_KEY");
@@ -71,11 +80,20 @@ impl ExtensionsRsTypeReferenceExt for PsiNode<RsTypeReference> {
     }
 
     fn norm_type(&self, db: &RoverDb) -> Ty {
-        todo!()
+        let raw_type = self.raw_type(db);
+        if raw_type.has_ty_projection() {
+            // Creating the lookup is slow
+            let lookup = self.impl_lookup(db);
+            lookup
+                .ctx()
+                .fully_normalize_associated_types_in(&lookup, &raw_type)
+        } else {
+            raw_type
+        }
     }
 
     fn norm_type_impl_lookup(&self, db: &RoverDb, impl_lookup: &ImplLookup<'_>) -> Ty {
-        todo!()
+        self.norm_type_rs_inference_context(db, impl_lookup.ctx(), impl_lookup)
     }
 
     fn norm_type_rs_inference_context<'db>(
@@ -88,7 +106,16 @@ impl ExtensionsRsTypeReferenceExt for PsiNode<RsTypeReference> {
     }
 
     fn lifetime_elidable(&self, db: &RoverDb) -> bool {
-        todo!()
+        let Some(type_owner) = RsTypeReferenceExt::owner(self, db).parent(db) else {
+            return true;
+        };
+        let is_associated_constant = type_owner
+            .cast::<RsConstant>()
+            .is_some_and(|it| RsAbstractableExt::owner(&it, db).is_impl_or_trait());
+        !matches!(
+            type_owner.kind(),
+            SyntaxKind::NAMED_FIELD_DECL | SyntaxKind::TUPLE_FIELD_DECL | SyntaxKind::TYPE_ALIAS
+        ) && !is_associated_constant
     }
 }
 
@@ -98,7 +125,26 @@ pub fn self_inference_result(
     db: &RoverDb,
     owner: &AnyRsInferenceContextOwner,
 ) -> Arc<RsInferenceResult> {
-    todo!()
+    if matches!(owner, AnyRsInferenceContextOwner::Path(_)) {
+        if let Some(parent) = owner.parent(db) {
+            if !is_allowed_path_parent(&parent) {
+                return Arc::new(RsInferenceResult::empty());
+            }
+        }
+    }
+    cached_for_owner(db, owner, TYPE_INFERENCE_KEY, || infer_types_in(db, owner))
+}
+
+/// The value cached for `owner` until the dependencies of its inference results change.
+fn cached_for_owner<T: Clone + Send + Sync + 'static>(
+    db: &RoverDb,
+    owner: &AnyRsInferenceContextOwner,
+    ns: CacheNs,
+    compute: impl FnOnce() -> T,
+) -> T {
+    let key = CacheKey::new(ns, owner.node_key());
+    let deps = owner.create_cached_result(db, ()).1;
+    db.cached(key, deps, compute)
 }
 
 pub trait ExtensionsRsInferenceContextOwnerExt {
@@ -119,19 +165,48 @@ impl ExtensionsRsInferenceContextOwnerExt for AnyRsInferenceContextOwner {
     }
 
     fn borrow_check_result(&self, db: &RoverDb) -> Option<Arc<BorrowCheckResult>> {
-        todo!()
+        cached_for_owner(db, self, BORROW_CHECKER_KEY, || {
+            if !self.exists_after_expansion(db) {
+                return None;
+            }
+            let bccx = BorrowCheckContext::build_for(db, self)?;
+            Some(Arc::new(bccx.check()))
+        })
     }
 
     fn mir_borrow_check_result(&self, db: &RoverDb) -> Option<Arc<MirBorrowCheckResult>> {
-        todo!()
+        cached_for_owner(db, self, MIR_BORROW_CHECKER_KEY, || {
+            if !self.exists_after_expansion(db) {
+                return None;
+            }
+            let mir_body = self.mir_body(db)?;
+            Some(Arc::new(do_mir_borrow_check(db, &mir_body)))
+        })
     }
 
     fn control_flow_graph(&self, db: &RoverDb) -> Option<Arc<ControlFlowGraph>> {
-        todo!()
+        cached_for_owner(db, self, CONTROL_FLOW_KEY, || {
+            if !self.exists_after_expansion(db) {
+                return None;
+            }
+            let region_scope_tree = Arc::new(get_region_scope_tree(db, self));
+            let body = self.body(db)?.cast::<PsiNode<RsBlock>>()?;
+            Some(Arc::new(ControlFlowGraph::build_for(
+                db,
+                &body,
+                region_scope_tree,
+            )))
+        })
     }
 
     fn liveness(&self, db: &RoverDb) -> Option<Arc<Liveness>> {
-        todo!()
+        cached_for_owner(db, self, LIVENESS_KEY, || {
+            if !self.exists_after_expansion(db) {
+                return None;
+            }
+            let context = LivenessContext::build_for(db, self)?;
+            Some(Arc::new(context.check()))
+        })
     }
 }
 
@@ -244,7 +319,11 @@ impl ExtensionsRsExprExt for PsiNode<RsExpr> {
     }
 
     fn adjustments(&self, db: &RoverDb) -> Vec<Adjustment> {
-        todo!()
+        let element = AnyRsElement::from_psi_node(self.upcast())
+            .expect("invariant: every expression is an AnyRsElement");
+        self.inference(db)
+            .map(|it| it.get_expr_adjustments(&element))
+            .unwrap_or_default()
     }
 
     fn expected_type(&self, db: &RoverDb) -> Option<Ty> {
@@ -256,7 +335,26 @@ impl ExtensionsRsExprExt for PsiNode<RsExpr> {
     }
 
     fn declaration(&self, db: &RoverDb) -> Option<AnyRsElement> {
-        todo!()
+        match self.kind() {
+            SyntaxKind::PATH_EXPR => {
+                let path = self.cast::<RsPathExpr>()?.path(db)?;
+                path.reference(db)?.resolve(db)
+            }
+            SyntaxKind::DOT_EXPR => self.cast::<RsDotExpr>()?.expr(db)?.declaration(db),
+            SyntaxKind::CALL_EXPR => self
+                .cast::<RsCallExpr>()?
+                .expr(db)?
+                .declaration(db),
+            SyntaxKind::INDEX_EXPR => self
+                .cast::<RsIndexExpr>()?
+                .container_expr(db)
+                .declaration(db),
+            SyntaxKind::STRUCT_LITERAL => {
+                let path = self.cast::<RsStructLiteral>()?.path(db)?;
+                path.reference(db)?.resolve(db)
+            }
+            _ => None,
+        }
     }
 
     fn cmt(&self, db: &RoverDb) -> Option<Cmt> {
@@ -282,11 +380,23 @@ pub trait ExtensionsRsStructLiteralFieldExt {
 
 impl ExtensionsRsStructLiteralFieldExt for PsiNode<RsStructLiteralField> {
     fn type_(&self, db: &RoverDb) -> Ty {
-        todo!()
+        let ty = if self.is_shorthand(db) {
+            self.resolve_to_binding(db).map(|it| it.type_(db))
+        } else {
+            self.syntax_node(db)
+                .expr()
+                .map(|it| PsiNode::new(it).type_(db))
+        };
+        ty.unwrap_or_else(Ty::unknown)
     }
 
     fn adjustments(&self, db: &RoverDb) -> Vec<Adjustment> {
-        todo!()
+        let Some(element) = AnyRsElement::from_psi_node(self.upcast()) else {
+            return Vec::new();
+        };
+        self.inference(db)
+            .map(|it| it.get_expr_adjustments(&element))
+            .unwrap_or_default()
     }
 }
 
@@ -297,7 +407,20 @@ pub trait ExtensionsRsTraitOrImplExt {
 
 impl<T: RsTraitOrImpl + ?Sized> ExtensionsRsTraitOrImplExt for T {
     fn self_type(&self, db: &RoverDb) -> Ty {
-        todo!()
+        match AnyRsTraitOrImpl::from_psi_node(self.psi()) {
+            Some(AnyRsTraitOrImpl::ImplItem(it)) => it
+                .type_reference(db)
+                .map_or_else(Ty::unknown, |it| it.raw_type(db)),
+            Some(AnyRsTraitOrImpl::TraitItem(it)) => {
+                let item = AnyRsItemElement::from_psi_node(it.upcast())
+                    .expect("invariant: a trait is an item");
+                TyTypeParameter::self_with_item(item).into()
+            }
+            None => {
+                tracing::error!("`RsTraitOrImpl` is neither a trait nor an impl");
+                Ty::unknown()
+            }
+        }
     }
 }
 
@@ -329,10 +452,22 @@ pub trait ExtensionsRsNamedElementExt {
 
 impl<T: RsNamedElement> ExtensionsRsNamedElementExt for Option<T> {
     fn as_ty(&self, db: &RoverDb) -> Ty {
-        todo!()
+        type_declaration(self)
+            .map_or_else(Ty::unknown, |it| it.declared_type(db))
     }
 
     fn as_ty_with_subst(&self, db: &RoverDb, subst: &[Ty]) -> Ty {
-        todo!()
+        let Some(declaration) = type_declaration(self) else {
+            return Ty::unknown();
+        };
+        let declared_type = declaration.declared_type(db);
+        match AnyRsGenericDeclaration::from_psi_node(declaration.psi()) {
+            Some(generic) => declared_type.substitute(&generic.with_subst(db, subst).subst),
+            None => declared_type,
+        }
     }
+}
+
+fn type_declaration<T: RsNamedElement>(element: &Option<T>) -> Option<AnyRsTypeDeclarationElement> {
+    AnyRsTypeDeclarationElement::from_psi_node(element.as_ref()?.psi())
 }
