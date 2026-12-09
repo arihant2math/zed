@@ -1,13 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/hints/parameter/RsParameterInfoHandler.kt
 
 use rover_base::text::TextSize;
-use rover_core::psi::element::PsiNode;
+use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::PsiElementExt;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::RsValueArgumentList;
+use rover_syntax::generated::nodes::{RsCallExpr, RsMethodCall, RsValueArgumentList};
 
+use crate::framework::action::find_element_at;
 use crate::framework::hints::ParameterInfoItem;
 use crate::hints::parameter::rs_async_parameter_info_handler::{
     ParameterInfoUiContext, RsAsyncParameterInfoHandler, get_argument_range,
@@ -28,7 +29,8 @@ impl RsAsyncParameterInfoHandler for RsParameterInfoHandler {
         file: &RsFile,
         offset: TextSize,
     ) -> Option<PsiNode<RsValueArgumentList>> {
-        todo!()
+        let leaf = find_element_at(&file.syntax(db), offset)?;
+        PsiNode::new(RsNode::from(leaf.parent()?)).ancestor_or_self(db)
     }
 
     fn calculate_parameter_info(
@@ -93,6 +95,31 @@ impl RsArgumentsDescription {
         db: &RoverDb,
         args: &PsiNode<RsValueArgumentList>,
     ) -> Option<RsArgumentsDescription> {
-        todo!()
+        let call = args.parent(db)?;
+        let call_info = match call.kind() {
+            SyntaxKind::CALL_EXPR => {
+                CallInfo::resolve_rs_call_expr(db, &call.cast::<RsCallExpr>()?)
+            }
+            SyntaxKind::METHOD_CALL => {
+                CallInfo::resolve_rs_method_call(db, &call.cast::<RsMethodCall>()?)
+            }
+            _ => None,
+        }?;
+        let mut params = Vec::new();
+        if let Some(self_parameter) = &call_info.self_parameter
+            && call.kind() == SyntaxKind::CALL_EXPR
+        {
+            params.push(self_parameter.clone());
+        }
+        params.extend(call_info.parameters.iter().map(|it| {
+            let mut text = String::new();
+            if let Some(pattern) = &it.pattern {
+                text.push_str(pattern);
+                text.push_str(": ");
+            }
+            text.push_str(&it.render_type(db));
+            text
+        }));
+        Some(RsArgumentsDescription::new(params))
     }
 }
