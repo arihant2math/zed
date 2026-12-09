@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
@@ -39,6 +39,9 @@ use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
 use rover_ide::refactoring::extract_struct_fields::RsExtractStructFieldsAction;
 use rover_ide::refactoring::extract_trait::RsExtractTraitHandler;
+use rover_ide::refactoring::generate::constructor::GenerateConstructorAction;
+use rover_ide::refactoring::generate::getter::GenerateGetterAction;
+use rover_ide::refactoring::generate::setter::GenerateSetterAction;
 use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
@@ -231,6 +234,17 @@ fn refactoring_action(action_id: &str) -> Option<&'static dyn RefactoringHandler
         "Rust.RsExtractEnumVariant" => Some(&RsExtractEnumVariantAction),
         "Rust.RsExtractStructFields" => Some(&RsExtractStructFieldsAction),
         "Rust.RsExtractTrait" => Some(&RsExtractTraitHandler),
+        _ => generate_action(action_id),
+    }
+}
+
+/// The `Rust.Generate*` action `action_id`.
+fn generate_action(action_id: &str) -> Option<&'static dyn RefactoringHandler> {
+    static GENERATE_GETTER: LazyLock<GenerateGetterAction> = LazyLock::new(Default::default);
+    match action_id {
+        "Rust.GenerateConstructor" => Some(&GenerateConstructorAction),
+        "Rust.GenerateGetter" => Some(&*GENERATE_GETTER),
+        "Rust.GenerateSetter" => Some(&GenerateSetterAction),
         _ => None,
     }
 }
@@ -963,6 +977,10 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "implement_members" => Some(MockTraitMemberChooser::from_options(&request.options)?),
         _ => None,
     };
+    let struct_member_chooser = match request.kind.as_str() {
+        "generate" => Some(MockStructMemberChooser::from_options(&request.options)?),
+        _ => None,
+    };
     let expression_chooser = match request.kind.as_str() {
         "introduce_variable" | "introduce_parameter" => {
             Some(MockExpressionChooser::from_options(&request.options)?)
@@ -973,6 +991,10 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         ("extract_function", _, _) => extract_function_ui(&request.options)?,
         ("change_signature", _, _) => change_signature_ui(&request.options)?,
         ("extract_struct_fields", _, _) => extract_struct_fields_ui(&request.options),
+        ("generate", _, _) => struct_member_chooser
+            .as_ref()
+            .map(MockStructMemberChooser::ui)
+            .unwrap_or_else(MockRefactoringUi::new),
         (_, Some(chooser), _) => chooser.ui(),
         (_, _, Some(chooser)) => chooser.ui(),
         _ => MockRefactoringUi::new(),
@@ -996,6 +1018,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
         "introduce_parameter" => RsIntroduceParameterHandler.invoke(&mut ctx),
         "extract_struct_fields" => extract_struct_fields(&mut ctx),
+        "generate" => generate(&mut ctx, &request.options)?,
         "rename" => super::rename::rename(&mut ctx, &request.options)?,
         other => {
             return Err(HookError::Unsupported(format!(
@@ -1007,6 +1030,9 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         chooser.check()?;
     }
     if let Some(chooser) = &expression_chooser {
+        chooser.check()?;
+    }
+    if let Some(chooser) = &struct_member_chooser {
         chooser.check()?;
     }
     ctx.commit()
@@ -1038,6 +1064,97 @@ fn implement_members(ctx: &mut RefactoringContext<'_>) {
         .is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file)
     {
         ImplementMembersHandler.invoke(ctx);
+    }
+}
+
+/// `performEditorAction(generateId)` of `RsGenerateBaseTest.doTest`, with the options
+/// `{"action": "Rust.GenerateGetter", "chooser": [...]}`: the generate action at the caret, a
+/// no-op when the action is disabled.
+fn generate(ctx: &mut RefactoringContext<'_>, options: &serde_json::Value) -> HookResult<()> {
+    let action_id = options
+        .get("action")
+        .and_then(|it| it.as_str())
+        .ok_or_else(|| failed("no `action` option"))?;
+    let handler = generate_action(action_id).ok_or_else(|| {
+        HookError::Unsupported(format!("generate action `{action_id}` is not supported"))
+    })?;
+    let root = ctx.file.syntax(ctx.db);
+    let Some(token) = find_element_at(&root, ctx.editor.caret_offset()) else {
+        return Ok(());
+    };
+    if handler.is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file) {
+        handler.invoke(ctx);
+    }
+    Ok(())
+}
+
+/// A row of the mocked struct member chooser.
+#[derive(Debug, Clone, serde::Deserialize)]
+struct StructMemberRow {
+    member: String,
+    is_selected: bool,
+}
+
+/// `withMockStructMemberChooserUi` of `RsGenerateBaseTest.doTest`: when shown, the chooser must
+/// offer exactly the expected members; it answers with the members the test selects.
+struct MockStructMemberChooser {
+    rows: Rc<Vec<StructMemberRow>>,
+    /// The first failed assertion of the chooser, if any.
+    error: Rc<RefCell<Option<String>>>,
+}
+
+impl MockStructMemberChooser {
+    fn from_options(options: &serde_json::Value) -> HookResult<MockStructMemberChooser> {
+        let rows = options
+            .get("chooser")
+            .cloned()
+            .ok_or_else(|| failed("no `chooser` option"))?;
+        let rows: Vec<StructMemberRow> = serde_json::from_value(rows)
+            .map_err(|error| failed(format!("malformed `chooser` option: {error}")))?;
+        Ok(MockStructMemberChooser {
+            rows: Rc::new(rows),
+            error: Rc::default(),
+        })
+    }
+
+    fn ui(&self) -> MockRefactoringUi {
+        let rows = self.rows.clone();
+        let error = self.error.clone();
+        MockRefactoringUi::new().with_responder(move |data| {
+            let RefactoringPrepareData::MemberChooser(data) = data else {
+                error.borrow_mut().get_or_insert_with(|| {
+                    format!("unexpected `{}` refactoring step", data.kind_name())
+                });
+                return None;
+            };
+            let expected_all: Vec<&str> = rows.iter().map(|it| it.member.as_str()).collect();
+            let all: Vec<&str> = data.members.iter().map(|it| it.label.as_str()).collect();
+            if expected_all != all {
+                error.borrow_mut().get_or_insert_with(|| {
+                    format!("chooser members differ\nexpected: {expected_all:?}\nactual:   {all:?}")
+                });
+                return None;
+            }
+            let selected = data
+                .members
+                .iter()
+                .filter(|member| {
+                    rows.iter()
+                        .any(|row| row.is_selected && row.member == member.label)
+                })
+                .map(|member| member.id)
+                .collect();
+            Some(RefactoringUserInput::MemberChooser(MemberChooserInput {
+                selected,
+            }))
+        })
+    }
+
+    fn check(&self) -> HookResult<()> {
+        match self.error.borrow().clone() {
+            Some(error) => Err(failed(error)),
+            None => Ok(()),
+        }
     }
 }
 

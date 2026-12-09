@@ -2571,6 +2571,71 @@ impl RsImplementMembersTestBase {
     }
 }
 
+/// A field offered by the struct member chooser of `RsGenerateBaseTest`, as
+/// `MemberSelection(member, isSelected)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructMemberSelection {
+    /// The field as presented, e.g. `a: i32`.
+    pub member: String,
+    /// Whether the user selects the field.
+    pub is_selected: bool,
+}
+
+impl StructMemberSelection {
+    pub fn new(member: &str, is_selected: bool) -> StructMemberSelection {
+        StructMemberSelection {
+            member: member.to_owned(),
+            is_selected,
+        }
+    }
+}
+
+test_base!(
+    /// `RsGenerateBaseTest`: the generate action `generateId` with a mocked struct member
+    /// chooser.
+    RsGenerateBaseTest {
+        generate_id: String
+    }
+);
+
+impl RsGenerateBaseTest {
+    pub fn new(generate_id: &str) -> RsGenerateBaseTest {
+        RsGenerateBaseTest {
+            base: RsTestBase::new(),
+            generate_id: generate_id.to_owned(),
+        }
+    }
+
+    /// `doTest(code, chooser, expected)`: the chooser offers exactly the `chooser` members and
+    /// the action generates code for those selected.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, chooser: &[StructMemberSelection], expected: &str) {
+        let rows: Vec<serde_json::Value> = chooser
+            .iter()
+            .map(|it| serde_json::json!({ "member": it.member, "is_selected": it.is_selected }))
+            .collect();
+        RsRefactoringTestBase {
+            base: self.base.clone(),
+            kind: SmolStr::new("generate"),
+            options: serde_json::json!({ "action": self.generate_id, "chooser": rows }),
+        }
+        .do_test(code, expected);
+    }
+
+    /// `doUnavailableTest(code)`: the action is disabled at the caret.
+    #[track_caller]
+    pub fn do_unavailable_test(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(&trim_indent(code));
+            let hooks = fixture.hooks().clone();
+            let enabled = expect_hook(fixture.with_editor(|db, editor| {
+                hooks.is_editor_action_enabled(db, editor, &self.generate_id)
+            }));
+            assert!(!enabled, "`{}` is enabled", self.generate_id);
+        });
+    }
+}
+
 test_base!(
     /// `RsTypingTestBase`.
     RsTypingTestBase {}

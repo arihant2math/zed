@@ -25,14 +25,14 @@ use crate::harness::{
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
     RsCompletionSortingTestBase, RsCompletionTestBase, RsControlFlowGraphTestBase,
     RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsHighlightUsagesTestBase, RsImplementMembersTestBase,
-    RsInlayHintsTestBase, RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase,
-    RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
+    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
+    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase,
+    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase, RsResolveLinkTestBase,
+    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
+    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
     TestProcMacroAttribute,
 };
 use crate::hooks::{
@@ -260,17 +260,34 @@ impl CorpusFile {
     /// The value of the boolean property `name` the class overrides with a constant, e.g.
     /// `Some(true)` for `override val name: Boolean get() = true`.
     pub fn overridden_boolean_property(&self, name: &str) -> Option<bool> {
+        match self.overridden_property_value(name)?.as_str() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        }
+    }
+
+    /// The value of the string property `name` the class overrides with a plain literal, e.g.
+    /// `Some("Rust.GenerateGetter")` for `override val name: String = "Rust.GenerateGetter"`.
+    pub fn overridden_string_property(&self, name: &str) -> Option<String> {
+        let value = self.overridden_property_value(name)?;
+        let literal = value.strip_prefix('"')?.strip_suffix('"')?;
+        if literal.contains(['"', '\\', '$']) {
+            return None;
+        }
+        Some(literal.to_owned())
+    }
+
+    /// The source of the constant the class overrides the property `name` with, after the
+    /// last `=` of `override val name: T = value` or `override val name: T get() = value`.
+    fn overridden_property_value(&self, name: &str) -> Option<String> {
         self.properties.iter().find_map(|property| {
             let property = property.split_whitespace().collect::<Vec<_>>().join(" ");
             let rest = property.strip_prefix("override val ")?.strip_prefix(name)?;
             if !rest.starts_with([':', ' ', '=']) {
                 return None;
             }
-            match rest.rsplit_once('=')?.1.trim() {
-                "true" => Some(true),
-                "false" => Some(false),
-                _ => None,
-            }
+            Some(rest.rsplit_once('=')?.1.trim().to_owned())
         })
     }
 
@@ -1276,6 +1293,18 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test(call.string(0)?, &chooser, call.string(2)?)
         }
+        "doTest" if class_is("RsGenerateBaseTest") => {
+            let chooser = struct_member_selections(call)?;
+            generate_base(ctx)?.with_config(config).named(name).do_test(
+                call.string(0)?,
+                &chooser,
+                call.string(2)?,
+            )
+        }
+        "doUnavailableTest" if class_is("RsGenerateBaseTest") => generate_base(ctx)?
+            .with_config(config)
+            .named(name)
+            .do_unavailable_test(call.string(0)?),
         "doTest" if class_is("RsJoinLinesHandlerTestBase") => RsJoinLinesHandlerTestBase::new()
             .with_config(config)
             .named(name)
@@ -1423,6 +1452,63 @@ fn implement_member_selections(call: &Call) -> Result<Vec<ImplementMemberSelecti
             };
             Ok(ImplementMemberSelection::new(member, by_default)
                 .selected(is_selected.unwrap_or(by_default)))
+        })
+        .collect()
+}
+
+/// `RsGenerateBaseTest` with the `generateId` the class overrides.
+fn generate_base(ctx: &DriverContext<'_>) -> Result<RsGenerateBaseTest, Unsupported> {
+    let generate_id = ctx
+        .file
+        .overridden_string_property("generateId")
+        .ok_or_else(|| Unsupported::new("`generateId` is not a string literal"))?;
+    Ok(RsGenerateBaseTest::new(&generate_id))
+}
+
+/// The `listOf(MemberSelection(member, isSelected = true), ...)` argument of
+/// `RsGenerateBaseTest.doTest`.
+fn struct_member_selections(call: &Call) -> Result<Vec<StructMemberSelection>, Unsupported> {
+    let not_literal = || Unsupported::new("the member chooser rows are not literal");
+    let Some(Arg::Call { callee, args }) = call.positional().get(1).copied() else {
+        return Err(not_literal());
+    };
+    if !matches!(callee.as_str(), "listOf" | "emptyList") {
+        return Err(not_literal());
+    }
+    args.iter()
+        .map(|row| {
+            let Arg::Call { callee, args } = row else {
+                return Err(not_literal());
+            };
+            if callee != "MemberSelection" {
+                return Err(not_literal());
+            }
+            let mut member = None;
+            let mut is_selected = None;
+            let mut position = 0;
+            for arg in args {
+                let (slot, value) = match arg {
+                    Arg::Named { name, value } => (name.as_str(), value.as_ref()),
+                    value => {
+                        position += 1;
+                        match position {
+                            1 => ("member", value),
+                            2 => ("isSelected", value),
+                            _ => return Err(not_literal()),
+                        }
+                    }
+                };
+                match slot {
+                    "member" => member = Some(value.as_str().ok_or_else(not_literal)?),
+                    "isSelected" => is_selected = Some(value.as_bool().ok_or_else(not_literal)?),
+                    _ => return Err(not_literal()),
+                }
+            }
+            let member = member.ok_or_else(not_literal)?;
+            Ok(StructMemberSelection::new(
+                member,
+                is_selected.unwrap_or(true),
+            ))
         })
         .collect()
 }
@@ -1918,6 +2004,8 @@ impl CorpusRunner {
         }
         runner.register("RsExtractFunctionTest", "doTest", editing_driver);
         runner.register("ImplementMembersHandlerTest", "doTest", editing_driver);
+        runner.register("RsGenerateBaseTest", "doTest", editing_driver);
+        runner.register("RsGenerateBaseTest", "doUnavailableTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
