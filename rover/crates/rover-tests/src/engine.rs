@@ -2,6 +2,7 @@
 //! intellij-rust test bases drive the IntelliJ platform.
 
 mod attributes;
+mod comment;
 mod completion;
 mod dfa;
 pub(crate) mod editing;

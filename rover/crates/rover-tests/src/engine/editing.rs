@@ -216,6 +216,7 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "MoveElementLeft" => super::move_element::move_element_left_right(db, editor, true),
         "MoveElementRight" => super::move_element::move_element_left_right(db, editor, false),
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
+        "CommentByLineComment" => super::comment::comment_by_line_comment(db, editor),
         "OptimizeImports" => optimize_imports(db, editor),
         "EditorCompleteStatement" => complete_statement(db, editor),
         "GotoDeclaration" => super::navigation::goto_declaration(db, editor),
