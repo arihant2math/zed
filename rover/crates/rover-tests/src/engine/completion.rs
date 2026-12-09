@@ -18,6 +18,7 @@ use rover_ide::framework::{
     CompletionParameters, CompletionResult, CompletionType, Editor, collect_completions,
     find_element_at, find_prefix, insert_lookup_element,
 };
+use rover_ide::typing::{AutoPopupRequest, RsTypedHandler, TypedHandlerResult};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::parser::STRING_LITERAL_ELEMENTS;
@@ -191,23 +192,33 @@ fn insert(
     Ok(())
 }
 
-/// `CompletionAutoPopupHandler` with `CompletionAutoPopupTester.typeWithPauses`: after each typed
-/// letter, digit or `_` the auto popup shows the variants of a basic completion with no explicit
-/// invocation, unless a `CompletionConfidence` skips it at the element before the caret (the
-/// language's, then the platform's `SkipAutopopupInStrings`); a shown lookup stays open while
-/// identifier chars are typed and has items.
+/// `CompletionAutoPopupHandler` with `CompletionAutoPopupTester.typeWithPauses`: before each
+/// char is typed, `RsTypedHandler.checkAutoPopup` may request an auto popup whose condition is
+/// checked once the char is committed, and unless it stops the other delegates, a letter, digit
+/// or `_` requests one unconditionally. A requested popup shows the variants of a basic
+/// completion with no explicit invocation, unless a `CompletionConfidence` skips it at the
+/// element before the caret (the language's, then the platform's `SkipAutopopupInStrings`); a
+/// shown lookup stays open while identifier chars are typed and has items.
 pub fn type_with_auto_popup(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<bool> {
     let mut lookup_shown = false;
     for c in text.chars() {
+        let identifier_char = c.is_alphanumeric() || c == '_';
+        let (result, request) = RsTypedHandler.check_auto_popup(db, c, editor);
         super::typing::type_text(db, editor, c.encode_utf8(&mut [0; 4]))?;
-        if !(c.is_alphanumeric() || c == '_') {
-            lookup_shown = false;
+        if lookup_shown && identifier_char {
+            lookup_shown = !run_completion(db, editor, 0)?.results.is_empty();
             continue;
         }
-        if !lookup_shown && should_skip_autopopup(db, editor) {
-            continue;
-        }
-        lookup_shown = !run_completion(db, editor, 0)?.results.is_empty();
+        let requested = match request {
+            Some(AutoPopupRequest::Completion(condition)) => {
+                RsFile::from_file_id(db, editor.file_id()).is_some_and(|file| condition(db, &file))
+            }
+            Some(AutoPopupRequest::ParameterInfo) | None => false,
+        };
+        let scheduled = requested || (result == TypedHandlerResult::Continue && identifier_char);
+        lookup_shown = scheduled
+            && !should_skip_autopopup(db, editor)
+            && !run_completion(db, editor, 0)?.results.is_empty();
     }
     Ok(lookup_shown)
 }

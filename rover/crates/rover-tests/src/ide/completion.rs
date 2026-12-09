@@ -1,3 +1,4 @@
+mod rs_completion_auto_popup_test;
 mod rs_completion_literal_suffix_auto_popup_test;
 mod rs_completion_test;
 mod rs_derive_completion_provider_test;
@@ -10,6 +11,7 @@ mod rs_stdlib_completion_test;
 use rover_test_harness::json_runner::CorpusRunner;
 
 pub fn register(runner: &mut CorpusRunner) {
+    rs_completion_auto_popup_test::register(runner);
     rs_completion_literal_suffix_auto_popup_test::register(runner);
     rs_completion_test::register(runner);
     rs_derive_completion_provider_test::register(runner);
