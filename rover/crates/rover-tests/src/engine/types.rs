@@ -59,7 +59,7 @@ fn line_number(db: &RoverDb, file: FileId, offset: TextSize) -> u32 {
 }
 
 /// `ty.toString()`: the rendering without alias names and with all default generic arguments.
-fn render(db: &RoverDb, ty: &Ty) -> String {
+pub(crate) fn render(db: &RoverDb, ty: &Ty) -> String {
     ty.render(
         db,
         None,

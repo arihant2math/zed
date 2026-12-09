@@ -14,7 +14,7 @@ mod project;
 pub(crate) mod resolve;
 mod run_configurations;
 mod runconfig;
-mod types;
+pub(crate) mod types;
 mod typing;
 
 use std::sync::Arc;
