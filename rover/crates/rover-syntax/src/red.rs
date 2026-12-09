@@ -2,9 +2,11 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::iter;
 
+use parking_lot::Mutex;
 use rover_base::ids::{FileId, TreeId};
 use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
+use rustc_hash::FxHashMap;
 use triomphe::Arc;
 
 use crate::green::{GreenElement, GreenNode, GreenToken, RawSyntaxKind};
@@ -82,6 +84,8 @@ pub struct TreeRoot {
     origin: TreeOrigin,
     user_data: UserDataMap,
     green: GreenNode,
+    /// The parsed contents of lazily parseable leaves, by their offsets.
+    lazy_leaves: Mutex<FxHashMap<TextSize, GreenNode>>,
 }
 
 impl TreeRoot {
@@ -186,6 +190,7 @@ impl SyntaxNode {
             origin,
             user_data: UserDataMap::new(),
             green: green.clone(),
+            lazy_leaves: Mutex::default(),
         });
         SyntaxNode(Arc::new(NodeData {
             root,
@@ -628,6 +633,32 @@ impl SyntaxToken {
     /// The next token in the whole tree, IntelliJ's `PsiTreeUtil.nextLeaf`.
     pub fn next_token(&self) -> Option<SyntaxToken> {
         SyntaxElement::from(self.clone()).next_token()
+    }
+
+    /// The composite a lazily parseable leaf stands for (IntelliJ's `LazyParseablePsiElement`,
+    /// like a doc comment): a node of the token's kind and range below the token's parent, whose
+    /// contents `parse` builds from the token. The contents are parsed once per tree, so the
+    /// node keeps its identity across calls.
+    pub fn lazy_contents(
+        &self,
+        parse: impl FnOnce(&GreenToken) -> Option<GreenNode>,
+    ) -> Option<SyntaxNode> {
+        let lazy_leaves = &self.tree_root().lazy_leaves;
+        let cached = lazy_leaves.lock().get(&self.offset).cloned();
+        let green = match cached {
+            Some(green) => green,
+            None => {
+                let green = parse(&self.green).filter(|it| {
+                    it.kind() == self.kind() && it.text_len() == self.green.text_len()
+                })?;
+                lazy_leaves
+                    .lock()
+                    .entry(self.offset)
+                    .or_insert(green)
+                    .clone()
+            }
+        };
+        Some(self.parent.new_child(self.index(), self.offset, green))
     }
 
     /// The previous token in the whole tree, IntelliJ's `PsiTreeUtil.prevLeaf`.

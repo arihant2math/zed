@@ -2,6 +2,7 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::text::TextSize;
+use rover_core::doc::psi::ext::PsiElementExt as _;
 use rover_core::psi::element::{AnyRsElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::*;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -18,7 +19,6 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::red::SyntaxToken;
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::token_set::TokenSet;
-use rover_syntax::token_type::RS_DOC_COMMENTS;
 
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
@@ -118,10 +118,10 @@ impl RsElementBaseIntentionAction for UnElideLifetimesIntention {
         _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<LifetimeContext> {
-        if RS_DOC_COMMENTS.contains(element.kind()) {
+        let parent = PsiNode::new(RsNode::from(element.parent()?));
+        if parent.is_in_doc_comment(db) {
             return None;
         }
-        let parent = PsiNode::new(RsNode::from(element.parent()?));
         let fn_ = parent.ancestor_or_self_with_stop_at::<PsiNode<RsFunction>>(
             db,
             TokenSet::new(&[SyntaxKind::BLOCK.raw()]),

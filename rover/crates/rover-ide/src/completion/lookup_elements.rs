@@ -30,7 +30,6 @@ use rover_core::types::infer::{ExpectedType, RsInferenceContext};
 use rover_core::types::ty::{Ty, TyKind, TypeFoldable, TypeFolder};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::doc_syntax::RsDocCommentElementType;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsConstParameter, RsConstant, RsEnumItem, RsEnumVariant, RsExpr, RsExternCrateItem,
@@ -41,9 +40,8 @@ use rover_syntax::generated::nodes::{
 };
 use rover_syntax::literal::{MacroBraces, RS_RAW_PREFIX, can_be_escaped};
 use rover_syntax::names_validator::RsNamesValidator;
-use rover_syntax::parser::{parse_doc_link_path, parse_file_with_origin};
-use rover_syntax::red::{SyntaxNode, SyntaxToken, TreeOrigin};
-use rover_syntax::token_type::RS_DOC_COMMENTS;
+use rover_syntax::parser::parse_file_with_origin;
+use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use rustc_hash::FxHashSet;
 
 use crate::completion::rs_common_completion_provider::RsCompletionContext;
@@ -978,24 +976,8 @@ impl LookupElementsInsertionContextExt for InsertionContext<'_> {
         let offset = self.tail_offset().checked_sub(TextSize::from(1))?;
         let root = current_syntax(self);
         let leaf = find_element_at(&root, offset)?;
-        let leaf_start = leaf.text_range().start();
-        let doc_ancestors = doc_comment_contents(&leaf)
-            .and_then(|contents| find_element_at(&contents, offset - leaf_start)?.parent())
-            .into_iter()
-            .flat_map(|node| node.ancestors())
-            .map(move |node| {
-                let range = node.text_range() + leaf_start;
-                (node, range)
-            });
-        let ancestors = leaf
-            .parent()
-            .into_iter()
-            .flat_map(|node| node.ancestors())
-            .map(|node| {
-                let range = node.text_range();
-                (node, range)
-            });
-        let (element, range) = doc_ancestors.chain(ancestors).find_map(|(node, range)| {
+        let (element, range) = leaf.parent_ancestors().find_map(|node| {
+            let range = node.text_range();
             T::from_psi_node(PsiNode::new(RsNode::from(node))).map(|element| (element, range))
         })?;
         (!strict || range.start() == offset).then_some(element)
@@ -1021,17 +1003,6 @@ fn current_syntax(context: &InsertionContext<'_>) -> SyntaxNode {
         return root;
     }
     parse_file_with_origin(document.text(), TreeOrigin::synthetic()).syntax_node()
-}
-
-/// The Markdown tree of a doc comment token, with offsets relative to the start of the token.
-fn doc_comment_contents(token: &SyntaxToken) -> Option<SyntaxNode> {
-    if !RS_DOC_COMMENTS.contains(token.kind()) {
-        return None;
-    }
-    let kind = SyntaxKind::from_raw(token.kind())?;
-    let contents =
-        RsDocCommentElementType::do_parse_contents(kind, token.text(), &parse_doc_link_path)?;
-    Some(SyntaxNode::new_detached(contents))
 }
 
 fn should_append_double_colon_to_mod(

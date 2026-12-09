@@ -8,6 +8,10 @@ use crate::generated::SyntaxKind::{
     self, DOC_DATA, DOC_GAP, DOC_LINK_DESTINATION, DOC_SHORT_REFERENCE_LINK, WHITE_SPACE,
 };
 use crate::green::{GreenElement, GreenNode, GreenToken};
+use crate::parser::parse_doc_link_path;
+use crate::red::{SyntaxNode, SyntaxToken};
+use crate::token_type::RS_DOC_COMMENTS;
+use crate::toml_syntax::TomlSyntaxKind;
 
 /// The lazily parsed doc comment tokens (`RS_DOC_COMMENTS`): their contents are a Markdown
 /// tree whose leaves are [`DOC_DATA`] (Markdown text), [`DOC_GAP`] (comment decoration) and
@@ -35,6 +39,19 @@ impl RsDocCommentElementType {
         };
         let children = builder.build_tree(&markdown.children);
         Some(GreenNode::new(kind.raw(), children))
+    }
+
+    /// The Markdown tree of the doc comment `token` in place of the token, like the lazily
+    /// parsed `RsDocCommentImpl`. `None` if the token is not a doc comment of a Rust tree.
+    pub fn contents(token: &SyntaxToken) -> Option<SyntaxNode> {
+        let is_toml_tree = token.tree_root().green().kind() == TomlSyntaxKind::TOML_FILE.raw();
+        if is_toml_tree || !RS_DOC_COMMENTS.contains(token.kind()) {
+            return None;
+        }
+        token.lazy_contents(|green| {
+            let kind = SyntaxKind::from_raw(green.kind())?;
+            RsDocCommentElementType::do_parse_contents(kind, green.text(), &parse_doc_link_path)
+        })
     }
 }
 

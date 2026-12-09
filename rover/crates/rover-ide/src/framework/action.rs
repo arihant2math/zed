@@ -7,6 +7,7 @@ use std::fmt;
 use rover_base::text::TextSize;
 use rover_db::RoverDb;
 use rover_db::edit::{PsiTransaction, PsiTransactionError, WorkspaceEdit};
+use rover_syntax::doc_syntax::RsDocCommentElementType;
 use rover_syntax::red::{SyntaxNode, SyntaxToken, TokenAtOffset};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEditError;
@@ -285,12 +286,17 @@ impl<T: RsElementBaseIntentionAction> IntentionAction for T {
     }
 }
 
-/// The leaf containing `offset`, IntelliJ's `PsiFile.findElementAt`.
+/// The leaf containing `offset`, IntelliJ's `PsiFile.findElementAt`. Doc comments are
+/// descended into, so the leaf may belong to the Markdown tree of a doc comment.
 pub fn find_element_at(root: &SyntaxNode, offset: TextSize) -> Option<SyntaxToken> {
-    match root.token_at_offset(offset) {
+    let token = match root.token_at_offset(offset) {
         TokenAtOffset::None => None,
         TokenAtOffset::Single(token) => token.text_range().contains(offset).then_some(token),
         TokenAtOffset::Between(_, right) => Some(right),
+    }?;
+    match RsDocCommentElementType::contents(&token) {
+        Some(contents) => find_element_at(&contents, offset),
+        None => Some(token),
     }
 }
 

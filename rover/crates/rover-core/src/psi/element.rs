@@ -26,6 +26,7 @@ use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use rover_syntax::token_set::TokenSet;
 use rover_syntax::token_type::RS_ITEMS;
 
+use crate::doc::psi as doc;
 use crate::psi::completion_utils::original_or_self;
 use crate::psi::rs_code_fragment::RsCodeFragment;
 use crate::psi::rs_file::RsFileBase;
@@ -887,7 +888,7 @@ macro_rules! any_rs_enum {
     (
         $(#[$meta:meta])*
         $name:ident {
-            $($variant:ident($node:ty) = $kind:ident,)+
+            $($variant:ident($node:ty) = $($kind:ident)|+,)+
         }
     ) => {
         $(#[$meta])*
@@ -898,7 +899,7 @@ macro_rules! any_rs_enum {
 
         impl $name {
             /// The kinds of the nodes in the set.
-            pub const KINDS: TokenSet = TokenSet::new(&[$(SyntaxKind::$kind.raw(),)+]);
+            pub const KINDS: TokenSet = TokenSet::new(&[$($(SyntaxKind::$kind.raw(),)+)+]);
 
             pub fn can_cast(kind: RawSyntaxKind) -> bool {
                 $name::KINDS.contains(kind)
@@ -939,7 +940,7 @@ macro_rules! any_rs_enum {
         impl FromPsiNode for $name {
             fn from_psi_node(node: PsiNode<RsNode>) -> Option<$name> {
                 Some(match SyntaxKind::from_raw(node.raw_kind())? {
-                    $(SyntaxKind::$kind => $name::$variant(node.cast()?),)+
+                    $($(SyntaxKind::$kind)|+ => $name::$variant(node.cast()?),)+
                     _ => return None,
                 })
             }
@@ -1253,6 +1254,29 @@ any_rs_enum! {
         LetDecl(nodes::RsLetDecl) = LET_DECL,
         LetElseBranch(nodes::RsLetElseBranch) = LET_ELSE_BRANCH,
         EmptyStmt(nodes::RsEmptyStmt) = EMPTY_STMT,
+        DocComment(doc::RsDocComment) = INNER_BLOCK_DOC_COMMENT
+            | OUTER_BLOCK_DOC_COMMENT
+            | INNER_EOL_DOC_COMMENT
+            | OUTER_EOL_DOC_COMMENT,
+        DocAtxHeading(doc::RsDocAtxHeading) = DOC_ATX_HEADING,
+        DocSetextHeading(doc::RsDocSetextHeading) = DOC_SETEXT_HEADING,
+        DocEmphasis(doc::RsDocEmphasis) = DOC_EMPHASIS,
+        DocStrong(doc::RsDocStrong) = DOC_STRONG,
+        DocCodeSpan(doc::RsDocCodeSpan) = DOC_CODE_SPAN,
+        DocAutoLink(doc::RsDocAutoLink) = DOC_AUTO_LINK,
+        DocInlineLink(doc::RsDocInlineLink) = DOC_INLINE_LINK,
+        DocLinkReferenceShort(doc::RsDocLinkReferenceShort) = DOC_SHORT_REFERENCE_LINK,
+        DocLinkReferenceFull(doc::RsDocLinkReferenceFull) = DOC_FULL_REFERENCE_LINK,
+        DocLinkDefinition(doc::RsDocLinkDefinition) = DOC_LINK_DEFINITION,
+        DocLinkText(doc::RsDocLinkText) = DOC_LINK_TEXT,
+        DocLinkLabel(doc::RsDocLinkLabel) = DOC_LINK_LABEL,
+        DocLinkTitle(doc::RsDocLinkTitle) = DOC_LINK_TITLE,
+        DocLinkDestination(doc::RsDocLinkDestination) = DOC_LINK_DESTINATION,
+        DocCodeFence(doc::RsDocCodeFence) = DOC_CODE_FENCE,
+        DocCodeBlock(doc::RsDocCodeBlock) = DOC_CODE_BLOCK,
+        DocHtmlBlock(doc::RsDocHtmlBlock) = DOC_HTML_BLOCK,
+        DocCodeFenceStartEnd(doc::RsDocCodeFenceStartEnd) = DOC_CODE_FENCE_START_END,
+        DocCodeFenceLang(doc::RsDocCodeFenceLang) = DOC_CODE_FENCE_LANG,
     }
 }
 
