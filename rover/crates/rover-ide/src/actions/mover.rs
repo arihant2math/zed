@@ -8,3 +8,11 @@ pub mod rs_match_arm_up_down_mover;
 pub use self::rs_match_arm_up_down_mover::*;
 pub mod rs_statement_up_down_mover;
 pub use self::rs_statement_up_down_mover::*;
+
+/// The movers registered as `statementUpDownMover` extensions, in registration order.
+pub static ALL_STATEMENT_UP_DOWN_MOVERS: &[&dyn StatementUpDownMover] = &[
+    &RsCommaListElementUpDownMover,
+    &RsMatchArmUpDownMover,
+    &RsStatementUpDownMover,
+    &RsItemUpDownMover,
+];
