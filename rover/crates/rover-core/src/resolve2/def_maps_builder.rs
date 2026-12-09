@@ -1,16 +1,18 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/DefMapsBuilder.kt
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::time::Duration;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
 use rover_db::RoverDb;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::crate_::CrateRef;
-use crate::resolve2::crate_def_map::CrateDefMap;
+use crate::resolve2::crate_def_map::{CrateDefMap, RESOLVE_LOG};
 use crate::resolve2::def_map_service::DefMapService;
+use crate::resolve2::facade_build_def_map::build_def_map;
 
 /// Builds [`CrateDefMap`]s for `crates` in parallel using `pool` and with respect to the
 /// dependency graph.
@@ -27,6 +29,8 @@ pub struct DefMapsBuilder<'a> {
     built_def_maps: DashMap<CrateRef, Arc<CrateDefMap>>,
 
     remaining_number_crates: AtomicUsize,
+    /// Set when a task panicked; no further tasks are scheduled afterwards.
+    failed: AtomicBool,
 
     /// Only for profiling.
     tasks_times: DashMap<CrateRef, Duration>,
@@ -41,43 +45,178 @@ impl<'a> DefMapsBuilder<'a> {
         pool: Option<&'a rayon::ThreadPool>,
         pool_for_macros: Option<&'a rayon::ThreadPool>,
     ) -> DefMapsBuilder<'a> {
-        todo!()
+        debug_assert!(!crates.is_empty());
+        let crates_set: FxHashSet<&CrateRef> = crates.iter().collect();
+        let remaining_dependencies_counts = crates
+            .iter()
+            .map(|crate_| {
+                let remaining_dependencies = crate_
+                    .dependencies()
+                    .iter()
+                    .filter(|dep| crates_set.contains(&dep.crate_))
+                    .count();
+                (crate_.clone(), AtomicUsize::new(remaining_dependencies))
+            })
+            .collect();
+        DefMapsBuilder {
+            db,
+            def_map_service,
+            crates,
+            pool,
+            pool_for_macros,
+            remaining_dependencies_counts,
+            built_def_maps: def_maps.into_iter().collect(),
+            remaining_number_crates: AtomicUsize::new(crates.len()),
+            failed: AtomicBool::new(false),
+            tasks_times: DashMap::new(),
+        }
     }
 
     pub fn build(&self) {
-        todo!()
+        let start = Instant::now();
+        if self.pool.is_some() {
+            self.build_async();
+        } else {
+            self.build_sync();
+        }
+        self.print_time_statistics(start.elapsed());
     }
 
     fn build_async(&self) {
-        todo!()
+        let Some(pool) = self.pool else {
+            return;
+        };
+        let crates_without_dependencies: Vec<CrateRef> = self
+            .remaining_dependencies_counts
+            .iter()
+            .filter(|(_, count)| count.load(Ordering::SeqCst) == 0)
+            .map(|(crate_, _)| crate_.clone())
+            .collect();
+        // task scheduling must be after all `count == 0` checks
+        pool.scope(|scope| {
+            for crate_ in crates_without_dependencies {
+                self.build_def_map_async(scope, crate_);
+            }
+        });
     }
 
     fn build_sync(&self) {
-        todo!()
+        match self.pool_for_macros {
+            None => self.do_build_sync(),
+            Some(pool_for_macros) => {
+                invoke_without_helping_other_fork_join_pools(pool_for_macros, || {
+                    self.do_build_sync()
+                });
+            }
+        }
     }
 
     fn do_build_sync(&self) {
-        todo!()
+        for crate_ in self.crates {
+            let start = Instant::now();
+            self.do_build_def_map(crate_);
+            self.tasks_times.insert(crate_.clone(), start.elapsed());
+        }
     }
 
     fn build_def_map_async<'s>(&'s self, scope: &rayon::Scope<'s>, crate_: CrateRef) {
-        todo!()
+        debug_assert!(self.pool.is_some());
+        scope.spawn(move |scope| {
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                debug_assert!(!self.tasks_times.contains_key(&crate_));
+                let start = Instant::now();
+                self.do_build_def_map(&crate_);
+                self.tasks_times.insert(crate_.clone(), start.elapsed());
+            }));
+            if let Err(payload) = result {
+                self.failed.store(true, Ordering::SeqCst);
+                resume_unwind(payload);
+            }
+            self.on_crate_finished(scope, &crate_);
+        });
     }
 
     fn do_build_def_map(&self, crate_: &CrateRef) {
-        todo!()
+        let Some(crate_id) = crate_.id() else {
+            return;
+        };
+        let all_dependencies_def_maps: FxHashMap<CrateRef, Arc<CrateDefMap>> = crate_
+            .flat_dependencies()
+            .iter()
+            .filter_map(|dependency| {
+                // it can be absent e.g. if the dependency has no id
+                let dependency_def_map = self.built_def_maps.get(dependency)?.clone();
+                Some((dependency.clone(), dependency_def_map))
+            })
+            .collect();
+        let def_map = build_def_map(
+            self.db,
+            crate_,
+            &all_dependencies_def_maps,
+            self.pool_for_macros,
+            true,
+        );
+        self.def_map_service
+            .set_def_map(self.db, crate_id, def_map.clone());
+        if let Some(def_map) = def_map {
+            self.built_def_maps.insert(crate_.clone(), def_map);
+        }
     }
 
     fn on_crate_finished<'s>(&'s self, scope: &rayon::Scope<'s>, crate_: &CrateRef) {
-        todo!()
+        if self.failed.load(Ordering::SeqCst) {
+            return;
+        }
+        for dependent in crate_.reverse_dependencies() {
+            self.on_dependency_crate_finished(scope, dependent);
+        }
+        self.remaining_number_crates.fetch_sub(1, Ordering::SeqCst);
     }
 
     fn on_dependency_crate_finished<'s>(&'s self, scope: &rayon::Scope<'s>, crate_: CrateRef) {
-        todo!()
+        let Some(count) = self.remaining_dependencies_counts.get(&crate_) else {
+            return;
+        };
+        if count.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.build_def_map_async(scope, crate_);
+        }
     }
 
     fn print_time_statistics(&self, wall_time: Duration) {
-        todo!()
+        if !tracing::enabled!(target: RESOLVE_LOG, tracing::Level::DEBUG) {
+            return;
+        }
+        debug_assert_eq!(self.tasks_times.len(), self.crates.len());
+        let mut times: Vec<(CrateRef, Duration)> = self
+            .tasks_times
+            .iter()
+            .map(|entry| (entry.key().clone(), *entry.value()))
+            .collect();
+        let total_time: Duration = times.iter().map(|(_, time)| *time).sum();
+        times.sort_by(|(_, a), (_, b)| b.cmp(a));
+        let top5_crates = times
+            .iter()
+            .take(5)
+            .map(|(crate_, time)| format!("{crate_:?} {}ms", time.as_millis()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if self.pool.is_some() {
+            tracing::debug!(
+                target: RESOLVE_LOG,
+                "wallTime: {}, totalTime: {}, parallelism coefficient: {:.2}.    Top 5 crates: {}",
+                wall_time.as_millis(),
+                total_time.as_millis(),
+                total_time.as_secs_f64() / wall_time.as_secs_f64(),
+                top5_crates,
+            );
+        } else {
+            tracing::debug!(
+                target: RESOLVE_LOG,
+                "wallTime: {}.    Top 5 crates: {}",
+                wall_time.as_millis(),
+                top5_crates,
+            );
+        }
     }
 }
 
@@ -88,5 +227,5 @@ fn invoke_without_helping_other_fork_join_pools(
     pool: &rayon::ThreadPool,
     action: impl FnOnce() + Send,
 ) {
-    todo!()
+    pool.install(action);
 }
