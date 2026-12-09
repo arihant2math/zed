@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/completion/RsImplTraitMemberCompletionProvider.kt
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rover_core::lang_core::{DbPsiPattern, RsPsiPattern};
 use rover_core::presentation::{PsiRenderingOptions, PsiSubstitutingPsiRenderer, RsPsiRendererExt};
@@ -26,8 +26,10 @@ use rover_syntax::token_type::RS_COMMENTS;
 use crate::completion::lookup_elements::{
     LookupElementsInsertionContextExt, LookupElementsLookupElementExt,
 };
+use crate::completion::rs_common_completion_provider::edited_range;
 use crate::completion::rs_completion_provider::RsCompletionProvider;
 use crate::completion::rs_lookup_element::RsLookupElementProperties;
+use crate::formatter::code_style_manager::reformat_editor;
 use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::completion::{
@@ -327,7 +329,11 @@ fn import_items(
             .and_then(|impl_| {
                 let mut syntax_editor = SyntaxEditor::new(element.syntax(db).root());
                 candidate.import(db, &mut syntax_editor, &impl_);
-                editor.apply_edit(&syntax_editor.finish_text_edit()).ok()?;
+                let edit = syntax_editor.finish_text_edit();
+                editor.apply_edit(&edit).ok()?;
+                if let Some(range) = edited_range(&edit) {
+                    reformat_editor(editor, Some(range), &code_style_settings(db)).ok()?;
+                }
                 editor.commit(db).ok()
             });
         if imported.is_some() {
@@ -363,10 +369,7 @@ fn reformat(editor: &mut Editor, db: &RoverDb, element: &AnyRsElement) -> Option
     let range = element.text_range();
     let marker = editor.create_range_marker(range);
 
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = code_style_settings(db);
     let model = RsFormattingModelBuilder.create_model(&element.syntax(db).root(), &settings);
     let edit = format_ranges(&*model, editor.text(), &[range], settings.common_settings());
     let reformatted = editor
@@ -376,6 +379,15 @@ fn reformat(editor: &mut Editor, db: &RoverDb, element: &AnyRsElement) -> Option
         .and_then(|_| element_at_marker(db, editor, marker, kind));
     editor.dispose_range_marker(marker);
     reformatted
+}
+
+fn code_style_settings(db: &RoverDb) -> Arc<CodeStyleSettings> {
+    db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
+        Arc::new(CodeStyleSettings::new(
+            CommonCodeStyleSettings::default(),
+            RsCodeStyleSettings::default(),
+        ))
+    })
 }
 
 /// Runs a template with a single segment over `element`.

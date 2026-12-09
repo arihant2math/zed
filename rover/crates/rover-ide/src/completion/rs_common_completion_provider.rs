@@ -1460,7 +1460,7 @@ fn import_at_inserted_element(context: &mut InsertionContext<'_>, candidate: &Im
 }
 
 /// The range of the text after applying `edit` that covers all its insertions.
-fn edited_range(edit: &TextEdit) -> Option<TextRange> {
+pub(crate) fn edited_range(edit: &TextEdit) -> Option<TextRange> {
     let mut delta = 0i64;
     let mut range: Option<TextRange> = None;
     for indel in edit.iter() {
