@@ -11,6 +11,8 @@ use std::sync::Arc;
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
 use rover_ide::refactoring::inline_value::InlineValueMode;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::lexer::{ESCAPABLE_LITERALS_TOKEN_SET, RsEscapesLexer};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use smol_str::SmolStr;
@@ -19,7 +21,7 @@ use crate::corpus::take_recorded_panic;
 use crate::descriptors::ProjectDescriptor;
 use crate::file_tree::file_tree_from_text;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
-use crate::golden::GoldenDir;
+use crate::golden::{GoldenDir, dirs};
 use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
@@ -1980,6 +1982,14 @@ fn macro_expansion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// The escapable literal kind named `name`, e.g. `BYTE_STRING_LITERAL`.
+fn escapable_literal_kind(name: &str) -> Option<SyntaxKind> {
+    ESCAPABLE_LITERALS_TOKEN_SET
+        .iter()
+        .filter_map(SyntaxKind::from_raw)
+        .find(|kind| kind.debug_name() == name)
+}
+
 fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let name = ctx.method.name.as_str();
     let class_is = |class: &str| ctx.file.class_chain().any(|it| it == class);
@@ -2015,6 +2025,20 @@ fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     }
     if ctx.file.class == "RsLexingTestCase" {
         RsLexerTestBase::default().do_test(name);
+        return Ok(());
+    }
+    if ctx.file.class == "RsEscapesLexerTestCase" {
+        let lexer = match ctx.call.positional().first() {
+            None => RsEscapesLexer::of(SyntaxKind::STRING_LITERAL),
+            Some(Arg::Call { callee, args }) if callee == "RsEscapesLexer.of" => args
+                .first()
+                .and_then(Arg::symbol_name)
+                .and_then(escapable_literal_kind)
+                .and_then(RsEscapesLexer::of),
+            Some(_) => None,
+        }
+        .ok_or_else(|| Unsupported::new("unsupported escapes lexer argument"))?;
+        RsLexerTestBase::new(dirs::LEXER_ESCAPES).do_escapes_test(name, lexer);
         return Ok(());
     }
     if ctx.file.class == "MirBuildTest" {
@@ -2402,6 +2426,7 @@ impl CorpusRunner {
         }
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
+        runner.register("RsEscapesLexerTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);
         runner.register(
             "ProcMacroAttributeTest",

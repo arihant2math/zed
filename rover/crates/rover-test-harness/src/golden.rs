@@ -12,7 +12,7 @@ use rover_core::stubs::stub_implementations::{RsStubNode, RsStubPayload};
 use rover_db::stubs::StubTree;
 use rover_syntax::doc_syntax::rs_doc_comment_element_type::RsDocCommentElementType;
 use rover_syntax::generated::SyntaxKind::{self, *};
-use rover_syntax::lexer::{Lexer, RsLexer, TokenType, tokenize};
+use rover_syntax::lexer::{Lexer, RsEscapesLexer, RsLexer, TokenType, tokenize};
 use rover_syntax::parser::{Parse, RsFile, parse_doc_link_path, parse_file};
 use rover_syntax::red::{SyntaxElement, SyntaxNode, WalkEvent};
 use rover_syntax::token_type::{RS_COMMENTS, RS_DOC_COMMENTS};
@@ -375,6 +375,14 @@ pub fn check_parsing_golden(case: &GoldenCase) -> bool {
 pub fn check_lexer_golden(case: &GoldenCase) {
     let text = case.load("rs");
     case.assert_matches("txt", print_rust_tokens(text.trim()).trim_end());
+}
+
+/// `LexerTestCaseBase.doTest(lexer)` with an escapes lexer.
+#[track_caller]
+pub fn check_escapes_lexer_golden(case: &GoldenCase, lexer: RsEscapesLexer) {
+    let text = case.load("rs");
+    let tokens = print_tokens(text.trim(), lexer.lexer(), token_type_name);
+    case.assert_matches("txt", tokens.trim_end());
 }
 
 #[cfg(test)]
