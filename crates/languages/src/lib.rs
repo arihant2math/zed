@@ -3,6 +3,7 @@ use gpui::{App, SharedString, UpdateGlobal};
 use managed_resources::ManagedResourceStore;
 use project::Fs;
 use python::PyprojectTomlManifestProvider;
+use rover::ROVER_SERVER_NAME;
 use rust::CargoManifestProvider;
 use settings::{SemanticTokenRules, SettingsStore};
 use smol::stream::StreamExt;
@@ -26,6 +27,7 @@ mod json;
 mod npm;
 mod package_json;
 mod python;
+mod rover;
 mod rust;
 mod tailwind;
 mod tailwindcss;
@@ -62,6 +64,7 @@ pub fn init(
     let pyrefly_lsp_adapter = Arc::new(PyreflyLspAdapter::new(fs.clone()));
     let python_toolchain_provider = Arc::new(python::PythonToolchainProvider::new(fs.clone()));
     let rust_context_provider = Arc::new(rust::RustContextProvider);
+    let rover_lsp_adapter = Arc::new(rover::RoverLspAdapter);
     let rust_lsp_adapter = Arc::new(rust::RustLspAdapter);
     let tailwind_adapter = Arc::new(tailwind::TailwindLspAdapter::new(node.clone()));
     let tailwindcss_adapter = Arc::new(tailwindcss::TailwindCssLspAdapter::new(node.clone()));
@@ -164,7 +167,7 @@ pub fn init(
         },
         LanguageInfo {
             name: "rust",
-            adapters: vec![rust_lsp_adapter],
+            adapters: vec![rover_lsp_adapter.clone(), rust_lsp_adapter],
             context: Some(rust_context_provider),
             manifest_name: Some(SharedString::new_static("Cargo.toml").into()),
             semantic_token_rules: Some(rust::semantic_token_rules()),
@@ -257,6 +260,7 @@ pub fn init(
         LanguageServerName("typescript-language-server".into()),
         typescript_lsp_adapter,
     );
+    languages.register_available_lsp_adapter(ROVER_SERVER_NAME, rover_lsp_adapter.clone());
 
     // Register Tailwind for the existing languages that should have it by default.
     //
@@ -285,6 +289,8 @@ pub fn init(
     for language in eslint_languages {
         languages.register_lsp_adapter(language.into(), eslint_adapter.clone());
     }
+
+    languages.register_lsp_adapter("TOML".into(), rover_lsp_adapter);
 
     let mut subscription = languages.subscribe();
     let mut prev_language_settings = languages.language_settings();

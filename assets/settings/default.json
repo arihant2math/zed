@@ -2662,6 +2662,7 @@
       ],
     },
     "Rust": {
+      "language_servers": ["rover", "!rust-analyzer", "..."],
       "format_on_save": "on",
       "debuggers": ["CodeLLDB"],
     },
@@ -2686,6 +2687,9 @@
       "prettier": {
         "allowed": true,
       },
+    },
+    "TOML": {
+      "language_servers": ["rover", "..."],
     },
     "Twig": {
       "prettier": {

@@ -37,6 +37,11 @@ pub trait ContextProvider: Send + Sync {
         None
     }
 
+    /// Language servers that can return tasks using LSP (ext) for this language, in order of preference.
+    fn lsp_task_sources(&self) -> Vec<LanguageServerName> {
+        self.lsp_task_source().into_iter().collect()
+    }
+
     /// A resolver for runnable queries that group captures with `@run_item`.
     /// For each group, the resolver picks which `@run` range and extra captures
     /// to surface. Without a resolver, grouped matches emit no runnables.

@@ -36,6 +36,7 @@ use util::rel_path::RelPath;
 use util::{ResultExt, maybe};
 
 use crate::language_settings::LanguageSettings;
+use crate::rover::ROVER_SERVER_NAME;
 
 pub(crate) fn semantic_token_rules() -> SemanticTokenRules {
     let content = grammars::get_file("rust/semantic_token_rules.json")
@@ -261,31 +262,11 @@ impl LspAdapter for RustLspAdapter {
     }
 
     fn process_diagnostics(&self, params: &mut lsp::PublishDiagnosticsParams, _: LanguageServerId) {
-        static REGEX: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"(?m)`([^`]+)\n`$").expect("Failed to create REGEX"));
-
-        for diagnostic in &mut params.diagnostics {
-            for message in diagnostic
-                .related_information
-                .iter_mut()
-                .flatten()
-                .map(|info| &mut info.message)
-                .chain(match &mut diagnostic.message {
-                    lsp::DiagnosticMessage::String(message) => Some(message),
-                    lsp::DiagnosticMessage::MarkupContent(_) => None,
-                })
-            {
-                if let Cow::Owned(sanitized) = REGEX.replace_all(message, "`$1`") {
-                    *message = sanitized;
-                }
-            }
-        }
+        process_rust_diagnostics(params);
     }
 
     fn diagnostic_message_to_markdown(&self, message: &str) -> Option<String> {
-        static REGEX: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"(?m)\n *").expect("Failed to create REGEX"));
-        Some(REGEX.replace_all(message, "\n\n").to_string())
+        rust_diagnostic_message_to_markdown(message)
     }
 
     async fn label_for_completion(
@@ -293,253 +274,7 @@ impl LspAdapter for RustLspAdapter {
         completion: &lsp::CompletionItem,
         language: &Arc<Language>,
     ) -> Option<CodeLabel> {
-        // rust-analyzer calls these detail left and detail right in terms of where it expects things to be rendered
-        // this usually contains signatures of the thing to be completed
-        let detail_right = completion
-            .label_details
-            .as_ref()
-            .and_then(|detail| detail.description.as_ref())
-            .or(completion.detail.as_ref())
-            .map(|detail| detail.trim());
-        // this tends to contain alias and import information
-        let mut detail_left = completion
-            .label_details
-            .as_ref()
-            .and_then(|detail| detail.detail.as_deref());
-        let mk_label = |text: String, filter_range: &dyn Fn() -> Range<usize>, runs| {
-            let filter_range = completion
-                .filter_text
-                .as_deref()
-                .and_then(|filter| text.find(filter).map(|ix| ix..ix + filter.len()))
-                .or_else(|| {
-                    text.find(&completion.label)
-                        .map(|ix| ix..ix + completion.label.len())
-                })
-                .unwrap_or_else(filter_range);
-
-            CodeLabel::new(text, filter_range, runs)
-        };
-        let mut label = match (detail_right, completion.kind) {
-            (Some(signature), Some(lsp::CompletionItemKind::FIELD)) => {
-                let name = &completion.label;
-                let text = format!("{name}: {signature}");
-                let prefix = "struct S { ";
-                let source = Rope::from_iter([prefix, &text, " }"]);
-                let runs = language
-                    .highlight_text(&source, prefix.len()..prefix.len() + text.len())
-                    .collect();
-                mk_label(text, &|| 0..completion.label.len(), runs)
-            }
-            (
-                Some(signature),
-                Some(lsp::CompletionItemKind::CONSTANT | lsp::CompletionItemKind::VARIABLE),
-            ) if completion.insert_text_format != Some(lsp::InsertTextFormat::SNIPPET) => {
-                let name = &completion.label;
-                let text = format!("{name}: {signature}",);
-                let prefix = "let ";
-                let source = Rope::from_iter([prefix, &text, " = ();"]);
-                let runs = language
-                    .highlight_text(&source, prefix.len()..prefix.len() + text.len())
-                    .collect();
-                mk_label(text, &|| 0..completion.label.len(), runs)
-            }
-            (
-                function_signature,
-                Some(lsp::CompletionItemKind::FUNCTION | lsp::CompletionItemKind::METHOD),
-            ) => {
-                const FUNCTION_PREFIXES: [&str; 6] = [
-                    "async fn",
-                    "async unsafe fn",
-                    "const fn",
-                    "const unsafe fn",
-                    "unsafe fn",
-                    "fn",
-                ];
-                let fn_prefixed = FUNCTION_PREFIXES.iter().find_map(|&prefix| {
-                    function_signature?
-                        .strip_prefix(prefix)
-                        .map(|suffix| (prefix, suffix))
-                });
-                let label = if let Some(label) = completion
-                    .label
-                    .strip_suffix("(…)")
-                    .or_else(|| completion.label.strip_suffix("()"))
-                {
-                    label
-                } else {
-                    &completion.label
-                };
-
-                static FULL_SIGNATURE_REGEX: LazyLock<Regex> =
-                    LazyLock::new(|| Regex::new(r"fn (.+?)\(").expect("Failed to create REGEX"));
-                if let Some((function_signature, match_)) = function_signature
-                    .filter(|it| it.contains(&label))
-                    .and_then(|it| Some((it, FULL_SIGNATURE_REGEX.find(it)?)))
-                {
-                    let runs = language
-                        .highlight_text(function_signature, 0..function_signature.len())
-                        .collect();
-                    mk_label(
-                        function_signature.to_owned(),
-                        &|| match_.range().start + 3..match_.range().end - 1,
-                        runs,
-                    )
-                } else if let Some((prefix, suffix)) = fn_prefixed {
-                    let text = format!("{label}{suffix}");
-                    let source = Rope::from_iter([prefix, " ", &text, " {}"]);
-                    let run_start = prefix.len() + 1;
-                    let runs = language
-                        .highlight_text(&source, run_start..run_start + text.len())
-                        .collect();
-                    mk_label(text, &|| 0..label.len(), runs)
-                } else if detail_right.is_some_and(|detail| detail.starts_with("macro_rules! ")) {
-                    let text = completion.label.clone();
-                    let len = text.len();
-                    let runs = language.highlight_text(text.as_str(), 0..len).collect();
-                    mk_label(text, &|| 0..completion.label.len(), runs)
-                } else if detail_left.is_none() {
-                    return None;
-                } else {
-                    mk_label(
-                        completion.label.clone(),
-                        &|| 0..completion.label.len(),
-                        vec![],
-                    )
-                }
-            }
-            (_, kind) => {
-                let mut label;
-                let mut runs = vec![];
-
-                if completion.insert_text_format == Some(lsp::InsertTextFormat::SNIPPET)
-                    && let Some(
-                        lsp::CompletionTextEdit::InsertAndReplace(lsp::InsertReplaceEdit {
-                            new_text,
-                            ..
-                        })
-                        | lsp::CompletionTextEdit::Edit(lsp::TextEdit { new_text, .. }),
-                    ) = completion.text_edit.as_ref()
-                    && let Ok(mut snippet) = snippet::Snippet::parse(new_text)
-                    && snippet.tabstops.len() > 1
-                {
-                    label = String::new();
-
-                    // we never display the final tabstop
-                    snippet.tabstops.remove(snippet.tabstops.len() - 1);
-
-                    let mut text_pos = 0;
-
-                    let mut all_stop_ranges = snippet
-                        .tabstops
-                        .into_iter()
-                        .flat_map(|stop| stop.ranges)
-                        .collect::<SmallVec<[_; 8]>>();
-                    all_stop_ranges.sort_unstable_by_key(|a| (a.start, Reverse(a.end)));
-
-                    // Placeholders may nest, e.g. `$2` inside `${1:"$2"}`
-                    struct OpenPlaceholder {
-                        snippet_text_end: usize,
-                        label_run_start: usize,
-                    }
-                    let mut open_placeholders = SmallVec::<[OpenPlaceholder; 4]>::new();
-
-                    for range in &all_stop_ranges {
-                        let start_pos = range.start as usize;
-                        let end_pos = range.end as usize;
-
-                        while let Some(placeholder) = open_placeholders.last() {
-                            if placeholder.snippet_text_end > start_pos {
-                                break;
-                            }
-                            label.push_str(&snippet.text[text_pos..placeholder.snippet_text_end]);
-                            text_pos = placeholder.snippet_text_end;
-                            runs.push((
-                                placeholder.label_run_start..label.len(),
-                                HighlightId::TABSTOP_REPLACE_ID,
-                            ));
-                            open_placeholders.pop();
-                        }
-
-                        label.push_str(&snippet.text[text_pos..start_pos]);
-                        text_pos = start_pos;
-
-                        if start_pos == end_pos {
-                            let caret_start = label.len();
-                            label.push('…');
-                            runs.push((caret_start..label.len(), HighlightId::TABSTOP_INSERT_ID));
-                        } else {
-                            open_placeholders.push(OpenPlaceholder {
-                                snippet_text_end: end_pos,
-                                label_run_start: label.len(),
-                            });
-                        }
-                    }
-
-                    while let Some(placeholder) = open_placeholders.pop() {
-                        label.push_str(&snippet.text[text_pos..placeholder.snippet_text_end]);
-                        text_pos = placeholder.snippet_text_end;
-                        runs.push((
-                            placeholder.label_run_start..label.len(),
-                            HighlightId::TABSTOP_REPLACE_ID,
-                        ));
-                    }
-
-                    label.push_str(&snippet.text[text_pos..]);
-                    runs.sort_unstable_by_key(|(range, _)| (range.start, Reverse(range.end)));
-
-                    if detail_left.is_some_and(|detail_left| detail_left == new_text) {
-                        // We only include the left detail if it isn't the snippet again
-                        detail_left.take();
-                    }
-
-                    runs.extend(language.highlight_text(label.as_str(), 0..label.len()));
-                } else {
-                    let highlight_name = kind.and_then(|kind| match kind {
-                        lsp::CompletionItemKind::STRUCT
-                        | lsp::CompletionItemKind::INTERFACE
-                        | lsp::CompletionItemKind::ENUM => Some("type"),
-                        lsp::CompletionItemKind::ENUM_MEMBER => Some("variant"),
-                        lsp::CompletionItemKind::KEYWORD => Some("keyword"),
-                        lsp::CompletionItemKind::VALUE | lsp::CompletionItemKind::CONSTANT => {
-                            Some("constant")
-                        }
-                        _ => None,
-                    });
-
-                    label = completion.label.clone();
-
-                    if let Some(highlight_name) = highlight_name {
-                        let highlight_id =
-                            language.grammar()?.highlight_id_for_name(highlight_name)?;
-                        runs.push((
-                            0..label.rfind('(').unwrap_or(completion.label.len()),
-                            highlight_id,
-                        ));
-                    } else if detail_left.is_none()
-                        && kind != Some(lsp::CompletionItemKind::SNIPPET)
-                    {
-                        return None;
-                    }
-                }
-
-                let label_len = label.len();
-
-                mk_label(label, &|| 0..label_len, runs)
-            }
-        };
-
-        if let Some(detail_left) = detail_left {
-            label.text.push(' ');
-            if !detail_left.starts_with('(') {
-                label.text.push('(');
-            }
-            label.text.push_str(detail_left);
-            if !detail_left.ends_with(')') {
-                label.text.push(')');
-            }
-        }
-
-        Some(label)
+        rust_label_for_completion(completion, language)
     }
 
     async fn initialization_options_schema(
@@ -596,41 +331,11 @@ impl LspAdapter for RustLspAdapter {
         symbol: &language::Symbol,
         language: &Arc<Language>,
     ) -> Option<CodeLabel> {
-        let name = &symbol.name;
-        let (prefix, suffix) = match symbol.kind {
-            language::SymbolKind::Method | language::SymbolKind::Function => ("fn ", "();"),
-            language::SymbolKind::Struct => ("struct ", ";"),
-            language::SymbolKind::Enum => ("enum ", "{}"),
-            language::SymbolKind::Interface => ("trait ", "{}"),
-            language::SymbolKind::Constant => ("const ", ":()=();"),
-            language::SymbolKind::Module => ("mod ", ";"),
-            language::SymbolKind::Package => ("extern crate ", ";"),
-            language::SymbolKind::TypeParameter => ("type ", "=();"),
-            language::SymbolKind::EnumMember => {
-                let prefix = "enum E {";
-                return Some(CodeLabel::new(
-                    name.to_string(),
-                    0..name.len(),
-                    language
-                        .highlight_text(
-                            &Rope::from_iter([prefix, name, "}"]),
-                            prefix.len()..prefix.len() + name.len(),
-                        )
-                        .collect(),
-                ));
-            }
-            _ => return None,
-        };
+        rust_label_for_symbol(symbol, language)
+    }
 
-        let filter_range = prefix.len()..prefix.len() + name.len();
-        let display_range = 0..filter_range.end;
-        Some(CodeLabel::new(
-            format!("{prefix}{name}"),
-            filter_range,
-            language
-                .highlight_text(&Rope::from_iter([prefix, name, suffix]), display_range)
-                .collect(),
-        ))
+    fn is_opt_in_for(&self, language: &LanguageName) -> bool {
+        language.as_ref() == "Rust"
     }
 
     fn prepare_initialize_params(
@@ -680,16 +385,339 @@ impl LspAdapter for RustLspAdapter {
         match command_name {
             "rust-analyzer.showReferences" => Some(ClientCommand::ShowLocations),
             "rust-analyzer.runSingle" => {
-                let first_arg = arguments.first()?;
-                let runnable =
-                    serde_json::from_value::<lsp_ext_command::Runnable>(first_arg.clone()).ok()?;
-                let template =
-                    lsp_ext_command::runnable_to_task_template(runnable.label, runnable.args);
-                Some(ClientCommand::ScheduleTask(template))
+                run_single_task_template(arguments).map(ClientCommand::ScheduleTask)
             }
             _ => None,
         }
     }
+}
+
+pub(crate) fn process_rust_diagnostics(params: &mut lsp::PublishDiagnosticsParams) {
+    static REGEX: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)`([^`]+)\n`$").expect("Failed to create REGEX"));
+
+    for diagnostic in &mut params.diagnostics {
+        for message in diagnostic
+            .related_information
+            .iter_mut()
+            .flatten()
+            .map(|info| &mut info.message)
+            .chain(match &mut diagnostic.message {
+                lsp::DiagnosticMessage::String(message) => Some(message),
+                lsp::DiagnosticMessage::MarkupContent(_) => None,
+            })
+        {
+            if let Cow::Owned(sanitized) = REGEX.replace_all(message, "`$1`") {
+                *message = sanitized;
+            }
+        }
+    }
+}
+
+pub(crate) fn rust_diagnostic_message_to_markdown(message: &str) -> Option<String> {
+    static REGEX: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)\n *").expect("Failed to create REGEX"));
+    Some(REGEX.replace_all(message, "\n\n").to_string())
+}
+
+pub(crate) fn rust_label_for_completion(
+    completion: &lsp::CompletionItem,
+    language: &Arc<Language>,
+) -> Option<CodeLabel> {
+    // rust-analyzer calls these detail left and detail right in terms of where it expects things to be rendered
+    // this usually contains signatures of the thing to be completed
+    let detail_right = completion
+        .label_details
+        .as_ref()
+        .and_then(|detail| detail.description.as_ref())
+        .or(completion.detail.as_ref())
+        .map(|detail| detail.trim());
+    // this tends to contain alias and import information
+    let mut detail_left = completion
+        .label_details
+        .as_ref()
+        .and_then(|detail| detail.detail.as_deref());
+    let mk_label = |text: String, filter_range: &dyn Fn() -> Range<usize>, runs| {
+        let filter_range = completion
+            .filter_text
+            .as_deref()
+            .and_then(|filter| text.find(filter).map(|ix| ix..ix + filter.len()))
+            .or_else(|| {
+                text.find(&completion.label)
+                    .map(|ix| ix..ix + completion.label.len())
+            })
+            .unwrap_or_else(filter_range);
+
+        CodeLabel::new(text, filter_range, runs)
+    };
+    let mut label = match (detail_right, completion.kind) {
+        (Some(signature), Some(lsp::CompletionItemKind::FIELD)) => {
+            let name = &completion.label;
+            let text = format!("{name}: {signature}");
+            let prefix = "struct S { ";
+            let source = Rope::from_iter([prefix, &text, " }"]);
+            let runs = language
+                .highlight_text(&source, prefix.len()..prefix.len() + text.len())
+                .collect();
+            mk_label(text, &|| 0..completion.label.len(), runs)
+        }
+        (
+            Some(signature),
+            Some(lsp::CompletionItemKind::CONSTANT | lsp::CompletionItemKind::VARIABLE),
+        ) if completion.insert_text_format != Some(lsp::InsertTextFormat::SNIPPET) => {
+            let name = &completion.label;
+            let text = format!("{name}: {signature}",);
+            let prefix = "let ";
+            let source = Rope::from_iter([prefix, &text, " = ();"]);
+            let runs = language
+                .highlight_text(&source, prefix.len()..prefix.len() + text.len())
+                .collect();
+            mk_label(text, &|| 0..completion.label.len(), runs)
+        }
+        (
+            function_signature,
+            Some(lsp::CompletionItemKind::FUNCTION | lsp::CompletionItemKind::METHOD),
+        ) => {
+            const FUNCTION_PREFIXES: [&str; 6] = [
+                "async fn",
+                "async unsafe fn",
+                "const fn",
+                "const unsafe fn",
+                "unsafe fn",
+                "fn",
+            ];
+            let fn_prefixed = FUNCTION_PREFIXES.iter().find_map(|&prefix| {
+                function_signature?
+                    .strip_prefix(prefix)
+                    .map(|suffix| (prefix, suffix))
+            });
+            let label = if let Some(label) = completion
+                .label
+                .strip_suffix("(…)")
+                .or_else(|| completion.label.strip_suffix("()"))
+            {
+                label
+            } else {
+                &completion.label
+            };
+
+            static FULL_SIGNATURE_REGEX: LazyLock<Regex> =
+                LazyLock::new(|| Regex::new(r"fn (.+?)\(").expect("Failed to create REGEX"));
+            if let Some((function_signature, match_)) = function_signature
+                .filter(|it| it.contains(&label))
+                .and_then(|it| Some((it, FULL_SIGNATURE_REGEX.find(it)?)))
+            {
+                let runs = language
+                    .highlight_text(function_signature, 0..function_signature.len())
+                    .collect();
+                mk_label(
+                    function_signature.to_owned(),
+                    &|| match_.range().start + 3..match_.range().end - 1,
+                    runs,
+                )
+            } else if let Some((prefix, suffix)) = fn_prefixed {
+                let text = format!("{label}{suffix}");
+                let source = Rope::from_iter([prefix, " ", &text, " {}"]);
+                let run_start = prefix.len() + 1;
+                let runs = language
+                    .highlight_text(&source, run_start..run_start + text.len())
+                    .collect();
+                mk_label(text, &|| 0..label.len(), runs)
+            } else if detail_right.is_some_and(|detail| detail.starts_with("macro_rules! ")) {
+                let text = completion.label.clone();
+                let len = text.len();
+                let runs = language.highlight_text(text.as_str(), 0..len).collect();
+                mk_label(text, &|| 0..completion.label.len(), runs)
+            } else if detail_left.is_none() {
+                return None;
+            } else {
+                mk_label(
+                    completion.label.clone(),
+                    &|| 0..completion.label.len(),
+                    vec![],
+                )
+            }
+        }
+        (_, kind) => {
+            let mut label;
+            let mut runs = vec![];
+
+            if completion.insert_text_format == Some(lsp::InsertTextFormat::SNIPPET)
+                && let Some(
+                    lsp::CompletionTextEdit::InsertAndReplace(lsp::InsertReplaceEdit {
+                        new_text,
+                        ..
+                    })
+                    | lsp::CompletionTextEdit::Edit(lsp::TextEdit { new_text, .. }),
+                ) = completion.text_edit.as_ref()
+                && let Ok(mut snippet) = snippet::Snippet::parse(new_text)
+                && snippet.tabstops.len() > 1
+            {
+                label = String::new();
+
+                // we never display the final tabstop
+                snippet.tabstops.remove(snippet.tabstops.len() - 1);
+
+                let mut text_pos = 0;
+
+                let mut all_stop_ranges = snippet
+                    .tabstops
+                    .into_iter()
+                    .flat_map(|stop| stop.ranges)
+                    .collect::<SmallVec<[_; 8]>>();
+                all_stop_ranges.sort_unstable_by_key(|a| (a.start, Reverse(a.end)));
+
+                // Placeholders may nest, e.g. `$2` inside `${1:"$2"}`
+                struct OpenPlaceholder {
+                    snippet_text_end: usize,
+                    label_run_start: usize,
+                }
+                let mut open_placeholders = SmallVec::<[OpenPlaceholder; 4]>::new();
+
+                for range in &all_stop_ranges {
+                    let start_pos = range.start as usize;
+                    let end_pos = range.end as usize;
+
+                    while let Some(placeholder) = open_placeholders.last() {
+                        if placeholder.snippet_text_end > start_pos {
+                            break;
+                        }
+                        label.push_str(&snippet.text[text_pos..placeholder.snippet_text_end]);
+                        text_pos = placeholder.snippet_text_end;
+                        runs.push((
+                            placeholder.label_run_start..label.len(),
+                            HighlightId::TABSTOP_REPLACE_ID,
+                        ));
+                        open_placeholders.pop();
+                    }
+
+                    label.push_str(&snippet.text[text_pos..start_pos]);
+                    text_pos = start_pos;
+
+                    if start_pos == end_pos {
+                        let caret_start = label.len();
+                        label.push('…');
+                        runs.push((caret_start..label.len(), HighlightId::TABSTOP_INSERT_ID));
+                    } else {
+                        open_placeholders.push(OpenPlaceholder {
+                            snippet_text_end: end_pos,
+                            label_run_start: label.len(),
+                        });
+                    }
+                }
+
+                while let Some(placeholder) = open_placeholders.pop() {
+                    label.push_str(&snippet.text[text_pos..placeholder.snippet_text_end]);
+                    text_pos = placeholder.snippet_text_end;
+                    runs.push((
+                        placeholder.label_run_start..label.len(),
+                        HighlightId::TABSTOP_REPLACE_ID,
+                    ));
+                }
+
+                label.push_str(&snippet.text[text_pos..]);
+                runs.sort_unstable_by_key(|(range, _)| (range.start, Reverse(range.end)));
+
+                if detail_left.is_some_and(|detail_left| detail_left == new_text) {
+                    // We only include the left detail if it isn't the snippet again
+                    detail_left.take();
+                }
+
+                runs.extend(language.highlight_text(label.as_str(), 0..label.len()));
+            } else {
+                let highlight_name = kind.and_then(|kind| match kind {
+                    lsp::CompletionItemKind::STRUCT
+                    | lsp::CompletionItemKind::INTERFACE
+                    | lsp::CompletionItemKind::ENUM => Some("type"),
+                    lsp::CompletionItemKind::ENUM_MEMBER => Some("variant"),
+                    lsp::CompletionItemKind::KEYWORD => Some("keyword"),
+                    lsp::CompletionItemKind::VALUE | lsp::CompletionItemKind::CONSTANT => {
+                        Some("constant")
+                    }
+                    _ => None,
+                });
+
+                label = completion.label.clone();
+
+                if let Some(highlight_name) = highlight_name {
+                    let highlight_id = language.grammar()?.highlight_id_for_name(highlight_name)?;
+                    runs.push((
+                        0..label.rfind('(').unwrap_or(completion.label.len()),
+                        highlight_id,
+                    ));
+                } else if detail_left.is_none() && kind != Some(lsp::CompletionItemKind::SNIPPET) {
+                    return None;
+                }
+            }
+
+            let label_len = label.len();
+
+            mk_label(label, &|| 0..label_len, runs)
+        }
+    };
+
+    if let Some(detail_left) = detail_left {
+        label.text.push(' ');
+        if !detail_left.starts_with('(') {
+            label.text.push('(');
+        }
+        label.text.push_str(detail_left);
+        if !detail_left.ends_with(')') {
+            label.text.push(')');
+        }
+    }
+
+    Some(label)
+}
+
+pub(crate) fn rust_label_for_symbol(
+    symbol: &language::Symbol,
+    language: &Arc<Language>,
+) -> Option<CodeLabel> {
+    let name = &symbol.name;
+    let (prefix, suffix) = match symbol.kind {
+        language::SymbolKind::Method | language::SymbolKind::Function => ("fn ", "();"),
+        language::SymbolKind::Struct => ("struct ", ";"),
+        language::SymbolKind::Enum => ("enum ", "{}"),
+        language::SymbolKind::Interface => ("trait ", "{}"),
+        language::SymbolKind::Constant => ("const ", ":()=();"),
+        language::SymbolKind::Module => ("mod ", ";"),
+        language::SymbolKind::Package => ("extern crate ", ";"),
+        language::SymbolKind::TypeParameter => ("type ", "=();"),
+        language::SymbolKind::EnumMember => {
+            let prefix = "enum E {";
+            return Some(CodeLabel::new(
+                name.to_string(),
+                0..name.len(),
+                language
+                    .highlight_text(
+                        &Rope::from_iter([prefix, name, "}"]),
+                        prefix.len()..prefix.len() + name.len(),
+                    )
+                    .collect(),
+            ));
+        }
+        _ => return None,
+    };
+
+    let filter_range = prefix.len()..prefix.len() + name.len();
+    let display_range = 0..filter_range.end;
+    Some(CodeLabel::new(
+        format!("{prefix}{name}"),
+        filter_range,
+        language
+            .highlight_text(&Rope::from_iter([prefix, name, suffix]), display_range)
+            .collect(),
+    ))
+}
+
+pub(crate) fn run_single_task_template(arguments: &[serde_json::Value]) -> Option<TaskTemplate> {
+    let runnable =
+        serde_json::from_value::<lsp_ext_command::Runnable>(arguments.first()?.clone()).ok()?;
+    Some(lsp_ext_command::runnable_to_task_template(
+        runnable.label,
+        runnable.args,
+    ))
 }
 
 impl LspInstaller for RustLspAdapter {
@@ -1159,6 +1187,10 @@ impl ContextProvider for RustContextProvider {
 
     fn lsp_task_source(&self) -> Option<LanguageServerName> {
         Some(SERVER_NAME)
+    }
+
+    fn lsp_task_sources(&self) -> Vec<LanguageServerName> {
+        vec![ROVER_SERVER_NAME, SERVER_NAME]
     }
 }
 

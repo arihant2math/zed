@@ -307,6 +307,13 @@ pub enum ClientCommand {
     ShowLocations,
     /// Schedule a task from an LSP command's arguments.
     ScheduleTask(task::TaskTemplate),
+    /// Open a URL in the system browser.
+    OpenUrl(String),
+    /// A server-specific command handled by a client-side extension of the editor.
+    Custom {
+        command: String,
+        arguments: Vec<serde_json::Value>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
