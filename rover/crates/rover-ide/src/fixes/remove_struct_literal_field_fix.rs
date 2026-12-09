@@ -7,6 +7,7 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsStructLiteralField;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::remove_generic_arguments::apply_and_reformat_changes;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -57,7 +58,7 @@ impl RsQuickFixBase for RemoveStructLiteralFieldFix {
         let db = ctx.db;
         let mut editor = SyntaxEditor::new(element.syntax(db));
         element.delete_with_surrounding_comma_and_whitespace(db, &mut editor);
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = apply_and_reformat_changes(ctx, editor) {
             tracing::error!("cannot remove the struct literal field: {error}");
         }
     }
