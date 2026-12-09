@@ -3,7 +3,8 @@
 //! per-test timeout or memory limit, so a single test can neither stall nor take down a run.
 //!
 //! Environment:
-//! - `ROVER_CORPUS_FILTER`: only run tests whose Kotlin path or class contains this string;
+//! - `ROVER_CORPUS_FILTER`: only run tests whose Kotlin path or class contains this string (or
+//!   one of its `|`-separated parts);
 //! - `ROVER_CORPUS_REPORT`: append one JSON object per test method to this file;
 //! - `ROVER_CORPUS_TIMEOUT`: the per-test timeout in seconds (30 by default);
 //! - `ROVER_CORPUS_JOBS`: the number of worker processes (all cores by default);
@@ -118,7 +119,7 @@ pub struct CorpusCase {
 }
 
 /// The test methods of all corpus files accepted by `select` (given the Kotlin path) whose
-/// Kotlin path or class contains `filter`.
+/// Kotlin path or class contains `filter`, or one of its `|`-separated parts.
 pub fn corpus_cases(select: impl Fn(&str) -> bool, filter: Option<&str>) -> Vec<CorpusCase> {
     let mut cases = Vec::new();
     for json in corpus_files() {
@@ -127,8 +128,9 @@ pub fn corpus_cases(select: impl Fn(&str) -> bool, filter: Option<&str>) -> Vec<
             continue;
         }
         if let Some(filter) = filter
-            && !file.file.contains(filter)
-            && !file.class.contains(filter)
+            && !filter
+                .split('|')
+                .any(|it| file.file.contains(it) || file.class.contains(it))
         {
             continue;
         }

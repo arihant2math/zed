@@ -175,3 +175,22 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
         .then(|| AnyRsElement::from_psi_node(parent))
         .flatten()
 }
+
+/// `defMapService.getOrUpdateIfNeeded(file.crate.id).timestamp`.
+pub fn def_map_timestamp(db: &RoverDb, file: FileId) -> HookResult<i64> {
+    use rover_core::resolve2::def_map_service::DefMapServiceExt;
+
+    let root = rover_core::psi::rs_file::RsFile::from_file_id(db, file)
+        .ok_or_else(|| HookError::Failed(format!("{file:?} is not a Rust file")))?;
+    let crate_id = root
+        .psi_node()
+        .upcast()
+        .containing_crate(db)
+        .id()
+        .ok_or_else(|| HookError::Failed("the file has no crate".to_owned()))?;
+    let def_map = db
+        .def_map_service()
+        .get_or_update_if_needed(db, crate_id)
+        .ok_or_else(|| HookError::Failed("the crate has no def map".to_owned()))?;
+    Ok(def_map.timestamp)
+}

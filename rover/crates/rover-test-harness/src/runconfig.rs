@@ -6,6 +6,7 @@
 //! from the context, executing them and inspecting their output and test tree.
 
 pub mod build;
+pub mod producers;
 pub mod test_tree;
 
 use std::sync::LazyLock;

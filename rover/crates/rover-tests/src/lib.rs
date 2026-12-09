@@ -2,13 +2,19 @@
 //! implements the harness hooks with the real engine, and the five test binaries run the
 //! extracted test corpus partitioned by area, together with the hand-ported tests.
 
+mod cargo;
+mod core;
 pub mod engine;
+mod ide;
+mod psi_util;
 mod runconfig;
 mod slow_tests;
+mod toml;
 
 use std::sync::Arc;
 
 use rover_test_harness::corpus;
+use rover_test_harness::json_runner::CorpusRunner;
 
 /// The test binary running the tests of a Kotlin test file.
 pub fn binary_of(kotlin: &str) -> &'static str {
@@ -46,6 +52,16 @@ fn select_toml(kotlin: &str) -> bool {
     binary_of(kotlin) == "toml"
 }
 
+/// Registers the hand ports of the test methods that are not fully literal.
+pub fn register_ported(runner: &mut CorpusRunner) {
+    cargo::register(runner);
+    core::register(runner);
+    ide::register(runner);
+    toml::register(runner);
+    runconfig::register(runner);
+    slow_tests::register(runner);
+}
+
 /// The `main` of the test binary `binary`.
 pub fn corpus_main(binary: &str) {
     let select = match binary {
@@ -60,16 +76,37 @@ pub fn corpus_main(binary: &str) {
         binary,
         select,
         Arc::new(engine::RoverEngine::new()),
-        |runner| {
-            runconfig::register(runner);
-            slow_tests::register(runner);
-        },
+        register_ported,
     );
 }
 
 #[cfg(test)]
 mod tests {
+    use rover_test_harness::hooks::UnwiredEngine;
+    use rover_test_harness::json_runner::{CorpusFile, corpus_files, ported_name};
+    use rustc_hash::FxHashSet;
+
     use super::*;
+
+    #[test]
+    fn ported_tests_match_corpus_methods() {
+        let mut runner = CorpusRunner::new(Arc::new(UnwiredEngine));
+        register_ported(&mut runner);
+        let mut methods = FxHashSet::default();
+        for path in corpus_files() {
+            let file = CorpusFile::load(&path);
+            for method in &file.methods {
+                methods.insert((file.class.clone(), ported_name(&method.name)));
+                methods.insert((file.class.clone(), method.name.clone()));
+            }
+        }
+        let mut unknown: Vec<_> = runner
+            .ported_methods()
+            .filter(|&(class, name)| !methods.contains(&(class.to_owned(), name.to_owned())))
+            .collect();
+        unknown.sort_unstable();
+        assert!(unknown.is_empty(), "no such corpus methods: {unknown:?}");
+    }
 
     #[test]
     fn binaries_partition_by_area() {

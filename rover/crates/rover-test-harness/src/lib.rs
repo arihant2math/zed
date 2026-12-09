@@ -11,6 +11,7 @@ pub mod golden;
 pub mod harness;
 pub mod hooks;
 pub mod json_runner;
+pub mod kotlin_dsl;
 pub mod markers;
 pub mod runconfig;
 pub mod stdlib_cache;

@@ -145,6 +145,28 @@ fn adjustment_info(db: &RoverDb, adjustment: &Adjustment) -> AdjustmentInfo {
 }
 
 /// The error diagnostics of the inference results of all inference context owners of a file.
+/// The top-level functions of a file with the timestamps of their inference results.
+pub fn inference_timestamps(
+    db: &RoverDb,
+    file: FileId,
+) -> HookResult<Vec<(String, std::time::Instant)>> {
+    let rs_file = rs_file(db, file)?;
+    let functions = rs_file
+        .psi_node()
+        .upcast()
+        .children_of_type::<PsiNode<rover_syntax::generated::nodes::RsFunction>>(db);
+    Ok(functions
+        .into_iter()
+        .filter_map(|function| {
+            let name = rover_core::psi::ext::RsNamedElement::name(&function, db)
+                .unwrap_or_default()
+                .to_string();
+            let owner = AnyRsInferenceContextOwner::from_psi_node(function.upcast())?;
+            Some((name, owner.self_inference_result(db).timestamp()))
+        })
+        .collect())
+}
+
 pub fn inference_errors(db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
     let rs_file = rs_file(db, file)?;
     let owners: Vec<AnyRsInferenceContextOwner> =

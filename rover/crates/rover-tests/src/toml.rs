@@ -1,0 +1,13 @@
+//! Hand ports of the TOML tests that are not fully literal.
+
+mod cargo_toml_psi_pattern_test;
+mod completion;
+mod resolve;
+
+use rover_test_harness::json_runner::CorpusRunner;
+
+pub fn register(runner: &mut CorpusRunner) {
+    cargo_toml_psi_pattern_test::register(runner);
+    completion::register(runner);
+    resolve::register(runner);
+}

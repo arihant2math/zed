@@ -101,7 +101,13 @@ fn check_by_text(
 
 /// `checkEditorAction`: multi-file fixtures with `//-` are checked as directories.
 #[track_caller]
-fn check_editor_action(base: &RsTestBase, before: &str, after: &str, action_id: &str, trim: bool) {
+pub fn check_editor_action(
+    base: &RsTestBase,
+    before: &str,
+    after: &str,
+    action_id: &str,
+    trim: bool,
+) {
     let trim_if_needed = |text: &str| {
         if trim {
             trim_indent(text)
@@ -345,11 +351,27 @@ impl RsResolveTestBase {
         self.resolve_by_file_tree_with(code, false);
     }
 
+    /// `resolveByFileTree` of a tree built by a `FileTreeBuilder`.
+    #[track_caller]
+    pub fn resolve_by_tree(&self, tree: &FileTree) {
+        self.resolve_by_tree_with(tree, false);
+    }
+
+    /// `stubOnlyResolve` of a tree built by a `FileTreeBuilder`.
+    #[track_caller]
+    pub fn stub_only_resolve_tree(&self, tree: &FileTree) {
+        self.resolve_by_tree_with(tree, true);
+    }
+
     #[track_caller]
     fn resolve_by_file_tree_with(&self, code: &str, stub_only: bool) {
-        let tree = file_tree_from_text(code);
+        self.resolve_by_tree_with(&file_tree_from_text(code), stub_only);
+    }
+
+    #[track_caller]
+    fn resolve_by_tree_with(&self, tree: &FileTree, stub_only: bool) {
         self.base.run(|fixture| {
-            let project = fixture.create_and_open_file_with_caret_marker(&tree);
+            let project = fixture.create_and_open_file_with_caret_marker(tree);
             if stub_only {
                 let caret_file = project.file_with_caret().to_owned();
                 fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&caret_file));
@@ -810,6 +832,18 @@ impl RsCompletionTestBase {
         });
     }
 
+    /// `myFixture.completeBasic()`: the lookup strings, `None` when the single variant was
+    /// inserted.
+    #[track_caller]
+    pub fn complete_basic(fixture: &mut TestFixture) -> Option<Vec<String>> {
+        match Self::complete(fixture, true) {
+            CompletionOutcome::Inserted => None,
+            CompletionOutcome::Lookup(variants) => {
+                Some(variants.into_iter().map(|it| it.lookup_string).collect())
+            }
+        }
+    }
+
     /// `executeSoloCompletion`.
     #[track_caller]
     pub fn execute_solo_completion(fixture: &mut TestFixture) {
@@ -839,6 +873,61 @@ impl RsCompletionTestBase {
             Self::execute_solo_completion(fixture);
             fixture.unwrap_test_wrapping();
             fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `doSingleCompletionByFileTree(fileTree, after, forbidAstLoading)`.
+    #[track_caller]
+    pub fn do_single_completion_by_tree(
+        &self,
+        tree: &FileTree,
+        after: &str,
+        forbid_ast_loading: bool,
+    ) {
+        self.base.run(|fixture| {
+            let project = fixture.create_and_open_file_with_caret_marker(tree);
+            if forbid_ast_loading {
+                let file_with_caret = project.file_with_caret().to_owned();
+                fixture
+                    .check_ast_not_loaded(move |path| !path.as_str().ends_with(&file_with_caret));
+            }
+            Self::execute_solo_completion(fixture);
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `checkNoCompletionByFileTree` of a tree built by a `FileTreeBuilder`.
+    #[track_caller]
+    pub fn check_no_completion_by_tree(&self, tree: &FileTree) {
+        self.base.run(|fixture| {
+            let project = fixture.create_and_open_file_with_caret_marker(tree);
+            let file_with_caret = project.file_with_caret().to_owned();
+            fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&file_with_caret));
+            match Self::complete(fixture, true) {
+                CompletionOutcome::Inserted => {
+                    panic!("Expected zero completions, but one completion was auto inserted")
+                }
+                CompletionOutcome::Lookup(variants) => assert!(
+                    variants.is_empty(),
+                    "Expected zero completions, got {}.",
+                    variants.len()
+                ),
+            }
+        });
+    }
+
+    /// `checkContainsCompletionByFileTree` of a tree built by a `FileTreeBuilder`.
+    #[track_caller]
+    pub fn check_contains_completion_by_tree(&self, variants: &[&str], tree: &FileTree) {
+        self.base.run(|fixture| {
+            fixture.create_and_open_file_with_caret_marker(tree);
+            let lookups = Self::lookup_strings(fixture, &format!("contain {variants:?}"));
+            for variant in variants {
+                assert!(
+                    lookups.iter().any(|it| it == variant),
+                    "Expected completions that contain {variant}, but got {lookups:?}"
+                );
+            }
         });
     }
 
@@ -1411,6 +1500,17 @@ impl RsIntentionTestBase {
         });
     }
 
+    /// Creates `before`, launches the intention at the caret and compares the project with
+    /// `after`, like `ExtractInlineModuleIntentionTest.doTest(before, after)`.
+    #[track_caller]
+    pub fn do_test_with_trees(&self, before: &FileTree, after: &FileTree) {
+        self.base.run(|fixture| {
+            fixture.create_and_open_file_with_caret_marker(before);
+            self.launch(fixture);
+            after.assert_equals(fixture.db(), fixture.project_dir());
+        });
+    }
+
     /// `doAvailableTestWithFileTreeComplete(before, after)`.
     #[track_caller]
     pub fn do_available_test_with_file_tree(&self, before: &str, after: &str) {
@@ -1501,6 +1601,29 @@ impl RsRefactoringTestBase {
     #[track_caller]
     pub fn do_test(&self, before: &str, after: &str) {
         self.do_test_with_trim(before, after, true);
+    }
+
+    /// Like [`RsRefactoringTestBase::do_test`] for a single-file fixture, with the options
+    /// computed from the configured fixture, e.g. from the elements at its markers.
+    #[track_caller]
+    pub fn do_test_with_options(
+        &self,
+        before: &str,
+        after: &str,
+        options: impl Fn(&TestFixture) -> serde_json::Value,
+    ) {
+        self.base.run(|fixture| {
+            check_by_text(
+                fixture,
+                &trim_indent(before),
+                &trim_indent(after),
+                "main.rs",
+                |it| {
+                    let options = options(it);
+                    self.perform(it, options)
+                },
+            );
+        });
     }
 
     /// Like [`RsRefactoringTestBase::do_test`], trimming the indent of single-file fixtures
@@ -2421,6 +2544,26 @@ impl CargoTomlTestBase {
     #[track_caller]
     pub fn check_no_completion(&self, code: &str) {
         self.completion().check_no_completion(code);
+    }
+
+    /// `doSingleCompletionByFileTree(fileTree, after)` with the caret in a `Cargo.toml`.
+    #[track_caller]
+    pub fn do_single_completion_by_tree(&self, tree: &FileTree, after: &str) {
+        self.completion()
+            .do_single_completion_by_tree(tree, after, true);
+    }
+
+    /// `checkNotContainsCompletion(variants, code)` in `Cargo.toml`.
+    #[track_caller]
+    pub fn check_not_contains_completion(&self, variants: &[&str], code: &str) {
+        self.completion()
+            .check_not_contains_completion(variants, code);
+    }
+
+    /// `doFirstCompletion(before, after)` in `Cargo.toml`.
+    #[track_caller]
+    pub fn do_first_completion(&self, before: &str, after: &str) {
+        self.completion().do_first_completion(before, after);
     }
 
     /// `checkByText(text)` of a `Cargo.toml` inspection.

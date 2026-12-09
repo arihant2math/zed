@@ -10,7 +10,7 @@ mod join_lines;
 mod mir_pretty_printer;
 mod presentation;
 mod project;
-mod resolve;
+pub(crate) mod resolve;
 mod runconfig;
 mod types;
 mod typing;
@@ -153,6 +153,18 @@ impl TestEngineHooks for RoverEngine {
         element: AdjustedElement,
     ) -> HookResult<Option<Vec<AdjustmentInfo>>> {
         types::adjustments_at(db, file, offset, element)
+    }
+
+    fn inference_timestamps(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+    ) -> HookResult<Vec<(String, std::time::Instant)>> {
+        types::inference_timestamps(db, file)
+    }
+
+    fn def_map_timestamp(&self, db: &RoverDb, file: FileId) -> HookResult<i64> {
+        resolve::def_map_timestamp(db, file)
     }
 
     fn inference_errors(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {

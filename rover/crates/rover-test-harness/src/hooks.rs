@@ -281,6 +281,20 @@ pub enum RunConfigurationContext<'a> {
     Location(FileId),
 }
 
+/// The `ConfigurationContext` of `RunConfigurationProducerTestBase`.
+#[derive(Clone, Copy)]
+pub enum ProducerContext<'a> {
+    /// The leaf element at `offset` (`checkOnLeaf`), or its innermost ancestor of the PSI class
+    /// `ancestor` like `RsFunction` (`checkOnElement<T>`).
+    Element {
+        file: FileId,
+        offset: TextSize,
+        ancestor: Option<&'a str>,
+    },
+    /// Selected files and directories, `LangDataKeys.PSI_ELEMENT_ARRAY` (`checkOnFiles`).
+    Files(&'a [VfsPath]),
+}
+
 /// The kind of text a process printed, IntelliJ's `ProcessOutputTypes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProcessTextKind {
@@ -492,6 +506,23 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("adjustments_at"))
     }
 
+    /// The functions declared at the top level of a file, each with the timestamp of its
+    /// inference result (`selfInferenceResult.getTimestamp()`), which changes when the types
+    /// of the function are inferred again.
+    fn inference_timestamps(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+    ) -> HookResult<Vec<(String, std::time::Instant)>> {
+        Err(HookError::Unwired("inference_timestamps"))
+    }
+
+    /// The timestamp of the def map of the crate of a file (`defMap.timestamp`), updating the
+    /// def map first if needed; it changes when the def map is rebuilt.
+    fn def_map_timestamp(&self, _db: &RoverDb, _file: FileId) -> HookResult<i64> {
+        Err(HookError::Unwired("def_map_timestamp"))
+    }
+
     /// The error-severity type inference diagnostics of a file, one line each.
     fn inference_errors(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
         Err(HookError::Unwired("inference_errors"))
@@ -684,6 +715,31 @@ pub trait TestEngineHooks: Send + Sync {
     /// files), serialized like `RunConfigurationProducerTestBase.checkOnFiles`.
     fn run_configurations(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<String> {
         Err(HookError::Unwired("run_configurations"))
+    }
+
+    /// The run configurations produced for `context` (`configurationsFromContext`) after the
+    /// template of `CargoCommandConfiguration` got the Kotlin property values of `template`
+    /// (e.g. `{"channel": "NIGHTLY", "env": {"envs": {"FOO": "BAR"}, "passParentEnvs": true}}`),
+    /// serialized like `RunConfigurationProducerTestBase.check`.
+    fn run_configurations_for(
+        &self,
+        _db: &RoverDb,
+        _context: ProducerContext<'_>,
+        _template: &serde_json::Value,
+    ) -> HookResult<String> {
+        Err(HookError::Unwired("run_configurations_for"))
+    }
+
+    /// Whether `configuration` is one `producer` creates for `context`,
+    /// `RunConfigurationProducer.isConfigurationFromContext`.
+    fn is_configuration_from_context(
+        &self,
+        _db: &RoverDb,
+        _configuration: &CargoCommandConfiguration,
+        _context: RunConfigurationContext<'_>,
+        _producer: RunConfigurationProducerKind,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("is_configuration_from_context"))
     }
 
     /// The configuration `producer` creates for `context`,

@@ -63,6 +63,14 @@ impl Arg {
         }
     }
 
+    /// The raw Kotlin of a `code` argument.
+    pub fn as_code(&self) -> Option<&str> {
+        match self {
+            Arg::Code { text } => Some(text),
+            _ => None,
+        }
+    }
+
     pub fn as_char(&self) -> Option<char> {
         match self {
             Arg::Char { value } => value.chars().next(),
@@ -145,6 +153,16 @@ impl Call {
                     "`{}` needs a string argument #{index}",
                     self.callee
                 ))
+            })
+    }
+
+    /// The `index`-th positional `code` argument.
+    pub fn code(&self, index: usize) -> Result<&str, Unsupported> {
+        self.positional()
+            .get(index)
+            .and_then(|it| it.as_code())
+            .ok_or_else(|| {
+                Unsupported::new(format!("`{}` needs a code argument #{index}", self.callee))
             })
     }
 
@@ -447,6 +465,7 @@ pub fn test_config(
 
 /// What a driver gets to run one call.
 pub struct DriverContext<'a> {
+    pub runner: &'a CorpusRunner,
     pub file: &'a CorpusFile,
     pub method: &'a TestMethod,
     pub call: &'a Call,
@@ -466,6 +485,7 @@ pub type Driver = fn(&DriverContext<'_>) -> Result<(), Unsupported>;
 
 /// What a hand-ported test method gets to run.
 pub struct MethodContext<'a> {
+    pub runner: &'a CorpusRunner,
     pub file: &'a CorpusFile,
     pub method: &'a TestMethod,
     pub config: TestConfig,
@@ -477,6 +497,139 @@ impl MethodContext<'_> {
             .named(&self.method.name)
             .with_config(self.config.clone())
     }
+
+    /// Runs `body` on a fixture of this test, like `runTestRunnable`.
+    #[track_caller]
+    pub fn run(&self, body: impl Fn(&mut crate::fixture::TestFixture)) {
+        self.base().run(body);
+    }
+
+    /// Calls the helper `callee` of the test class with `args` through the driver of literal
+    /// calls, for test methods computing the arguments of their helper calls.
+    #[track_caller]
+    pub fn call(&self, callee: &str, args: Vec<Arg>) {
+        let call = Call {
+            callee: callee.to_owned(),
+            args,
+            defined_in: None,
+            type_args: Vec::new(),
+        };
+        let Some(driver) = self.runner.find_driver(self.file, &call, true) else {
+            panic::panic_any(HookError::Unsupported(format!(
+                "no driver for `{}.{callee}`",
+                self.file.class
+            )));
+        };
+        let result = driver(&DriverContext {
+            runner: self.runner,
+            file: self.file,
+            method: self.method,
+            call: &call,
+            config: self.config.clone(),
+        });
+        if let Err(reason) = result {
+            panic::panic_any(HookError::Unsupported(reason.0));
+        }
+    }
+}
+
+impl<'a> MethodContext<'a> {
+    /// This context with `set_up` run when fixtures are set up, like a `with...` helper
+    /// wrapping the test body.
+    pub fn with_set_up(
+        &self,
+        set_up: impl Fn(&mut crate::fixture::TestFixture) + Send + Sync + 'static,
+    ) -> MethodContext<'a> {
+        let mut config = self.config.clone();
+        config.set_up.push(Arc::new(set_up));
+        MethodContext {
+            runner: self.runner,
+            file: self.file,
+            method: self.method,
+            config,
+        }
+    }
+
+    /// [`MethodContext::call`] with string arguments.
+    #[track_caller]
+    pub fn call_str(&self, callee: &str, args: &[&str]) {
+        self.call(callee, args.iter().map(|it| Arg::string(*it)).collect());
+    }
+}
+
+impl Arg {
+    /// A string argument.
+    pub fn string(value: impl Into<String>) -> Arg {
+        Arg::String {
+            value: value.into(),
+        }
+    }
+
+    /// A `listOf(...)` of strings.
+    pub fn strings<S: Into<String>>(values: impl IntoIterator<Item = S>) -> Arg {
+        Arg::Call {
+            callee: "listOf".to_owned(),
+            args: values.into_iter().map(Arg::string).collect(),
+        }
+    }
+
+    /// A named argument.
+    pub fn named(name: &str, value: Arg) -> Arg {
+        Arg::Named {
+            name: name.to_owned(),
+            value: Box::new(value),
+        }
+    }
+
+    /// A literal like `true` or `5`.
+    pub fn literal(value: impl Into<serde_json::Value>) -> Arg {
+        Arg::Literal {
+            value: value.into(),
+        }
+    }
+
+    /// A symbol like `Foo::class` or `Enum.VARIANT`.
+    pub fn symbol(name: &str) -> Arg {
+        Arg::Symbol {
+            name: name.to_owned(),
+        }
+    }
+}
+
+/// The hand port of a test method as a plain function; fails by panicking.
+pub type PortedTest = fn(&MethodContext<'_>);
+
+/// The name under which a Kotlin test method is ported: `test foo::Bar()` becomes
+/// `test_foo_bar`, the name of the Rust function porting it.
+pub fn ported_name(kotlin_method: &str) -> String {
+    let mut name = String::with_capacity(kotlin_method.len());
+    for c in kotlin_method.chars() {
+        if c.is_ascii_alphanumeric() {
+            name.push(c.to_ascii_lowercase());
+        } else if !name.is_empty() && !name.ends_with('_') {
+            name.push('_');
+        }
+    }
+    while name.ends_with('_') {
+        name.pop();
+    }
+    name
+}
+
+/// Registers hand-ported test methods of a Kotlin test class, each a [`PortedTest`] named
+/// after the [`ported_name`] of its method:
+/// `register_ported!(runner, "RsDbgFilterTest", [test_dbg_with_argument, ...])`.
+#[macro_export]
+macro_rules! register_ported {
+    ($runner:expr, $class:literal, [$($test:path),* $(,)?]) => {
+        $(
+            $runner.register_ported(
+                $class,
+                ::std::stringify!($test).rsplit("::").next().unwrap_or_default().trim(),
+                $test,
+            );
+        )*
+    };
 }
 
 /// Why a test cannot run here, given its configuration.
@@ -581,7 +734,8 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                     .positional()
                     .get(1)
                     .and_then(|it| it.as_bool())
-                    .unwrap_or(false),
+                    .or_else(|| call.named_bool("ignoreExtraHighlighting"))
+                    .unwrap_or(true),
                 ..HighlightFlags::ERRORS
             },
         ),
@@ -679,7 +833,10 @@ fn typification_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let base = RsTypificationTestBase::new()
         .with_config(ctx.config.clone())
         .named(&ctx.method.name);
-    let description = call.optional_string(1).unwrap_or_default();
+    let description = call
+        .optional_string(1)
+        .or_else(|| call.named("description").and_then(Arg::as_str))
+        .unwrap_or_default();
     let allow_errors = call.named_bool("allowErrors").unwrap_or(false);
     match call.callee.as_str() {
         "testExpr" => base.test_expr_with(call.string(0)?, description, allow_errors),
@@ -1191,6 +1348,56 @@ fn proc_macro_attribute_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupporte
     Ok(())
 }
 
+/// `expect<T> { ... }`: the calls of the lambda, all with drivers, fail.
+fn expect_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let exception = ctx
+        .call
+        .type_args
+        .first()
+        .map_or("Throwable", |it| it.rsplit('.').next().unwrap_or(it));
+    let body = crate::kotlin_dsl::parse_lambda(ctx.call.code(0)?)?;
+    let mut calls = Vec::with_capacity(body.len());
+    for chain in &body {
+        let [call] = chain.as_slice() else {
+            return Err(Unsupported::new(format!(
+                "unsupported statement in `expect`: {chain:?}"
+            )));
+        };
+        let call = call.to_call()?;
+        let driver = ctx
+            .runner
+            .find_driver(ctx.file, &call, true)
+            .ok_or_else(|| {
+                Unsupported::new(format!(
+                    "no driver for `{}.{}`",
+                    ctx.file.class, call.callee
+                ))
+            })?;
+        calls.push((call, driver));
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        for (call, driver) in &calls {
+            driver(&DriverContext {
+                runner: ctx.runner,
+                file: ctx.file,
+                method: ctx.method,
+                call,
+                config: ctx.config.clone(),
+            })?;
+        }
+        Ok(())
+    }));
+    match result {
+        Ok(Ok(())) => panic!("Expected exception `{exception}`"),
+        Ok(Err(reason)) => Err(reason),
+        Err(payload) if payload.is::<HookError>() => panic::resume_unwind(payload),
+        Err(_) => {
+            take_recorded_panic();
+            Ok(())
+        }
+    }
+}
+
 /// The outcome of one test method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -1253,6 +1460,7 @@ impl CorpusReport {
 /// the test class or one of its base classes.
 pub struct CorpusRunner {
     drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
+    non_literal_drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
     methods: FxHashMap<(SmolStr, SmolStr), MethodDriver>,
     supported_deferred: Vec<SmolStr>,
     skip_reasons: FxHashMap<SmolStr, SkipTestReason>,
@@ -1270,6 +1478,7 @@ impl CorpusRunner {
     pub fn new(hooks: Arc<dyn TestEngineHooks>) -> CorpusRunner {
         let mut runner = CorpusRunner {
             drivers: FxHashMap::default(),
+            non_literal_drivers: FxHashMap::default(),
             methods: FxHashMap::default(),
             supported_deferred: Vec::new(),
             skip_reasons: FxHashMap::default(),
@@ -1371,6 +1580,7 @@ impl CorpusRunner {
             "checkNotAProcMacroOwner",
             proc_macro_attribute_driver,
         );
+        runner.register_non_literal("*", "expect", expect_driver);
         runner
     }
 
@@ -1381,16 +1591,45 @@ impl CorpusRunner {
     }
 
     /// Registers the hand-ported test method `method` of `class` (or of classes extending it).
+    /// Methods match by their Kotlin name, else by their [`ported_name`].
+    #[track_caller]
     pub fn register_method(
         &mut self,
         class: &str,
         method: &str,
         driver: impl Fn(&MethodContext<'_>) -> Result<(), Unsupported> + Send + Sync + 'static,
     ) {
-        self.methods.insert(
+        let previous = self.methods.insert(
             (SmolStr::new(class), SmolStr::new(method)),
             Box::new(driver),
         );
+        assert!(previous.is_none(), "`{class}.{method}` is ported twice");
+    }
+
+    /// Registers the hand port of the method of `class` whose Kotlin name or [`ported_name`]
+    /// is `name`.
+    #[track_caller]
+    pub fn register_ported(&mut self, class: &str, name: &str, test: PortedTest) {
+        self.register_method(class, name, move |ctx| {
+            test(ctx);
+            Ok(())
+        });
+    }
+
+    /// The hand-ported methods as `(class, Kotlin or ported name)` pairs.
+    pub fn ported_methods(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.methods
+            .keys()
+            .map(|(class, name)| (class.as_str(), name.as_str()))
+    }
+
+    /// Registers `driver` for calls of `callee` in methods of `class` (or of classes extending
+    /// it) that are not fully literal, for classes whose non-literal methods consist only of
+    /// such calls, with `code` arguments the driver understands; drivers registered for the
+    /// class `*` apply to every class.
+    pub fn register_non_literal(&mut self, class: &str, callee: &str, driver: Driver) {
+        self.non_literal_drivers
+            .insert((SmolStr::new(class), SmolStr::new(callee)), driver);
     }
 
     /// Runs the tests of the Kotlin files below `prefix` although the plan defers them: the
@@ -1414,19 +1653,48 @@ impl CorpusRunner {
 
     fn method_driver(&self, file: &CorpusFile, method: &TestMethod) -> Option<&MethodDriver> {
         file.class_chain().find_map(|class| {
+            let class = SmolStr::new(class);
             self.methods
-                .get(&(SmolStr::new(class), SmolStr::new(&method.name)))
+                .get(&(class.clone(), SmolStr::new(&method.name)))
+                .or_else(|| {
+                    self.methods
+                        .get(&(class, SmolStr::new(ported_name(&method.name))))
+                })
         })
     }
 
-    fn driver(&self, file: &CorpusFile, call: &Call) -> Option<Driver> {
+    fn driver(&self, file: &CorpusFile, method: &TestMethod, call: &Call) -> Option<Driver> {
+        self.find_driver(file, call, method.fully_literal)
+    }
+
+    /// The driver of `call` in `file`, for literal calls or for calls of methods that are not
+    /// fully literal.
+    pub fn find_driver(&self, file: &CorpusFile, call: &Call, literal: bool) -> Option<Driver> {
+        let (drivers, any_class) = if literal {
+            (&self.drivers, None)
+        } else {
+            (&self.non_literal_drivers, Some("*"))
+        };
         file.class_chain()
             .chain(call.defined_in.as_deref())
+            .chain(any_class)
             .find_map(|class| {
-                self.drivers
+                drivers
                     .get(&(SmolStr::new(class), SmolStr::new(&call.callee)))
                     .copied()
             })
+    }
+
+    /// Whether the method can run here: it is fully literal, ported by hand, or consists of
+    /// calls with drivers for methods that are not fully literal.
+    pub fn handles(&self, file: &CorpusFile, method: &TestMethod) -> bool {
+        method.fully_literal
+            || self.method_driver(file, method).is_some()
+            || (!method.calls.is_empty()
+                && method
+                    .calls
+                    .iter()
+                    .all(|call| self.driver(file, method, call).is_some()))
     }
 
     /// Runs one test method.
@@ -1439,10 +1707,10 @@ impl CorpusRunner {
         if ignored {
             return Outcome::Ignored("ignored upstream".to_owned());
         }
-        let method_driver = self.method_driver(file, method);
-        if !method.fully_literal && method_driver.is_none() {
+        if !self.handles(file, method) {
             return Outcome::NonLiteral;
         }
+        let method_driver = self.method_driver(file, method);
         let (mut config, expectation) = match test_config(file, method, &*self.hooks) {
             Ok(it) => it,
             Err(reason) => return Outcome::Unsupported(reason.0),
@@ -1476,7 +1744,7 @@ impl CorpusRunner {
         let mut drivers = Vec::with_capacity(method.calls.len());
         if method_driver.is_none() {
             for call in &method.calls {
-                match self.driver(file, call) {
+                match self.driver(file, method, call) {
                     Some(driver) => drivers.push((call, driver)),
                     None => {
                         return Outcome::Unsupported(format!(
@@ -1491,6 +1759,7 @@ impl CorpusRunner {
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
             if let Some(method_driver) = method_driver {
                 return method_driver(&MethodContext {
+                    runner: self,
                     file,
                     method,
                     config: config.clone(),
@@ -1498,6 +1767,7 @@ impl CorpusRunner {
             }
             for (call, driver) in &drivers {
                 let ctx = DriverContext {
+                    runner: self,
                     file,
                     method,
                     call,

@@ -61,6 +61,10 @@ use crate::util::{convert_line_separators, trim_indent};
 /// Decides by path which files a test may load the syntax tree of.
 pub type PathFilter = Arc<dyn Fn(&VfsPath) -> bool + Send + Sync>;
 
+/// A step of a test's `setUp` beyond its annotations, e.g. a service a `with...` helper of
+/// the Kotlin test installs around the test body.
+pub type SetUp = Arc<dyn Fn(&mut TestFixture) + Send + Sync>;
+
 /// The root of every test project, IntelliJ's light temp directory.
 pub const PROJECT_DIR: &str = "/src";
 
@@ -108,6 +112,8 @@ pub struct TestConfig {
     pub batch_mode: bool,
     /// The engine the test runs against; [`engine_hooks`] when `None`.
     pub hooks: Option<Arc<dyn TestEngineHooks>>,
+    /// Runs last when the fixture is set up.
+    pub set_up: Vec<SetUp>,
 }
 
 impl fmt::Debug for TestConfig {
@@ -650,6 +656,9 @@ impl TestFixture {
         }
         if let Some(forbidden) = config.ast_not_loaded.clone() {
             fixture.check_ast_not_loaded(move |path| forbidden(path));
+        }
+        for set_up in &config.set_up {
+            set_up(&mut fixture);
         }
         fixture
     }
