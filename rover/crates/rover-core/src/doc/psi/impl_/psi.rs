@@ -4,13 +4,17 @@ use std::fmt;
 
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstNode, AstToken};
+use rover_syntax::doc_syntax::{RsDocCommentElementType, RsDocKind};
 use rover_syntax::escapes::SimpleMultiLineTextEscaper;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::green::RawSyntaxKind;
-use rover_syntax::red::{SyntaxNode, SyntaxToken};
+use rover_syntax::parser::{parse_doc_link_path, parse_file_with_origin};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
+use rover_syntax::token_type::RS_DOC_COMMENTS;
 
 use crate::doc::psi::impl_::rs_doc_comment_impl::RsDocCommentImpl;
 use crate::psi::element::{PsiElement, PsiNode, RsElement, RsNode};
+use crate::psi::ext::PsiElementSyntaxElementExt;
 
 /// The base of the doc comment elements that live inside a [`RsDocCommentImpl`]: the nodes
 /// built from the Markdown tree of the comment.
@@ -212,9 +216,89 @@ impl RsDocCodeFenceImpl {
     /// Each line of a doc comment should start with a prefix (see `RsDocKind::infix`), like
     /// `///`. But if some intention inserts a newline to PSI, there is no such prefix after
     /// that newline. This ensures that every comment line starts with an appropriate prefix.
-    pub fn update_text(&self, db: &RoverDb, text: &str) -> RsDocCodeFenceImpl {
-        let _ = (db, text);
-        todo!()
+    pub fn update_text(&self, _db: &RoverDb, text: &str) -> RsDocCodeFenceImpl {
+        let doc_kind = RsDocKind::of(self.containing_doc().token_type())
+            .expect("invariant: a doc comment has a doc kind");
+        let infix = doc_kind.infix();
+        let this = SyntaxElement::from(self.0.clone());
+
+        let prev_sibling = this.get_prev_non_whitespace_sibling();
+
+        let mut new_text = String::new();
+
+        if let Some(prev_sibling) = &prev_sibling
+            && prev_sibling.text() != doc_kind.prefix()
+        {
+            new_text.push_str(doc_kind.prefix());
+
+            match prev_sibling.prev_sibling_or_token() {
+                Some(SyntaxElement::Token(whitespace))
+                    if whitespace.kind() == SyntaxKind::WHITE_SPACE.raw() =>
+                {
+                    new_text.push_str(whitespace.text());
+                }
+                _ => new_text.push('\n'),
+            }
+        }
+
+        new_text.push_str(infix);
+
+        if let Some(prev_sibling) = &prev_sibling
+            && let Some(next) = prev_sibling.next_sibling_or_token()
+            && next != this
+        {
+            new_text.push_str(&next.text());
+        }
+
+        let mut prev_indent = "";
+        let mut index = 0;
+        while index < text.len() {
+            let Some(line_break) = text[index..].find('\n').map(|offset| index + offset) else {
+                new_text.push_str(&text[index..]);
+                break;
+            };
+            let next_line_start = line_break + 1;
+            new_text.push_str(&text[index..next_line_start]);
+            index = next_line_start;
+
+            let first_non_whitespace = text[next_line_start..]
+                .find(|c| c != ' ' && c != '\t')
+                .map_or(text.len(), |offset| next_line_start + offset);
+            if first_non_whitespace == text.len() {
+                continue;
+            }
+            let rest = &text[first_non_whitespace..];
+            let is_start_correct =
+                rest.starts_with(infix) || doc_kind.is_block() && rest.starts_with("*/");
+            if is_start_correct {
+                prev_indent = &text[next_line_start..first_non_whitespace];
+            } else {
+                new_text.push_str(prev_indent);
+                new_text.push_str(infix);
+                new_text.push(' ');
+            }
+        }
+
+        if doc_kind.is_block() && !new_text.ends_with("*/") {
+            new_text.push_str("\n*/");
+        }
+
+        let root = parse_file_with_origin(&new_text, TreeOrigin::synthetic()).syntax_node();
+        root.descendants_with_tokens()
+            .filter_map(SyntaxElement::into_token)
+            .filter(|token| RS_DOC_COMMENTS.contains(token.kind()))
+            .find_map(|token| {
+                let kind = SyntaxKind::from_raw(token.kind())?;
+                let contents = RsDocCommentElementType::do_parse_contents(
+                    kind,
+                    token.text(),
+                    &parse_doc_link_path,
+                )?;
+                SyntaxNode::new_detached(contents)
+                    .descendants()
+                    .find_map(RsDocCodeFenceImpl::cast)
+            })
+            .unwrap_or_else(|| panic!("{new_text}"))
     }
 
     pub fn create_literal_text_escaper(&self) -> SimpleMultiLineTextEscaper {
