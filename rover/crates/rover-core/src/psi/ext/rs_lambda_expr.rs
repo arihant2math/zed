@@ -1,11 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsLambdaExpr.kt
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsLambdaExpr, RsValueParameter};
+use rover_syntax::ast_traits::{AstNode, support};
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::{RsExpr, RsLambdaExpr, RsValueParameter};
 use rover_syntax::red::SyntaxToken;
 
 use crate::psi::element::PsiNode;
-use crate::types::ty::Ty;
+use crate::types::extensions::ExtensionsRsExprExt;
+use crate::types::ty::{Ty, TyClosure, TyFunctionDef, TyFunctionPointer, TyKind};
 
 pub trait RsLambdaExprExt {
     /// The `async` keyword.
@@ -25,11 +28,11 @@ pub trait RsLambdaExprExt {
 
 impl RsLambdaExprExt for PsiNode<RsLambdaExpr> {
     fn async_(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        support::token(self.syntax_node(db).syntax(), SyntaxKind::ASYNC.raw())
     }
 
     fn is_const(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.syntax_node(db).const_().is_some()
     }
 
     fn value_parameters(&self, db: &RoverDb) -> Vec<PsiNode<RsValueParameter>> {
@@ -39,6 +42,12 @@ impl RsLambdaExprExt for PsiNode<RsLambdaExpr> {
     }
 
     fn return_type(&self, db: &RoverDb) -> Option<Ty> {
-        todo!()
+        let expr = self.cast::<RsExpr>()?;
+        match expr.type_(db).kind() {
+            TyKind::FunctionDef(TyFunctionDef { fn_sig, .. })
+            | TyKind::FunctionPointer(TyFunctionPointer { fn_sig, .. })
+            | TyKind::Closure(TyClosure { fn_sig, .. }) => Some(fn_sig.ret_type.clone()),
+            _ => None,
+        }
     }
 }

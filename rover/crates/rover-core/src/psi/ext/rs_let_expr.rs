@@ -13,6 +13,10 @@ pub trait RsLetExprExt {
 
 impl RsLetExprExt for PsiNode<RsLetExpr> {
     fn pat_list(&self, db: &RoverDb) -> Option<Vec<PsiNode<RsPat>>> {
-        todo!()
+        let pat = self.syntax_node(db).pat()?;
+        Some(match pat {
+            RsPat::OrPat(or_pat) => or_pat.pat_list().map(PsiNode::new).collect(),
+            pat => vec![PsiNode::new(pat)],
+        })
     }
 }

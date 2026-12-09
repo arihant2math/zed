@@ -6,6 +6,7 @@ use rover_syntax::generated::nodes::{
 };
 
 use crate::psi::element::{PsiNode, RsElement, RsNode};
+use crate::psi::ext::{AnyRsLooplikeExpr, RsLabelReferenceOwner, RsReferenceElementBase};
 
 /// An expression that can have a label: a block or a loop.
 pub trait RsLabeledExpression: RsElement {
@@ -76,5 +77,23 @@ fn process_break_exprs(
     match_only_by_label: bool,
     sink: &mut dyn FnMut(PsiNode<RsBreakExpr>),
 ) {
-    todo!()
+    for child in element.syntax(db).children() {
+        let child = PsiNode::new(RsNode::from(child));
+        if let Some(break_expr) = child.cast::<RsBreakExpr>() {
+            process_break_exprs(db, &child, label, match_only_by_label, sink);
+            let break_label = break_expr
+                .label(db)
+                .and_then(|break_label| break_label.reference_name(db));
+            let matches_unlabeled = !match_only_by_label && break_expr.label(db).is_none();
+            if matches_unlabeled || break_label.as_deref() == label {
+                sink(break_expr);
+            }
+        } else if AnyRsLooplikeExpr::can_cast(child.raw_kind()) {
+            if label.is_some() {
+                process_break_exprs(db, &child, label, true, sink);
+            }
+        } else {
+            process_break_exprs(db, &child, label, match_only_by_label, sink);
+        }
+    }
 }
