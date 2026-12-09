@@ -1,0 +1,126 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/RsMacroData.kt
+
+use std::fmt;
+use std::sync::{Arc, LazyLock};
+
+use rover_base::stdext::HashCode;
+use rover_db::RoverDb;
+use rover_syntax::generated::nodes::RsMacroBody;
+use smol_str::SmolStr;
+
+pub use crate::macros::proc::RsProcMacroData;
+
+use crate::macros::builtin::BuiltinMacroExpander;
+use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
+use crate::psi::ext::AnyRsMacroDefinitionBase;
+
+/// The definition of a macro of any kind, as needed to expand calls of the macro.
+#[derive(Debug, Clone)]
+pub enum RsMacroData {
+    Decl(RsDeclMacroData),
+    Proc(RsProcMacroData),
+    Builtin(RsBuiltinMacroData),
+}
+
+impl From<RsDeclMacroData> for RsMacroData {
+    fn from(data: RsDeclMacroData) -> RsMacroData {
+        RsMacroData::Decl(data)
+    }
+}
+
+impl From<RsProcMacroData> for RsMacroData {
+    fn from(data: RsProcMacroData) -> RsMacroData {
+        RsMacroData::Proc(data)
+    }
+}
+
+impl From<RsBuiltinMacroData> for RsMacroData {
+    fn from(data: RsBuiltinMacroData) -> RsMacroData {
+        RsMacroData::Builtin(data)
+    }
+}
+
+/// [`RsMacroData`] or the data of one particular kind of macro.
+pub trait MacroDefinitionData {
+    /// Whether the macro is a procedural macro, whose expansion also depends on the environment
+    /// of the call.
+    fn is_proc_macro(&self) -> bool;
+}
+
+impl MacroDefinitionData for RsMacroData {
+    fn is_proc_macro(&self) -> bool {
+        matches!(self, RsMacroData::Proc(_))
+    }
+}
+
+impl MacroDefinitionData for RsDeclMacroData {
+    fn is_proc_macro(&self) -> bool {
+        false
+    }
+}
+
+impl MacroDefinitionData for RsProcMacroData {
+    fn is_proc_macro(&self) -> bool {
+        true
+    }
+}
+
+impl MacroDefinitionData for RsBuiltinMacroData {
+    fn is_proc_macro(&self) -> bool {
+        false
+    }
+}
+
+type LazyMacroBody = LazyLock<Option<RsMacroBody>, Box<dyn FnOnce() -> Option<RsMacroBody> + Send>>;
+
+/// A `macro_rules!` or `macro` 2.0 definition. The body is parsed lazily: thanks to the macro
+/// expansion cache it is usually not needed at all.
+#[derive(Clone)]
+pub struct RsDeclMacroData {
+    macro_body: Arc<LazyMacroBody>,
+}
+
+impl RsDeclMacroData {
+    pub fn new(
+        macro_body: impl FnOnce() -> Option<RsMacroBody> + Send + 'static,
+    ) -> RsDeclMacroData {
+        RsDeclMacroData {
+            macro_body: Arc::new(LazyLock::new(Box::new(macro_body))),
+        }
+    }
+
+    /// The data of the macro definition `def`, whose body is taken from its stub if possible.
+    pub fn from_def(db: &RoverDb, def: &AnyRsMacroDefinitionBase) -> RsDeclMacroData {
+        todo!()
+    }
+
+    pub fn macro_body(&self) -> Option<&RsMacroBody> {
+        LazyLock::force(&self.macro_body).as_ref()
+    }
+}
+
+impl fmt::Debug for RsDeclMacroData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RsDeclMacroData").finish_non_exhaustive()
+    }
+}
+
+/// A compiler built-in macro (a `macro_rules!` with `#[rustc_builtin_macro]`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RsBuiltinMacroData {
+    pub name: SmolStr,
+}
+
+static BUILTIN_DEF_HASH: LazyLock<HashCode> =
+    LazyLock::new(|| HashCode::compute(&BuiltinMacroExpander::EXPANDER_VERSION.to_string()));
+
+impl RsBuiltinMacroData {
+    pub fn new(name: impl Into<SmolStr>) -> RsBuiltinMacroData {
+        RsBuiltinMacroData { name: name.into() }
+    }
+
+    pub fn with_hash(self) -> RsMacroDataWithHash<RsBuiltinMacroData> {
+        let hash = HashCode::mix(HashCode::compute(&self.name), *BUILTIN_DEF_HASH);
+        RsMacroDataWithHash::new(self, Some(hash))
+    }
+}
