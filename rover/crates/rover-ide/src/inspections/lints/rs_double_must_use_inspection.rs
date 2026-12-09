@@ -8,7 +8,8 @@ use rover_core::psi::ext::{AnyRsAttr, RsDocAndAttributeOwnerExt as _, RsFunction
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsFunction;
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
@@ -37,6 +38,13 @@ impl LocalQuickFix for FixRemoveMustUseAttr {
             return;
         };
         let mut editor = SyntaxEditor::new(node.clone());
+        let is_whitespace = |token: &SyntaxToken| token.kind() == SyntaxKind::WHITE_SPACE.raw();
+        let element = SyntaxElement::from(node.clone());
+        if element.prev_token().is_none_or(|prev| is_whitespace(&prev))
+            && let Some(next) = element.next_token().filter(is_whitespace)
+        {
+            editor.delete(next);
+        }
         editor.delete(node);
         if let Err(error) = ctx.add_syntax_edit(editor) {
             tracing::error!("cannot remove the `#[must_use]` attribute: {error}");
