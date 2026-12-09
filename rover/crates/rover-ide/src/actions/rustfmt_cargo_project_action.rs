@@ -2,11 +2,21 @@
 
 use std::sync::Arc;
 
+use camino::Utf8Path;
+use rover_base::cancel::CancellationToken;
 use rover_base::notifications::NotificationSink;
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::CargoProject;
-use rover_cargo::toolchain::tools::Rustfmt;
+use rover_cargo::project::settings::{
+    RustProjectSettingsService, RustfmtProjectSettingsService, toolchain,
+};
+use rover_cargo::toolchain::tools::{
+    CargoProjectContext, CargoProjectInfo, RsTool, Rustfmt, RustfmtArgs, RustfmtExt, Rustup,
+};
 use rover_db::RoverDb;
+
+use crate::runconfig::utils::get_appropriate_cargo_project;
 
 /// Reformats the whole Cargo project with `cargo fmt`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -27,7 +37,49 @@ impl RustfmtCargoProjectAction {
         file: Option<&VfsPath>,
         notifications: &dyn NotificationSink,
     ) {
-        todo!()
+        let Some((cargo_project, rustfmt)) = self.get_context(db, file) else {
+            return;
+        };
+        let toolchain = rustfmt.toolchain();
+        if Rustup::check_need_install_rustfmt(
+            Some(toolchain),
+            cargo_project.working_directory(),
+            notifications,
+        ) {
+            return;
+        }
+
+        let settings = db.service::<RustfmtProjectSettingsService>();
+        let args = RustfmtArgs {
+            additional_arguments: settings.additional_arguments(),
+            channel: settings.channel(),
+            envs: settings.envs().into_iter().collect(),
+        };
+        let context = CargoProjectContextOf {
+            cargo_project: cargo_project.clone(),
+            use_offline: db
+                .try_service::<RustProjectSettingsService>()
+                .is_some_and(|settings| settings.use_offline()),
+        };
+        let result = rustfmt.reformat_cargo_project(
+            &context,
+            cargo_project.working_directory(),
+            &args,
+            &CancellationToken::never(),
+            notifications,
+        );
+        if let Err(error) = result {
+            // Just easy way to know that something wrong happened
+            if is_unit_test_mode() {
+                panic!("{error}");
+            }
+            return;
+        }
+
+        let Some(root_dir) = cargo_project.root_dir() else {
+            return;
+        };
+        db.vfs().refresh(&root_dir);
     }
 
     fn get_context(
@@ -35,6 +87,36 @@ impl RustfmtCargoProjectAction {
         db: &RoverDb,
         file: Option<&VfsPath>,
     ) -> Option<(Arc<CargoProject>, Rustfmt)> {
-        todo!()
+        let cargo_project = get_appropriate_cargo_project(db, file, None)?;
+        let toolchain = db
+            .try_service::<RustProjectSettingsService>()
+            .and_then(|settings| toolchain(&settings))?;
+        Some((cargo_project, toolchain.rustfmt()))
+    }
+}
+
+/// The context of the commands run in a single Cargo project.
+struct CargoProjectContextOf {
+    cargo_project: Arc<CargoProject>,
+    use_offline: bool,
+}
+
+impl CargoProjectContext for CargoProjectContextOf {
+    fn find_cargo_project(
+        &self,
+        _additional_args: &[String],
+        _working_directory: Option<&Utf8Path>,
+    ) -> Option<CargoProjectInfo> {
+        Some(CargoProjectInfo {
+            workspace: self.cargo_project.workspace().cloned(),
+            rustc_version: self
+                .cargo_project
+                .rustc_info()
+                .and_then(|it| it.version.clone()),
+        })
+    }
+
+    fn use_offline(&self) -> bool {
+        self.use_offline
     }
 }
