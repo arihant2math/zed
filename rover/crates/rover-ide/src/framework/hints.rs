@@ -98,20 +98,14 @@ impl InlayHintPresentation {
         InlayHintPresentation::Text(text.into())
     }
 
-    /// Joins presentations, flattening nested sequences and dropping empty texts.
+    /// `PresentationFactory.seq`: a single presentation stays as is, anything else becomes a
+    /// sequence. Nested sequences are kept, so the tree mirrors how it was built.
     pub fn seq(parts: impl IntoIterator<Item = InlayHintPresentation>) -> InlayHintPresentation {
-        let mut flat = Vec::new();
-        for part in parts {
-            match part {
-                InlayHintPresentation::Sequence(inner) => flat.extend(inner),
-                InlayHintPresentation::Text(text) if text.is_empty() => {}
-                part => flat.push(part),
-            }
-        }
-        if flat.len() == 1 {
-            flat.pop().unwrap()
+        let mut parts: Vec<_> = parts.into_iter().collect();
+        if parts.len() == 1 {
+            parts.pop().unwrap()
         } else {
-            InlayHintPresentation::Sequence(flat)
+            InlayHintPresentation::Sequence(parts)
         }
     }
 
