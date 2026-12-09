@@ -744,6 +744,30 @@ pub trait Annotator: Send + Sync {
     fn annotate(&self, db: &RoverDb, element: &SyntaxElement, holder: &mut AnnotationHolder);
 }
 
+/// The inspections enabled in the project, IntelliJ's current `InspectionProfile`, as a service
+/// of the database. Without the service, every inspection is in its default state.
+#[derive(Debug, Clone, Default)]
+pub struct InspectionProfile {
+    enabled_tools: Vec<SmolStr>,
+}
+
+impl InspectionProfile {
+    /// The profile enabling exactly the inspections with the short names `enabled_tools`.
+    pub fn new(enabled_tools: impl IntoIterator<Item = impl Into<SmolStr>>) -> InspectionProfile {
+        InspectionProfile {
+            enabled_tools: enabled_tools.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    /// `profile.isToolEnabled(HighlightDisplayKey.find(shortName))`.
+    pub fn is_tool_enabled(db: &RoverDb, short_name: &str, enabled_by_default: bool) -> bool {
+        match db.try_service::<InspectionProfile>() {
+            Some(profile) => profile.enabled_tools.iter().any(|tool| tool == short_name),
+            None => enabled_by_default,
+        }
+    }
+}
+
 /// An inspection reporting problems in a file, IntelliJ's `LocalInspectionTool`. Its visitor is
 /// called for every node and token of a file.
 pub trait LocalInspection: Send + Sync {

@@ -28,7 +28,7 @@ use rustc_hash::FxHashSet;
 
 use crate::fixes::remove_import_fix::RemoveImportFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::RsProblemsHolder;
+use crate::framework::annotator::{InspectionProfile, RsProblemsHolder};
 use crate::inspections::RsLocalInspectionTool;
 use crate::inspections::lints::rs_lint::RsLint;
 use crate::inspections::lints::rs_lint_highlighting_type::RsLintHighlightingType;
@@ -62,8 +62,11 @@ impl RsUnusedImportInspection {
     /// Whether the inspection is enabled in the project, and, if it requires procedural macros,
     /// they are enabled too.
     pub fn is_enabled(db: &RoverDb) -> bool {
-        RsLocalInspectionTool::is_enabled_by_default(&RsUnusedImportInspection::default())
-            && RsUnusedImportInspection::check_proc_macros_match(db)
+        InspectionProfile::is_tool_enabled(
+            db,
+            RsUnusedImportInspection::SHORT_NAME,
+            RsLocalInspectionTool::is_enabled_by_default(&RsUnusedImportInspection::default()),
+        ) && RsUnusedImportInspection::check_proc_macros_match(db)
     }
 
     fn check_proc_macros_match(_db: &RoverDb) -> bool {
