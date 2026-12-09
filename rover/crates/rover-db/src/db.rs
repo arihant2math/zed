@@ -274,6 +274,30 @@ pub struct RoverDb {
     epoch: RwLock<()>,
     writer: Mutex<()>,
     cancel_source: Mutex<CancellationSource>,
+    /// Declared last so that it is dropped after everything else.
+    _release_memory: ReleaseFreedMemoryOnDrop,
+}
+
+/// Returns the heap memory freed by the database to the operating system.
+///
+/// The allocations of a database are spread over the malloc arenas of all threads that worked
+/// on it. Glibc only unmaps the free memory at the top of an arena on its own, so a process that
+/// creates and drops many databases would otherwise keep growing.
+struct ReleaseFreedMemoryOnDrop;
+
+impl Drop for ReleaseFreedMemoryOnDrop {
+    fn drop(&mut self) {
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        {
+            unsafe extern "C" {
+                fn malloc_trim(pad: usize) -> std::ffi::c_int;
+            }
+            // SAFETY: `malloc_trim` only releases free memory of the allocator.
+            unsafe {
+                malloc_trim(0);
+            }
+        }
+    }
 }
 
 impl Default for RoverDb {
@@ -313,6 +337,7 @@ impl RoverDb {
             epoch: RwLock::new(()),
             writer: Mutex::new(()),
             cancel_source: Mutex::new(CancellationSource::new()),
+            _release_memory: ReleaseFreedMemoryOnDrop,
         }
     }
 

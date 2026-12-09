@@ -215,7 +215,7 @@ impl StandardLibrary {
     }
 
     /// The packages to add to a workspace. Hardcoded crates get the edition the stdlib of the
-    /// toolchain is written in.
+    /// toolchain is written in: the one their manifest declares, but at least 2018.
     pub fn as_package_data(
         &self,
         rustc_version: Option<&RustcVersion>,
@@ -223,23 +223,25 @@ impl StandardLibrary {
         if !self.is_hardcoded {
             return self.crates().to_vec();
         }
-        let edition = match rustc_version {
-            None => Edition::Edition2015,
-            Some(_) => Edition::Edition2018,
-        };
         self.crates()
             .iter()
-            .map(|pkg| CargoWorkspaceDataPackage {
-                targets: pkg
-                    .targets
-                    .iter()
-                    .map(|target| CargoWorkspaceDataTarget {
-                        edition,
-                        ..target.clone()
-                    })
-                    .collect(),
-                edition,
-                ..pkg.clone()
+            .map(|pkg| {
+                let edition = match rustc_version {
+                    None => Edition::Edition2015,
+                    Some(_) => pkg.edition.max(Edition::Edition2018),
+                };
+                CargoWorkspaceDataPackage {
+                    targets: pkg
+                        .targets
+                        .iter()
+                        .map(|target| CargoWorkspaceDataTarget {
+                            edition,
+                            ..target.clone()
+                        })
+                        .collect(),
+                    edition,
+                    ..pkg.clone()
+                }
             })
             .collect()
     }
@@ -263,6 +265,19 @@ fn find_package_src_dir(src_dir: &Utf8Path, name: &str) -> Option<Utf8PathBuf> {
         .ok()
 }
 
+/// The edition the manifest of the stdlib crate in `package_src_dir` declares. Editions newer
+/// than the latest known one count as the latest one.
+fn manifest_edition(package_src_dir: &Utf8Path) -> Option<Edition> {
+    let manifest = fs::read_to_string(package_src_dir.join(CargoConstants::MANIFEST_FILE)).ok()?;
+    let manifest: toml::Table = manifest.parse().ok()?;
+    let edition = manifest.get("package")?.get("edition")?.as_str()?;
+    let latest = *Edition::ALL.last()?;
+    Edition::ALL
+        .into_iter()
+        .find(|it| it.presentation() == edition)
+        .or_else(|| (edition.parse::<u32>().ok()? > 2021).then_some(latest))
+}
+
 fn fetch_hardcoded_stdlib(src_dir: &Utf8Path) -> Option<StandardLibrary> {
     let mut crates: IndexMap<PackageId, CargoWorkspaceDataPackage> = IndexMap::new();
 
@@ -273,6 +288,7 @@ fn fetch_hardcoded_stdlib(src_dir: &Utf8Path) -> Option<StandardLibrary> {
         let Some(lib_file) = find_first_existing(&package_src_dir, &LIB_PATHS) else {
             continue;
         };
+        let edition = manifest_edition(&package_src_dir).unwrap_or(Edition::Edition2015);
         let crate_pkg = CargoWorkspaceDataPackage {
             id: to_stdlib_id(lib_info.name),
             content_root_url: VfsPath::new_local(&package_src_dir).url(),
@@ -282,13 +298,13 @@ fn fetch_hardcoded_stdlib(src_dir: &Utf8Path) -> Option<StandardLibrary> {
                 crate_root_url: VfsPath::new_local(&lib_file).url(),
                 name: lib_info.name.to_owned(),
                 kind: TargetKind::Lib(LibKinds::of(&[LibKind::Lib])),
-                edition: Edition::Edition2015,
+                edition,
                 doctest: true,
                 required_features: Vec::new(),
             }],
             source: None,
             origin: PackageOrigin::Stdlib,
-            edition: Edition::Edition2015,
+            edition,
             features: IndexMap::new(),
             enabled_features: FxHashSet::default(),
             cfg_options: Some(CfgOptions::empty()),
@@ -732,6 +748,50 @@ mod tests {
             None
         );
         assert_eq!(StandardLibrary::find_in_sysroot(&root), None);
+    }
+
+    #[test]
+    fn hardcoded_stdlib_manifest_editions() {
+        let (_dir, root) = create_files(&[
+            "library/core/src/lib.rs",
+            "library/std/src/lib.rs",
+            "library/alloc/src/lib.rs",
+        ]);
+        fs::write(
+            root.join("library/core/Cargo.toml"),
+            "[package]\nname = \"core\"\nedition = \"2024\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("library/std/Cargo.toml"),
+            "[package]\nname = \"std\"\nedition = \"2015\"\n",
+        )
+        .unwrap();
+        let stdlib =
+            StandardLibrary::from_path(None, &root, None, None, &CargoConfig::default(), false)
+                .unwrap();
+        let editions = |packages: &[CargoWorkspaceDataPackage]| {
+            packages
+                .iter()
+                .map(|it| (it.name.clone(), it.edition, it.targets[0].edition))
+                .collect::<Vec<_>>()
+        };
+        let edition_2021 = Edition::Edition2021;
+        let edition_2018 = Edition::Edition2018;
+        assert_eq!(
+            editions(&stdlib.as_package_data(Some(&rustc_version()))),
+            [
+                ("core".to_owned(), edition_2021, edition_2021),
+                ("std".to_owned(), edition_2018, edition_2018),
+                ("alloc".to_owned(), edition_2018, edition_2018),
+            ]
+        );
+        assert!(
+            stdlib
+                .as_package_data(None)
+                .iter()
+                .all(|it| it.edition == Edition::Edition2015)
+        );
     }
 
     #[test]
