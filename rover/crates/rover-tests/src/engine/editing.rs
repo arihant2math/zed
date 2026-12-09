@@ -18,12 +18,13 @@ use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
     ActionContext, ChangeSignatureInput, ChangeSignatureParameter, CommonCodeStyleSettings, Editor,
     ExpressionChooserInput, ExpressionChooserStep, ExtractFunctionInput, ExtractFunctionParameter,
-    FunctionVisibility, MemberChooserInput,
-    MockRefactoringUi, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
-    RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
+    ExtractStructFieldsInput, FunctionVisibility, MemberChooserInput, MockRefactoringUi,
+    RefactoringContext, RefactoringHandler, RefactoringPrepareData, RefactoringUserInput,
+    SurroundDescriptor, Surrounder, find_element_at,
 };
 use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
+use rover_ide::refactoring::extract_struct_fields::RsExtractStructFieldsAction;
 use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
@@ -88,6 +89,7 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
 fn refactoring_action(action_id: &str) -> Option<&'static dyn RefactoringHandler> {
     match action_id {
         "Rust.RsExtractEnumVariant" => Some(&RsExtractEnumVariantAction),
+        "Rust.RsExtractStructFields" => Some(&RsExtractStructFieldsAction),
         _ => None,
     }
 }
@@ -694,6 +696,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
     let mut ui = match (request.kind.as_str(), &chooser, &expression_chooser) {
         ("extract_function", _, _) => extract_function_ui(&request.options)?,
         ("change_signature", _, _) => change_signature_ui(&request.options)?,
+        ("extract_struct_fields", _, _) => extract_struct_fields_ui(&request.options),
         (_, Some(chooser), _) => chooser.ui(),
         (_, _, Some(chooser)) => chooser.ui(),
         _ => MockRefactoringUi::new(),
@@ -708,6 +711,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         }
         "implement_members" => implement_members(&mut ctx),
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
+        "extract_struct_fields" => extract_struct_fields(&mut ctx),
         other => {
             return Err(HookError::Unsupported(format!(
                 "refactoring `{other}` is not supported"
@@ -749,6 +753,64 @@ fn implement_members(ctx: &mut RefactoringContext<'_>) {
         .is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file)
     {
         ImplementMembersHandler.invoke(ctx);
+    }
+}
+
+/// The mocks of `RsExtractStructFieldsTest.doAvailableTest`, with the options
+/// `{"name": "S1", "selected": ["a", "b"]}`: the struct member chooser selects the fields whose
+/// argument identifier is in `selected` and the struct name dialog answers `name`.
+fn extract_struct_fields_ui(options: &serde_json::Value) -> MockRefactoringUi {
+    let name = options
+        .get("name")
+        .and_then(|it| it.as_str())
+        .unwrap_or_default()
+        .to_owned();
+    let selected: Vec<String> = options
+        .get("selected")
+        .and_then(|it| it.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|it| it.as_str().map(str::to_owned))
+        .collect();
+    MockRefactoringUi::new().with_responder(move |data| match data {
+        RefactoringPrepareData::MemberChooser(data) => {
+            let selected = data
+                .members
+                .iter()
+                .filter(|member| {
+                    // `StructMember.dialogRepresentation`: `argumentIdentifier: type`.
+                    let argument_identifier = member
+                        .label
+                        .split_once(": ")
+                        .map_or(member.label.as_str(), |(it, _)| it);
+                    selected.iter().any(|it| it == argument_identifier)
+                })
+                .map(|member| member.id)
+                .collect();
+            Some(RefactoringUserInput::MemberChooser(MemberChooserInput {
+                selected,
+            }))
+        }
+        RefactoringPrepareData::ExtractStructFields(_) => {
+            Some(RefactoringUserInput::ExtractStructFields(
+                ExtractStructFieldsInput { name: name.clone() },
+            ))
+        }
+        data => panic!("unexpected `{}` refactoring step", data.kind_name()),
+    })
+}
+
+/// `performEditorAction("Rust.RsExtractStructFields")` with the mocked UI: a no-op when the
+/// action is disabled at the caret.
+fn extract_struct_fields(ctx: &mut RefactoringContext<'_>) {
+    let root = ctx.file.syntax(ctx.db);
+    let Some(token) = find_element_at(&root, ctx.editor.caret_offset()) else {
+        return;
+    };
+    if RsExtractStructFieldsAction
+        .is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file)
+    {
+        RsExtractStructFieldsAction.invoke(ctx);
     }
 }
 
