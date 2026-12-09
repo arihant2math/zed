@@ -38,7 +38,17 @@ impl<K: Eq + Hash + Clone + 'static, V: Clone + 'static> SnapshotMap<K, V> {
     }
 
     pub fn put(&self, key: K, value: V) -> Option<V> {
-        todo!()
+        let old_value = self.inner.borrow_mut().insert(key.clone(), value);
+        let inner = Rc::clone(&self.inner);
+        match &old_value {
+            None => self.undo_log.log_change(Insert { inner, key }),
+            Some(old) => self.undo_log.log_change(Overwrite {
+                inner,
+                key,
+                old_value: Some(old.clone()),
+            }),
+        }
+        old_value
     }
 }
 

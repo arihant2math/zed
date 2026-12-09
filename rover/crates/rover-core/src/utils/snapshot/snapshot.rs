@@ -70,17 +70,42 @@ impl LogBasedSnapshot {
     }
 
     fn assert_open_snapshot(&self) {
-        todo!()
+        assert!(
+            matches!(self.undo_log.borrow().get(self.position), Some(LogEntry::OpenSnapshot)),
+            "Snapshot is not open"
+        );
     }
 }
 
 impl Snapshot for LogBasedSnapshot {
     fn commit(&mut self) {
-        todo!()
+        self.assert_open_snapshot();
+        let mut log = self.undo_log.borrow_mut();
+        if self.position == 0 {
+            log.clear();
+        } else {
+            log[self.position] = LogEntry::CommittedSnapshot;
+        }
     }
 
     fn rollback(&mut self) {
-        todo!()
+        self.assert_open_snapshot();
+        let to_rollback = {
+            let mut log = self.undo_log.borrow_mut();
+            log.split_off(self.position + 1)
+        };
+        for entry in to_rollback.into_iter().rev() {
+            match entry {
+                LogEntry::OpenSnapshot => panic!("Cannot rollback an uncommitted snapshot"),
+                LogEntry::CommittedSnapshot => {}
+                LogEntry::Change(mut undoable) => undoable.undo(),
+            }
+        }
+
+        let mut log = self.undo_log.borrow_mut();
+        let last = log.pop();
+        assert!(matches!(last, Some(LogEntry::OpenSnapshot)));
+        assert_eq!(log.len(), self.position);
     }
 }
 

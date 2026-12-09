@@ -34,7 +34,14 @@ impl<E: Eq + Hash + Clone + 'static> SnapshotSet<E> {
     }
 
     pub fn add(&self, element: E) -> bool {
-        todo!()
+        let success = self.inner.borrow_mut().insert(element.clone());
+        if success {
+            self.undo_log.log_change(Insert {
+                inner: Rc::clone(&self.inner),
+                element,
+            });
+        }
+        success
     }
 }
 
