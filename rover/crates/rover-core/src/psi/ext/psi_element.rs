@@ -7,6 +7,8 @@ use std::ops::Deref;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_cargo::cargo::ProjectLayout;
+use rover_cargo::project::workspace::{Edition, PackageOrigin};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
@@ -21,9 +23,11 @@ use rover_syntax::generated::nodes::{
 };
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::token_set::TokenSet;
-use rover_syntax::token_type::RS_COMMENTS;
+use rover_syntax::token_type::{RS_COMMENTS, RS_KEYWORDS};
 
-use crate::psi::element::RsFileNode;
+use crate::psi::element::{FILE_KINDS, RsFileNode};
+use crate::psi::ext::rs_element::RsElementPsiElementExt;
+use crate::psi::openapiext::psi::find_descendants_with_macros_of_any_type;
 pub use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode, StubRef};
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::stubs::stub_implementations::*;
@@ -309,7 +313,7 @@ pub trait PsiElementExt: PsiElement {
     /// The same element in the intention preview copy of its file, if the preview is active.
     fn find_preview_copy_if_needed(&self, db: &RoverDb) -> Self
     where
-        Self: Sized;
+        Self: Sized + Clone;
 }
 
 impl<T: PsiElement + ?Sized> PsiElementExt for T {
@@ -332,7 +336,11 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
         db: &RoverDb,
         stop_at: TokenSet,
     ) -> Option<A> {
-        todo!()
+        let start = self.psi();
+        if FILE_KINDS.contains(start.raw_kind()) {
+            return None;
+        }
+        parent_of_type_with_stop_at(db, start.parent(db), stop_at)
     }
 
     fn ancestor_or_self_with_stop_at<A: FromPsiNode>(
@@ -340,7 +348,7 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
         db: &RoverDb,
         stop_at: TokenSet,
     ) -> Option<A> {
-        todo!()
+        parent_of_type_with_stop_at(db, Some(self.psi()), stop_at)
     }
 
     fn descendants_of_type_or_self<D: FromPsiNode>(&self, db: &RoverDb) -> Vec<D> {
@@ -351,15 +359,15 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
     }
 
     fn stub_descendant_of_type_or_strict<D: FromPsiNode>(&self, db: &RoverDb) -> Option<D> {
-        todo!()
+        get_stub_descendant_of_type(db, Some(&self.psi()), true)
     }
 
     fn stub_descendant_of_type_or_self<D: FromPsiNode>(&self, db: &RoverDb) -> Option<D> {
-        todo!()
+        get_stub_descendant_of_type(db, Some(&self.psi()), false)
     }
 
     fn descendants_with_macros_of_type<D: FromPsiNode>(&self, db: &RoverDb) -> Vec<D> {
-        todo!()
+        find_descendants_with_macros_of_any_type(db, Some(&self.psi()), true)
     }
 
     fn stub_child_of_element_type(
@@ -367,11 +375,27 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
         db: &RoverDb,
         kind: SyntaxKind,
     ) -> Option<PsiNode<RsNode>> {
-        todo!()
+        let psi = self.psi();
+        if psi.is_stub_based()
+            && let Some(stub) = psi.stub(db)
+        {
+            return stub
+                .children()
+                .find(|child| child.raw_kind() == kind.raw())
+                .and_then(|child| child.psi());
+        }
+        self.syntax(db)
+            .children()
+            .find(|child| child.kind() == kind.raw())
+            .map(|child| PsiNode::new(RsNode::from(child)))
     }
 
     fn contextual_file(&self, db: &RoverDb) -> Option<RsFileBase> {
-        todo!()
+        let file = self.context_or_self::<RsFileBase>(db)?;
+        match file.as_code_fragment() {
+            Some(_) => file.context(db)?.contextual_file(db),
+            None => Some(file),
+        }
     }
 
     fn containing_rs_file_skipping_code_fragments(&self, db: &RoverDb) -> Option<RsFile> {
@@ -380,7 +404,12 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
     }
 
     fn end_offset_in_parent(&self, db: &RoverDb) -> TextSize {
-        todo!()
+        let range = self.text_range();
+        let start_in_parent = match self.parent(db) {
+            Some(parent) => range.start() - parent.text_range().start(),
+            None => TextSize::from(0),
+        };
+        start_in_parent + range.len()
     }
 
     fn range_with_prev_space_with_prev(&self, prev: Option<&SyntaxElement>) -> TextRange {
@@ -393,18 +422,19 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
     }
 
     fn range_with_prev_space(&self, db: &RoverDb) -> TextRange {
-        todo!()
+        let prev = self.left_leaves(db).next().map(SyntaxElement::from);
+        self.range_with_prev_space_with_prev(prev.as_ref())
     }
 
-    fn is_intention_preview_element(&self, db: &RoverDb) -> bool {
-        todo!()
+    fn is_intention_preview_element(&self, _db: &RoverDb) -> bool {
+        false
     }
 
-    fn find_preview_copy_if_needed(&self, db: &RoverDb) -> T
+    fn find_preview_copy_if_needed(&self, _db: &RoverDb) -> T
     where
-        T: Sized,
+        T: Sized + Clone,
     {
-        todo!()
+        self.clone()
     }
 }
 
@@ -428,7 +458,45 @@ pub fn get_stub_descendant_of_type<T: FromPsiNode>(
     element: Option<&impl PsiElement>,
     strict: bool,
 ) -> Option<T> {
-    todo!()
+    let element = element?;
+    let Some(stub) = element.psi().stub(db) else {
+        return if strict {
+            element.descendant_of_type_strict(db)
+        } else {
+            element.descendant_of_type_or_self(db)
+        };
+    };
+    if strict {
+        first_stub_descendant(stub.children())
+    } else {
+        first_stub_descendant([stub])
+    }
+}
+
+fn first_stub_descendant<T: FromPsiNode>(stubs: impl IntoIterator<Item = StubRef>) -> Option<T> {
+    stubs.into_iter().find_map(|stub| {
+        stub.psi()
+            .and_then(T::from_psi_node)
+            .or_else(|| first_stub_descendant(stub.children()))
+    })
+}
+
+fn parent_of_type_with_stop_at<T: FromPsiNode>(
+    db: &RoverDb,
+    start: Option<PsiNode<RsNode>>,
+    stop_at: TokenSet,
+) -> Option<T> {
+    let mut element = start;
+    while let Some(node) = element {
+        if let Some(found) = T::from_psi_node(node.clone()) {
+            return Some(found);
+        }
+        if stop_at.contains(node.raw_kind()) || FILE_KINDS.contains(node.raw_kind()) {
+            return None;
+        }
+        element = node.parent(db);
+    }
+    None
 }
 
 /// Extensions of syntax elements that may be leaves (tokens) as well as nodes.
@@ -484,7 +552,22 @@ impl PsiElementSyntaxElementExt for SyntaxElement {
     }
 
     fn is_keyword_like(&self, db: &RoverDb) -> bool {
-        todo!()
+        let kind = self.kind();
+        if RS_KEYWORDS.contains(kind) || kind == SyntaxKind::BOOL_LITERAL.raw() {
+            return true;
+        }
+        if kind != SyntaxKind::IDENTIFIER.raw() {
+            return false;
+        }
+        let parent = match self {
+            SyntaxElement::Node(node) => node.parent(),
+            SyntaxElement::Token(token) => token.parent(),
+        };
+        let Some(parent) = parent.filter(|it| it.kind() == SyntaxKind::FIELD_LOOKUP.raw()) else {
+            return false;
+        };
+        let parent = PsiNode::new(RsNode::from(parent));
+        parent.edition(db).unwrap_or_default() != Edition::Edition2015 && self.text() == "await"
     }
 }
 
@@ -510,6 +593,16 @@ pub trait PsiElementFileIdExt {
 
 impl PsiElementFileIdExt for FileId {
     fn source_root(&self, db: &RoverDb) -> Option<VfsPath> {
-        todo!()
+        let path = db.file_path(*self)?;
+        let package = db.cargo_projects()?.find_package_for_file(&path)?;
+        if package.origin() != PackageOrigin::Workspace {
+            return None;
+        }
+        let content_root = package.content_root();
+        ProjectLayout::SOURCES
+            .iter()
+            .chain(ProjectLayout::TESTS)
+            .map(|dir| content_root.join(dir))
+            .find(|root| path.starts_with(root) && db.vfs().find_file(root).is_some())
     }
 }
