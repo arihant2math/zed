@@ -340,9 +340,19 @@ impl Cargo {
             additional_args.push(target.clone());
         }
 
+        let mut environment_variables = environment_variables.clone();
+        if build_targets.iter().any(|it| it.ends_with(".json")) {
+            // Cargo only accepts custom target specifications with this unstable flag.
+            additional_args.extend(["-Z", "json-target-spec"].map(str::to_owned));
+            environment_variables
+                .envs
+                .entry(RUSTC_BOOTSTRAP.to_owned())
+                .or_insert_with(|| "1".to_owned());
+        }
+
         let command_line = CargoCommandLine {
             toolchain: toolchain_override.map(str::to_owned),
-            environment_variables: environment_variables.clone(),
+            environment_variables,
             ..CargoCommandLine::with_arguments("metadata", project_directory, additional_args)
         };
         let output = self.execute(context, &command_line, owner, None, listener)?;

@@ -119,6 +119,25 @@ impl Rustc {
         CfgOptions::parse(&raw_cfg_options)
     }
 
+    /// The `cfg` options of `target`, a built-in target or the path to a custom target
+    /// specification.
+    pub fn get_cfg_options_for_target(
+        &self,
+        target: &str,
+        project_directory: Option<&Utf8Path>,
+    ) -> Option<CfgOptions> {
+        let output = self
+            .create_base_command_line(
+                ["--print", "cfg", "--target", target, "-Z", "unstable-options"],
+                project_directory,
+                [(RUSTC_BOOTSTRAP, "1")],
+            )
+            .execute_with_timeout(Some(TIMEOUT_MS))?;
+        output
+            .is_success()
+            .then(|| CfgOptions::parse(&output.stdout_lines()))
+    }
+
     pub fn get_targets(&self, project_directory: Option<&Utf8Path>) -> Option<Vec<String>> {
         let output = self
             .create_base_command_line(["--print", "target-list"], project_directory, NO_ENV)

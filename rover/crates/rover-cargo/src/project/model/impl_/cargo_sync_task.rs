@@ -14,7 +14,7 @@ use rover_base::stdext::FutureError;
 use rover_base::task_queue::{RsTask, TaskType};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::cargo::{CargoConfig, CargoConstants};
+use crate::cargo::{CargoConfig, CargoConstants, NormalizedBuildTargets};
 use crate::project::model::{
     CargoProject, CargoProjectsFuture, ProcessProgressListener, RustcInfo, UpdateStatus,
 };
@@ -714,6 +714,7 @@ fn fetch_cargo_workspace(
             } else {
                 cargo_config.build_targets.clone()
             };
+            let build_targets = NormalizedBuildTargets::new(&build_targets);
             let listener_provider = |call_type: CargoCallType| -> Option<Box<dyn ProcessListener>> {
                 match call_type {
                     CargoCallType::Metadata => Some(Box::new(SyncProcessAdapter {
@@ -736,7 +737,7 @@ fn fetch_cargo_workspace(
                 child_context.service.as_ref(),
                 &child_context.progress,
                 project_directory,
-                &build_targets,
+                build_targets.as_slice(),
                 rustc_version,
                 &listener_provider,
             ) {
@@ -767,6 +768,19 @@ fn fetch_cargo_workspace(
             );
             let cfg_options = match &*cfg_options_result {
                 Ok(cfg_options) => cfg_options.clone(),
+                Err(_)
+                    if let Some(options) = build_targets
+                        .as_slice()
+                        .first()
+                        .filter(|it| it.ends_with(".json"))
+                        .and_then(|target| {
+                            toolchain
+                                .rustc()
+                                .get_cfg_options_for_target(target, Some(project_directory))
+                        }) =>
+                {
+                    options
+                }
                 Err(error) => {
                     let message = RsBundle::message(
                         "build.event.message.fetching.target.specific.cfg.options.failed.fallback.to.host.options",
