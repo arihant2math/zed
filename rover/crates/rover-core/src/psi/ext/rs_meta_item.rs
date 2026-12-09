@@ -5,9 +5,13 @@ use rover_syntax::generated::nodes::{RsMetaItem, RsMetaItemArgs, RsPath, RsTrait
 use rover_syntax::pattern::ProcessingContext;
 use smol_str::SmolStr;
 
-use crate::psi::element::PsiNode;
-use crate::psi::ext::AnyRsDocAndAttributeOwner;
-use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub};
+use crate::lang_core::rs_psi_pattern::RsPsiPattern;
+use crate::psi::element::{PsiElement, PsiNode};
+use crate::psi::ext::{
+    AnyRsAttr, AnyRsDocAndAttributeOwner, PsiElementPsiNodeExt, RsAttrExt, RsLitExprExt,
+    RsReferenceElement, RsReferenceElementBase,
+};
+use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub, RsPathPsiOrStub};
 
 pub trait RsMetaItemRsMetaItemPsiOrStubExt: RsMetaItemPsiOrStub {
     /// The identifier if the path of the meta item is a single identifier.
@@ -16,7 +20,11 @@ pub trait RsMetaItemRsMetaItemPsiOrStubExt: RsMetaItemPsiOrStub {
 
 impl<T: RsMetaItemPsiOrStub + ?Sized> RsMetaItemRsMetaItemPsiOrStubExt for T {
     fn name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        let path = RsMetaItemPsiOrStub::path(self, db)?;
+        if path.has_colon_colon(db) {
+            return None;
+        }
+        path.reference_name(db)
     }
 }
 
@@ -52,23 +60,54 @@ pub trait RsMetaItemExt {
 
 impl RsMetaItemExt for PsiNode<RsMetaItem> {
     fn id(&self, db: &RoverDb) -> Option<String> {
-        todo!()
+        let mut names = Vec::new();
+        let mut path = PsiNode::<RsMetaItem>::path(self, db);
+        while let Some(segment) = path {
+            names.push(RsReferenceElementBase::reference_name(&segment, db)?);
+            path = segment.path(db);
+        }
+        if names.is_empty() {
+            return None;
+        }
+        names.reverse();
+        Some(names.join("::"))
     }
 
     fn resolve_to_derived_trait(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        let reference = PsiNode::<RsMetaItem>::path(self, db)?.reference(db)?;
+        let mut traits = reference
+            .multi_resolve(db)
+            .into_iter()
+            .filter_map(|element| element.cast::<PsiNode<RsTraitItem>>());
+        let single = traits.next()?;
+        traits.next().is_none().then_some(single)
     }
 
     fn owner(&self, db: &RoverDb) -> Option<AnyRsDocAndAttributeOwner> {
-        todo!()
+        self.ancestor_strict::<AnyRsAttr>(db)?.owner(db)
     }
 
-    fn is_root_meta_item(&self, db: &RoverDb, context: Option<&mut ProcessingContext>) -> bool {
-        todo!()
+    fn is_root_meta_item(&self, db: &RoverDb, mut context: Option<&mut ProcessingContext>) -> bool {
+        if let Some(parent) = self.parent(db)
+            && AnyRsAttr::can_cast(parent.raw_kind())
+        {
+            if let Some(context) = context {
+                context.put(&RsPsiPattern::META_ITEM_ATTR, parent.syntax(db));
+            }
+            return true;
+        }
+
+        is_cfg_attr_body(db, self, context.as_deref_mut())
     }
 
     fn template_type(&self, db: &RoverDb) -> AttributeTemplateType {
-        todo!()
+        if PsiNode::<RsMetaItem>::meta_item_args(self, db).is_some() {
+            AttributeTemplateType::List
+        } else if RsMetaItemPsiOrStub::has_eq(self, db) {
+            AttributeTemplateType::NameValueStr
+        } else {
+            AttributeTemplateType::Word
+        }
     }
 }
 
@@ -78,7 +117,25 @@ fn is_cfg_attr_body(
     meta: &PsiNode<RsMetaItem>,
     context: Option<&mut ProcessingContext>,
 ) -> bool {
-    todo!()
+    let Some(args) = meta
+        .parent(db)
+        .and_then(|parent| parent.cast::<RsMetaItemArgs>())
+    else {
+        return false;
+    };
+    let Some(parent_meta) = args
+        .parent(db)
+        .and_then(|parent| parent.cast::<RsMetaItem>())
+    else {
+        return false;
+    };
+
+    if !is_cfg_attr_meta_item(db, &parent_meta, context) {
+        return false;
+    }
+
+    let condition_part = args.meta_item_list(db).into_iter().next();
+    condition_part.is_none_or(|condition| condition != *meta)
 }
 
 /// Whether `meta` is the root meta item `cfg_attr(...)`.
@@ -87,7 +144,7 @@ fn is_cfg_attr_meta_item(
     meta: &PsiNode<RsMetaItem>,
     context: Option<&mut ProcessingContext>,
 ) -> bool {
-    todo!()
+    meta.name(db).is_some_and(|name| name == "cfg_attr") && meta.is_root_meta_item(db, context)
 }
 
 impl RsMetaItemPsiOrStub for PsiNode<RsMetaItem> {
@@ -103,11 +160,14 @@ impl RsMetaItemPsiOrStub for PsiNode<RsMetaItem> {
     }
 
     fn has_eq(&self, db: &RoverDb) -> bool {
-        todo!()
+        match self.green_stub(db) {
+            Some(stub) => stub.has_eq,
+            None => self.syntax_node(db).eq().is_some(),
+        }
     }
 
     fn value(&self, db: &RoverDb) -> Option<String> {
-        todo!()
+        self.lit_expr(db)?.string_value(db)
     }
 }
 

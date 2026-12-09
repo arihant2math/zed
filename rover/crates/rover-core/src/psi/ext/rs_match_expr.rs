@@ -11,6 +11,9 @@ pub trait RsMatchExprExt {
 
 impl RsMatchExprExt for PsiNode<RsMatchExpr> {
     fn arms(&self, db: &RoverDb) -> Vec<PsiNode<RsMatchArm>> {
-        todo!()
+        self.syntax_node(db)
+            .match_body()
+            .map(|body| body.match_arm_list().map(PsiNode::new).collect())
+            .unwrap_or_default()
     }
 }

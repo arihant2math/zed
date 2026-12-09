@@ -13,6 +13,12 @@ pub trait RsMatchArmExt {
 
 impl RsMatchArmExt for PsiNode<RsMatchArm> {
     fn pat_list(&self, db: &RoverDb) -> Vec<PsiNode<RsPat>> {
-        todo!()
+        let Some(pat) = self.syntax_node(db).pat() else {
+            return Vec::new();
+        };
+        match pat {
+            RsPat::OrPat(or_pat) => or_pat.pat_list().map(PsiNode::new).collect(),
+            pat => vec![PsiNode::new(pat)],
+        }
     }
 }

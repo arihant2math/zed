@@ -30,7 +30,7 @@ impl RsMethodOrPath for PsiNode<RsPath> {
 
 impl RsMethodOrPath for PsiNode<RsMethodCall> {
     fn type_argument_list(&self, db: &RoverDb) -> Option<PsiNode<RsTypeArgumentList>> {
-        todo!()
+        self.syntax_node(db).type_argument_list().map(PsiNode::new)
     }
 }
 
