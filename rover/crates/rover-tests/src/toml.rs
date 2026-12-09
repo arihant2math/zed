@@ -2,6 +2,7 @@
 
 mod cargo_toml_psi_pattern_test;
 mod completion;
+mod inspections;
 mod resolve;
 
 use rover_test_harness::json_runner::CorpusRunner;
@@ -9,5 +10,6 @@ use rover_test_harness::json_runner::CorpusRunner;
 pub fn register(runner: &mut CorpusRunner) {
     cargo_toml_psi_pattern_test::register(runner);
     completion::register(runner);
+    inspections::register(runner);
     resolve::register(runner);
 }

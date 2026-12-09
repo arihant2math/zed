@@ -2819,21 +2819,55 @@ impl CargoTomlTestBase {
         self.completion().do_first_completion(before, after);
     }
 
-    /// `checkByText(text)` of a `Cargo.toml` inspection.
-    #[track_caller]
-    pub fn check_by_text(&self, text: &str, flags: HighlightFlags) {
-        let annotation = RsAnnotationTestBase {
+    fn annotation(&self) -> RsAnnotationTestBase {
+        RsAnnotationTestBase {
             base: self.base.clone(),
             request: self.request.clone(),
             extra_tags: Vec::new(),
-        };
-        RsAnnotationTestBase::check_warning_flags(text, flags);
+        }
+    }
+
+    /// Configures `Cargo.toml` with `text` (markup with highlighting tags) and returns the
+    /// expected markup.
+    fn configure_highlighting(
+        annotation: &RsAnnotationTestBase,
+        fixture: &mut TestFixture,
+        text: &str,
+    ) -> HighlightMarkup {
         let tags = annotation.tags();
+        let markup = parse_highlighting(&trim_indent(text), &tags);
+        fixture.configure_by_text_named("Cargo.toml", &markup.text);
+        parse_highlighting(&extract_carets(&trim_indent(text)).text, &tags)
+    }
+
+    /// `checkByText(text)` of a `Cargo.toml` inspection.
+    #[track_caller]
+    pub fn check_by_text(&self, text: &str, flags: HighlightFlags) {
+        let annotation = self.annotation();
+        RsAnnotationTestBase::check_warning_flags(text, flags);
         self.base.run(|fixture| {
-            let markup = parse_highlighting(&trim_indent(text), &tags);
-            fixture.configure_by_text_named("Cargo.toml", &markup.text);
-            let expected = parse_highlighting(&extract_carets(&trim_indent(text)).text, &tags);
+            let expected = Self::configure_highlighting(&annotation, fixture, text);
             annotation.check_highlighting(fixture, &expected, flags);
+        });
+    }
+
+    /// `checkFixByText(fixName, before, after)` of a `Cargo.toml` inspection: checks the
+    /// highlighting of `before`, applies the fix and compares the result with `after`.
+    #[track_caller]
+    pub fn check_fix_by_text(
+        &self,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+        flags: HighlightFlags,
+    ) {
+        let annotation = self.annotation();
+        RsAnnotationTestBase::check_warning_flags(before, flags);
+        self.base.run(|fixture| {
+            let expected = Self::configure_highlighting(&annotation, fixture, before);
+            annotation.check_highlighting(fixture, &expected, flags);
+            RsAnnotationTestBase::apply_fix(fixture, &annotation.request(fixture), fix_name);
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
         });
     }
 
