@@ -1,11 +1,18 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/RsProcMacroKind.kt
 
+use std::sync::LazyLock;
+
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMetaItem;
+use rover_syntax::pattern::PsiPattern;
 
+use crate::lang_core::rs_psi_pattern::RsPsiPattern;
 use crate::psi::element::PsiNode;
-use crate::psi::ext::QueryAttributes;
+use crate::psi::ext::{QueryAttributes, RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt};
 use crate::stubs::common::RsMetaItemPsiOrStub;
+
+static DERIVED_TRAIT_META_ITEM: LazyLock<PsiPattern> =
+    LazyLock::new(RsPsiPattern::derived_trait_meta_item);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RsProcMacroKind {
@@ -65,7 +72,15 @@ impl RsProcMacroKind {
         db: &RoverDb,
         attrs: &QueryAttributes<T>,
     ) -> Option<RsProcMacroKind> {
-        todo!()
+        attrs
+            .meta_items
+            .iter()
+            .find_map(|meta| match meta.name(db).as_deref() {
+                Some("proc_macro") => Some(RsProcMacroKind::FunctionLike),
+                Some("proc_macro_attribute") => Some(RsProcMacroKind::Attribute),
+                Some("proc_macro_derive") => Some(RsProcMacroKind::Derive),
+                _ => None,
+            })
     }
 
     /// Internal. Don't use it. It can return a non-`None` value for an item that is not a proc
@@ -74,6 +89,12 @@ impl RsProcMacroKind {
         db: &RoverDb,
         meta_item: &PsiNode<RsMetaItem>,
     ) -> Option<RsProcMacroKind> {
-        todo!()
+        if DERIVED_TRAIT_META_ITEM.accepts(&meta_item.syntax(db).into()) {
+            Some(RsProcMacroKind::Derive)
+        } else if meta_item.is_root_meta_item(db, None) {
+            Some(RsProcMacroKind::Attribute)
+        } else {
+            None
+        }
     }
 }

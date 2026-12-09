@@ -1,24 +1,74 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/RsProcMacroPsiUtil.kt
 
-use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsMetaItem;
-use rover_syntax::red::SyntaxElement;
+use std::iter;
+use std::sync::LazyLock;
 
+use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::{RsMetaItem, RsOuterAttr};
+use rover_syntax::pattern::{ProcessingContext, PsiPattern};
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+
+use crate::lang_core::rs_psi_pattern::RsPsiPattern;
+use crate::macros::proc::ProcMacroApplicationService;
+use crate::psi::builtin_attributes::{RS_BUILTIN_ATTRIBUTES, RS_BUILTIN_TOOL_ATTRIBUTES};
 use crate::psi::custom_attributes::CustomAttributes;
-use crate::psi::element::PsiNode;
-use crate::psi::ext::RsAttrProcMacroOwner;
+use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
+use crate::psi::ext::{
+    AnyRsAttrProcMacroOwner, RsAttrExt, RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt,
+    RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt,
+};
+use crate::resolve::KNOWN_DERIVABLE_TRAITS;
+use crate::stubs::common::RsPathPsiOrStub;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsMetaItemPsiOrStub};
 use crate::stubs::stub_implementations::RsStubPayload;
+
+static DERIVED_TRAIT_META_ITEM: LazyLock<PsiPattern> =
+    LazyLock::new(RsPsiPattern::derived_trait_meta_item);
 
 pub struct RsProcMacroPsiUtil;
 
 impl RsProcMacroPsiUtil {
     pub fn can_be_in_proc_macro_call_body(db: &RoverDb, psi_element: &SyntaxElement) -> bool {
-        todo!()
+        if !ProcMacroApplicationService::is_any_enabled() {
+            return false;
+        }
+        let start = match psi_element {
+            SyntaxElement::Node(node) => Some(node.clone()),
+            SyntaxElement::Token(token) => token.parent(),
+        };
+        iter::successors(start, SyntaxNode::parent).any(|node| {
+            AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node)))
+                .is_some_and(|item| RsProcMacroPsiUtil::can_have_proc_macro_call(db, &item))
+        })
     }
 
     fn can_have_proc_macro_call(db: &RoverDb, item: &impl RsAttrProcMacroOwner) -> bool {
-        todo!()
+        let check_derives = matches!(
+            PsiElement::kind(item),
+            SyntaxKind::STRUCT_ITEM | SyntaxKind::ENUM_ITEM
+        );
+        for meta in item.get_traversed_raw_attributes(db, false).meta_items {
+            if RsProcMacroPsiUtil::can_be_proc_macro_attribute_call(
+                db,
+                &meta,
+                &CustomAttributes::empty(),
+            ) && ProcMacroApplicationService::is_attr_enabled()
+            {
+                return true;
+            }
+            if check_derives
+                && meta.name(db).as_deref() == Some("derive")
+                && meta
+                    .meta_item_args_list(db)
+                    .iter()
+                    .any(|derive| RsProcMacroPsiUtil::can_be_custom_derive(db, derive))
+            {
+                return ProcMacroApplicationService::is_derive_enabled();
+            }
+        }
+        false
     }
 
     /// Returns true if `meta_item` can be a custom (non-std) derive macro call:
@@ -30,14 +80,18 @@ impl RsProcMacroPsiUtil {
     ///
     /// The function is syntax-based, i.e. it doesn't perform name resolution or index lookup.
     pub fn can_be_custom_derive(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
-        todo!()
+        DERIVED_TRAIT_META_ITEM.accepts(&meta_item.syntax(db).into())
+            && RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, meta_item)
     }
 
     pub fn can_be_custom_derive_without_context_check(
         db: &RoverDb,
         meta_item: &impl RsMetaItemPsiOrStub,
     ) -> bool {
-        todo!()
+        meta_item
+            .name(db)
+            .and_then(|name| KNOWN_DERIVABLE_TRAITS.get(name.as_str()).copied())
+            .is_none_or(|known| !known.is_std())
     }
 
     pub fn can_be_proc_macro_attribute_call(
@@ -45,7 +99,26 @@ impl RsProcMacroPsiUtil {
         meta_item: &PsiNode<RsMetaItem>,
         custom_attrs: &CustomAttributes,
     ) -> bool {
-        todo!()
+        let mut context = ProcessingContext::new();
+        if !meta_item.is_root_meta_item(db, Some(&mut context)) {
+            return false;
+        }
+        let Some(containing_attr) = context
+            .get(&RsPsiPattern::META_ITEM_ATTR)
+            .and_then(|attr| RsOuterAttr::cast((*attr).clone()))
+        else {
+            return false;
+        };
+        let owner = PsiNode::new(containing_attr).owner(db);
+        if !owner.is_some_and(|owner| AnyRsAttrProcMacroOwner::can_cast(owner.raw_kind())) {
+            return false;
+        }
+
+        RsProcMacroPsiUtil::can_be_proc_macro_attribute_call_without_context_check(
+            db,
+            meta_item,
+            custom_attrs,
+        )
     }
 
     pub fn can_be_proc_macro_attribute_call_without_context_check(
@@ -53,7 +126,26 @@ impl RsProcMacroPsiUtil {
         meta_item: &impl RsMetaItemPsiOrStub,
         custom_attrs: &CustomAttributes,
     ) -> bool {
-        todo!()
+        match meta_item.name(db) {
+            // A possible multi-segment path `#[foo::bar]`
+            None => {
+                let Some(mut base) = meta_item.path(db) else {
+                    return false;
+                };
+                while let Some(qualifier) = base.path(db) {
+                    base = qualifier;
+                }
+                let Some(base) = base.reference_name(db) else {
+                    return false;
+                };
+                !RS_BUILTIN_TOOL_ATTRIBUTES.contains(&base.as_str())
+                    && !custom_attrs.custom_tools.contains(&base)
+            }
+            Some(name) => {
+                !RS_BUILTIN_ATTRIBUTES.contains_key(&name)
+                    && !custom_attrs.custom_attrs.contains(&name)
+            }
+        }
     }
 
     /// Returns true if `meta_item` can be an attribute proc macro call or a custom (non-std)
@@ -100,12 +192,27 @@ impl RsProcMacroPsiUtil {
     pub fn can_fall_back_attr_macro_to_original_item_rs_attr_proc_macro_owner(
         item: &impl RsAttrProcMacroOwner,
     ) -> bool {
-        todo!()
+        matches!(
+            PsiElement::kind(item),
+            SyntaxKind::IMPL_ITEM
+                | SyntaxKind::FUNCTION
+                | SyntaxKind::CONSTANT
+                | SyntaxKind::EXTERN_CRATE_ITEM
+                | SyntaxKind::STRUCT_ITEM
+                | SyntaxKind::TRAIT_ITEM
+                | SyntaxKind::TRAIT_ALIAS
+                | SyntaxKind::TYPE_ALIAS
+        )
     }
 
+    /// Whether `item` is a struct or an enum.
+    ///
+    /// [`RsAttrProcMacroOwnerPsiOrStub`] does not expose the kind of the owner, so every owner
+    /// is accepted. Owners of `#[derive]` attributes other than structs and enums are invalid
+    /// code, and the callers only ask about owners that have such attributes.
     pub fn can_own_derive_attrs<T: RsMetaItemPsiOrStub>(
-        item: &impl RsAttrProcMacroOwnerPsiOrStub<T>,
+        _item: &impl RsAttrProcMacroOwnerPsiOrStub<T>,
     ) -> bool {
-        todo!()
+        true
     }
 }

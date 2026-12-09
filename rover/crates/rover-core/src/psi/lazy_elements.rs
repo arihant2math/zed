@@ -1,9 +1,16 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/LazyElements.kt
 
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::parser::rust_parser_util::has_proper_token_tree_brace_balance;
+use rover_syntax::generated::nodes::RsMacroCall;
+use rover_syntax::parser::rust_parser_util::{
+    has_proper_token_tree_brace_balance, is_special_macro,
+};
 use rover_syntax::red::SyntaxNode;
+
+use crate::psi::element::PsiNode;
+use crate::psi::ext::RsMacroCallExt;
 
 /// The lazily parsed element type named `name`.
 pub fn factory(name: &str) -> Option<&'static dyn RsReparseableElementType> {
@@ -44,7 +51,13 @@ impl RsReparseableElementType for RsMacroArgumentElementType {
     /// Special macros are not reparseable because a change in the content of a macro argument
     /// can change the type of the argument (e.g. to `VEC_MACRO_ARGUMENT`).
     fn is_parsable(&self, db: &RoverDb, parent: Option<&SyntaxNode>, buffer: &str) -> bool {
-        todo!()
+        let Some(parent_macro) = parent.and_then(|parent| RsMacroCall::cast(parent.clone())) else {
+            return false;
+        };
+        if is_special_macro(&PsiNode::new(parent_macro).macro_name(db)) {
+            return false;
+        }
+        has_proper_token_tree_brace_balance(buffer)
     }
 }
 
