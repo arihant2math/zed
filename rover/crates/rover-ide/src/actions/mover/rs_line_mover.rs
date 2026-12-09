@@ -1,12 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/actions/mover/RsLineMover.kt
 
 use rover_base::openapiext::Testmark;
-use rover_base::text::TextSize;
+use rover_base::text::{LineCol, LineIndex, TextSize};
+use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_db::edit::Document;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 
 use crate::framework::editor::{Editor, RangeMarkerId};
 
@@ -129,16 +131,84 @@ pub fn get_line_start_safe_offset(document: &mut Document, line: u32) -> TextSiz
 
 /// The lines covered by the selection of the editor, or the caret line if there is none.
 pub fn get_line_range_from_selection(editor: &mut Editor) -> LineRange {
-    todo!()
+    line_range_from_selection(editor, &LineIndex::new(editor.text()))
 }
 
-/// The first and last element of `range` in `file`, with whitespace skipped.
+fn line_range_from_selection(editor: &Editor, line_index: &LineIndex) -> LineRange {
+    let line_col = |offset: TextSize| {
+        line_index
+            .line_col(offset)
+            .unwrap_or(LineCol { line: 0, col: 0 })
+    };
+    match editor.selection_range() {
+        Some(selection) => {
+            let start_line = line_col(selection.start()).line;
+            let end = line_col(selection.end());
+            let end_line = if end.col == 0 { end.line } else { end.line + 1 };
+            LineRange::new(start_line, end_line)
+        }
+        None => {
+            let start_line = line_col(editor.caret_offset()).line;
+            LineRange::new(start_line, start_line + 1)
+        }
+    }
+}
+
+/// The first and last element of `range` in `file`, with whitespace skipped. Only available
+/// for files backed by a syntax tree rather than by stubs.
 pub fn get_element_range(
     editor: &mut Editor,
     file: &RsFileBase,
     range: &LineRange,
 ) -> Option<(SyntaxElement, SyntaxElement)> {
-    todo!()
+    let root = file.psi().as_ast()?.syntax().clone();
+    element_range(&root, editor, range)
+}
+
+fn element_range(
+    root: &SyntaxNode,
+    editor: &Editor,
+    range: &LineRange,
+) -> Option<(SyntaxElement, SyntaxElement)> {
+    let line_index = LineIndex::new(editor.text());
+    let line_start = |line: u32| {
+        line_index
+            .line_range(line)
+            .map_or(line_index.len(), |it| it.start())
+    };
+    let starting_element =
+        first_non_white_element(leaf_at_offset(root, line_start(range.start_line)), true)?;
+    let end_offset = line_start(range.end_line).checked_sub(TextSize::new(1))?;
+    let ending_element = first_non_white_element(leaf_at_offset(root, end_offset), false)?;
+    let ending_is_inside = is_ancestor_or_self(&starting_element, &ending_element);
+    if ending_is_inside
+        || starting_element.text_range().end() <= ending_element.text_range().start()
+        || is_ancestor_or_self(&ending_element, &starting_element)
+    {
+        Some((starting_element, ending_element))
+    } else {
+        None
+    }
+}
+
+fn is_ancestor_or_self(ancestor: &SyntaxElement, element: &SyntaxElement) -> bool {
+    let mut current = Some(element.clone());
+    while let Some(element) = current {
+        if element == *ancestor {
+            return true;
+        }
+        current = element.parent().map(SyntaxElement::from);
+    }
+    false
+}
+
+fn leaf_at_offset(root: &SyntaxNode, offset: TextSize) -> Option<SyntaxElement> {
+    if offset >= root.text_range().end() {
+        return None;
+    }
+    root.token_at_offset(offset)
+        .right_biased()
+        .map(SyntaxElement::from)
 }
 
 /// The element covering the leaf at `offset`, or its neighbour in the `look_right` direction
@@ -149,7 +219,7 @@ pub fn first_non_white_element_at_offset(
     offset: TextSize,
     look_right: bool,
 ) -> Option<SyntaxElement> {
-    todo!()
+    first_non_white_element(leaf_at_offset(&file.syntax(db), offset), look_right)
 }
 
 pub fn first_non_white_element(
@@ -216,12 +286,108 @@ impl<T: RsLineMover> StatementUpDownMover for T {
         info: &mut MoveInfo,
         down: bool,
     ) -> bool {
-        todo!()
+        if file.as_file().is_none() {
+            return false;
+        }
+        let mut document = editor.document().clone();
+        if !check_line_mover_available(editor, &mut document, info, down) {
+            return false;
+        }
+        let Some(original_range) = info.to_move.clone() else {
+            return false;
+        };
+        let Some((first, last)) = element_range(&file.syntax(db), editor, &original_range) else {
+            return false;
+        };
+
+        let Some(first_item) = self.find_movable_ancestor(&first, RangeEndpoint::Start) else {
+            return false;
+        };
+        let Some(last_item) = self.find_movable_ancestor(&last, RangeEndpoint::End) else {
+            return false;
+        };
+
+        if !self.can_apply(&first_item, &last_item) {
+            info.to_move2 = None;
+            return true;
+        }
+
+        let sibling = first_non_white_element(
+            if down {
+                last_item.next_sibling_or_token()
+            } else {
+                first_item.prev_sibling_or_token()
+            },
+            down,
+        )
+        .and_then(|sibling| self.fixup_sibling(&sibling, down));
+        // Either reached last sibling, or jumped over multi-line whitespace
+        let Some(sibling) = sibling else {
+            info.to_move2 = None;
+            return true;
+        };
+
+        let mut source_range = LineRange::for_elements(&mut document, &first_item, &last_item);
+        source_range.first_element = Some(first_item);
+        source_range.last_element = Some(last_item);
+
+        let whitespace = self.find_target_whitespace(&sibling, down);
+
+        // In some cases (e.g. `RsStatementUpDownMover`) we don't want to jump over whitespaces
+        if let Some(whitespace) = whitespace {
+            let near_line = if down {
+                source_range.end_line
+            } else {
+                source_range.start_line.saturating_sub(1)
+            };
+            let mut target_range = LineRange::new(near_line, near_line + 1);
+            target_range.first_element = Some(whitespace.into());
+            info.to_move2 = Some(target_range);
+        } else {
+            info.to_move2 = self.find_target_element(&sibling, down).map(|target| {
+                let mut target_range = LineRange::for_element(&mut document, &target);
+                target_range.first_element = Some(target);
+                target_range
+            });
+        }
+        info.to_move = Some(source_range);
+        true
     }
 
     fn before_move(&self, db: &RoverDb, editor: &mut Editor, info: &mut MoveInfo, down: bool) {
         RsLineMover::before_move(self, db, editor, info, down)
     }
+}
+
+/// IntelliJ's `LineMover.checkLineMoverAvailable`.
+fn check_line_mover_available(
+    editor: &Editor,
+    document: &mut Document,
+    info: &mut MoveInfo,
+    down: bool,
+) -> bool {
+    let line_index = document.line_index();
+    let range = line_range_from_selection(editor, &line_index);
+
+    let max_line_pos = line_index
+        .line_col(document.len())
+        .unwrap_or(LineCol { line: 0, col: 0 });
+    let max_line = if max_line_pos.col == 0 {
+        max_line_pos.line
+    } else {
+        max_line_pos.line + 1
+    };
+    if range.start_line == 0 && !down {
+        return false;
+    }
+    if range.end_line >= max_line && down {
+        return false;
+    }
+
+    let near_line = if down { range.end_line } else { range.start_line - 1 };
+    info.to_move = Some(range);
+    info.to_move2 = Some(LineRange::new(near_line, near_line + 1));
+    true
 }
 
 pub fn is_moving_out_of_brace_block(sibling: &SyntaxElement, down: bool) -> bool {
