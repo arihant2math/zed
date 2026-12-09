@@ -2,8 +2,10 @@
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsUseGroup, RsUseSpeck};
+use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::psi::element::PsiNode;
+use crate::psi::ext::RsUseSpeckExt;
 
 pub trait RsUseGroupExt {
     /// The use speck the group belongs to.
@@ -22,6 +24,23 @@ impl RsUseGroupExt for PsiNode<RsUseGroup> {
     }
 
     fn as_trivial(&self, db: &RoverDb) -> Option<PsiNode<RsUseSpeck>> {
-        todo!()
+        let mut specks = self.use_speck_list(db).into_iter();
+        let speck = specks.next().filter(|_| specks.next().is_none())?;
+        // Do not collapse {self}
+        if speck.alias(db).is_none()
+            && !speck.is_identifier(db)
+            && speck.path(db).and_then(|path| path.path(db)).is_none()
+        {
+            return None;
+        }
+        // Do not change use-groups with comments
+        let has_comment = self
+            .syntax(db)
+            .descendants_with_tokens()
+            .any(|it| RS_COMMENTS.contains(it.kind()));
+        if has_comment {
+            return None;
+        }
+        Some(speck)
     }
 }

@@ -6,6 +6,7 @@ use rover_syntax::generated::nodes::{
 };
 
 use crate::psi::element::{PsiNode, RsElement};
+use crate::types::RsPsiTypeImplUtil;
 use crate::types::ty::Ty;
 
 /// An element that defines a type and thus lives in the types namespace: structs, enums, type
@@ -30,11 +31,12 @@ any_rs_enum! {
 }
 
 macro_rules! type_declaration_elements {
-    ($($node:ty),+ $(,)?) => {
+    ($($node:ty => |$db:ident, $it:ident| $declared_type:expr),+ $(,)?) => {
         $(
             impl RsTypeDeclarationElement for PsiNode<$node> {
-                fn declared_type(&self, db: &RoverDb) -> Ty {
-                    todo!()
+                fn declared_type(&self, $db: &RoverDb) -> Ty {
+                    let $it = self;
+                    $declared_type
                 }
             }
         )+
@@ -42,13 +44,13 @@ macro_rules! type_declaration_elements {
 }
 
 type_declaration_elements!(
-    RsTypeParameter,
-    RsStructItem,
-    RsEnumItem,
-    RsTraitItem,
-    RsImplItem,
-    RsTraitAlias,
-    RsTypeAlias,
+    RsTypeParameter => |db, it| RsPsiTypeImplUtil::declared_type_rs_type_parameter(db, it),
+    RsStructItem => |db, it| RsPsiTypeImplUtil::declared_type_rs_struct_item(db, it),
+    RsEnumItem => |db, it| RsPsiTypeImplUtil::declared_type_rs_enum_item(db, it),
+    RsTraitItem => |db, it| RsPsiTypeImplUtil::declared_type_rs_trait_item(db, it),
+    RsImplItem => |db, it| RsPsiTypeImplUtil::declared_type_rs_impl_item(db, it),
+    RsTypeAlias => |db, it| RsPsiTypeImplUtil::declared_type_rs_type_alias(db, it),
+    RsTraitAlias => |_db, _it| Ty::unknown(),
 );
 
 impl RsTypeDeclarationElement for AnyRsTypeDeclarationElement {

@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsUnaryExpr.kt
 
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::support;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsUnaryExpr;
 use rover_syntax::red::SyntaxToken;
 
@@ -21,6 +23,6 @@ impl RsUnaryExprExt for PsiNode<RsUnaryExpr> {
     }
 
     fn raw(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        support::token(&self.syntax(db), SyntaxKind::RAW.raw())
     }
 }
