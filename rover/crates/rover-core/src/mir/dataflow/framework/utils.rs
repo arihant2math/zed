@@ -170,7 +170,7 @@ pub trait UtilsMirBodyExt {
     fn get_basic_blocks_in_pre_order(&self) -> Vec<MirBasicBlockImpl>;
 }
 
-impl<T: MirBody + ?Sized> UtilsMirBodyExt for T {
+impl<T: MirBody<BasicBlock = MirBasicBlockImpl> + ?Sized> UtilsMirBodyExt for T {
     fn get_basic_blocks_in_post_order(&self) -> Vec<MirBasicBlockImpl> {
         get_basic_blocks_in_order(self, |queue| queue.pop_front())
     }
@@ -182,9 +182,32 @@ impl<T: MirBody + ?Sized> UtilsMirBodyExt for T {
 
 type Element = (MirBasicBlockImpl, std::vec::IntoIter<MirBasicBlockImpl>);
 
-fn get_basic_blocks_in_order<B: MirBody + ?Sized>(
+fn get_basic_blocks_in_order<B: MirBody<BasicBlock = MirBasicBlockImpl> + ?Sized>(
     body: &B,
     remove_next: fn(&mut VecDeque<Element>) -> Option<Element>,
 ) -> Vec<MirBasicBlockImpl> {
-    todo!()
+    let basic_blocks = body.basic_blocks();
+    let mut visited = BitSet::new(basic_blocks.len());
+    let mut queue: VecDeque<Element> = VecDeque::new();
+    let mut result = Vec::new();
+    let mut push_node = |queue: &mut VecDeque<Element>, node: MirBasicBlockImpl| {
+        if visited.add(node.index()) {
+            let successors = node.terminator().successors().into_iter();
+            queue.push_front((node, successors));
+        }
+    };
+
+    if let Some(start) = basic_blocks.first() {
+        push_node(&mut queue, start.clone());
+    }
+    while let Some((node, mut iterator)) = remove_next(&mut queue) {
+        match iterator.next() {
+            Some(target) => {
+                queue.push_front((node, iterator));
+                push_node(&mut queue, target);
+            }
+            None => result.push(node),
+        }
+    }
+    result
 }
