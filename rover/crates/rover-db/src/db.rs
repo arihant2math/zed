@@ -317,7 +317,7 @@ impl RoverDb {
 
     pub fn with_vfs(vfs: Arc<Vfs>) -> RoverDb {
         let vfs_changes: Arc<Mutex<Vec<FileId>>> = Arc::default();
-        let vfs_listener = vfs.subscribe({
+        let vfs_listener = vfs.subscribe_immediate({
             let vfs_changes = vfs_changes.clone();
             move |events| {
                 vfs_changes
@@ -429,7 +429,7 @@ impl RoverDb {
     /// emits events once readers may run again.
     pub fn apply_change(&self, change: Change) -> Result<AppliedChange, ChangeError> {
         self.assert_no_snapshot();
-        let (applied, events) = {
+        let (applied, events, notifications) = {
             let _writer = self.writer.lock();
             let plan = self.plan(&change)?;
             if change.is_empty() && self.vfs_changes.lock().is_empty() {
@@ -438,8 +438,12 @@ impl RoverDb {
                     ..AppliedChange::default()
                 });
             }
-            self.write(|| self.commit(plan, &change))
+            let ((applied, events), notifications) = self
+                .vfs
+                .with_deferred_notifications(|| self.write(|| self.commit(plan, &change)));
+            (applied, events, notifications)
         };
+        self.vfs.notify(notifications);
         self.emit_change_events(events);
         Ok(applied)
     }

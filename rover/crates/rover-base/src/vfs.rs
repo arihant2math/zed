@@ -9,6 +9,7 @@ mod vfs_path;
 
 pub use self::vfs_path::VfsPath;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
@@ -75,6 +76,40 @@ pub struct VfsEvent {
 pub struct VfsListenerId(u64);
 
 type Listener = Arc<dyn Fn(&[VfsEvent]) + Send + Sync>;
+
+struct ListenerEntry {
+    id: VfsListenerId,
+    listener: Listener,
+    /// Whether [`Vfs::with_deferred_notifications`] holds back the notifications of the listener.
+    deferrable: bool,
+}
+
+/// The notification batches held back by [`Vfs::with_deferred_notifications`], to be delivered
+/// with [`Vfs::notify`].
+#[must_use = "deferred notifications are lost unless passed to `Vfs::notify`"]
+#[derive(Debug, Default)]
+pub struct DeferredNotifications {
+    batches: Vec<Vec<VfsEvent>>,
+}
+
+struct DeferScope {
+    vfs: u64,
+    batches: Vec<Vec<VfsEvent>>,
+}
+
+thread_local! {
+    static DEFER_SCOPES: RefCell<Vec<DeferScope>> = const { RefCell::new(Vec::new()) };
+}
+
+struct DeferGuard;
+
+impl Drop for DeferGuard {
+    fn drop(&mut self) {
+        DEFER_SCOPES.with_borrow_mut(|scopes| scopes.pop());
+    }
+}
+
+static NEXT_VFS_ID: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone)]
 struct Content {
@@ -246,8 +281,9 @@ impl VfsState {
 /// A thread-safe virtual file system assigning stable [`FileId`]s to normalized [`VfsPath`]s.
 pub struct Vfs {
     state: RwLock<VfsState>,
-    listeners: RwLock<Vec<(VfsListenerId, Listener)>>,
+    listeners: RwLock<Vec<ListenerEntry>>,
     next_listener_id: AtomicU64,
+    id: u64,
 }
 
 impl Default for Vfs {
@@ -270,6 +306,7 @@ impl Vfs {
             state: RwLock::new(VfsState::default()),
             listeners: RwLock::new(Vec::new()),
             next_listener_id: AtomicU64::new(0),
+            id: NEXT_VFS_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
 
@@ -728,32 +765,107 @@ impl Vfs {
     }
 
     /// Registers a listener notified after every batch of changes. Listeners run on the thread
-    /// making the change, after the VFS lock was released.
+    /// making the change, after the VFS lock was released, unless the change is made inside
+    /// [`Vfs::with_deferred_notifications`].
     pub fn subscribe(
         &self,
         listener: impl Fn(&[VfsEvent]) + Send + Sync + 'static,
     ) -> VfsListenerId {
+        self.add_listener(listener, true)
+    }
+
+    /// Like [`Vfs::subscribe`], but the listener is always notified right away, also inside
+    /// [`Vfs::with_deferred_notifications`]. Such a listener must not call back into code that
+    /// the deferral protects.
+    pub fn subscribe_immediate(
+        &self,
+        listener: impl Fn(&[VfsEvent]) + Send + Sync + 'static,
+    ) -> VfsListenerId {
+        self.add_listener(listener, false)
+    }
+
+    fn add_listener(
+        &self,
+        listener: impl Fn(&[VfsEvent]) + Send + Sync + 'static,
+        deferrable: bool,
+    ) -> VfsListenerId {
         let id = VfsListenerId(self.next_listener_id.fetch_add(1, Ordering::Relaxed));
-        self.listeners.write().push((id, Arc::new(listener)));
+        self.listeners.write().push(ListenerEntry {
+            id,
+            listener: Arc::new(listener),
+            deferrable,
+        });
         id
     }
 
     pub fn unsubscribe(&self, id: VfsListenerId) {
-        self.listeners.write().retain(|(it, _)| *it != id);
+        self.listeners.write().retain(|it| it.id != id);
+    }
+
+    /// Runs `f`, holding back the notifications of the listeners registered with
+    /// [`Vfs::subscribe`] about the changes `f` makes on this thread. This lets `f` run under a
+    /// lock that the listeners need. The caller delivers them with [`Vfs::notify`] once it
+    /// released the lock. Nested calls leave the delivery to the outermost one.
+    pub fn with_deferred_notifications<R>(
+        &self,
+        f: impl FnOnce() -> R,
+    ) -> (R, DeferredNotifications) {
+        let nested = DEFER_SCOPES.with_borrow(|scopes| scopes.iter().any(|it| it.vfs == self.id));
+        if nested {
+            return (f(), DeferredNotifications::default());
+        }
+        DEFER_SCOPES.with_borrow_mut(|scopes| {
+            scopes.push(DeferScope {
+                vfs: self.id,
+                batches: Vec::new(),
+            })
+        });
+        let _guard = DeferGuard;
+        let result = f();
+        let batches = DEFER_SCOPES.with_borrow_mut(|scopes| {
+            let scope = scopes
+                .last_mut()
+                .expect("invariant: the scope was pushed above");
+            std::mem::take(&mut scope.batches)
+        });
+        (result, DeferredNotifications { batches })
+    }
+
+    /// Delivers the notifications held back by [`Vfs::with_deferred_notifications`].
+    pub fn notify(&self, notifications: DeferredNotifications) {
+        for events in notifications.batches {
+            let listeners: Vec<Listener> = self
+                .listeners
+                .read()
+                .iter()
+                .filter(|it| it.deferrable)
+                .map(|it| it.listener.clone())
+                .collect();
+            for listener in listeners {
+                listener(&events);
+            }
+        }
     }
 
     fn mutate<R>(&self, f: impl FnOnce(&mut VfsState, &mut Vec<VfsEvent>) -> R) -> R {
         let mut events = Vec::new();
         let result = f(&mut self.state.write(), &mut events);
         if !events.is_empty() {
-            let listeners: Vec<Listener> = self
+            let listeners: Vec<(bool, Listener)> = self
                 .listeners
                 .read()
                 .iter()
-                .map(|(_, listener)| listener.clone())
+                .map(|it| (it.deferrable, it.listener.clone()))
                 .collect();
-            for listener in listeners {
-                listener(&events);
+            let deferred = DEFER_SCOPES.with_borrow_mut(|scopes| {
+                let scope = scopes.iter_mut().find(|it| it.vfs == self.id)?;
+                scope.batches.push(events.clone());
+                Some(())
+            });
+            for (deferrable, listener) in listeners {
+                if !(deferrable && deferred.is_some()) {
+                    listener(&events);
+                }
             }
         }
         result
