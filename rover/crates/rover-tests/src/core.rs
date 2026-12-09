@@ -8,6 +8,7 @@ mod psi;
 mod resolve;
 mod resolve2;
 mod stdext;
+mod stubs;
 mod type_;
 mod utils;
 
@@ -22,6 +23,7 @@ pub fn register(runner: &mut CorpusRunner) {
     resolve::register(runner);
     resolve2::register(runner);
     stdext::register(runner);
+    stubs::register(runner);
     type_::register(runner);
     utils::register(runner);
 }
