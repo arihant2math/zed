@@ -862,12 +862,24 @@ impl Checker<'_, '_> {
             return;
         };
         let prepared = diagnostic.prepare(self.db);
+        let text_range = diagnostic.text_range();
+        let is_ranged = |it: &&QuickFixWithRange| {
+            it.availability_range
+                .is_some_and(|range| range != text_range)
+        };
         let mut fixes: Vec<Box<dyn LocalQuickFix>> = prepared
             .fixes
             .iter()
+            .filter(|it| !is_ranged(it))
             .filter_map(|it| self.quick_fix(&it.fix))
             .collect();
         fixes.extend(self.code_fixes(&diagnostic, &element));
+        let ranged_fixes: Vec<(TextRange, Box<dyn LocalQuickFix>)> = prepared
+            .fixes
+            .iter()
+            .filter(is_ranged)
+            .filter_map(|it| Some((it.availability_range?, self.quick_fix(&it.fix)?)))
+            .collect();
         let (severity, highlight_type) = match prepared.severity {
             Severity::Info => (
                 HighlightSeverity::Information,
@@ -882,13 +894,8 @@ impl Checker<'_, '_> {
         };
         let message = prepared.message();
         let tooltip = prepared.full_description();
-        let Some(builder) = self.annotate(
-            &element,
-            diagnostic.text_range(),
-            severity,
-            Some(message),
-            fixes,
-        ) else {
+        let Some(builder) = self.annotate(&element, text_range, severity, Some(message), fixes)
+        else {
             return;
         };
         let mut builder = builder.tooltip(tooltip).highlight_type(highlight_type);
@@ -899,6 +906,26 @@ impl Checker<'_, '_> {
             builder = builder.text_attributes(text_attributes);
         }
         builder.create();
+
+        // A fix available in a range of its own is offered there instead of in the range of the
+        // annotation, so it gets an annotation without a message of its own.
+        let mut by_range: Vec<(TextRange, Vec<Box<dyn LocalQuickFix>>)> = Vec::new();
+        for (range, fix) in ranged_fixes {
+            match by_range.iter_mut().find(|(it, _)| *it == range) {
+                Some((_, fixes)) => fixes.push(fix),
+                None => by_range.push((range, vec![fix])),
+            }
+        }
+        for (range, fixes) in by_range {
+            let Some(builder) =
+                self.annotate(&element, range, HighlightSeverity::Information, None, fixes)
+            else {
+                continue;
+            };
+            builder
+                .highlight_type(ProblemHighlightType::Information)
+                .create();
+        }
     }
 
     /// The quick fix `fix` describes.
