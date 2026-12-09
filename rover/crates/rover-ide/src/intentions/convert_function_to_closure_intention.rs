@@ -11,6 +11,7 @@ use rover_syntax::generated::nodes::{RsExpr, RsFunction, RsLetDecl};
 use rover_syntax::red::SyntaxToken;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::framework::editor_ext::EditorExt;
@@ -123,15 +124,11 @@ impl ConvertFunctionToClosureIntention {
         let offset = function_syntax.text_range().start();
         let mut syntax_editor = SyntaxEditor::new(function_syntax.root());
         syntax_editor.replace(function_syntax, declaration.syntax().clone());
-        if let Err(error) = ctx.add_syntax_edit(syntax_editor) {
+        if let Err(error) = apply_and_reformat(ctx, syntax_editor) {
             tracing::error!("cannot convert function to closure: {error}");
             return;
         }
         if ctx.editor.is_none() {
-            return;
-        }
-        if let Err(error) = ctx.commit() {
-            tracing::error!("cannot convert function to closure: {error}");
             return;
         }
         let Some(replaced) = find_let_decl(db, file_id, offset) else {
