@@ -1,15 +1,31 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/move/RsMoveTopLevelItemsProcessor.kt
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{AnyRsItemElement, AnyRsMod};
+use rover_base::ids::FileId;
+use rover_base::stdext::MultiMap;
+use rover_core::psi::element::{
+    AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement,
+};
+use rover_core::psi::ext::{RsItemsOwnerExt, RsMod, RsModRsItemsOwnerExt, RsNamedElement};
+use rover_core::psi::rs_file::RsFile;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::resolve::namespace::NamespaceRsNamedElementExt;
 use rover_db::RoverDb;
+use rover_db::edit::{PsiTransaction, PsiTransactionError};
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::syntax_editor::SyntaxEditor;
+use rustc_hash::{FxBuildHasher, FxHashSet};
+use smol_str::SmolStr;
 
+use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
 use crate::refactoring::move_::common::{
-    ElementToMove, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo,
+    ElementToMove, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo, RsMoveUtil,
+};
+use crate::refactoring::move_::rs_move_files_or_directories_processor::{
+    copy_item, editor_for, live_sibling, moved_item_text, refactoring_conflicts,
 };
 
 /// See overview of move refactoring in comment for [`RsMoveCommonProcessor`].
@@ -41,7 +57,7 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
         })
     }
 
-    pub fn find_usages(&self, db: &RoverDb) -> Vec<RsMoveUsageInfo> {
+    pub fn find_usages(&self, _db: &RoverDb) -> Vec<RsMoveUsageInfo> {
         if !self.search_for_references {
             return Vec::new();
         }
@@ -53,51 +69,151 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
         db: &RoverDb,
         conflicts: &mut Vec<RefactoringConflict>,
     ) {
-        todo!()
+        if !self.search_for_references {
+            return;
+        }
+
+        let mut target_mod_items: IndexMap<SmolStr, Vec<AnyRsNamedElement>> = IndexMap::new();
+        for item in self.target_mod.expanded_items_except_impls_and_uses(db) {
+            if let Some(item) = AnyRsNamedElement::from_psi_node(item.psi())
+                && let Some(name) = item.name(db)
+            {
+                target_mod_items.entry(name).or_default().push(item);
+            }
+        }
+        for item in &self.items_to_move {
+            let Some(item) = AnyRsNamedElement::from_psi_node(item.psi()) else {
+                continue;
+            };
+            let Some(name) = item.name(db) else {
+                continue;
+            };
+            let namespaces = item.namespaces(db);
+            let Some(items_existing) = target_mod_items.get(&name) else {
+                continue;
+            };
+            for item_existing in items_existing {
+                if item_existing.namespaces(db).intersects(namespaces) {
+                    let message = format!("Target file already contains item with name {name}");
+                    conflicts.push(match item_existing.psi().file_id() {
+                        Some(file_id) => RefactoringConflict::at(
+                            message,
+                            FileRange {
+                                file_id,
+                                range: item_existing.text_range(),
+                            },
+                        ),
+                        None => RefactoringConflict::new(message),
+                    });
+                }
+            }
+        }
     }
 
     /// Returns whether the refactoring should proceed.
     pub fn preprocess_usages(
         &mut self,
         ctx: &mut RefactoringContext<'_>,
-        usages: &[RsMoveUsageInfo],
+        usages: &mut [RsMoveUsageInfo],
     ) -> bool {
-        todo!()
+        let db = ctx.db;
+        let mut conflicts = Vec::new();
+        self.check_no_items_with_same_name(db, &mut conflicts);
+        let mut common_conflicts = MultiMap::new();
+        if !self
+            .common_processor
+            .preprocess_usages(usages, &mut common_conflicts)
+        {
+            return false;
+        }
+        conflicts.extend(refactoring_conflicts(&common_conflicts));
+        ctx.check_conflicts(conflicts)
     }
 
     pub fn perform_refactoring(
         &mut self,
         ctx: &mut RefactoringContext<'_>,
-        usages: &[RsMoveUsageInfo],
+        usages: &mut [RsMoveUsageInfo],
     ) {
-        todo!()
+        let db = ctx.db;
+        let RsMoveTopLevelItemsProcessor {
+            items_to_move,
+            target_mod,
+            common_processor,
+            ..
+        } = self;
+        let result = common_processor.perform_refactoring(
+            usages,
+            &mut ctx.transaction,
+            |common_processor, transaction| {
+                Self::move_items(db, items_to_move, target_mod, common_processor, transaction)
+            },
+        );
+        if let Err(error) = result {
+            let message = error.to_string();
+            tracing::error!("{message}");
+            ctx.check_conflicts(vec![RefactoringConflict::new(message)]);
+        }
     }
 
     /// Finds the usages of the items and performs the refactoring without a preview.
     pub fn run(&mut self, ctx: &mut RefactoringContext<'_>) {
-        let usages = self.find_usages(ctx.db);
-        if self.preprocess_usages(ctx, &usages) {
-            self.perform_refactoring(ctx, &usages);
+        let mut usages = self.find_usages(ctx.db);
+        if self.preprocess_usages(ctx, &mut usages) {
+            self.perform_refactoring(ctx, &mut usages);
         }
     }
 
+    /// Moves the items and returns them at their new locations.
     fn move_items(
+        db: &RoverDb,
         items_to_move: &IndexSet<AnyRsItemElement>,
         target_mod: &AnyRsMod,
-        common_processor: &mut RsMoveCommonProcessor<'db>,
-        ctx: &mut RefactoringContext<'_>,
-    ) -> Vec<ElementToMove> {
-        todo!()
-    }
+        common_processor: &RsMoveCommonProcessor<'db>,
+        transaction: &mut PsiTransaction,
+    ) -> Result<Vec<ElementToMove>, PsiTransactionError> {
+        let psi_factory = RsPsiFactory::new();
+        let mut items: Vec<&AnyRsItemElement> = items_to_move.iter().collect();
+        items.sort_by_key(|item| item.text_range().start());
 
-    fn move_item(
-        item: &AnyRsItemElement,
-        target_mod: &AnyRsMod,
-        common_processor: &mut RsMoveCommonProcessor<'db>,
-        ctx: &mut RefactoringContext<'_>,
-        psi_factory: &RsPsiFactory,
-    ) -> ElementToMove {
-        todo!()
+        let mut editors: IndexMap<FileId, SyntaxEditor, FxBuildHasher> = IndexMap::default();
+        let mut deleted = FxHashSet::default();
+        let mut mover = ItemMover {
+            db,
+            target_mod,
+            common_processor,
+            psi_factory: &psi_factory,
+            last_whitespace: last_child_inner(db, target_mod)
+                .filter(|last| last.kind() == SyntaxKind::WHITE_SPACE.raw()),
+            needs_newline: false,
+        };
+        mover.needs_newline = mover.last_whitespace.is_none();
+        for item in &items {
+            mover.move_item(item, &mut editors, &mut deleted, transaction)?;
+        }
+        if mover.needs_newline {
+            let editor = editor_for(&mut editors, &target_mod.syntax(db))?;
+            RsMoveUtil::add_inner(db, editor, target_mod, psi_factory.create_newline().into());
+        }
+        for editor in editors.into_values() {
+            transaction.add_syntax_edit(editor)?;
+        }
+        transaction.commit_to_db(db)?;
+
+        let moved = current_mod(db, target_mod)
+            .map(|target_mod| target_mod.children_of_type::<AnyRsItemElement>(db))
+            .filter(|children| children.len() >= items.len())
+            .map(|children| children[children.len() - items.len()..].to_vec());
+        Ok(match moved {
+            Some(moved) => moved.into_iter().map(ElementToMove::from_item).collect(),
+            None => {
+                tracing::error!("Can't find the moved items in {target_mod:?}");
+                items
+                    .into_iter()
+                    .map(|item| ElementToMove::from_item(item.clone()))
+                    .collect()
+            }
+        })
     }
 
     pub fn command_name(&self) -> String {
@@ -105,7 +221,79 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
     }
 }
 
+/// Moves items to the end of the target module.
+struct ItemMover<'a, 'db> {
+    db: &'a RoverDb,
+    target_mod: &'a AnyRsMod,
+    common_processor: &'a RsMoveCommonProcessor<'db>,
+    psi_factory: &'a RsPsiFactory,
+    /// The whitespace at the end of the target module the items are inserted before.
+    last_whitespace: Option<SyntaxElement>,
+    /// Whether the target module has no whitespace at its end and a newline has to be added
+    /// after the moved items.
+    needs_newline: bool,
+}
+
+impl ItemMover<'_, '_> {
+    fn move_item(
+        &mut self,
+        item: &AnyRsItemElement,
+        editors: &mut IndexMap<FileId, SyntaxEditor, FxBuildHasher>,
+        deleted: &mut FxHashSet<SyntaxElement>,
+        transaction: &mut PsiTransaction,
+    ) -> Result<(), PsiTransactionError> {
+        let db = self.db;
+        let text = moved_item_text(db, self.common_processor, item, transaction)?;
+
+        let item_syntax = item.syntax(db);
+        let item_element = SyntaxElement::from(item_syntax.clone());
+        let is_whitespace =
+            |element: &SyntaxElement| element.kind() == SyntaxKind::WHITE_SPACE.raw();
+        let space = live_sibling(&item_element, deleted, false)
+            .filter(is_whitespace)
+            .or_else(|| live_sibling(&item_element, deleted, true).filter(is_whitespace));
+        let space_copy: SyntaxElement = match &space {
+            Some(space) => self.psi_factory.create_whitespace(&space.text()).into(),
+            None => self.psi_factory.create_newline().into(),
+        };
+        let item_new = copy_item(db, self.psi_factory, item, &text);
+
+        let target_editor = editor_for(editors, &self.target_mod.syntax(db))?;
+        match &self.last_whitespace {
+            Some(last_whitespace) => target_editor
+                .insert_all_before(last_whitespace.clone(), vec![space_copy, item_new.into()]),
+            None => {
+                RsMoveUtil::add_inner(db, target_editor, self.target_mod, space_copy);
+                RsMoveUtil::add_inner(db, target_editor, self.target_mod, item_new.into());
+            }
+        }
+
+        let editor = editor_for(editors, &item_syntax)?;
+        if let Some(space) = space {
+            deleted.insert(space.clone());
+            editor.delete(space);
+        }
+        deleted.insert(item_element.clone());
+        editor.delete(item_element);
+        Ok(())
+    }
+}
+
+/// The module in the current version of its file.
+fn current_mod(db: &RoverDb, module: &AnyRsMod) -> Option<AnyRsMod> {
+    match module {
+        AnyRsMod::File(file) => RsFile::from_file_id(db, file.file_id()?).map(AnyRsMod::from),
+        AnyRsMod::ModItem(_) => {
+            let name = module.mod_name(db)?;
+            current_mod(db, &module.super_(db)?)?.get_child_module(db, &name)
+        }
+    }
+}
+
 /// The last element inside the braces of an inline module, the last child of a file.
 fn last_child_inner(db: &RoverDb, module: &AnyRsMod) -> Option<SyntaxElement> {
-    todo!()
+    match module {
+        AnyRsMod::ModItem(mod_item) => mod_item.syntax_node(db).rbrace()?.prev_sibling_or_token(),
+        AnyRsMod::File(file) => file.syntax(db).last_child_or_token(),
+    }
 }
