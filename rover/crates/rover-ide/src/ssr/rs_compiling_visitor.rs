@@ -3,7 +3,7 @@
 use rover_core::psi::rs_recursive_visitor::RsRecursiveVisitor;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 
-use crate::ssr::CompiledPattern;
+use crate::ssr::{CompiledPattern, MatchingHandler};
 
 /// The platform side of compiling a search pattern: it assigns a matching handler to every
 /// element of the pattern tree.
@@ -27,12 +27,23 @@ impl<'a> RsCompilingVisitor<'a> {
     }
 
     pub fn compile(&mut self, top_level_elements: Option<&[SyntaxNode]>) {
-        todo!()
+        let Some(top_level_elements) = top_level_elements else {
+            return;
+        };
+
+        for node in top_level_elements {
+            let element = SyntaxElement::Node(node.clone());
+            self.visit_element(&element);
+            let pattern = self.compiling_visitor.pattern();
+            let handler = pattern.handler(&element);
+            pattern.set_handler(&element, MatchingHandler::TopLevel(Box::new(handler)));
+        }
     }
 }
 
 impl RsRecursiveVisitor for RsCompilingVisitor<'_> {
     fn visit_element(&mut self, element: &SyntaxElement) {
-        todo!()
+        self.compiling_visitor.handle(element);
+        self.visit_children(element);
     }
 }
