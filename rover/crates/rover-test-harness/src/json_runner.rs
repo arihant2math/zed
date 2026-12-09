@@ -590,6 +590,28 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsNeedlessLifetimesInspectionTest.doTest`: `checkFixIsUnavailable` with only the text,
+/// `checkFixByText` with before and after, both of the "Elide lifetimes" fix with weak warnings.
+fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    const FIX_NAME: &str = "Elide lifetimes";
+    let call = ctx.call;
+    let base = annotation_base(ctx);
+    let flags = HighlightFlags {
+        check_weak_warn: true,
+        ..HighlightFlags::default()
+    };
+    match call.positional().len() {
+        1 => base.check_fix_is_unavailable_with(FIX_NAME, call.string(0)?, flags),
+        2 => base.check_fix_by_text_with(FIX_NAME, call.string(0)?, call.string(1)?, flags),
+        n => {
+            return Err(Unsupported::new(format!(
+                "no `doTest` overload with {n} arguments"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let base = RsResolveTestBase::new()
@@ -1042,6 +1064,11 @@ impl CorpusRunner {
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
         }
+        runner.register(
+            "RsNeedlessLifetimesInspectionTest",
+            "doTest",
+            needless_lifetimes_driver,
+        );
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
         runner.register("RsTypificationTestBase", "testExpr", typification_driver);
