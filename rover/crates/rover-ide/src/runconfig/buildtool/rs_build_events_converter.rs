@@ -1,16 +1,22 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/runconfig/buildtool/RsBuildEventsConverter.kt
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use regex::Regex;
 use rover_base::bundle::RsBundle;
-use rover_cargo::toolchain::impl_::RustcMessage;
-use rover_cargo::util::ansi::AnsiEscapeDecoder;
+use rover_base::openapiext::JsonUtils;
+use rover_base::stdext::UtilsStrExt;
+use rover_cargo::toolchain::impl_::{
+    CargoMetadataCrateType, CargoMetadataTargetKind, CargoTopMessage, CompilerArtifactMessage,
+    RustcMessage,
+};
+use rover_cargo::util::ansi::{AnsiEscapeDecoder, AnsiEscapeDecoderExt, RsAnsiEscapeDecoder};
 use rustc_hash::FxHashSet;
 use serde_json::Value;
 
-use super::cargo_build_context::{BuildEventId, CargoBuildContextBase};
+use super::cargo_build_context::{BuildEventId, CargoBuildContextBase, current_time_millis};
 
 static PROGRESS_TOTAL_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(\d+)/(\d+)").expect("invalid regex"));
@@ -163,11 +169,102 @@ impl RsBuildEventsConverter {
         json_object: &Value,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) -> bool {
-        todo!()
+        let Some(top_message) = CargoTopMessage::from_json(json_object) else {
+            return false;
+        };
+        let rustc_message = &top_message.message;
+
+        let detailed_message = rustc_message
+            .rendered
+            .as_deref()
+            .map(|it| RsAnsiEscapeDecoder::quantize_ansi_colors(it, self.is_under_dark_theme));
+        if let Some(detailed_message) = &detailed_message {
+            accept_text(
+                message_consumer,
+                Some(&self.context.parent_id),
+                &with_new_line(detailed_message),
+            );
+        }
+
+        let message = rustc_message
+            .message
+            .trim()
+            .capitalized()
+            .trim_end_matches('.')
+            .to_owned();
+        if message.starts_with("Aborting due") || message.ends_with("emitted") {
+            return true;
+        }
+
+        let package_id = &top_message.package_id;
+        let parent_event_id = BuildEventId::Text(
+            package_id
+                .split_once('(')
+                .map_or(package_id.as_str(), |it| it.0)
+                .trim_end()
+                .to_owned(),
+        );
+
+        let kind = get_message_kind(&rustc_message.level);
+        if kind == MessageEventKind::Simple {
+            return true;
+        }
+
+        let file_position = self.get_file_position(rustc_message);
+        let message_event = create_message_event(
+            &self.context.working_directory(),
+            &parent_event_id,
+            kind,
+            &message,
+            detailed_message.as_deref(),
+            file_position,
+        );
+        if self.message_events.insert(message_event.clone()) {
+            if self.start_events.iter().all(|it| it.id != parent_event_id) {
+                let BuildEventId::Text(parent_event_id) = &parent_event_id else {
+                    unreachable!("the parent event id is a text");
+                };
+                let compiling =
+                    RsBundle::message("build.event.message.compiling.0", &[parent_event_id]);
+                self.handle_compiling_message(&compiling, false, message_consumer);
+            }
+
+            message_consumer(BuildEvent::Message(message_event));
+
+            if kind == MessageEventKind::Error {
+                self.context.errors.fetch_add(1, Ordering::SeqCst);
+                if let Some(code) = &rustc_message.code {
+                    self.context.error_codes.insert(code.code.clone());
+                }
+            } else {
+                self.context.warnings.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        true
     }
 
     fn try_handle_rustc_artifact(&mut self, json_object: &Value) -> bool {
-        todo!()
+        let Some(rustc_artifact) = CompilerArtifactMessage::from_json(json_object) else {
+            return false;
+        };
+
+        let is_suitable_target = match rustc_artifact.target.clean_kind() {
+            CargoMetadataTargetKind::Bin => true,
+            CargoMetadataTargetKind::Example => {
+                rustc_artifact.target.clean_crate_types() == [CargoMetadataCrateType::Bin]
+            }
+            CargoMetadataTargetKind::Test | CargoMetadataTargetKind::Bench => true,
+            CargoMetadataTargetKind::Lib => rustc_artifact.profile.test,
+            _ => false,
+        };
+        if !is_suitable_target || self.context.is_test_build && !rustc_artifact.profile.test {
+            return true;
+        }
+
+        self.context.artifacts.lock().push(rustc_artifact);
+
+        true
     }
 
     fn try_handle_cargo_message(
@@ -175,7 +272,57 @@ impl RsBuildEventsConverter {
         line: &str,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) -> bool {
-        todo!()
+        let clean_line = self.decoder.remove_escape_sequences(line);
+        if clean_line.is_empty() {
+            return true;
+        }
+
+        let kind = get_message_kind(clean_line.split(':').next().unwrap_or(&clean_line));
+        let message = if ERROR_OR_WARNING.contains(&kind) {
+            clean_line
+                .split_once(':')
+                .map_or(clean_line.as_str(), |it| it.1)
+        } else {
+            clean_line.as_str()
+        };
+        let internal_compiler_error =
+            RsBundle::message("build.event.message.internal.compiler.error", &[]);
+        let message = message
+            .strip_prefix(internal_compiler_error.as_str())
+            .unwrap_or(message)
+            .trim()
+            .capitalized()
+            .trim_end_matches('.')
+            .to_owned();
+
+        if message.starts_with("Compiling") || message.starts_with("Checking") {
+            self.handle_compiling_message(&message, false, message_consumer);
+        } else if message.starts_with("Fresh") {
+            self.handle_compiling_message(&message, true, message_consumer);
+        } else if message.starts_with("Building") {
+            self.handle_progress_message(&clean_line, message_consumer);
+            return true;
+        } else if message.starts_with("Downloading")
+            || message.starts_with("Checkout")
+            || message.starts_with("Fetch")
+        {
+            return true;
+        } else if message.starts_with("Finished") {
+            self.handle_finished_message(None, message_consumer);
+        } else if message.starts_with("Could not compile") {
+            let after_backtick = message.split_once('`').map_or(message.as_str(), |it| it.1);
+            let task_name = after_backtick.split('`').next().unwrap_or(after_backtick);
+            self.handle_finished_message(Some(task_name), message_consumer);
+        } else if ERROR_OR_WARNING.contains(&kind) {
+            self.handle_problem_message(kind, &message, Some(line), message_consumer);
+        }
+
+        accept_text(
+            message_consumer,
+            Some(&self.context.parent_id),
+            &with_new_line(line),
+        );
+        true
     }
 
     fn handle_compiling_message(
@@ -184,7 +331,42 @@ impl RsBuildEventsConverter {
         is_up_to_date: bool,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) {
-        todo!()
+        let replaced = original_message.replace(
+            &RsBundle::message("build.event.message.fresh", &[]),
+            &RsBundle::message("build.event.message.compiling", &[]),
+        );
+        let message = replaced
+            .split('(')
+            .next()
+            .unwrap_or(&replaced)
+            .trim_end()
+            .to_owned();
+        let event_id = BuildEventId::Text(
+            message
+                .split_once(' ')
+                .map_or(message.as_str(), |it| it.1)
+                .replace(" v", " "),
+        );
+        let start_event = StartEvent {
+            id: event_id.clone(),
+            parent_id: Some(self.context.parent_id.clone()),
+            event_time: current_time_millis(),
+            message: message.clone(),
+        };
+        message_consumer(BuildEvent::Start(start_event.clone()));
+        if is_up_to_date {
+            message_consumer(BuildEvent::Finish(FinishEvent {
+                id: event_id,
+                parent_id: Some(self.context.parent_id.clone()),
+                event_time: current_time_millis(),
+                message,
+                result: EventResult::Success {
+                    is_up_to_date: true,
+                },
+            }));
+        } else {
+            self.start_events.push(start_event);
+        }
     }
 
     fn handle_progress_message(
@@ -192,7 +374,38 @@ impl RsBuildEventsConverter {
         message: &str,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) {
-        todo!()
+        let after_colon = message.split_once(':').map_or(message, |it| it.1);
+        let active_task_names: Vec<&str> = after_colon
+            .split(',')
+            .map(|it| it.split('(').next().unwrap_or(it).trim())
+            .collect();
+
+        let parent_id = &self.context.parent_id;
+        self.start_events.retain(|start_event| {
+            let is_active = start_event_task_name(start_event)
+                .is_some_and(|task_name| active_task_names.contains(&task_name));
+            if !is_active {
+                message_consumer(BuildEvent::Finish(FinishEvent {
+                    id: start_event.id.clone(),
+                    parent_id: Some(parent_id.clone()),
+                    event_time: current_time_millis(),
+                    message: start_event.message.clone(),
+                    result: EventResult::Success {
+                        is_up_to_date: false,
+                    },
+                }));
+            }
+            is_active
+        });
+
+        let indicator = self.context.indicator.lock().clone();
+        if let Some(indicator) = indicator {
+            let progress = parse_progress(message);
+            indicator.set_indeterminate(progress.total < 0);
+            indicator.set_text(&self.context.progress_title);
+            indicator.set_text2(after_colon.trim());
+            indicator.set_fraction(progress.fraction);
+        }
     }
 
     fn handle_finished_message(
@@ -200,7 +413,25 @@ impl RsBuildEventsConverter {
         failed_task_name: Option<&str>,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) {
-        todo!()
+        for start_event in &self.start_events {
+            let task_name = start_event_task_name(start_event);
+            let result = if failed_task_name == task_name {
+                EventResult::Failure
+            } else if failed_task_name.is_none() {
+                EventResult::Success {
+                    is_up_to_date: false,
+                }
+            } else {
+                EventResult::Skipped
+            };
+            message_consumer(BuildEvent::Finish(FinishEvent {
+                id: start_event.id.clone(),
+                parent_id: Some(self.context.parent_id.clone()),
+                event_time: current_time_millis(),
+                message: start_event.message.clone(),
+                result,
+            }));
+        }
     }
 
     fn handle_problem_message(
@@ -210,11 +441,42 @@ impl RsBuildEventsConverter {
         detailed_message: Option<&str>,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) {
-        todo!()
+        if MESSAGES_TO_IGNORE.contains(&message) {
+            return;
+        }
+        let message_event = create_message_event(
+            &self.context.working_directory(),
+            &self.context.parent_id,
+            kind,
+            message,
+            detailed_message,
+            None,
+        );
+        if self.message_events.insert(message_event.clone()) {
+            message_consumer(BuildEvent::Message(message_event));
+            if kind == MessageEventKind::Error {
+                self.context.errors.fetch_add(1, Ordering::SeqCst);
+            } else {
+                self.context.warnings.fetch_add(1, Ordering::SeqCst);
+            }
+        }
     }
 
     fn get_file_position(&self, message: &RustcMessage) -> Option<FilePosition> {
-        todo!()
+        let span = message.main_span()?;
+        let file_path = Utf8Path::new(&span.file_name);
+        let file_path = if file_path.is_absolute() {
+            file_path.to_owned()
+        } else {
+            self.context.working_directory().join(file_path)
+        };
+        Some(FilePosition::new(
+            file_path,
+            span.line_start as i32 - 1,
+            span.column_start as i32 - 1,
+            span.line_end as i32 - 1,
+            span.column_end as i32 - 1,
+        ))
     }
 }
 
@@ -222,10 +484,27 @@ impl BuildOutputParser for RsBuildEventsConverter {
     fn parse(
         &mut self,
         line: &str,
-        reader: &mut dyn BuildOutputInstantReader,
+        _reader: &mut dyn BuildOutputInstantReader,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) -> bool {
-        todo!()
+        // If it's not a part of JSON message, process it as a cargo message
+        if self.json_buffer.is_empty() && !line.contains("{\"reason\"") {
+            let line = RsAnsiEscapeDecoder::quantize_ansi_colors(line, self.is_under_dark_theme);
+            return self.try_handle_cargo_message(&line, message_consumer);
+        }
+
+        // Add the current line to the JSON buffer and try to parse it as a JSON object
+        // If successful, then process the object as a rustc message / artifact
+        self.json_buffer.push_str(&with_new_line(line));
+        let message = self.json_buffer.trim_start_matches(|it| it != '{');
+        let Some(json_object) = JsonUtils::try_parse_json_object(Some(message), true) else {
+            return false;
+        };
+        self.json_buffer.clear();
+
+        let json_object = Value::Object(json_object);
+        self.try_handle_rustc_message(&json_object, message_consumer)
+            || self.try_handle_rustc_artifact(&json_object)
     }
 }
 
@@ -244,6 +523,17 @@ impl Progress {
             fraction: current as f64 / total as f64,
         }
     }
+}
+
+fn parse_progress(message: &str) -> Progress {
+    let captures = PROGRESS_TOTAL_RE.captures(message);
+    let group = |index: usize| {
+        captures
+            .as_ref()
+            .and_then(|it| it[index].parse::<i64>().ok())
+            .unwrap_or(-1)
+    };
+    Progress::new(group(1), group(2))
 }
 
 fn start_event_task_name(start_event: &StartEvent) -> Option<&str> {
@@ -298,5 +588,38 @@ fn create_message_event(
         detailed_message: detailed_message.map(str::to_owned),
         file_position: file_position
             .unwrap_or_else(|| FilePosition::new(working_directory.to_owned(), 0, 0, 0, 0)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_parsing() {
+        let progress = parse_progress("Building [=====>   ] 3/4: foo(build), bar");
+        assert_eq!((progress.current, progress.total), (3, 4));
+        assert_eq!(progress.fraction, 0.75);
+        let progress = parse_progress("Building");
+        assert_eq!((progress.current, progress.total), (-1, -1));
+    }
+
+    #[test]
+    fn task_name() {
+        let event = |id: BuildEventId| StartEvent {
+            id,
+            parent_id: None,
+            event_time: 0,
+            message: String::new(),
+        };
+        assert_eq!(
+            start_event_task_name(&event("foo 0.1.0 (path)".into())),
+            Some("foo")
+        );
+        assert_eq!(
+            start_event_task_name(&event("foo(bar)".into())),
+            Some("foo")
+        );
+        assert_eq!(start_event_task_name(&event(BuildEventId::Object(1))), None);
     }
 }
