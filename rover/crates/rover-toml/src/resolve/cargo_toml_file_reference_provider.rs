@@ -5,7 +5,8 @@ use std::sync::Arc;
 use rover_base::text::TextRange;
 use rover_base::vfs::VfsPath;
 use rover_db::RoverDb;
-use rover_syntax::pattern::{PsiPattern, or};
+use rover_core::lang_core::DbPsiPattern;
+use rover_syntax::pattern::or;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::TomlLiteral;
 use smol_str::SmolStr;
@@ -53,16 +54,25 @@ impl PathPatternType {
         PathPatternType::Build,
     ];
 
-    pub fn pattern(self) -> PsiPattern {
+    pub fn pattern(self) -> DbPsiPattern {
         match self {
             PathPatternType::General => CargoTomlPsiPattern::path(),
-            PathPatternType::Workspace => or([
+            PathPatternType::Workspace => or_db([
                 CargoTomlPsiPattern::workspace_path(),
                 CargoTomlPsiPattern::package_workspace_path(),
             ]),
             PathPatternType::Build => CargoTomlPsiPattern::build_path(),
         }
     }
+}
+
+fn or_db<const N: usize>(patterns: [DbPsiPattern; N]) -> DbPsiPattern {
+    let syntactic = or(patterns.iter().map(|pattern| pattern.pattern().clone()));
+    DbPsiPattern::new(syntactic, "or", move |db, element, context| {
+        patterns
+            .iter()
+            .any(|pattern| pattern.accepts_in(db, element, context))
+    })
 }
 
 /// A reference of a segment of a path in a string literal to a file or a directory.

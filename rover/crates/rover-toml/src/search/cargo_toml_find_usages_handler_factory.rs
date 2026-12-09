@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/search/CargoTomlFindUsagesHandlerFactory.kt
 
+use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::toml_syntax::TomlKeySegment;
@@ -26,14 +27,14 @@ impl CargoTomlFindUsagesHandler {
 pub struct CargoTomlFindUsagesHandlerFactory;
 
 impl CargoTomlFindUsagesHandlerFactory {
-    pub fn can_find_usages(&self, element: &SyntaxElement) -> bool {
+    pub fn can_find_usages(&self, db: &RoverDb, element: &SyntaxElement) -> bool {
         if !toml_plugin_is_abi_compatible() {
             return false;
         }
         element
             .as_node()
             .and_then(|node| TomlKeySegment::cast(node.clone()))
-            .is_some_and(|segment| segment.is_feature_def())
+            .is_some_and(|segment| segment.is_feature_def(db))
     }
 
     pub fn create_find_usages_handler(
