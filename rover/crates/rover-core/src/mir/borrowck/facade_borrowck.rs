@@ -1,12 +1,51 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/borrowck/FacadeBorrowck.kt
 
-use crate::mir::schemas::impls::MirBodyImpl;
+use std::sync::Arc;
+
 use rover_db::RoverDb;
 
-use crate::psi::element::AnyRsElement;
+use crate::mir::borrowck::MirBorrowCheckVisitor;
+use crate::mir::dataflow::framework::{
+    Analysis, BorrowCheckResults, BorrowSet, UtilsMirBodyExt, visit_results,
+};
+use crate::mir::dataflow::impls::{Borrows, MaybeUninitializedPlaces};
+use crate::mir::dataflow::move_::MoveData;
+use crate::mir::schemas::MirBody;
+use crate::mir::schemas::impls::MirBodyImpl;
+use crate::psi::element::{AnyRsElement, AnyRsItemElement, PsiElement};
 
 pub fn do_mir_borrow_check(db: &RoverDb, body: &MirBodyImpl) -> MirBorrowCheckResult {
-    todo!()
+    let move_data = Arc::new(MoveData::gather_moves(db, body));
+    let locals_are_invalidated_at_exit = matches!(
+        body.source_element().ancestor_or_self::<AnyRsItemElement>(db),
+        Some(AnyRsItemElement::Function(_))
+    );
+    let borrow_set = Arc::new(BorrowSet::build(
+        body,
+        locals_are_invalidated_at_exit,
+        &move_data,
+    ));
+
+    let borrows = Borrows::new(borrow_set.clone(), Default::default());
+    let borrows = borrows.into_engine(body).iterate_to_fix_point();
+    let maybe_uninitialized_places = MaybeUninitializedPlaces::new(db, move_data.clone());
+    let uninitialized_places = maybe_uninitialized_places
+        .into_engine(body)
+        .iterate_to_fix_point();
+
+    let mut visitor = MirBorrowCheckVisitor::new(
+        body,
+        &move_data,
+        &borrow_set,
+        locals_are_invalidated_at_exit,
+    );
+    let results = BorrowCheckResults::new(uninitialized_places, borrows);
+    visit_results(
+        &results,
+        &body.get_basic_blocks_in_post_order(),
+        &mut visitor,
+    );
+    visitor.result()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
