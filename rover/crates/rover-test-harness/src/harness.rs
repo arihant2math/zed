@@ -1428,6 +1428,76 @@ impl RsMoveTopLevelItemsTestBase {
     }
 }
 
+/// A member offered by the trait member chooser of `ImplementMembersHandlerTest`, as
+/// `ImplementMemberSelection(member, byDefault, isSelected)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImplementMemberSelection {
+    /// The member as presented, e.g. `f() -> (R, R)`.
+    pub member: String,
+    /// Whether the chooser preselects the member.
+    pub by_default: bool,
+    /// Whether the user selects the member.
+    pub is_selected: bool,
+}
+
+impl ImplementMemberSelection {
+    /// A member selected by the user exactly when it is preselected.
+    pub fn new(member: &str, by_default: bool) -> ImplementMemberSelection {
+        ImplementMemberSelection {
+            member: member.to_owned(),
+            by_default,
+            is_selected: by_default,
+        }
+    }
+
+    pub fn selected(mut self, is_selected: bool) -> ImplementMemberSelection {
+        self.is_selected = is_selected;
+        self
+    }
+}
+
+test_base!(
+    /// `ImplementMembersHandlerTest`: the `ImplementMethods` action with a mocked trait member
+    /// chooser.
+    RsImplementMembersTestBase {}
+);
+
+impl Default for RsImplementMembersTestBase {
+    fn default() -> Self {
+        RsImplementMembersTestBase::new()
+    }
+}
+
+impl RsImplementMembersTestBase {
+    pub fn new() -> RsImplementMembersTestBase {
+        RsImplementMembersTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, chooser, expected)`: the chooser offers exactly the `chooser` members,
+    /// preselects those `byDefault` and implements those `isSelected`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, chooser: &[ImplementMemberSelection], expected: &str) {
+        let rows: Vec<serde_json::Value> = chooser
+            .iter()
+            .map(|it| {
+                serde_json::json!({
+                    "member": it.member,
+                    "by_default": it.by_default,
+                    "is_selected": it.is_selected,
+                })
+            })
+            .collect();
+        RsRefactoringTestBase {
+            base: self.base.clone(),
+            kind: SmolStr::new("implement_members"),
+            options: serde_json::json!({ "chooser": rows }),
+        }
+        .do_test(code, expected);
+    }
+}
+
 test_base!(
     /// `RsTypingTestBase`.
     RsTypingTestBase {}

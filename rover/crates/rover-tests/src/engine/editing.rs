@@ -1,6 +1,9 @@
 //! Editing: formatting, surround-with and refactorings, driven the way the IntelliJ actions
 //! drive the Rust extensions.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::AnyRsMod;
@@ -13,10 +16,12 @@ use rover_ide::formatter::code_style_manager::{adjust_line_indent, reformat_edit
 use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
     ActionContext, CommonCodeStyleSettings, Editor, ExtractFunctionInput, ExtractFunctionParameter,
-    FunctionVisibility, MockRefactoringUi, RefactoringContext, RefactoringHandler,
-    RefactoringPrepareData, RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
+    FunctionVisibility, MemberChooserInput, MockRefactoringUi, RefactoringContext,
+    RefactoringHandler, RefactoringPrepareData, RefactoringUserInput, SurroundDescriptor,
+    Surrounder, find_element_at,
 };
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
+use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::RsInlineValueHandler;
@@ -487,8 +492,13 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
     commit_editor(db, editor)?;
     let file = rs_file_base(db, editor)?;
     let hints_before = editor.error_hints().len();
-    let mut ui = match request.kind.as_str() {
-        "extract_function" => extract_function_ui(&request.options)?,
+    let chooser = match request.kind.as_str() {
+        "implement_members" => Some(MockTraitMemberChooser::from_options(&request.options)?),
+        _ => None,
+    };
+    let mut ui = match (request.kind.as_str(), &chooser) {
+        ("extract_function", _) => extract_function_ui(&request.options)?,
+        (_, Some(chooser)) => chooser.ui(),
         _ => MockRefactoringUi::new(),
     };
     let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
@@ -496,11 +506,15 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "inline" => inline(&mut ctx)?,
         "move_top_level_items" => move_top_level_items(&mut ctx, &request.options)?,
         "extract_function" => RsExtractFunctionHandler.invoke(&mut ctx),
+        "implement_members" => implement_members(&mut ctx),
         other => {
             return Err(HookError::Unsupported(format!(
                 "refactoring `{other}` is not supported"
             )));
         }
+    }
+    if let Some(chooser) = &chooser {
+        chooser.check()?;
     }
     ctx.commit()
         .map_err(|error| failed(format!("cannot apply the refactoring: {error}")))?;
@@ -518,4 +532,114 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         return Err(failed(hint.text.clone()));
     }
     Ok(())
+}
+
+/// `performEditorAction("ImplementMethods")`: `ImplementMembersHandler` at the caret, a no-op
+/// when the action is disabled.
+fn implement_members(ctx: &mut RefactoringContext<'_>) {
+    let root = ctx.file.syntax(ctx.db);
+    let Some(token) = find_element_at(&root, ctx.editor.caret_offset()) else {
+        return;
+    };
+    if ImplementMembersHandler
+        .is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file)
+    {
+        ImplementMembersHandler.invoke(ctx);
+    }
+}
+
+/// A row of the mocked trait member chooser.
+#[derive(Debug, Clone, serde::Deserialize)]
+struct ChooserRow {
+    member: String,
+    by_default: bool,
+    is_selected: bool,
+}
+
+/// `withMockTraitMemberChooser` of `ImplementMembersHandlerTest.doTest`: the chooser must be
+/// shown once, offering exactly the expected members and preselecting the expected ones; it
+/// answers with the members the test selects.
+struct MockTraitMemberChooser {
+    rows: Rc<Vec<ChooserRow>>,
+    /// `None` until the chooser is shown, then the outcome of its assertions.
+    outcome: Rc<RefCell<Option<Result<(), String>>>>,
+}
+
+impl MockTraitMemberChooser {
+    fn from_options(options: &serde_json::Value) -> HookResult<MockTraitMemberChooser> {
+        let rows = options
+            .get("chooser")
+            .cloned()
+            .ok_or_else(|| failed("no `chooser` option"))?;
+        let rows: Vec<ChooserRow> = serde_json::from_value(rows)
+            .map_err(|error| failed(format!("malformed `chooser` option: {error}")))?;
+        Ok(MockTraitMemberChooser {
+            rows: Rc::new(rows),
+            outcome: Rc::default(),
+        })
+    }
+
+    fn ui(&self) -> MockRefactoringUi {
+        let rows = self.rows.clone();
+        let outcome = self.outcome.clone();
+        MockRefactoringUi::new().with_responder(move |data| {
+            let mut outcome = outcome.borrow_mut();
+            let RefactoringPrepareData::MemberChooser(data) = data else {
+                *outcome = Some(Err(format!(
+                    "unexpected `{}` refactoring step",
+                    data.kind_name()
+                )));
+                return None;
+            };
+            if outcome.is_some() {
+                *outcome = Some(Err("the trait member chooser was shown twice".to_owned()));
+                return None;
+            }
+            let expected_all: Vec<&str> = rows.iter().map(|it| it.member.as_str()).collect();
+            let all: Vec<&str> = data.members.iter().map(|it| it.label.as_str()).collect();
+            if expected_all != all {
+                *outcome = Some(Err(format!(
+                    "chooser members differ\nexpected: {expected_all:?}\nactual:   {all:?}"
+                )));
+                return None;
+            }
+            let expected_by_default: Vec<&str> = rows
+                .iter()
+                .filter(|it| it.by_default)
+                .map(|it| it.member.as_str())
+                .collect();
+            let by_default: Vec<&str> = data
+                .members
+                .iter()
+                .filter(|it| it.selected_by_default)
+                .map(|it| it.label.as_str())
+                .collect();
+            if expected_by_default != by_default {
+                *outcome = Some(Err(format!(
+                    "members selected by default differ\nexpected: {expected_by_default:?}\nactual:   {by_default:?}"
+                )));
+                return None;
+            }
+            *outcome = Some(Ok(()));
+            let selected = data
+                .members
+                .iter()
+                .filter(|member| {
+                    rows.iter()
+                        .any(|row| row.is_selected && row.member == member.label)
+                })
+                .map(|member| member.id)
+                .collect();
+            Some(RefactoringUserInput::MemberChooser(MemberChooserInput {
+                selected,
+            }))
+        })
+    }
+
+    fn check(&self) -> HookResult<()> {
+        match self.outcome.borrow().clone() {
+            None => Err(failed("Selector was not called")),
+            Some(outcome) => outcome.map_err(failed),
+        }
+    }
 }

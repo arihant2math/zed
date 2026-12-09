@@ -19,9 +19,10 @@ use crate::descriptors::ProjectDescriptor;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
-    ExtractFunctionAnswers, HighlightFlags, MirBuildTestBase, RsAnnotationTestBase,
-    RsCompletionTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase,
-    RsFormatterTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
+    ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
+    RsAnnotationTestBase, RsCompletionTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
+    RsInlineTestBase, RsIntentionTestBase,
     RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
@@ -818,6 +819,13 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("ImplementMembersHandlerTest") => {
+            let chooser = implement_member_selections(call)?;
+            RsImplementMembersTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test(call.string(0)?, &chooser, call.string(2)?)
+        }
         "doTest" if class_is("RsJoinLinesHandlerTestBase") => RsJoinLinesHandlerTestBase::new()
             .with_config(config)
             .named(name)
@@ -893,6 +901,57 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         other => return Err(Unsupported::new(format!("no editing driver for `{other}`"))),
     }
     Ok(())
+}
+
+/// The `listOf(ImplementMemberSelection(member, byDefault, isSelected = byDefault), ...)`
+/// argument of `ImplementMembersHandlerTest.doTest`.
+fn implement_member_selections(call: &Call) -> Result<Vec<ImplementMemberSelection>, Unsupported> {
+    let not_literal = || Unsupported::new("the member chooser rows are not literal");
+    let Some(Arg::Call { callee, args }) = call.positional().get(1).copied() else {
+        return Err(not_literal());
+    };
+    if !matches!(callee.as_str(), "listOf" | "emptyList") {
+        return Err(not_literal());
+    }
+    args.iter()
+        .map(|row| {
+            let Arg::Call { callee, args } = row else {
+                return Err(not_literal());
+            };
+            if callee != "ImplementMemberSelection" {
+                return Err(not_literal());
+            }
+            let mut member = None;
+            let mut by_default = None;
+            let mut is_selected = None;
+            let mut position = 0;
+            for arg in args {
+                let (slot, value) = match arg {
+                    Arg::Named { name, value } => (name.as_str(), value.as_ref()),
+                    value => {
+                        position += 1;
+                        match position {
+                            1 => ("member", value),
+                            2 => ("byDefault", value),
+                            3 => ("isSelected", value),
+                            _ => return Err(not_literal()),
+                        }
+                    }
+                };
+                match slot {
+                    "member" => member = Some(value.as_str().ok_or_else(not_literal)?),
+                    "byDefault" => by_default = Some(value.as_bool().ok_or_else(not_literal)?),
+                    "isSelected" => is_selected = Some(value.as_bool().ok_or_else(not_literal)?),
+                    _ => return Err(not_literal()),
+                }
+            }
+            let (Some(member), Some(by_default)) = (member, by_default) else {
+                return Err(not_literal());
+            };
+            Ok(ImplementMemberSelection::new(member, by_default)
+                .selected(is_selected.unwrap_or(by_default)))
+        })
+        .collect()
 }
 
 fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -1145,6 +1204,7 @@ impl CorpusRunner {
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsMoveTopLevelItemsTestBase", "doTest", editing_driver);
         runner.register("RsExtractFunctionTest", "doTest", editing_driver);
+        runner.register("ImplementMembersHandlerTest", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);

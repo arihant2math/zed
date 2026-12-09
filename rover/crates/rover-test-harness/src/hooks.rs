@@ -151,7 +151,9 @@ pub struct CompletionVariant {
 }
 
 /// A refactoring invocation: the kind and its options, e.g. `inline` with
-/// `{"mode": "all"}` or `move_top_level_items` with `{"target": "crate::mod2"}`.
+/// `{"mode": "all"}`, `move_top_level_items` with `{"target": "crate::mod2"}` or
+/// `implement_members` with `{"chooser": [{"member": "f()", "by_default": true,
+/// "is_selected": true}]}` (the expected rows of the mocked trait member chooser).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RefactoringRequest {
     pub kind: SmolStr,
