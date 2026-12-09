@@ -1499,6 +1499,10 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_by_text(call.string(0)?)
         }
+        "doTest" if class_is("RsItemUpDownMoverTest") => RsStatementUpDownMoverTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_item_test(call.string(0)?, call.string(1)?),
         "moveDown" | "moveUp" | "moveDownAndBackUp" => {
             let base = RsStatementUpDownMoverTestBase::new()
                 .with_config(config)
@@ -2188,6 +2192,7 @@ impl CorpusRunner {
         for callee in ["moveDown", "moveUp", "moveDownAndBackUp"] {
             runner.register("RsStatementUpDownMoverTestBase", callee, editing_driver);
         }
+        runner.register("RsItemUpDownMoverTest", "doTest", editing_driver);
         runner.register("RsFormatterTestBase", "doTextTest", editing_driver);
         runner.register("RsFormatterTestBase", "doTest", editing_driver);
         runner.register("RsFormatterTestBase", "checkNotChanged", editing_driver);

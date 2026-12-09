@@ -935,7 +935,15 @@ impl TestFixture {
         self.configure_from_temp_project_file(relative)
     }
 
+    /// Opens `file_id` in the editor. Reopening the file of the current editor without explicit
+    /// carets keeps the caret where the document change of the new text takes it, like the
+    /// platform reusing the open editor.
     fn open_editor(&mut self, file_id: FileId, carets: &[CaretState]) {
+        let previous = self
+            .editor
+            .as_ref()
+            .filter(|editor| editor.file_id() == file_id && carets.is_empty())
+            .map(|editor| (editor.text().to_owned(), editor.caret_offset()));
         let mut editor = Editor::for_file(&self.db, file_id)
             .unwrap_or_else(|| Editor::new(file_id, String::new()));
         if let Some(state) = carets.first() {
@@ -945,6 +953,11 @@ impl TestFixture {
             if let Some(offset) = state.offset() {
                 editor.move_caret_to_offset(offset);
             }
+        } else if let Some((old_text, caret)) = previous {
+            let offset = caret_after_text_replacement(&old_text, caret.into(), editor.text());
+            editor.move_caret_to_offset(TextSize::new(
+                u32::try_from(offset).expect("test texts are smaller than 4 GiB"),
+            ));
         }
         self.secondary_carets = carets
             .iter()
@@ -1180,6 +1193,117 @@ impl TestFixture {
             .unwrap_or_else(|| panic!("`{text}` is not in the open file"));
         TextRange::at(TextSize::from(start as u32), TextSize::of(text))
     }
+}
+
+/// Where a caret at `caret` of `old_text` ends up when the document is reloaded with `new_text`
+/// (`DocumentImpl.replaceText`). The change is narrowed to the differing middle: carets in front
+/// of it stay, carets behind it shift, and carets inside it keep their column on the line the
+/// line diff of the changed fragments maps their line to (`CaretImpl.PositionMarker`).
+fn caret_after_text_replacement(old_text: &str, caret: usize, new_text: &str) -> usize {
+    let prefix: usize = old_text
+        .chars()
+        .zip(new_text.chars())
+        .take_while(|(old, new)| old == new)
+        .map(|(it, _)| it.len_utf8())
+        .sum();
+    let suffix: usize = old_text[prefix..]
+        .chars()
+        .rev()
+        .zip(new_text[prefix..].chars().rev())
+        .take_while(|(old, new)| old == new)
+        .map(|(it, _)| it.len_utf8())
+        .sum();
+    let old_end = old_text.len() - suffix;
+    let new_end = new_text.len() - suffix;
+    if caret <= prefix {
+        return caret;
+    }
+    if caret >= old_end {
+        return caret - old_end + new_end;
+    }
+    let start_line = old_text[..prefix].matches('\n').count();
+    let before = &old_text[..caret];
+    let relative_line = before.matches('\n').count() - start_line;
+    let column = before
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .count();
+    let old_lines: Vec<&str> = old_text[prefix..old_end].split('\n').collect();
+    let new_lines: Vec<&str> = new_text[prefix..new_end].split('\n').collect();
+    let mut translated = relative_line as isize;
+    for change in line_changes(&old_lines, &new_lines) {
+        if relative_line < change.old_start {
+            break;
+        }
+        if relative_line >= change.old_start + change.deleted {
+            translated += change.inserted as isize - change.deleted as isize;
+        } else {
+            let delta = change.inserted.min(relative_line - change.old_start);
+            translated = (change.new_start + delta) as isize;
+            break;
+        }
+    }
+    let lines: Vec<&str> = new_text.split('\n').collect();
+    let line = (start_line as isize + translated).clamp(0, lines.len() as isize - 1) as usize;
+    let line_start: usize = lines[..line].iter().map(|it| it.len() + 1).sum();
+    let text = lines[line];
+    line_start
+        + text
+            .char_indices()
+            .nth(column)
+            .map_or(text.len(), |(at, _)| at)
+}
+
+/// A hunk of a line diff: `deleted` old lines from `old_start` replaced with `inserted` new lines
+/// from `new_start`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LineChange {
+    old_start: usize,
+    deleted: usize,
+    new_start: usize,
+    inserted: usize,
+}
+
+/// The hunks turning `old` into `new` around their longest common subsequence, `Diff.buildChanges`.
+fn line_changes(old: &[&str], new: &[&str]) -> Vec<LineChange> {
+    let (n, m) = (old.len(), new.len());
+    let mut lcs = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            lcs[i][j] = if old[i] == new[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+    let matches = |i: usize, j: usize| i < n && j < m && old[i] == new[j];
+    let mut changes = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < n || j < m {
+        if matches(i, j) {
+            i += 1;
+            j += 1;
+            continue;
+        }
+        let (old_start, new_start) = (i, j);
+        while (i < n || j < m) && !matches(i, j) {
+            if j < m && (i == n || lcs[i][j + 1] >= lcs[i + 1][j]) {
+                j += 1;
+            } else {
+                i += 1;
+            }
+        }
+        changes.push(LineChange {
+            old_start,
+            deleted: i - old_start,
+            new_start,
+            inserted: j - new_start,
+        });
+    }
+    changes
 }
 
 impl Drop for TestFixture {
@@ -1550,5 +1674,50 @@ mod tests {
             file_tree_from_text("//- main.rs\nfn main() { 1 }\n//- a/b.rs\nfn b() {}\n")
                 .assert_equals(fixture.db(), fixture.project_dir());
         });
+    }
+
+    #[test]
+    fn caret_after_text_replacement_outside_of_the_change() {
+        let old = "fn a() {}\nfn b() {}\n";
+        let new = "fn a() {}\nfn bc() {}\n";
+        assert_eq!(caret_after_text_replacement(old, 3, new), 3);
+        assert_eq!(caret_after_text_replacement(old, 19, new), 20);
+    }
+
+    #[test]
+    fn caret_after_text_replacement_keeps_the_line_and_column() {
+        let old = "macro_rules! test {\n\n}\n\n//EOF\n";
+        let new = "use test::{\n    test\n};\n\n//EOF\n";
+        assert_eq!(caret_after_text_replacement(old, 17, new), 11);
+        let old = "struct S;\nfn foo() {\n\n}\n";
+        let new = "struct S;\nmod m {}\nfn foo() {\n\n}\n";
+        assert_eq!(caret_after_text_replacement(old, 13, new), 22);
+    }
+
+    #[test]
+    fn line_changes_around_common_lines() {
+        assert_eq!(
+            line_changes(&["a", "b", "c"], &["b", "x", "c", "d"]),
+            vec![
+                LineChange {
+                    old_start: 0,
+                    deleted: 1,
+                    new_start: 0,
+                    inserted: 0
+                },
+                LineChange {
+                    old_start: 2,
+                    deleted: 0,
+                    new_start: 1,
+                    inserted: 1
+                },
+                LineChange {
+                    old_start: 3,
+                    deleted: 0,
+                    new_start: 3,
+                    inserted: 1
+                },
+            ]
+        );
     }
 }

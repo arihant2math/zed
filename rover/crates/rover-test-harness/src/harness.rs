@@ -48,7 +48,7 @@ use crate::markers::{
     replace_highlighting_xml_tags_with_rust_comments, replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
-use crate::util::{assert_same_elements, assert_same_lines, trim_indent};
+use crate::util::{assert_same_elements, assert_same_lines, kotlin_lines, trim_indent};
 
 /// Generates a test base struct holding an [`RsTestBase`] and forwarding its builder methods.
 macro_rules! test_base {
@@ -150,6 +150,18 @@ pub fn check_editor_action(
     action_id: &str,
     trim: bool,
 ) {
+    base.run(|fixture| check_editor_action_in(fixture, before, after, action_id, trim));
+}
+
+/// [`check_editor_action`] in an existing fixture, for tests checking several actions.
+#[track_caller]
+pub fn check_editor_action_in(
+    fixture: &mut TestFixture,
+    before: &str,
+    after: &str,
+    action_id: &str,
+    trim: bool,
+) {
     let trim_if_needed = |text: &str| {
         if trim {
             trim_indent(text)
@@ -157,22 +169,20 @@ pub fn check_editor_action(
             text.to_owned()
         }
     };
-    base.run(|fixture| {
-        let perform = |fixture: &mut TestFixture| perform_editor_action(fixture, action_id);
-        if before.contains("//-") {
-            fixture.configure_by_file_tree(before);
-            perform(fixture);
-            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
-        } else {
-            check_by_text(
-                fixture,
-                &trim_if_needed(before),
-                &trim_if_needed(after),
-                "main.rs",
-                perform,
-            );
-        }
-    });
+    let perform = |fixture: &mut TestFixture| perform_editor_action(fixture, action_id);
+    if before.contains("//-") {
+        fixture.configure_by_file_tree(before);
+        perform(fixture);
+        fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+    } else {
+        check_by_text(
+            fixture,
+            &trim_if_needed(before),
+            &trim_if_needed(after),
+            "main.rs",
+            perform,
+        );
+    }
 }
 
 test_base!(
@@ -3233,9 +3243,9 @@ impl RsStatementUpDownMoverTestBase {
     }
 
     #[track_caller]
-    fn do_test(&self, before: &str, after: &str, action_id: &str) {
-        check_editor_action(
-            &self.base,
+    fn do_test(fixture: &mut TestFixture, before: &str, after: &str, action_id: &str) {
+        check_editor_action_in(
+            fixture,
             &(trim_indent(before) + "\n"),
             &(trim_indent(after) + "\n"),
             action_id,
@@ -3244,20 +3254,130 @@ impl RsStatementUpDownMoverTestBase {
     }
 
     #[track_caller]
+    fn move_down_and_back_up_in(fixture: &mut TestFixture, down: &str, up: &str) {
+        Self::do_test(fixture, down, up, Self::MOVE_DOWN);
+        Self::do_test(fixture, up, down, Self::MOVE_UP);
+    }
+
+    #[track_caller]
     pub fn move_down(&self, before: &str, after: &str) {
-        self.do_test(before, after, Self::MOVE_DOWN);
+        self.base
+            .run(|fixture| Self::do_test(fixture, before, after, Self::MOVE_DOWN));
     }
 
     #[track_caller]
     pub fn move_up(&self, before: &str, after: &str) {
-        self.do_test(before, after, Self::MOVE_UP);
+        self.base
+            .run(|fixture| Self::do_test(fixture, before, after, Self::MOVE_UP));
     }
 
+    /// Both moves run in one editor, which keeps the caret when `up` has no caret marker.
     #[track_caller]
     pub fn move_down_and_back_up(&self, down: &str, up: &str) {
-        self.move_down(down, up);
-        self.move_up(up, down);
+        self.base
+            .run(|fixture| Self::move_down_and_back_up_in(fixture, down, up));
     }
+
+    /// `RsItemUpDownMoverTest.doTest`: for every item kind, substitutes the item for the
+    /// `/*item*/` placeholder of `before` and `after` and moves it down and back up.
+    #[track_caller]
+    pub fn do_item_test(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            for item in UP_DOWN_MOVER_ITEMS {
+                let before = replace_item_placeholder(before, item);
+                let after = replace_item_placeholder(after, item);
+                Self::move_down_and_back_up_in(fixture, &before, &after);
+            }
+        });
+    }
+}
+
+const ITEM_PLACEHOLDER: &str = "/*item*/";
+
+/// The items `RsItemUpDownMoverTest.doTest` moves over its fixtures.
+const UP_DOWN_MOVER_ITEMS: &[&str] = &[
+    r#"
+        struct /*caret*/ A {
+            test: u32
+        }
+    "#,
+    r#"
+        struct /*caret*/ A;
+    "#,
+    r#"
+        #[derive(Debug)]
+        struct /*caret*/ A {
+            test: u32
+        }
+    "#,
+    r#"
+        fn /*caret*/test() {
+
+        }
+    "#,
+    r#"
+        fn <selection>test() {</selection>
+
+        }
+    "#,
+    r#"
+        #[test]
+        fn /*caret*/test() {
+
+        }
+    "#,
+    r#"
+        fn /*caret*/test() { }
+    "#,
+    r#"
+        impl /*caret*/Test {
+
+        }
+    "#,
+    r#"
+        trait /*caret*/Test {
+
+        }
+    "#,
+    r#"
+        mod /*caret*/test {
+
+        }
+    "#,
+    r#"
+        test! /*caret*/ {
+
+        }
+    "#,
+    r#"
+        test! /*caret*/ ();
+    "#,
+    r#"
+        macro_rules! test/*caret*/ {
+
+        }
+    "#,
+    r#"
+        use test::{
+            test
+        };
+    "#,
+];
+
+/// Replaces the indented `/*item*/` placeholder of `text` with `item`, indented the same way.
+#[track_caller]
+fn replace_item_placeholder(text: &str, item: &str) -> String {
+    let text = trim_indent(text);
+    let indent = kotlin_lines(&text)
+        .into_iter()
+        .find_map(|line| line.find(ITEM_PLACEHOLDER).map(|at| &line[..at]))
+        .unwrap_or_else(|| panic!("no `{ITEM_PLACEHOLDER}` placeholder in:\n{text}"));
+    let replacement = kotlin_lines(&trim_indent(item))
+        .into_iter()
+        .map(|line| format!("{indent}{line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    text.replace(&format!("{indent}{ITEM_PLACEHOLDER}"), &replacement)
 }
 
 test_base!(
