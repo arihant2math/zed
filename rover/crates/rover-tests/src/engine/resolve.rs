@@ -228,6 +228,22 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
         .flatten()
 }
 
+/// `TargetElementUtil.findReference(editor, offset)`: the element of the reference at the caret,
+/// resolved or not.
+pub fn reference_element_at_caret(db: &RoverDb, editor: &Editor) -> Option<SyntaxNode> {
+    let root = db.rust_syntax(editor.file_id())?;
+    let offset = adjust_offset(editor.text(), editor.caret_offset());
+    let token = find_element_at(&root, offset)?;
+    token.parent_ancestors().find(|node| {
+        let element = PsiNode::new(RsNode::from(node.clone()));
+        element.is_reference_element()
+            && element.reference(db).is_some_and(|reference| {
+                (reference.range_in_element(db) + node.text_range().start())
+                    .contains_inclusive(offset)
+            })
+    })
+}
+
 /// `myFixture.elementAtCaret`: `TargetElementUtil.findTargetElement(editor,
 /// REFERENCED_ELEMENT_ACCEPTED | ELEMENT_NAME_ACCEPTED)` with `RsTargetElementEvaluator`. The
 /// target of the reference at the caret, else the named element whose name is at the caret.

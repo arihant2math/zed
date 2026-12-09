@@ -29,7 +29,9 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_test_harness::hooks::{HookError, HookResult, ParameterInfoHandlerKind};
 use rover_test_harness::markers::HintMarker;
 
-use super::resolve::{adjust_offset, element_at_marker, find_target_element};
+use super::resolve::{
+    adjust_offset, element_at_marker, find_target_element, reference_element_at_caret,
+};
 
 fn rs_file(db: &RoverDb, file: FileId) -> HookResult<RsFile> {
     RsFile::from_file_id(db, file).ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))
@@ -193,7 +195,8 @@ pub fn structure_view(db: &RoverDb, file: FileId) -> HookResult<Vec<StructureVie
 }
 
 /// `DocumentationManager.findTargetElement`: the custom documentation element of the provider,
-/// or the target of the reference or the declaration at the caret; with the leaf at the caret.
+/// the target of the reference or the declaration at the caret, or the element of an unresolved
+/// reference at the caret; with the leaf at the caret.
 fn documentation_target(
     db: &RoverDb,
     editor: &Editor,
@@ -206,7 +209,10 @@ fn documentation_target(
     if let Some(custom) = RsDocumentationProvider.get_custom_documentation_element(db, &original) {
         return Ok(Some((custom, original.into())));
     }
-    Ok(find_target_element(db, editor).map(|target| (target.syntax(db).into(), original.into())))
+    let target = find_target_element(db, editor)
+        .map(|target| target.syntax(db))
+        .or_else(|| reference_element_at_caret(db, editor));
+    Ok(target.map(|target| (target.into(), original.into())))
 }
 
 pub fn documentation(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
