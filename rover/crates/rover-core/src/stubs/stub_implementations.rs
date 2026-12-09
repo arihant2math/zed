@@ -853,7 +853,12 @@ impl RsFunctionStub {
         flags |= (preferred_braces as u32) << Self::PREFERRED_BRACES;
         RsFunctionStub {
             name,
-            abi_name: child_of_kind(node, EXTERN_ABI).and_then(|abi| abi_literal(&abi)),
+            abi_name: child_of_kind(node, EXTERN_ABI)
+                .or_else(|| {
+                    let parent = node.parent().filter(|it| it.kind() == FOREIGN_MOD_ITEM.raw())?;
+                    child_of_kind(&parent, EXTERN_ABI)
+                })
+                .and_then(|abi| abi_literal(&abi)),
             flags,
             proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
         }
