@@ -1,11 +1,12 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/DefMapsBuilder.kt
 
-use std::sync::Arc;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
+use rover_base::experiments::FeatureOverrides;
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -92,11 +93,14 @@ impl<'a> DefMapsBuilder<'a> {
             .filter(|(_, count)| count.load(Ordering::SeqCst) == 0)
             .map(|(crate_, _)| crate_.clone())
             .collect();
+        let overrides = FeatureOverrides::current();
         // task scheduling must be after all `count == 0` checks
         pool.scope(|scope| {
-            for crate_ in crates_without_dependencies {
-                self.build_def_map_async(scope, crate_);
-            }
+            overrides.scope(|| {
+                for crate_ in crates_without_dependencies {
+                    self.build_def_map_async(scope, crate_);
+                }
+            })
         });
     }
 
@@ -104,8 +108,9 @@ impl<'a> DefMapsBuilder<'a> {
         match self.pool_for_macros {
             None => self.do_build_sync(),
             Some(pool_for_macros) => {
+                let overrides = FeatureOverrides::current();
                 invoke_without_helping_other_fork_join_pools(pool_for_macros, || {
-                    self.do_build_sync()
+                    overrides.scope(|| self.do_build_sync())
                 });
             }
         }
@@ -121,18 +126,21 @@ impl<'a> DefMapsBuilder<'a> {
 
     fn build_def_map_async<'s>(&'s self, scope: &rayon::Scope<'s>, crate_: CrateRef) {
         debug_assert!(self.pool.is_some());
+        let overrides = FeatureOverrides::current();
         scope.spawn(move |scope| {
-            let result = catch_unwind(AssertUnwindSafe(|| {
-                debug_assert!(!self.tasks_times.contains_key(&crate_));
-                let start = Instant::now();
-                self.do_build_def_map(&crate_);
-                self.tasks_times.insert(crate_.clone(), start.elapsed());
-            }));
-            if let Err(payload) = result {
-                self.failed.store(true, Ordering::SeqCst);
-                resume_unwind(payload);
-            }
-            self.on_crate_finished(scope, &crate_);
+            overrides.scope(|| {
+                let result = catch_unwind(AssertUnwindSafe(|| {
+                    debug_assert!(!self.tasks_times.contains_key(&crate_));
+                    let start = Instant::now();
+                    self.do_build_def_map(&crate_);
+                    self.tasks_times.insert(crate_.clone(), start.elapsed());
+                }));
+                if let Err(payload) = result {
+                    self.failed.store(true, Ordering::SeqCst);
+                    resume_unwind(payload);
+                }
+                self.on_crate_finished(scope, &crate_);
+            })
         });
     }
 

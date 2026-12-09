@@ -9,6 +9,7 @@ use rayon::prelude::*;
 use rover_base::cancel::{
     check_canceled_current, current_cancellation_token, with_cancellation_token,
 };
+use rover_base::experiments::FeatureOverrides;
 use rover_base::openapiext::utils::{UtilsVirtualFileExt, is_unit_test_mode};
 use rover_base::stdext::HashCode;
 use rover_base::text::TextSize;
@@ -559,14 +560,17 @@ impl<'a> DefCollector<'a> {
         let result: Vec<Vec<ExpansionOutput>> = match self.pool {
             Some(pool) => {
                 let token = current_cancellation_token();
+                let overrides = FeatureOverrides::current();
                 let this = &*self;
                 pool.install(|| {
                     batches
                         .into_par_iter()
                         .with_max_len(1)
                         .map(|batch| {
-                            with_cancellation_token(token.clone(), || {
-                                this.expand_macros_in_batch(batch)
+                            overrides.scope(|| {
+                                with_cancellation_token(token.clone(), || {
+                                    this.expand_macros_in_batch(batch)
+                                })
                             })
                         })
                         .collect()

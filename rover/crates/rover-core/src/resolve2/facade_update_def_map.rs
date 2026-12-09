@@ -9,6 +9,7 @@ use rayon::prelude::*;
 use rover_base::cancel::{
     check_canceled_current, current_cancellation_token, with_cancellation_token,
 };
+use rover_base::experiments::FeatureOverrides;
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -333,8 +334,13 @@ impl<'a> DefMapUpdater<'a> {
         let db = self.db;
         let crates_to_update = if self.multithread && crates_to_check.len() > 1 {
             let token = current_cancellation_token();
+            let overrides = FeatureOverrides::current();
             filter_async(self.pool, crates_to_check, |(crate_, holder)| {
-                with_cancellation_token(token.clone(), || holder.update_should_rebuild(db, crate_))
+                overrides.scope(|| {
+                    with_cancellation_token(token.clone(), || {
+                        holder.update_should_rebuild(db, crate_)
+                    })
+                })
             })
         } else {
             crates_to_check
