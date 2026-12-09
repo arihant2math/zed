@@ -2,8 +2,11 @@
 
 use rover_db::RoverDb;
 use rover_ide::framework::completion::{CompletionParameters, CompletionResultSet};
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
-use rover_syntax::toml_syntax::TomlKeyValue;
+use rover_syntax::toml_syntax::{TomlKeySegment, TomlKeyValue};
+
+use crate::toml::util::get_closest_key_value_ancestor;
 
 /// Completes either the key or the value of the key-value pair at the caret.
 ///
@@ -19,9 +22,28 @@ pub trait TomlKeyValueCompletionProviderBase: Send + Sync {
         &self,
         db: &RoverDb,
         parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        let Some(parent) = parameters.position.parent() else {
+            return;
+        };
+        if let Some(segment) = TomlKeySegment::cast(parent) {
+            let key_value = segment
+                .syntax()
+                .parent()
+                .and_then(|key| key.parent())
+                .and_then(TomlKeyValue::cast);
+            let Some(key_value) = key_value else {
+                tracing::error!("the pattern must not allow keys outside of key-values");
+                return;
+            };
+            self.complete_key(db, &key_value, result);
+        } else {
+            let Some(key_value) = get_closest_key_value_ancestor(&parameters.position_element()) else {
+                return;
+            };
+            self.complete_value(db, &key_value, result);
+        }
     }
 }
