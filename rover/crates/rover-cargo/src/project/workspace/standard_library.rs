@@ -12,7 +12,7 @@ use rover_base::vfs::VfsPath;
 use rustc_hash::{FxHashMap, FxHashSet};
 use semver::Version;
 
-use crate::cargo::{CargoConfig, CargoConstants, CfgOptions};
+use crate::cargo::{CargoConfig, CargoConstants, CfgOptions, NormalizedBuildTargets};
 use crate::toolchain::impl_::{
     CargoMetadata, CargoMetadataDep, CargoMetadataException, CargoMetadataPackage,
     CargoMetadataProject, CargoMetadataResolve, CargoMetadataResolveNode, RustcVersion,
@@ -173,12 +173,13 @@ impl StandardLibrary {
                     } else {
                         cargo_config.build_targets.clone()
                     };
+                    let build_targets = NormalizedBuildTargets::new(&build_targets);
                     let fetched = cargo.and_then(|cargo| {
                         fetch_actual_stdlib(
                             cargo,
                             &src_dir,
                             rustc_version,
-                            &build_targets,
+                            build_targets.as_slice(),
                             rustup_active_toolchain,
                             false,
                         )
