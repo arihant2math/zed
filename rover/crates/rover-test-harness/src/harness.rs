@@ -455,6 +455,46 @@ impl RsTypificationTestBase {
     }
 }
 
+test_base!(
+    /// `RsControlFlowGraphTest`: the control flow graph of the first function in the DOT
+    /// language.
+    RsControlFlowGraphTestBase {}
+);
+
+impl Default for RsControlFlowGraphTestBase {
+    fn default() -> Self {
+        RsControlFlowGraphTestBase::new()
+    }
+}
+
+impl RsControlFlowGraphTestBase {
+    pub fn new() -> RsControlFlowGraphTestBase {
+        RsControlFlowGraphTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testCFG(code, expected)`: a file without functions has nothing to check.
+    #[track_caller]
+    pub fn test_cfg(&self, code: &str, expected: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let hooks = fixture.hooks();
+            let Some(dot) =
+                expect_hook(hooks.control_flow_graph_dot(fixture.db(), fixture.file_id()))
+            else {
+                return;
+            };
+            let expected = trim_indent(expected);
+            let actual = dot.trim_end();
+            assert!(
+                actual == expected,
+                "expected:\n{expected}\nactual:\n{actual}"
+            );
+        });
+    }
+}
+
 #[track_caller]
 fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bool) {
     let marker = fixture.find_marker("^");

@@ -314,6 +314,13 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("inference_errors"))
     }
 
+    /// The control flow graph of the body of the first function of a file in the DOT language
+    /// (`ControlFlowGraph.buildFor(...).graph.createDotDescription()`); `None` if the file has
+    /// no function.
+    fn control_flow_graph_dot(&self, _db: &RoverDb, _file: FileId) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("control_flow_graph_dot"))
+    }
+
     /// Expressions of a file (including macro expansions) left without an inferred type.
     fn untypified_expressions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
         Err(HookError::Unwired("untypified_expressions"))

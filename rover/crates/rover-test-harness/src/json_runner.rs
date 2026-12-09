@@ -20,11 +20,11 @@ use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
     ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
-    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase, RsDocumentationTestBase,
-    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase,
-    RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
-    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase, RsControlFlowGraphTestBase,
+    RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
+    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
@@ -691,6 +691,14 @@ fn adjustment_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsControlFlowGraphTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_cfg(ctx.call.string(0)?, ctx.call.string(1)?);
+    Ok(())
+}
+
 fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let intention = ctx
@@ -1200,6 +1208,11 @@ impl CorpusRunner {
         runner.register("RsTypeResolvingTest", "testType", type_resolving_driver);
         runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
         runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
+        runner.register(
+            "RsControlFlowGraphTest",
+            "testCFG",
+            control_flow_graph_driver,
+        );
         for callee in [
             "doAvailableTest",
             "doUnavailableTest",

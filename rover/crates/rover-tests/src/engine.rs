@@ -2,6 +2,7 @@
 //! intellij-rust test bases drive the IntelliJ platform.
 
 mod completion;
+mod dfa;
 mod editing;
 mod highlight;
 mod join_lines;
@@ -132,6 +133,10 @@ impl TestEngineHooks for RoverEngine {
 
     fn inference_errors(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
         types::inference_errors(db, file)
+    }
+
+    fn control_flow_graph_dot(&self, db: &RoverDb, file: FileId) -> HookResult<Option<String>> {
+        dfa::control_flow_graph_dot(db, file)
     }
 
     fn untypified_expressions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
