@@ -1,4 +1,5 @@
 mod add_async_recursion_attribute_fix_test;
+mod add_struct_fields_fix_test;
 mod fix_vis_restriction_test;
 mod rs_doctest_annotator_test;
 mod rs_highlighting_annotator_test;
@@ -7,6 +8,7 @@ use rover_test_harness::json_runner::CorpusRunner;
 
 pub fn register(runner: &mut CorpusRunner) {
     add_async_recursion_attribute_fix_test::register(runner);
+    add_struct_fields_fix_test::register(runner);
     fix_vis_restriction_test::register(runner);
     rs_doctest_annotator_test::register(runner);
     rs_highlighting_annotator_test::register(runner);
