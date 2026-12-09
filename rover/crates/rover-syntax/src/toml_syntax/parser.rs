@@ -223,13 +223,18 @@ impl<'t> Parser<'t> {
     fn inline_table(&mut self) {
         self.start(TOML_INLINE_TABLE);
         self.bump(LexMode::Value);
+        let mut after_separator = true;
         loop {
             match self.current(LexMode::Key) {
-                R_CURLY if !self.newline_before() => {
+                R_CURLY => {
                     self.bump(LexMode::Key);
                     break;
                 }
-                _ if self.at_eof() || self.newline_before() => {
+                L_BRACKET if self.newline_before() => {
+                    self.error("expected `}`");
+                    break;
+                }
+                _ if self.at_eof() || (self.newline_before() && !after_separator) => {
                     self.error("expected `}`");
                     break;
                 }
@@ -245,10 +250,14 @@ impl<'t> Parser<'t> {
                     continue;
                 }
             }
+            after_separator = false;
             match self.current(LexMode::Key) {
-                _ if self.newline_before() => {}
-                COMMA => self.bump(LexMode::Key),
+                COMMA => {
+                    self.bump(LexMode::Key);
+                    after_separator = true;
+                }
                 EOF | R_CURLY | R_BRACKET => {}
+                _ if self.newline_before() => {}
                 _ => self.error("expected `,` or `}`"),
             }
         }
