@@ -5,22 +5,35 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use parking_lot::Mutex;
+use rover_base::ids::FileId;
+use rover_base::notifications::RecordingNotificationSink;
 use rover_base::text::{LineIndex, TextRange, TextSize};
+use rover_base::vfs::VfsPath;
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::AnyRsMod;
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
+use rover_core::psi::rs_psi_impl_util::SearchScope;
+use rover_db::GlobalSearchScope;
+use rover_db::edit::text_diff;
 use rover_db::{Change, RoverDb};
 use rover_ide::actions::mover::ALL_STATEMENT_UP_DOWN_MOVERS;
 use rover_ide::actions::mover::rs_line_mover::{LineRange, MoveInfo};
+use rover_ide::actions::rustfmt_cargo_project_action::RustfmtCargoProjectAction;
+use rover_ide::actions::rustfmt_file_action::RustfmtFileAction;
 use rover_ide::formatter::CodeStyleSettings;
 use rover_ide::formatter::code_style_manager::{adjust_line_indent, reformat_editor};
+use rover_ide::formatter::rustfmt_formatting_service::{
+    AsyncDocumentFormattingService, AsyncFormattingRequest, FormattingReason,
+    RustfmtFormattingService,
+};
 use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
     ActionContext, ChangeSignatureInput, ChangeSignatureParameter, CommonCodeStyleSettings, Editor,
     ExpressionChooserInput, ExpressionChooserStep, ExtractFunctionInput, ExtractFunctionParameter,
     ExtractStructFieldsInput, FunctionVisibility, MemberChooserInput, MockRefactoringUi,
-    RefactoringContext, RefactoringHandler, RefactoringPrepareData, RefactoringUserInput,
-    SurroundDescriptor, Surrounder, find_element_at,
+    MoveFilesInput, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
+    RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
 use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
@@ -32,8 +45,13 @@ use rover_ide::refactoring::inline_value::{
     InlineValueMode, RsInlineValueHandler, with_mock_inline_value_mode,
 };
 use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
-use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHandler};
+use rover_ide::refactoring::move_::{
+    FileOrDirectory, MOVE_TARGET_MOD_KEY, RsMoveFilesOrDirectoriesHandler,
+    RsMoveTopLevelItemsHandler,
+};
+use rover_ide::refactoring::rs_directory_rename_processor::RsDirectoryRenameProcessor;
 use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
+use rover_ide::refactoring::{AllRenames, RenameTarget, RsRenameProcessor, UsageInfo};
 use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
 use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
 use rover_ide::typing::assist::RsSmartEnterProcessor;
@@ -60,6 +78,9 @@ fn rs_file_base(db: &RoverDb, editor: &Editor) -> HookResult<RsFileBase> {
 /// `CodeStyleManager.reformatText` with the code style of the project, the default one unless a
 /// test registered its own [`CodeStyleSettings`].
 pub fn reformat(db: &RoverDb, editor: &mut Editor, range: Option<TextRange>) -> HookResult<()> {
+    if reformat_with_rustfmt(db, editor, range)? {
+        return Ok(());
+    }
     let settings = db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
         Arc::new(CodeStyleSettings::new(
             CommonCodeStyleSettings::default(),
@@ -71,6 +92,117 @@ pub fn reformat(db: &RoverDb, editor: &mut Editor, range: Option<TextRange>) -> 
     commit_editor(db, editor)
 }
 
+/// The request of a whole-file formatting with rustfmt, the asynchronous formatting service of
+/// `CodeStyleManager.reformatText`, completed on the calling thread.
+struct RustfmtRequest {
+    text: String,
+    file: FileId,
+    result: Mutex<Option<Result<Option<String>, String>>>,
+}
+
+impl AsyncFormattingRequest for RustfmtRequest {
+    fn document_text(&self) -> String {
+        self.text.clone()
+    }
+
+    fn file(&self) -> Option<FileId> {
+        Some(self.file)
+    }
+
+    fn on_text_ready(&self, updated_text: Option<&str>) {
+        *self.result.lock() = Some(Ok(updated_text.map(str::to_owned)));
+    }
+
+    fn on_error(&self, title: &str, message: &str) {
+        *self.result.lock() = Some(Err(format!("{title}: {message}")));
+    }
+}
+
+/// `FormattingServiceUtil.formatRange` with the `ReformatCode` reason: rustfmt formats whole
+/// files only, when the project settings enable it; returns whether it was used.
+fn reformat_with_rustfmt(
+    db: &RoverDb,
+    editor: &mut Editor,
+    range: Option<TextRange>,
+) -> HookResult<bool> {
+    let whole_file = TextRange::up_to(TextSize::of(editor.text()));
+    if range.is_some_and(|it| it != whole_file) {
+        return Ok(false);
+    }
+    let file = editor.file_id();
+    let service = RustfmtFormattingService::new(Arc::new(RecordingNotificationSink::default()));
+    if !service.can_format(db, file, FormattingReason::ReformatCode) {
+        return Ok(false);
+    }
+    commit_editor(db, editor)?;
+    let request = Arc::new(RustfmtRequest {
+        text: editor.text().to_owned(),
+        file,
+        result: Mutex::new(None),
+    });
+    let Some(task) = service.create_formatting_task(db, request.clone()) else {
+        return Ok(false);
+    };
+    task.run();
+    let result = request.result.lock().take();
+    match result {
+        Some(Ok(Some(text))) => {
+            let edit = text_diff(editor.text(), &text);
+            editor
+                .apply_edit(&edit)
+                .map_err(|error| failed(format!("cannot apply the rustfmt result: {error:?}")))?;
+            commit_editor(db, editor)?;
+        }
+        Some(Err(message)) => return Err(failed(message)),
+        Some(Ok(None)) | None => {}
+    }
+    Ok(true)
+}
+
+/// `Cargo.RustfmtFile`.
+fn rustfmt_file(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    if !RustfmtFileAction.update(db, editor) {
+        return Ok(());
+    }
+    RustfmtFileAction.action_performed(db, editor, &RecordingNotificationSink::default());
+    commit_editor(db, editor)
+}
+
+/// `Cargo.RustfmtCargoProject`: saves the documents, runs `cargo fmt` and reloads the files of
+/// the project, the editor showing the new text of its file.
+fn rustfmt_cargo_project(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    let file = db.file_path(editor.file_id());
+    if !RustfmtCargoProjectAction.update(db, file.as_ref()) {
+        return Ok(());
+    }
+    if let Some(path) = &file {
+        db.vfs()
+            .write_file(path, editor.text())
+            .map_err(|error| failed(format!("cannot save {path}: {error}")))?;
+    }
+    RustfmtCargoProjectAction.action_performed(
+        db,
+        file.as_ref(),
+        &RecordingNotificationSink::default(),
+    );
+    if let Some(path) = file {
+        let mut change = Change::new();
+        change.reload_file(path);
+        db.apply_change(change)
+            .map_err(|error| failed(format!("cannot reload the file: {error}")))?;
+    }
+    let text = db
+        .file_text(editor.file_id())
+        .ok_or_else(|| failed("the file of the editor is gone"))?;
+    let edit = text_diff(editor.text(), &text);
+    editor
+        .apply_edit(&edit)
+        .map_err(|error| failed(format!("cannot update the editor: {error:?}")))?;
+    commit_editor(db, editor)
+}
+
 pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str) -> HookResult<()> {
     match action_id {
         "MoveStatementUp" => move_statement(db, editor, false),
@@ -79,6 +211,8 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "OptimizeImports" => optimize_imports(db, editor),
         "EditorCompleteStatement" => complete_statement(db, editor),
         "GotoTypeDeclaration" => super::navigation::goto_type_declaration(db, editor),
+        "Cargo.RustfmtFile" => rustfmt_file(db, editor),
+        "Cargo.RustfmtCargoProject" => rustfmt_cargo_project(db, editor),
         other => match refactoring_action(other) {
             Some(handler) => perform_refactoring_action(db, editor, handler),
             None => Err(HookError::Unsupported(format!(
@@ -104,9 +238,12 @@ pub fn is_editor_action_enabled(
     editor: &mut Editor,
     action_id: &str,
 ) -> HookResult<bool> {
-    let handler = refactoring_action(action_id).ok_or_else(|| {
-        HookError::Unsupported(format!("editor action `{action_id}` is not supported"))
-    })?;
+    let handler: &dyn RefactoringHandler = match action_id {
+        "ImplementMethods" => &ImplementMembersHandler,
+        _ => refactoring_action(action_id).ok_or_else(|| {
+            HookError::Unsupported(format!("editor action `{action_id}` is not supported"))
+        })?,
+    };
     commit_editor(db, editor)?;
     is_refactoring_available(db, editor, handler)
 }
@@ -697,8 +834,125 @@ fn extract_function_ui(options: &serde_json::Value) -> HookResult<MockRefactorin
     }))
 }
 
+/// `RenameProcessor` with the Rust rename processors: renames `target` to `new_name` together
+/// with the elements its processor adds and the references to them in the project,
+/// `myFixture.renameElement(element, newName)`.
+pub fn rename(
+    db: &RoverDb,
+    editor: Option<&mut Editor>,
+    target: RenameTarget,
+    new_name: &str,
+) -> HookResult<()> {
+    let processor = RsRenameProcessor;
+    let directory_processor = RsDirectoryRenameProcessor::default();
+    let scope = SearchScope::Global(GlobalSearchScope::Project);
+    let mut all_renames = AllRenames::default();
+    if directory_processor.can_process_element(db, &target) {
+        all_renames.insert(target.clone(), new_name.to_owned());
+        directory_processor.prepare_renaming(db, &target, new_name, &mut all_renames);
+    } else if let RenameTarget::Directory(_) = &target {
+        all_renames.insert(target.clone(), new_name.to_owned());
+    } else {
+        let target = processor.substitute_element_to_rename(db, &target, None);
+        processor.prepare_renaming_with_scope(db, &target, new_name, &mut all_renames, &scope);
+        processor.prepare_renaming(db, &target, new_name, &mut all_renames);
+    }
+    let mut ctx = ActionContext::new(db);
+    if let Some(editor) = editor {
+        commit_editor(db, editor)?;
+        ctx = ctx.with_editor(editor);
+    }
+    for (target, name) in &all_renames {
+        let usages: Vec<UsageInfo> = processor
+            .find_references(db, target, &scope, false)
+            .into_iter()
+            .map(|reference| UsageInfo::from_reference(db, reference))
+            .collect();
+        processor
+            .rename_element(db, &mut ctx.transaction, target, name, &usages)
+            .map_err(|error| failed(format!("cannot rename: {error}")))?;
+    }
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot apply the rename: {error}")))
+}
+
+/// `RsMoveFilesOrDirectoriesDialog.doPerformMove` after `RsMoveFilesOrDirectoriesHandler
+/// .adjustForMove`: moves the files and directories `elements` into `target_directory`. Returns
+/// the messages of the conflicts that stopped the refactoring, like
+/// `BaseRefactoringProcessor.ConflictsInTestsException`.
+///
+/// `accept_dialogs` answers OK to the dialogs asking whether to continue, which the engine
+/// reports as conflicts too; errors (`IncorrectOperationException`) fail.
+pub fn move_files(
+    db: &RoverDb,
+    elements: &[VfsPath],
+    target_directory: &VfsPath,
+    search_for_references: bool,
+    accept_dialogs: bool,
+) -> HookResult<Vec<String>> {
+    let vfs = db.vfs();
+    let elements: Vec<FileOrDirectory> = elements
+        .iter()
+        .map(|path| {
+            let is_directory = vfs.file_id(path).is_some_and(|it| vfs.is_directory(it));
+            if is_directory {
+                FileOrDirectory::Directory(path.clone())
+            } else {
+                FileOrDirectory::File(path.clone())
+            }
+        })
+        .collect();
+    let file = elements
+        .first()
+        .and_then(|it| it.adjust_for_move(db))
+        .ok_or_else(|| failed("the elements cannot be moved"))?;
+    let file_id = file
+        .psi()
+        .file_id()
+        .ok_or_else(|| failed("the moved file has no file id"))?;
+    let mut editor =
+        Editor::for_file(db, file_id).ok_or_else(|| failed("cannot open the moved file"))?;
+    let mut ui =
+        MockRefactoringUi::new().respond(RefactoringUserInput::MoveFiles(MoveFilesInput {
+            target_dir: target_directory.url(),
+            search_for_references,
+        }));
+    if accept_dialogs {
+        ui = ui.ignoring_conflicts();
+    }
+    let mut ctx = RefactoringContext::new(db, &mut editor, RsFileBase::File(file), &mut ui);
+    RsMoveFilesOrDirectoriesHandler.do_move(
+        &mut ctx,
+        &elements,
+        Some(FileOrDirectory::Directory(target_directory.clone())),
+        None,
+    );
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot apply the refactoring: {error}")))?;
+    drop(ctx);
+    if let Some(hint) = editor.error_hints().first() {
+        return Err(failed(hint.text.clone()));
+    }
+    Ok(ui
+        .shown_conflicts()
+        .iter()
+        .flatten()
+        .map(|it| it.message.clone())
+        .collect())
+}
+
 pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest) -> HookResult<()> {
     commit_editor(db, editor)?;
+    if request.kind == "rename" {
+        let new_name = request
+            .options
+            .get("new_name")
+            .and_then(|it| it.as_str())
+            .ok_or_else(|| failed("no `new_name` option"))?;
+        let target = find_target_element(db, editor)
+            .ok_or_else(|| failed("no element to rename at the caret"))?;
+        return rename(db, Some(editor), RenameTarget::Element(target), new_name);
+    }
     let file = rs_file_base(db, editor)?;
     let hints_before = editor.error_hints().len();
     let chooser = match request.kind.as_str() {
@@ -838,6 +1092,38 @@ fn extract_struct_fields(ctx: &mut RefactoringContext<'_>) {
     }
 }
 
+thread_local! {
+    static MOCK_TRAIT_MEMBER_CHOOSER: RefCell<Option<MockTraitMemberChooser>> =
+        const { RefCell::new(None) };
+}
+
+/// `withMockTraitMemberChooser(mock) { ... }` for the actions run by `f` outside of the
+/// `implement_members` refactoring, like the quick fixes: `chooser` is the `chooser` option of
+/// that refactoring; the chooser must be shown once.
+pub fn with_mock_trait_member_chooser(
+    chooser: serde_json::Value,
+    f: impl FnOnce(),
+) -> HookResult<()> {
+    let chooser = MockTraitMemberChooser::from_options(&serde_json::json!({ "chooser": chooser }))?;
+    MOCK_TRAIT_MEMBER_CHOOSER.set(Some(chooser));
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            MOCK_TRAIT_MEMBER_CHOOSER.set(None);
+        }
+    }
+    let reset = Reset;
+    f();
+    let chooser = MOCK_TRAIT_MEMBER_CHOOSER.take();
+    drop(reset);
+    chooser.map_or(Ok(()), |it| it.check())
+}
+
+/// The UI of the trait member chooser mocked by [`with_mock_trait_member_chooser`], if any.
+pub fn mock_trait_member_chooser_ui() -> Option<MockRefactoringUi> {
+    MOCK_TRAIT_MEMBER_CHOOSER.with_borrow(|it| it.as_ref().map(MockTraitMemberChooser::ui))
+}
+
 /// A row of the mocked trait member chooser.
 #[derive(Debug, Clone, serde::Deserialize)]
 struct ChooserRow {
@@ -850,7 +1136,9 @@ struct ChooserRow {
 /// shown once, offering exactly the expected members and preselecting the expected ones; it
 /// answers with the members the test selects.
 struct MockTraitMemberChooser {
-    rows: Rc<Vec<ChooserRow>>,
+    /// The expected rows with the members to select; `None` selects all members without
+    /// checking them, `withMockTraitMemberChooser({ _, all, _ -> all })`.
+    rows: Option<Rc<Vec<ChooserRow>>>,
     /// `None` until the chooser is shown, then the outcome of its assertions.
     outcome: Rc<RefCell<Option<Result<(), String>>>>,
 }
@@ -861,10 +1149,15 @@ impl MockTraitMemberChooser {
             .get("chooser")
             .cloned()
             .ok_or_else(|| failed("no `chooser` option"))?;
-        let rows: Vec<ChooserRow> = serde_json::from_value(rows)
-            .map_err(|error| failed(format!("malformed `chooser` option: {error}")))?;
+        let rows = if rows == "all" {
+            None
+        } else {
+            let rows: Vec<ChooserRow> = serde_json::from_value(rows)
+                .map_err(|error| failed(format!("malformed `chooser` option: {error}")))?;
+            Some(Rc::new(rows))
+        };
         Ok(MockTraitMemberChooser {
-            rows: Rc::new(rows),
+            rows,
             outcome: Rc::default(),
         })
     }
@@ -885,6 +1178,11 @@ impl MockTraitMemberChooser {
                 *outcome = Some(Err("the trait member chooser was shown twice".to_owned()));
                 return None;
             }
+            let Some(rows) = &rows else {
+                *outcome = Some(Ok(()));
+                let selected = data.members.iter().map(|member| member.id).collect();
+                return Some(RefactoringUserInput::MemberChooser(MemberChooserInput { selected }));
+            };
             let expected_all: Vec<&str> = rows.iter().map(|it| it.member.as_str()).collect();
             let all: Vec<&str> = data.members.iter().map(|it| it.label.as_str()).collect();
             if expected_all != all {

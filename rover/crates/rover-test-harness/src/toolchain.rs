@@ -11,6 +11,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, Weak};
 
 use camino::{Utf8Path, Utf8PathBuf};
+use rover_base::colors::RsColor;
 use rover_base::experiments::{Experiments, FeatureOverrideGuard, RsExperiments};
 use rover_base::ids::FileId;
 use rover_base::vfs::VfsPath;
@@ -32,6 +33,8 @@ use crate::file_tree::{FileTree, FileTreeBuilder, TestProject, file_tree};
 use crate::fixture::{RsTestBase, TestFixture, check_testmarks};
 use crate::harness::{HighlightFlags, annotation_to_marker};
 use crate::hooks::{HighlightRequest, expect_hook};
+use crate::json_runner::{DriverContext, Unsupported};
+use crate::kotlin_dsl::file_tree_from_kotlin;
 use crate::markers::{
     HighlightCheck, HighlightMarker, STANDARD_HIGHLIGHT_TAGS, extract_carets, parse_highlighting,
 };
@@ -164,6 +167,7 @@ impl RsWithToolchainTestBase {
 pub struct RsWithToolchainAnnotationTestBase {
     base: RsWithToolchainTestBase,
     request: HighlightRequest,
+    extra_tags: Vec<SmolStr>,
 }
 
 impl RsWithToolchainAnnotationTestBase {
@@ -178,13 +182,41 @@ impl RsWithToolchainAnnotationTestBase {
                 inspections: vec![SmolStr::new(inspection)],
                 ..HighlightRequest::default()
             },
+            extra_tags: Vec::new(),
         }
+    }
+
+    /// `RsWithToolchainAnnotatorTestBase(annotatorClass)`.
+    pub fn with_annotator(base: &RsTestBase, annotator: &str) -> RsWithToolchainAnnotationTestBase {
+        RsWithToolchainAnnotationTestBase {
+            base: RsWithToolchainTestBase::new(base.clone()),
+            request: HighlightRequest {
+                annotators: vec![SmolStr::new(annotator)],
+                ..HighlightRequest::default()
+            },
+            extra_tags: Vec::new(),
+        }
+    }
+
+    /// `annotationFixture.registerSeverities(RsColor.values().map(RsColor::testSeverity))`.
+    pub fn register_color_severities(mut self) -> RsWithToolchainAnnotationTestBase {
+        self.extra_tags = RsColor::ALL
+            .iter()
+            .map(|it| SmolStr::new(it.name()))
+            .collect();
+        self
     }
 
     /// `check(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting) { ... }`: builds
     /// the project and checks the highlighting markup of the file with the caret.
     #[track_caller]
     pub fn check(&self, flags: HighlightFlags, build: impl FnOnce(&mut FileTreeBuilder)) {
+        self.check_tree(flags, &file_tree(build));
+    }
+
+    /// [`RsWithToolchainAnnotationTestBase::check`] with a built tree.
+    #[track_caller]
+    pub fn check_tree(&self, flags: HighlightFlags, tree: &FileTree) {
         let mut request = self.request.clone();
         request.batch_mode |= self.base.base().config().batch_mode;
         request.inspections.extend(
@@ -196,8 +228,13 @@ impl RsWithToolchainAnnotationTestBase {
                 .cloned(),
         );
         self.base.run(|f| {
-            let project = f.create(&file_tree(build));
-            f.check_highlighting(project.file_with_caret(), &request, flags);
+            let project = f.create(tree);
+            f.check_highlighting_with_tags(
+                project.file_with_caret(),
+                &request,
+                flags,
+                &self.extra_tags,
+            );
         });
     }
 }
@@ -395,7 +432,25 @@ impl ToolchainFixture {
         request: &HighlightRequest,
         flags: HighlightFlags,
     ) {
-        let tags = STANDARD_HIGHLIGHT_TAGS;
+        self.check_highlighting_with_tags(relative, request, flags, &[]);
+    }
+
+    /// [`ToolchainFixture::check_highlighting`] also recognizing the markup `extra_tags` of
+    /// registered severities.
+    #[track_caller]
+    pub fn check_highlighting_with_tags(
+        &mut self,
+        relative: &str,
+        request: &HighlightRequest,
+        flags: HighlightFlags,
+        extra_tags: &[SmolStr],
+    ) {
+        let tags: Vec<&str> = STANDARD_HIGHLIGHT_TAGS
+            .iter()
+            .copied()
+            .chain(extra_tags.iter().map(SmolStr::as_str))
+            .collect();
+        let tags = tags.as_slice();
         let text = self.load_text(relative);
         let expected = parse_highlighting(&extract_carets(&text).text, tags);
         let without_markup = parse_highlighting(&text, tags).text;
@@ -413,7 +468,7 @@ impl ToolchainFixture {
             check_infos: flags.check_info,
             check_weak_warnings: flags.check_weak_warn,
             ignore_extra_highlighting: flags.ignore_extra_highlighting,
-            extra_tags: Vec::new(),
+            extra_tags: extra_tags.to_vec(),
         };
         check.assert_matches(&expected, &actual);
     }
@@ -526,4 +581,57 @@ impl CargoEventListener for LibraryRootsUpdater {
             }
         });
     }
+}
+
+/// `check(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting) { ... }` of
+/// `RsWithToolchainAnnotatorTestBase(annotatorClass)` and
+/// `RsWithToolchainInspectionTestBase(inspectionClass)` tests, the tree given as a lambda.
+pub fn toolchain_annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let [symbol] = ctx.file.base_class_symbols()[..] else {
+        return Err(Unsupported::new(
+            "expected a single annotator or inspection class",
+        ));
+    };
+    let class = symbol.trim_end_matches("::class");
+    let base = ctx.base();
+    let mut test_base = if ctx
+        .file
+        .class_chain()
+        .any(|it| it == "RsWithToolchainInspectionTestBase")
+    {
+        RsWithToolchainAnnotationTestBase::with_inspection(&base, class)
+    } else {
+        RsWithToolchainAnnotationTestBase::with_annotator(&base, class)
+    };
+    if ctx
+        .file
+        .helpers
+        .iter()
+        .any(|it| it.contains("registerSeverities"))
+    {
+        test_base = test_base.register_color_severities();
+    }
+    if call.named("context").is_some() {
+        return Err(Unsupported::new("`check` with a context needs a hand port"));
+    }
+    let lambda = call
+        .positional()
+        .last()
+        .and_then(|it| it.as_code())
+        .ok_or_else(|| Unsupported::new("`check` needs a tree builder lambda"))?;
+    let tree = file_tree_from_kotlin(lambda)?;
+    let defaults = HighlightFlags::default();
+    let flags = HighlightFlags {
+        check_warn: call.named_bool("checkWarn").unwrap_or(defaults.check_warn),
+        check_info: call.named_bool("checkInfo").unwrap_or(defaults.check_info),
+        check_weak_warn: call
+            .named_bool("checkWeakWarn")
+            .unwrap_or(defaults.check_weak_warn),
+        ignore_extra_highlighting: call
+            .named_bool("ignoreExtraHighlighting")
+            .unwrap_or(defaults.ignore_extra_highlighting),
+    };
+    test_base.check_tree(flags, &tree);
+    Ok(())
 }

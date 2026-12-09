@@ -22,6 +22,7 @@ mod typing;
 
 use std::sync::Arc;
 
+pub use editing::{move_files, rename, with_mock_trait_member_chooser};
 pub use highlight::EXTERNAL_LINTER_PASS;
 
 use rover_base::ids::FileId;
@@ -40,8 +41,9 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
-    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, ParameterInfoHandlerKind,
-    ProducerContext, RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
+    ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
+    ResolveOutcome, RunConfigurationContext,
     RunConfigurationProducerKind, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
@@ -209,6 +211,16 @@ impl TestEngineHooks for RoverEngine {
         types::untypified_expressions(db, file)
     }
 
+    fn find_usages(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        dialog: Option<bool>,
+    ) -> HookResult<Vec<FoundUsage>> {
+        resolve::find_usages(db, file, offset, dialog)
+    }
+
     fn highlight(
         &self,
         db: &RoverDb,
@@ -216,6 +228,18 @@ impl TestEngineHooks for RoverEngine {
         request: &HighlightRequest,
     ) -> HookResult<Vec<Annotation>> {
         highlight::highlight(db, file, request)
+    }
+
+    fn highlight_code_fragment(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        constructor: &str,
+        text: &str,
+        request: &HighlightRequest,
+    ) -> HookResult<Vec<Annotation>> {
+        highlight::highlight_code_fragment(db, file, offset, constructor, text, request)
     }
 
     fn available_intentions(
@@ -286,6 +310,33 @@ impl TestEngineHooks for RoverEngine {
 
     fn type_text(&self, db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
         typing::type_text(db, editor, text)
+    }
+
+    fn type_with_auto_popup(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        text: &str,
+    ) -> HookResult<bool> {
+        completion::type_with_auto_popup(db, editor, text)
+    }
+
+    fn matched_brace_offset(
+        &self,
+        _db: &RoverDb,
+        editor: &Editor,
+        forward: bool,
+    ) -> HookResult<Option<TextSize>> {
+        Ok(typing::matched_brace_offset(editor, forward))
+    }
+
+    fn is_editor_action_enabled(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        action_id: &str,
+    ) -> HookResult<bool> {
+        editing::is_editor_action_enabled(db, editor, action_id)
     }
 
     fn perform_editor_action(

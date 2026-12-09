@@ -1,5 +1,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/toml/inspections/CargoTomlCrateInspectionTestBase.kt
 
+mod missing_features_inspection_test;
+
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -142,6 +144,7 @@ fn check_fix(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
 }
 
 pub fn register(runner: &mut CorpusRunner) {
+    missing_features_inspection_test::register(runner);
     runner.register(CLASS, "doTest", do_test);
     runner.register(CLASS, "checkFix", check_fix);
 }

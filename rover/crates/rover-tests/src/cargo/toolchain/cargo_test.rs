@@ -7,7 +7,7 @@ use rover_cargo::project::settings::rust_project_settings_service::RustProjectSe
 use rover_cargo::toolchain::tools::{Cargo, CargoExt};
 use rover_cargo::toolchain::{CargoCommandLine, RsLocalToolchain, RsToolchainBase, RustChannel};
 use rover_test_harness::fixture::TestFixture;
-use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
+use rover_test_harness::json_runner::{CorpusRunner, MethodContext, Unsupported};
 use rover_test_harness::register_ported;
 use rover_test_harness::util::trim_indent;
 
@@ -238,4 +238,9 @@ pub fn register(runner: &mut CorpusRunner) {
             test_adds_offline_option
         ]
     );
+    runner.register_method("CargoTest", "test propagates proxy settings", |_| {
+        Err(Unsupported::new(
+            "HTTP proxy settings (`Cargo.setHttp`) are not supported by the engine",
+        ))
+    });
 }

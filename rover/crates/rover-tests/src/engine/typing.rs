@@ -273,6 +273,14 @@ fn find_paren(
     last_brace_offset
 }
 
+/// `BraceMatchingUtil.getMatchedBraceOffset`: the offset of the brace matching the brace at
+/// the caret, if it is matched.
+pub fn matched_brace_offset(editor: &Editor, forward: bool) -> Option<TextSize> {
+    let text = editor.text();
+    let mut iterator = HighlighterIterator::new(text, editor.caret_offset());
+    match_brace(&mut iterator, text, forward).then(|| iterator.start())
+}
+
 /// `BraceMatchingUtil.matchBrace` in the strict mode: whether the brace at the iterator has a
 /// matching brace in the direction `forward`.
 fn match_brace(iterator: &mut HighlighterIterator<'_>, text: &str, forward: bool) -> bool {

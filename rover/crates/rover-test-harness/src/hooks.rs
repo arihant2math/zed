@@ -97,6 +97,15 @@ pub struct ResolvedElement {
     pub text: String,
 }
 
+/// A usage found by find usages: the element of the reference with its usage type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundUsage {
+    pub file: VfsPath,
+    pub offset: TextSize,
+    /// `RsUsageTypeProvider.getUsageType`, `None` if it has no type.
+    pub usage_type: Option<String>,
+}
+
 /// The outcome of resolving the reference at an offset, `PsiReference.resolve` plus
 /// `RsReference.multiResolve`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -503,6 +512,19 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("resolve_reference_of"))
     }
 
+    /// `myFixture.findUsages(element)` for the named element whose name is at `offset`
+    /// (`findTargetElement(ELEMENT_NAME_ACCEPTED)`). `dialog` answers the yes/no dialogs
+    /// (`withTestDialog(OK/NO)`); without an answer showing a dialog fails.
+    fn find_usages(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _dialog: Option<bool>,
+    ) -> HookResult<Vec<FoundUsage>> {
+        Err(HookError::Unwired("find_usages"))
+    }
+
     /// Excludes the directory `path` from the indices, like adding an exclude folder to the
     /// content entry of the module.
     fn exclude_from_index(&self, _db: &RoverDb, _path: &VfsPath) -> HookResult<()> {
@@ -645,6 +667,21 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("highlight"))
     }
 
+    /// Runs annotators and inspections on a code fragment with the text `text`, made by the
+    /// Kotlin constructor `constructor` (e.g. `RsExpressionCodeFragment`) in the context of the
+    /// element at `offset` of `file`; the ranges are offsets in `text`.
+    fn highlight_code_fragment(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _constructor: &str,
+        _text: &str,
+        _request: &HighlightRequest,
+    ) -> HookResult<Vec<Annotation>> {
+        Err(HookError::Unwired("highlight_code_fragment"))
+    }
+
     /// The names of the quick fixes and intentions available at the caret.
     fn available_intentions(
         &self,
@@ -725,6 +762,40 @@ pub trait TestEngineHooks: Send + Sync {
     /// Types `text` at the caret through the typed and enter handlers.
     fn type_text(&self, _db: &RoverDb, _editor: &mut Editor, _text: &str) -> HookResult<()> {
         Err(HookError::Unwired("type_text"))
+    }
+
+    /// Types `text` char by char with the completion auto popup enabled, like
+    /// `CompletionAutoPopupTester.typeWithPauses`; returns whether a completion lookup is shown
+    /// afterwards.
+    fn type_with_auto_popup(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _text: &str,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("type_with_auto_popup"))
+    }
+
+    /// `BraceMatchingUtil.getMatchedBraceOffset(editor, forward, file)`: the offset of the brace
+    /// matching the brace at the caret, `None` if it has no match.
+    fn matched_brace_offset(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _forward: bool,
+    ) -> HookResult<Option<TextSize>> {
+        Err(HookError::Unwired("matched_brace_offset"))
+    }
+
+    /// Whether the editor action `action_id` is enabled at the caret, the presentation
+    /// `myFixture.testAction(action)` returns.
+    fn is_editor_action_enabled(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _action_id: &str,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("is_editor_action_enabled"))
     }
 
     /// Performs an editor action by its IntelliJ id, e.g. `EditorJoinLines`,

@@ -4,6 +4,8 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
+use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_db::RoverDb;
 use rover_ide::annotator::ALL_ANNOTATORS;
 use rover_ide::annotator::annotator_base::EnabledAnnotators;
@@ -11,7 +13,7 @@ use rover_ide::annotator::rs_external_linter_pass::RsExternalLinterPass;
 use rover_ide::framework::{
     ActionContext, Annotation, AnnotationHolder, Editor, HighlightSeverity, IntentionAction,
     LocalInspection, LocalQuickFix, ProblemDescriptor, ProblemsHolder, annotate_tree,
-    find_applicable_intention, inspect_tree,
+    find_applicable_intention, find_element_at, inspect_tree,
 };
 use rover_ide::inspections::RsUnresolvedReferenceInspection;
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
@@ -361,6 +363,63 @@ pub fn highlight_infos(
     Ok(infos)
 }
 
+/// `RsAnnotationTestBase.checkByCodeFragment`: annotators and inspections on a code fragment in
+/// the context of the innermost Rust element at `offset`.
+pub fn highlight_code_fragment(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    constructor: &str,
+    text: &str,
+    request: &HighlightRequest,
+) -> HookResult<Vec<Annotation>> {
+    let passes = passes(request)?;
+    let root = file_root(db, file)?;
+    let context = find_element_at(&root, offset)
+        .and_then(|token| {
+            token
+                .parent_ancestors()
+                .find_map(|node| AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(node))))
+        })
+        .ok_or_else(|| HookError::Failed("no Rust element at the caret".to_owned()))?;
+    let fragment = match constructor {
+        "RsExpressionCodeFragment" => RsCodeFragment::new_expression(text, context, None),
+        "RsDebuggerExpressionCodeFragment" => {
+            RsCodeFragment::new_debugger_expression(text, context)
+        }
+        "RsStatementCodeFragment" => RsCodeFragment::new_statement(text, context),
+        other => {
+            return Err(HookError::Unsupported(format!(
+                "code fragments made by `{other}` are not supported"
+            )));
+        }
+    };
+    let root = fragment.root().clone();
+    let mut annotations = parse_error_annotations(&root, text);
+    if !passes.annotators.is_empty() {
+        let enabled = EnabledAnnotators::get(db);
+        for annotator in &passes.annotators {
+            enabled.enable(annotator);
+        }
+        let mut holder = AnnotationHolder::new(rs_annotation_session(file));
+        let annotators: Vec<_> = ALL_ANNOTATORS.iter().map(|(_, it)| *it).collect();
+        annotate_tree(db, &root, &annotators, &mut holder);
+        annotations.extend(holder.into_annotations());
+    }
+    for inspection in &passes.inspections {
+        let inspection = inspection.get();
+        let mut holder = ProblemsHolder::new(rs_annotation_session(file));
+        inspect_tree(db, &root, inspection, &mut holder);
+        annotations.extend(
+            holder
+                .into_problems()
+                .into_iter()
+                .map(|problem| problem_to_annotation(problem, inspection, text)),
+        );
+    }
+    Ok(annotations)
+}
+
 /// All intentions, of Rust and of `Cargo.toml` files.
 fn all_intentions() -> impl Iterator<Item = &'static dyn IntentionAction> {
     static TOML_INTENTIONS: &[&dyn IntentionAction] = &[
@@ -447,7 +506,11 @@ pub fn apply_intention(
         .into_iter()
         .find(|it| it.name() == name)
         .ok_or_else(|| HookError::Failed(format!("`{name}` is not available at the caret")))?;
+    let mut ui = super::editing::mock_trait_member_chooser_ui();
     let mut ctx = ActionContext::new(db).with_editor(editor);
+    if let Some(ui) = ui.as_mut() {
+        ctx = ctx.with_ui(ui);
+    }
     match action {
         Available::Fix(fix) => fix.apply(&mut ctx),
         Available::Intention(intention, applicable) => intention.invoke(&mut ctx, applicable),

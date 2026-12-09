@@ -94,7 +94,7 @@ macro_rules! test_base {
 /// `checkByText(before, after) { action }`: configures `before`, runs `action` and checks the
 /// editor against `after`.
 #[track_caller]
-fn check_by_text(
+pub fn check_by_text(
     fixture: &mut TestFixture,
     before: &str,
     after: &str,
@@ -722,8 +722,11 @@ impl RsMacroExpansionTestBase {
     }
 }
 
+/// `RsMacroExpansionTestBase.checkAllMacroExpansionsInFile`: the macro calls of the open file
+/// expand, in order, to the expected texts (ignoring whitespace), each hitting the testmark
+/// paired with it.
 #[track_caller]
-fn check_all_macro_expansions_in_file(
+pub fn check_all_macro_expansions_in_file(
     fixture: &TestFixture,
     expected_expansions: &[(&str, Option<&'static Testmark>)],
 ) {
@@ -1475,6 +1478,42 @@ impl RsAnnotationTestBase {
         self.base.run(|fixture| {
             let expected = self.configure(fixture, text);
             self.check_highlighting(fixture, &expected, flags);
+        });
+    }
+
+    /// `checkByCodeFragment(context, fragment, fragmentConstructor, checkWarn, checkInfo,
+    /// checkWeakWarn)`: the highlighting markup of a code fragment made by `constructor` in the
+    /// context of the element at the caret of `context`.
+    #[track_caller]
+    pub fn check_by_code_fragment(
+        &self,
+        context: &str,
+        fragment: &str,
+        constructor: &str,
+        flags: HighlightFlags,
+    ) {
+        let tags = self.tags();
+        self.base.run(|fixture| {
+            fixture.inline_main(&trim_indent(context));
+            let expected = parse_highlighting(fragment, &tags);
+            let annotations = expect_hook(fixture.hooks().highlight_code_fragment(
+                fixture.db(),
+                fixture.file_id(),
+                fixture.caret_offset(),
+                constructor,
+                &expected.text,
+                &self.request(fixture),
+            ));
+            let actual: Vec<HighlightMarker> =
+                annotations.iter().map(annotation_to_marker).collect();
+            let check = HighlightCheck {
+                check_warnings: flags.check_warn,
+                check_infos: flags.check_info,
+                check_weak_warnings: flags.check_weak_warn,
+                ignore_extra_highlighting: flags.ignore_extra_highlighting,
+                extra_tags: self.extra_tags.clone(),
+            };
+            check.assert_matches(&expected, &actual);
         });
     }
 

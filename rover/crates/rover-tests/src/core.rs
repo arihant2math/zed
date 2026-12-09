@@ -3,6 +3,7 @@
 mod completion;
 mod doc;
 mod ext;
+mod lexer;
 mod macros;
 mod psi;
 mod resolve;
@@ -18,6 +19,7 @@ pub fn register(runner: &mut CorpusRunner) {
     completion::register(runner);
     doc::register(runner);
     ext::register(runner);
+    lexer::register(runner);
     macros::register(runner);
     psi::register(runner);
     resolve::register(runner);

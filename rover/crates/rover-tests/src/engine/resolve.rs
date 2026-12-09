@@ -12,11 +12,12 @@ use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEvaluator;
+use rover_ide::search::{FindUsagesUi, RsFindUsagesHandlerFactory, RsUsageTypeProvider};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::{SyntaxNode, SyntaxToken};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{
-    HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
+    FoundUsage, HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
 };
 
 /// The syntax tree of a Rust file.
@@ -290,4 +291,67 @@ pub fn def_map_timestamp(db: &RoverDb, file: FileId) -> HookResult<i64> {
         .get_or_update_if_needed(db, crate_id)
         .ok_or_else(|| HookError::Failed("the crate has no def map".to_owned()))?;
     Ok(def_map.timestamp)
+}
+
+/// The answers of the yes/no dialogs of find usages, `withTestDialog`.
+struct TestDialog(Option<bool>);
+
+impl FindUsagesUi for TestDialog {
+    fn show_yes_no_dialog(&mut self, _title: &str, message: &str) -> bool {
+        self.0
+            .unwrap_or_else(|| panic!("a dialog was shown without a test dialog: {message}"))
+    }
+}
+
+/// `myFixture.findUsages(element)`: the references to the named element whose name is at
+/// `offset` and to the secondary elements of its find usages handler.
+pub fn find_usages(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    dialog: Option<bool>,
+) -> HookResult<Vec<FoundUsage>> {
+    let root = db
+        .rust_syntax(file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    let source = find_element_at(&root, offset)
+        .filter(|token| {
+            matches!(
+                SyntaxKind::from_raw(token.kind()),
+                Some(SyntaxKind::IDENTIFIER | SyntaxKind::QUOTE_IDENTIFIER)
+            )
+        })
+        .and_then(|token| token.parent())
+        .map(|node| PsiNode::new(RsNode::from(node)))
+        .filter(|node| AnyRsNamedElement::can_cast(node.raw_kind()))
+        .and_then(AnyRsElement::from_psi_node)
+        .ok_or_else(|| HookError::Failed("Element not found".to_owned()))?;
+    let handler = RsFindUsagesHandlerFactory.create_find_usages_handler(
+        db,
+        &source,
+        false,
+        &mut TestDialog(dialog),
+    );
+    let elements = std::iter::once(handler.psi_element()).chain(handler.secondary_elements());
+    let mut usages = Vec::new();
+    for element in elements {
+        for reference in element.search_references(db, None) {
+            let usage = reference.element().psi();
+            let Some(file) = usage.file_id().and_then(|it| db.file_path(it)) else {
+                continue;
+            };
+            let Some(syntax) = usage.try_syntax(db) else {
+                continue;
+            };
+            let usage_type = RsUsageTypeProvider
+                .get_usage_type(db, &SyntaxElement::Node(syntax.clone()))
+                .map(|it| it.to_string());
+            usages.push(FoundUsage {
+                file,
+                offset: syntax.text_range().start(),
+                usage_type,
+            });
+        }
+    }
+    Ok(usages)
 }

@@ -11,7 +11,7 @@ use rover_test_harness::runconfig::build::CargoBuildFixture;
 use rover_test_harness::toolchain::{RsWithToolchainTestBase, ToolchainFixture};
 
 /// Hand-ported test methods by their Kotlin names.
-type Tests<'a, F> = &'a [(&'a str, fn(&mut F))];
+pub(crate) type Tests<'a, F> = &'a [(&'a str, fn(&mut F))];
 
 /// Registers the hand-ported run configuration tests.
 pub fn register(runner: &mut CorpusRunner) {
@@ -23,7 +23,7 @@ pub fn register(runner: &mut CorpusRunner) {
 }
 
 /// Registers test methods of `class` running on a [`ToolchainFixture`].
-fn register_toolchain_tests(
+pub(crate) fn register_toolchain_tests(
     runner: &mut CorpusRunner,
     class: &str,
     tests: Tests<'_, ToolchainFixture>,

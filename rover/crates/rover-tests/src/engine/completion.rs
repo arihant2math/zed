@@ -7,12 +7,14 @@ use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_ide::completion::ALL_COMPLETION_PROVIDERS;
+use rover_ide::completion::rs_completion_confidence::RsCompletionConfidence;
 use rover_ide::framework::{
     AUTO_INSERT_SELECT_CHAR, CompletionContributor, CompletionInitializationContext,
     CompletionParameters, CompletionResult, CompletionType, Editor, collect_completions,
     find_element_at, find_prefix, insert_lookup_element,
 };
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::parser::STRING_LITERAL_ELEMENTS;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::text_edit::TextEdit;
 use rover_syntax::toml_syntax::parse_toml_file;
@@ -116,6 +118,44 @@ fn insert(
         .commit(db)
         .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
     Ok(())
+}
+
+/// `CompletionAutoPopupHandler` with `CompletionAutoPopupTester.typeWithPauses`: after each typed
+/// letter, digit or `_` the auto popup shows the variants of a basic completion with no explicit
+/// invocation, unless a `CompletionConfidence` skips it at the element before the caret (the
+/// language's, then the platform's `SkipAutopopupInStrings`); a shown lookup stays open while
+/// identifier chars are typed and has items.
+pub fn type_with_auto_popup(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<bool> {
+    let mut lookup_shown = false;
+    for c in text.chars() {
+        super::typing::type_text(db, editor, c.encode_utf8(&mut [0; 4]))?;
+        if !(c.is_alphanumeric() || c == '_') {
+            lookup_shown = false;
+            continue;
+        }
+        if !lookup_shown && should_skip_autopopup(db, editor) {
+            continue;
+        }
+        lookup_shown = !run_completion(db, editor, 0)?.results.is_empty();
+    }
+    Ok(lookup_shown)
+}
+
+fn should_skip_autopopup(db: &RoverDb, editor: &Editor) -> bool {
+    let Some(root) = db.rust_syntax(editor.file_id()) else {
+        return false;
+    };
+    let offset = editor.caret_offset();
+    let Some(element) = find_element_at(
+        &root,
+        offset.checked_sub(TextSize::new(1)).unwrap_or_default(),
+    ) else {
+        return false;
+    };
+    if let Some(skip) = RsCompletionConfidence.should_skip_autopopup(db, &element, offset) {
+        return skip;
+    }
+    STRING_LITERAL_ELEMENTS.contains(element.kind())
 }
 
 pub fn complete(

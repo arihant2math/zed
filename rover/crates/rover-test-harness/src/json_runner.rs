@@ -757,6 +757,18 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(0)?,
             highlight_flags(call, HighlightFlags::default()),
         ),
+        "checkByCodeFragment" => {
+            let constructor = call
+                .code(2)?
+                .strip_prefix("::")
+                .ok_or_else(|| Unsupported::new("the fragment constructor is not a reference"))?;
+            base.check_by_code_fragment(
+                call.string(0)?,
+                call.string(1)?,
+                constructor,
+                highlight_flags(call, HighlightFlags::default()),
+            )
+        }
         "checkErrors" => base.check_errors(call.string(0)?),
         "checkWarnings" => base.check_warnings(call.string(0)?),
         "checkInfo" => base.check_info(call.string(0)?),
@@ -1714,6 +1726,7 @@ pub struct CorpusRunner {
     drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
     non_literal_drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
     methods: FxHashMap<(SmolStr, SmolStr), MethodDriver>,
+    dropped: FxHashMap<(SmolStr, SmolStr), SmolStr>,
     supported_deferred: Vec<SmolStr>,
     skip_reasons: FxHashMap<SmolStr, SkipTestReason>,
     hooks: Arc<dyn TestEngineHooks>,
@@ -1732,6 +1745,7 @@ impl CorpusRunner {
             drivers: FxHashMap::default(),
             non_literal_drivers: FxHashMap::default(),
             methods: FxHashMap::default(),
+            dropped: FxHashMap::default(),
             supported_deferred: Vec::new(),
             skip_reasons: FxHashMap::default(),
             hooks,
@@ -1872,6 +1886,16 @@ impl CorpusRunner {
             proc_macro_attribute_driver,
         );
         runner.register_non_literal("*", "expect", expect_driver);
+        runner.register_non_literal(
+            "RsAnnotationTestBase",
+            "checkByCodeFragment",
+            annotation_driver,
+        );
+        runner.register_non_literal(
+            "RsWithToolchainAnnotationTestBase",
+            "check",
+            crate::toolchain::toolchain_annotation_driver,
+        );
         runner
     }
 
@@ -1907,10 +1931,22 @@ impl CorpusRunner {
         });
     }
 
-    /// The hand-ported methods as `(class, Kotlin or ported name)` pairs.
+    /// Marks the method `method` of `class` as testing a part of the plugin that is dropped by
+    /// design, like a Swing settings page; it is reported as ignored.
+    #[track_caller]
+    pub fn register_dropped(&mut self, class: &str, method: &str, reason: &str) {
+        let previous = self.dropped.insert(
+            (SmolStr::new(class), SmolStr::new(method)),
+            SmolStr::new(reason),
+        );
+        assert!(previous.is_none(), "`{class}.{method}` is dropped twice");
+    }
+
+    /// The hand-ported and dropped methods as `(class, Kotlin or ported name)` pairs.
     pub fn ported_methods(&self) -> impl Iterator<Item = (&str, &str)> {
         self.methods
             .keys()
+            .chain(self.dropped.keys())
             .map(|(class, name)| (class.as_str(), name.as_str()))
     }
 
@@ -1997,6 +2033,12 @@ impl CorpusRunner {
             .any(|it| it.name == "Ignore");
         if ignored {
             return Outcome::Ignored("ignored upstream".to_owned());
+        }
+        if let Some(reason) = self
+            .dropped
+            .get(&(SmolStr::new(&file.class), SmolStr::new(&method.name)))
+        {
+            return Outcome::Ignored(format!("dropped by design: {reason}"));
         }
         if !self.handles(file, method) {
             return Outcome::NonLiteral;

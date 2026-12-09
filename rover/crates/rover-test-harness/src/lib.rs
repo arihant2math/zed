@@ -13,9 +13,13 @@ pub mod hooks;
 pub mod json_runner;
 pub mod kotlin_dsl;
 pub mod markers;
+pub mod mock_server;
 pub mod real_project;
 pub mod runconfig;
 pub mod stdlib_cache;
 pub mod test_wrapping;
 pub mod toolchain;
 pub mod util;
+pub mod xml;
+
+pub use regex;
