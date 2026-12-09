@@ -213,6 +213,8 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
     match action_id {
         "MoveStatementUp" => move_statement(db, editor, false),
         "MoveStatementDown" => move_statement(db, editor, true),
+        "MoveElementLeft" => super::move_element::move_element_left_right(db, editor, true),
+        "MoveElementRight" => super::move_element::move_element_left_right(db, editor, false),
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
         "OptimizeImports" => optimize_imports(db, editor),
         "EditorCompleteStatement" => complete_statement(db, editor),
