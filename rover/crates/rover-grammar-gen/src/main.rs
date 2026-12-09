@@ -8,6 +8,7 @@
 
 mod attr_pattern;
 mod bnf;
+mod first;
 mod gen_accessors;
 mod gen_ast;
 mod gen_parser;

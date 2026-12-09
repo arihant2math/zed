@@ -495,9 +495,57 @@ impl Grammar {
     }
 
     /// Whether markers of `rule` may collapse into a child of a subtype element type.
+    /// Rules calling an external utility may also collapse, as the element type such a call
+    /// produces is unknown (Grammar-Kit's external PSI in `RuleGraphHelper.canCollapse`).
     pub fn collapsible(&self, rule: usize) -> bool {
         self.psi_rule(rule)
             .is_some_and(|psi| self.extends_set(psi).len() > 1)
+            || self.calls_external(&self.rules[rule].expr, &[], &mut HashSet::from([rule]))
+    }
+
+    /// Whether `expr` calls an external utility outside of predicates, looking through private
+    /// and meta rules. `params` are the meta parameters of the enclosing meta rule.
+    fn calls_external(&self, expr: &Expr, params: &[String], visited: &mut HashSet<usize>) -> bool {
+        match expr {
+            Expr::Sequence(children) | Expr::Choice(children) => children
+                .iter()
+                .any(|child| self.calls_external(child, params, visited)),
+            Expr::Optional(child) | Expr::ZeroOrMore(child) | Expr::OneOrMore(child) => {
+                self.calls_external(child, params, visited)
+            }
+            Expr::And(_) | Expr::Not(_) | Expr::Literal { .. } => false,
+            Expr::Reference(name) => match self.rule(name) {
+                Some(target) if self.rules[target].has(Modifier::External) => true,
+                Some(target) if self.is_private(target) && visited.insert(target) => {
+                    self.calls_external(&self.rules[target].expr, &[], visited)
+                }
+                _ => false,
+            },
+            Expr::External { name, args } => {
+                if args.is_empty() && params.contains(name) {
+                    return false;
+                }
+                match self.rule(name) {
+                    Some(target) if self.rules[target].has(Modifier::Meta) => {
+                        let meta_params = self.meta_params(target);
+                        args.iter()
+                            .any(|arg| self.calls_external(arg, params, visited))
+                            || visited.insert(target)
+                                && self.calls_external(
+                                    &self.rules[target].expr,
+                                    &meta_params,
+                                    visited,
+                                )
+                    }
+                    Some(target) => self.calls_external(
+                        &Expr::Reference(self.rules[target].name.clone()),
+                        params,
+                        visited,
+                    ),
+                    None => true,
+                }
+            }
+        }
     }
 
     fn compute_kinds(&mut self, lexer_spec: &str) -> Result<()> {
@@ -695,6 +743,17 @@ impl Grammar {
 
     fn classify_operator(&self, rule: usize, root_name: &str, priority: usize) -> Result<Operator> {
         let is_root = |expr: &Expr| matches!(expr, Expr::Reference(name) if name == root_name);
+        // A synonym of the root (a rule with `elementType` set to the root) ending a rule is
+        // its operand as well, like in `LetExpr ::= LetExprStart NoStructLitExpr`.
+        let is_synonym = |expr: &Expr| match expr {
+            Expr::Reference(name) => self.rule(name).is_some_and(|target| {
+                self.rules[target]
+                    .attr("elementType")
+                    .and_then(AttrValue::as_text)
+                    == Some(root_name)
+            }),
+            _ => false,
+        };
         let children: Vec<Expr> = match &self.rules[rule].expr {
             Expr::Sequence(children) => children.clone(),
             expr => vec![expr.clone()],
@@ -723,7 +782,9 @@ impl Grammar {
             .enumerate()
             .skip(1)
             .rev()
-            .find(|(_, child)| is_root(child))
+            .find(|&(index, child)| {
+                is_root(child) || index == children.len() - 1 && is_synonym(child)
+            })
             .map(|(index, _)| index);
         if children.len() > 1 && is_root(&children[0]) {
             let n_ary_tail = children.last().and_then(|last| match last {

@@ -146,7 +146,9 @@ fn classifies_expression_operators() {
     assert_eq!(operator("CallExpr").kind, Postfix);
     assert_eq!(operator("FullRangeExpr").kind, Postfix);
     assert_eq!(operator("OpenRangeExpr").kind, Atom);
-    assert_eq!(operator("LetExpr").kind, Atom);
+    // `NoStructLitExpr` is a synonym of `Expr` ending the rule.
+    assert_eq!(operator("LetExpr").kind, Prefix);
+    assert_eq!(operator("ForExpr").kind, Atom);
     assert_eq!(operator("PathExpr").priority, operator("CallExpr").priority);
     assert_eq!(
         operator("CastExpr").operator.as_ref().unwrap().to_string(),
@@ -535,4 +537,47 @@ fn generated_code_compiles_against_rover_syntax() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn collapses_rules_calling_external_utilities() {
+    let grammar = rust_grammar();
+    let rule = |name: &str| grammar.rule(name).unwrap();
+    assert!(grammar.collapsible(rule("TypePathGenericArgs")));
+    assert!(grammar.collapsible(rule("Expr")));
+    assert!(grammar.collapsible(rule("PathStart")));
+    assert!(!grammar.collapsible(rule("RetType")));
+    assert!(!grammar.collapsible(rule("FnPointerType")));
+}
+
+#[test]
+fn computes_first_sets() {
+    use crate::first::rule_first;
+    let grammar = rust_grammar();
+    let rule = |name: &str| grammar.rule(name).unwrap();
+    let checkable = |name: &str, opaque: bool| {
+        rule_first(&grammar, rule(name), opaque)
+            .checkable()
+            .map(|tokens| tokens.iter().cloned().collect::<Vec<_>>())
+    };
+    assert_eq!(checkable("Inc", true), Some(vec!["PLUS".to_owned()]));
+    assert_eq!(
+        checkable("AddBinOp", true),
+        Some(vec!["MINUS".to_owned(), "PLUS".to_owned()])
+    );
+    // `&'::'` narrows the FIRST set of the rest of the sequence.
+    assert_eq!(
+        checkable("ColonTypeArgumentList", true),
+        Some(vec!["COLONCOLON".to_owned()])
+    );
+    // Public rules are opaque.
+    assert_eq!(checkable("FnPointerType", true), None);
+    assert_eq!(checkable("SelfParameter", true), None);
+    assert_eq!(
+        checkable("PrefixIncExpr", false),
+        Some(vec!["PLUS".to_owned(), "SHA".to_owned()])
+    );
+    // Rules that can match nothing or start with an external utility cannot be checked.
+    assert_eq!(checkable("File", true), None);
+    assert_eq!(checkable("LetExpr", false), None);
 }

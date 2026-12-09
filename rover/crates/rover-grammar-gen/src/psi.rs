@@ -228,7 +228,7 @@ fn is_upper_placeholder(grammar: &Grammar, psi: usize) -> bool {
     rule.has(Modifier::Fake) && rule.expr == Expr::Sequence(Vec::new())
 }
 
-fn substitute(expr: &Expr, params: &HashMap<String, Expr>) -> Expr {
+pub(crate) fn substitute(expr: &Expr, params: &HashMap<String, Expr>) -> Expr {
     let boxed = |child: &Expr| Box::new(substitute(child, params));
     match expr {
         Expr::Sequence(children) => Expr::Sequence(

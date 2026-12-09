@@ -8,11 +8,15 @@ use anyhow::{Result, anyhow, bail};
 
 use crate::attr_pattern::AttrPattern;
 use crate::bnf::{AttrValue, Expr, Modifier};
+use crate::first;
 use crate::grammar::{ConsumeType, ExpressionInfo, Grammar, OperatorType};
 use crate::naming::{fn_name, kind_name, snake, upper_camel};
 use crate::writer::CodeWriter;
 
 const UTIL: &str = "rust_parser_util";
+
+/// The maximum number of tokens in a first check, Grammar-Kit's `generateFirstCheck` default.
+const MAX_FIRST_CHECK_TOKENS: usize = 50;
 
 /// The kind of an argument passed to an external parser utility.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -370,7 +374,7 @@ impl ParserGenerator<'_> {
         } else {
             (expr.children().iter().collect(), NodeType::of(expr))
         };
-        let frame_name = if !children.is_empty() && is_top && !rule_ref.has(Modifier::Meta) {
+        let mut frame_name = if !children.is_empty() && is_top && !rule_ref.has(Modifier::Meta) {
             grammar.display_name(rule, !is_private)
         } else {
             None
@@ -400,6 +404,11 @@ impl ParserGenerator<'_> {
             "return false;".to_owned(),
             "}".to_owned(),
         ];
+        if recover.is_none() && is_top {
+            let (check, name) = self.first_check(rule, frame_name, true, true);
+            frame_name = name;
+            body.extend(check);
+        }
         let pin_value = if node_type == NodeType::Sequence {
             grammar.pin(rule, if is_top { &rule_ref.name } else { name })?
         } else {
@@ -602,6 +611,53 @@ impl ParserGenerator<'_> {
         self.write_children(rule, &children, name)
     }
 
+    /// Grammar-Kit's `generateFirstCheck`: a guard returning early when the next token cannot
+    /// start `rule`, together with the frame name to use for the rule. The frame name is
+    /// dropped when the check is on a single token and the rule has no explicit name.
+    fn first_check(
+        &self,
+        rule: usize,
+        frame_name: Option<String>,
+        skip_if_one: bool,
+        public_rule_opaque: bool,
+    ) -> (Vec<String>, Option<String>) {
+        let grammar = self.grammar;
+        let first = first::rule_first(grammar, rule, public_rule_opaque);
+        let Some(tokens) = first
+            .checkable()
+            .filter(|tokens| tokens.len() <= MAX_FIRST_CHECK_TOKENS)
+        else {
+            return (Vec::new(), frame_name);
+        };
+        let drop_frame_name =
+            skip_if_one && tokens.len() == 1 && grammar.display_name(rule, false).is_none();
+        let frame_name = if drop_frame_name { None } else { frame_name };
+        let kinds: Vec<String> = tokens
+            .iter()
+            .map(|token| format!("{token}.raw()"))
+            .collect();
+        let kinds = kinds.join(", ");
+        let check = match (grammar.consume_type(rule), &frame_name) {
+            (ConsumeType::Fast, _) => format!("builder.next_token_is_any_fast(&[{kinds}])"),
+            (ConsumeType::Smart, _) => format!("builder.next_token_is_any_smart(&[{kinds}])"),
+            (ConsumeType::Default, Some(frame)) => {
+                format!("builder.next_token_is_any(Some({frame:?}), &[{kinds}])")
+            }
+            (ConsumeType::Default, None) if tokens.len() == 1 => {
+                format!("builder.next_token_is({kinds})")
+            }
+            (ConsumeType::Default, None) => format!("builder.next_token_is_any(None, &[{kinds}])"),
+        };
+        (
+            vec![
+                format!("if !{check} {{"),
+                "return false;".to_owned(),
+                "}".to_owned(),
+            ],
+            frame_name,
+        )
+    }
+
     fn write_children(&mut self, rule: usize, children: &[&Expr], name: &str) -> Result<()> {
         for (index, child) in children.iter().enumerate() {
             self.write_child(rule, child, &format!("{name}_{index}"))?;
@@ -650,7 +706,7 @@ impl ParserGenerator<'_> {
         pin_matcher: &PinMatcher,
         pin_applied: bool,
     ) -> Option<(String, usize)> {
-        if self.grammar.consume_type(rule) != ConsumeType::Default || start + 1 >= children.len() {
+        if start + 1 >= children.len() {
             return None;
         }
         let mut kinds = Vec::new();
@@ -676,7 +732,16 @@ impl ParserGenerator<'_> {
             return None;
         }
         Some((
-            format!("builder.consume_tokens({pin}, &[{}])", kinds.join(", ")),
+            format!(
+                "builder.consume_tokens{}({pin}, &[{}])",
+                // There is no fast variant: like Grammar-Kit, fast rules consume the first
+                // token of a run fast and the rest normally.
+                match self.grammar.consume_type(rule) {
+                    ConsumeType::Smart | ConsumeType::Fast => "_smart",
+                    ConsumeType::Default => "",
+                },
+                kinds.join(", ")
+            ),
             kinds.len() - 1,
         ))
     }
@@ -1149,11 +1214,15 @@ impl ParserGenerator<'_> {
             format!("if !builder.recursion_guard(level, {rule_name:?}) {{"),
             "return false;".to_owned(),
             "}".to_owned(),
+        ];
+        let frame_name = grammar.display_name(rule, true);
+        body.extend(self.first_check(rule, frame_name, false, false).0);
+        body.extend([
             "let marker = builder.enter_section(level, Modifiers::empty(), None, None);".to_owned(),
             format!("let mut result = {operator_call};"),
             "let pinned = result;".to_owned(),
             format!("result = pinned && {root_fn}(builder, level, {operand});"),
-        ];
+        ]);
         if let Some(tail) = &operator.tail {
             let tail_call = self.call(rule, tail, &format!("{rule_name}_1"))?;
             body.push(format!(
