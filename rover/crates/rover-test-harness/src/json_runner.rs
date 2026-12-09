@@ -19,13 +19,14 @@ use crate::descriptors::ProjectDescriptor;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
-    ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
-    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase, RsControlFlowGraphTestBase,
-    RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
-    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
+    MirBuildTestBase, RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase,
+    RsControlFlowGraphTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
+    RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
+    RsLineMarkerProviderTestBase, RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase,
+    RsParsingTestBase, RsResolveTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
@@ -607,6 +608,27 @@ fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
         n => {
             return Err(Unsupported::new(format!(
                 "no `doTest` overload with {n} arguments"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `AutoImportFixTestBase.checkAutoImportFixByText`.
+fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = AutoImportFixTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "checkAutoImportFixByText" => base.check_auto_import_fix_by_text(
+            call.string(0)?,
+            call.string(1)?,
+            call.named_bool("checkOptimizeImports").unwrap_or(true),
+        ),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no auto-import driver for `{other}`"
             )));
         }
     }
@@ -1196,6 +1218,11 @@ impl CorpusRunner {
             "RsNeedlessLifetimesInspectionTest",
             "doTest",
             needless_lifetimes_driver,
+        );
+        runner.register(
+            "AutoImportFixTestBase",
+            "checkAutoImportFixByText",
+            auto_import_driver,
         );
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);

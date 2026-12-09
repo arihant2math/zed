@@ -130,6 +130,19 @@ pub struct HighlightRequest {
     pub inspections: Vec<SmolStr>,
     /// `@BatchMode`: highlighting as in batch inspection runs.
     pub batch_mode: bool,
+    /// Options of the inspections, overriding their defaults.
+    pub inspection_options: Vec<InspectionOption>,
+}
+
+/// An option of an inspection, e.g. `ignoreWithoutQuickFix` of
+/// `RsUnresolvedReferenceInspection`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InspectionOption {
+    /// The inspection short name or class name.
+    pub inspection: SmolStr,
+    /// The Kotlin name of the option property.
+    pub name: SmolStr,
+    pub value: serde_json::Value,
 }
 
 /// What `completeBasic` produced.

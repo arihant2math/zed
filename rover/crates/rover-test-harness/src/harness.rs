@@ -11,6 +11,7 @@ use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
 use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
+use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
@@ -22,8 +23,8 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CompletionOutcome, HighlightRequest,
-    MacroExpansionScope, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
-    expect_hook,
+    InspectionOption, MacroExpansionScope, RefactoringRequest, ResolveOutcome, ResolvedElement,
+    TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -953,6 +954,21 @@ impl RsAnnotationTestBase {
         }
     }
 
+    /// Sets the option `name` of `inspection`, e.g. `inspection.ignoreWithoutQuickFix = false`.
+    pub fn inspection_option(
+        mut self,
+        inspection: &str,
+        name: &str,
+        value: serde_json::Value,
+    ) -> RsAnnotationTestBase {
+        self.request.inspection_options.push(InspectionOption {
+            inspection: SmolStr::new(inspection),
+            name: SmolStr::new(name),
+            value,
+        });
+        self
+    }
+
     /// `registerSeverities(RsColor.values().map { it.testSeverity })`.
     pub fn register_color_severities(mut self) -> RsAnnotationTestBase {
         self.extra_tags = RsColor::ALL
@@ -1108,14 +1124,25 @@ impl RsAnnotationTestBase {
         after: &str,
         flags: HighlightFlags,
     ) {
+        self.base
+            .run(|fixture| self.fix_by_text(fixture, fix_name, before, after, flags));
+    }
+
+    #[track_caller]
+    fn fix_by_text(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+        flags: HighlightFlags,
+    ) {
         Self::check_warning_flags(before, flags);
-        self.base.run(|fixture| {
-            let expected = self.configure(fixture, before);
-            self.check_highlighting(fixture, &expected, flags);
-            Self::apply_fix(fixture, &self.request(fixture), fix_name);
-            fixture.unwrap_test_wrapping();
-            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
-        });
+        let expected = self.configure(fixture, before);
+        self.check_highlighting(fixture, &expected, flags);
+        Self::apply_fix(fixture, &self.request(fixture), fix_name);
+        fixture.unwrap_test_wrapping();
+        fixture.check_result(&replace_caret_marker(&trim_indent(after)));
     }
 
     #[track_caller]
@@ -1161,6 +1188,69 @@ impl RsAnnotationTestBase {
     #[track_caller]
     pub fn check_fix_is_unavailable(&self, fix_name: &str, text: &str) {
         self.check_fix_is_unavailable_with(fix_name, text, HighlightFlags::default());
+    }
+}
+
+test_base!(
+    /// `AutoImportFixTestBase`: `RsInspectionsTestBase(RsUnresolvedReferenceInspection::class)`
+    /// checking `AutoImportFix` with `ignoreWithoutQuickFix = false`.
+    AutoImportFixTestBase {}
+);
+
+impl Default for AutoImportFixTestBase {
+    fn default() -> AutoImportFixTestBase {
+        AutoImportFixTestBase::new()
+    }
+}
+
+impl AutoImportFixTestBase {
+    const INSPECTION: &str = "RsUnresolvedReferenceInspection";
+
+    pub fn new() -> AutoImportFixTestBase {
+        AutoImportFixTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    fn annotation_base(&self) -> RsAnnotationTestBase {
+        let mut annotation = RsAnnotationTestBase::with_inspection(Self::INSPECTION)
+            .inspection_option(Self::INSPECTION, "ignoreWithoutQuickFix", false.into());
+        annotation.base = self.base.clone();
+        annotation
+    }
+
+    fn fix_name() -> String {
+        AutoImportFix::intention_name()
+    }
+
+    /// `checkNoChangeAfterOptimizeImports`.
+    #[track_caller]
+    fn check_no_change_after_optimize_imports(fixture: &mut TestFixture) {
+        fixture.commit_editor();
+        let text = fixture.file_text();
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| {
+            expect_hook(hooks.perform_editor_action(db, editor, "OptimizeImports"))
+        });
+        fixture.check_result(&text);
+    }
+
+    /// `checkAutoImportFixByText(before, after, checkOptimizeImports)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_text(
+        &self,
+        before: &str,
+        after: &str,
+        check_optimize_imports: bool,
+    ) {
+        let annotation = self.annotation_base();
+        let fix_name = Self::fix_name();
+        annotation.run(|fixture| {
+            annotation.fix_by_text(fixture, &fix_name, before, after, HighlightFlags::default());
+            if check_optimize_imports {
+                Self::check_no_change_after_optimize_imports(fixture);
+            }
+        });
     }
 }
 

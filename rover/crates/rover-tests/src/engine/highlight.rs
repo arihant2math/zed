@@ -12,10 +12,11 @@ use rover_ide::framework::{
     LocalInspection, LocalQuickFix, ProblemDescriptor, ProblemsHolder, annotate_tree,
     find_applicable_intention, inspect_tree,
 };
+use rover_ide::inspections::RsUnresolvedReferenceInspection;
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
-use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult};
+use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
 
 /// The syntax tree of a Rust or TOML file.
 fn file_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
@@ -47,10 +48,67 @@ fn inspection(name: &str) -> Option<&'static dyn LocalInspection> {
         })
 }
 
+/// An inspection taking part in highlighting: the registered instance, or one configured with
+/// the options of the request.
+enum Inspection {
+    Registered(&'static dyn LocalInspection),
+    Configured(Box<dyn LocalInspection>),
+}
+
+impl Inspection {
+    fn get(&self) -> &dyn LocalInspection {
+        match self {
+            Inspection::Registered(inspection) => *inspection,
+            Inspection::Configured(inspection) => inspection.as_ref(),
+        }
+    }
+}
+
+fn bool_option(option: &InspectionOption) -> HookResult<bool> {
+    option.value.as_bool().ok_or_else(|| {
+        HookError::Failed(format!(
+            "option `{}` of `{}` must be a boolean",
+            option.name, option.inspection
+        ))
+    })
+}
+
+/// `inspection` with `options` applied, the way tests set the properties of the inspection
+/// instance of their profile.
+fn configure(
+    inspection: &'static dyn LocalInspection,
+    options: &[&InspectionOption],
+) -> HookResult<Inspection> {
+    if options.is_empty() {
+        return Ok(Inspection::Registered(inspection));
+    }
+    let unsupported = |option: &InspectionOption| {
+        HookError::Unsupported(format!(
+            "option `{}` of `{}` is not supported",
+            option.name, option.inspection
+        ))
+    };
+    match inspection.short_name() {
+        "RsUnresolvedReference" => {
+            let mut configured = RsUnresolvedReferenceInspection::default();
+            for option in options {
+                match option.name.as_str() {
+                    "ignoreWithoutQuickFix" => {
+                        configured.ignore_without_quick_fix = bool_option(option)?
+                    }
+                    _ => return Err(unsupported(option)),
+                }
+            }
+            Ok(Inspection::Configured(Box::new(configured)))
+        }
+        _ => Err(unsupported(options[0])),
+    }
+}
+
 /// The annotators and inspections taking part in highlighting.
 struct Passes {
     annotators: Vec<&'static str>,
-    inspections: Vec<&'static dyn LocalInspection>,
+    inspections: Vec<Inspection>,
 }
 
 fn passes(request: &HighlightRequest) -> HookResult<Passes> {
@@ -65,9 +123,17 @@ fn passes(request: &HighlightRequest) -> HookResult<Passes> {
             if !passes
                 .inspections
                 .iter()
-                .any(|it| it.short_name() == inspection.short_name())
+                .any(|it| it.get().short_name() == inspection.short_name())
             {
-                passes.inspections.push(inspection);
+                let options: Vec<&InspectionOption> = request
+                    .inspection_options
+                    .iter()
+                    .filter(|option| {
+                        self::inspection(&option.inspection)
+                            .is_some_and(|it| it.short_name() == inspection.short_name())
+                    })
+                    .collect();
+                passes.inspections.push(configure(inspection, &options)?);
             }
         } else if name.is_empty() {
             return Err(HookError::Unsupported(
@@ -226,7 +292,8 @@ pub fn highlight(
         annotations.extend(holder.into_annotations());
     }
 
-    for inspection in passes.inspections {
+    for inspection in &passes.inspections {
+        let inspection = inspection.get();
         let mut session = rs_annotation_session(file);
         if request.batch_mode {
             session = session.batch_mode();

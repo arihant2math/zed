@@ -729,6 +729,7 @@ impl TestFixture {
             annotators: Vec::new(),
             inspections: self.base.config.enabled_inspections.clone(),
             batch_mode: self.base.config.batch_mode,
+            inspection_options: Vec::new(),
         }
     }
 

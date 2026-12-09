@@ -26,6 +26,7 @@ use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::RsInlineValueHandler;
 use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHandler};
+use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
 use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
 use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
 use rover_syntax::generated::nodes::RsTypeAlias;
@@ -64,10 +65,28 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "MoveStatementUp" => move_statement(db, editor, false),
         "MoveStatementDown" => move_statement(db, editor, true),
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
+        "OptimizeImports" => optimize_imports(db, editor),
         other => Err(HookError::Unsupported(format!(
             "editor action `{other}` is not supported"
         ))),
     }
+}
+
+/// `OptimizeImportsAction`: runs the import optimizers supporting the file.
+fn optimize_imports(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    let optimizer = RsImportOptimizer;
+    let file = rs_file_base(db, editor)?;
+    if !optimizer.supports(&file) {
+        return Ok(());
+    }
+    let RsFileBase::File(file) = file else {
+        return Ok(());
+    };
+    let mut ctx = ActionContext::new(db).with_editor(editor);
+    optimizer.process_file(&mut ctx, &file);
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot optimize imports: {error}")))
 }
 
 /// The platform `LineMover`, registered after the language movers: moves the selected lines
