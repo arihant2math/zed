@@ -22,18 +22,18 @@ use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
-    MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
-    RsCompletionSortingTestBase, RsCompletionTestBase, RsControlFlowGraphTestBase,
-    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
-    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
-    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
-    RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase,
-    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsPostfixTemplateTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
-    StructMemberSelection, TestProcMacroAttribute,
+    MirBuildTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
+    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
+    RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase,
+    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest,
+    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
+    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
+    RsPostfixTemplateTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -915,6 +915,16 @@ fn copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     } else {
         base.do_copy_paste_test(before, after, to_paste, has_serde);
     }
+    Ok(())
+}
+
+/// `RsAddImportOnCopyPasteTest.doCopyPasteTest(before, after)`.
+fn add_import_on_copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    RsAddImportOnCopyPasteTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_copy_paste_test(call.string(0)?, call.string(1)?);
     Ok(())
 }
 
@@ -2035,6 +2045,11 @@ impl CorpusRunner {
                 copy_paste_driver,
             );
         }
+        runner.register(
+            "RsAddImportOnCopyPasteTest",
+            "doCopyPasteTest",
+            add_import_on_copy_paste_driver,
+        );
         runner.register("RsNeedsDropTest", "doTest", needs_drop_driver);
         runner.register(
             "RsCompletionSortingTest",

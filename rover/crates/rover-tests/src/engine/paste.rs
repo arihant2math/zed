@@ -1,4 +1,5 @@
-//! `EditorPaste`: the platform `PasteHandler` running the Rust copy-paste post-processors.
+//! `EditorCopy` and `EditorPaste`: the platform `CopyHandler` and `PasteHandler` running the Rust
+//! copy-paste post-processors.
 
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_db::RoverDb;
@@ -25,6 +26,36 @@ fn commit(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
 struct ProcessorAndData<P: CopyPastePostProcessor> {
     processor: P,
     data: Vec<P::Data>,
+}
+
+/// `CopyAction.copyToClipboard` with `CopyHandler`: copies the selection, or the line at the
+/// caret when nothing is selected, with the data the post-processors collect for it.
+pub fn copy(db: &RoverDb, editor: &mut Editor) -> HookResult<Transferable> {
+    commit(db, editor)?;
+    let range = editor
+        .selection_range()
+        .unwrap_or_else(|| line_at(editor.text(), editor.caret_offset()));
+    let (start_offsets, end_offsets) = ([range.start()], [range.end()]);
+    let mut contents = Transferable::new(Some(editor.text()[range].to_owned()));
+    let json = RsConvertJsonToStructCopyPasteProcessor;
+    for data in json.collect_transferable_data(db, editor, &start_offsets, &end_offsets) {
+        contents.add_data(data);
+    }
+    let import = RsImportCopyPasteProcessor;
+    for data in import.collect_transferable_data(db, editor, &start_offsets, &end_offsets) {
+        contents.add_data(data);
+    }
+    Ok(contents)
+}
+
+/// `Caret.selectLineAtCaret`: the line of `offset` with its line break.
+fn line_at(text: &str, offset: TextSize) -> TextRange {
+    let offset = usize::from(offset);
+    let start = text[..offset].rfind('\n').map_or(0, |index| index + 1);
+    let end = text[offset..]
+        .find('\n')
+        .map_or(text.len(), |index| offset + index + 1);
+    TextRange::new(TextSize::new(start as u32), TextSize::new(end as u32))
 }
 
 impl<P: CopyPastePostProcessor> ProcessorAndData<P> {

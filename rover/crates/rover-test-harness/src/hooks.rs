@@ -812,6 +812,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("perform_editor_action"))
     }
 
+    /// Performs `EditorCopy`: the clipboard contents for the selection (or the line at the
+    /// caret), with the data the copy-paste post-processors collected.
+    fn copy(&self, _db: &RoverDb, _editor: &mut Editor) -> HookResult<Transferable> {
+        Err(HookError::Unwired("copy"))
+    }
+
     /// Performs `EditorPaste` with `contents` in the clipboard, running the copy-paste
     /// post-processors on the pasted text.
     fn paste(

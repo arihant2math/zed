@@ -350,6 +350,10 @@ impl TestEngineHooks for RoverEngine {
         editing::perform_editor_action(db, editor, action_id)
     }
 
+    fn copy(&self, db: &RoverDb, editor: &mut Editor) -> HookResult<Transferable> {
+        paste::copy(db, editor)
+    }
+
     fn paste(&self, db: &RoverDb, editor: &mut Editor, contents: &Transferable) -> HookResult<()> {
         paste::paste(db, editor, contents)
     }
