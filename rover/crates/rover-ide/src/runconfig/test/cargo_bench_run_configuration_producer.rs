@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/runconfig/test/CargoBenchRunConfigurationProducer.kt
 
-use rover_core::psi::element::{AnyRsMod, PsiNode, RsNode};
+use rover_core::psi::element::{AnyRsMod, FromPsiNode, PsiNode, RsNode};
+use rover_core::psi::ext::{AnyRsItemElement, RsFunctionExt as _, RsItemsOwnerExt as _};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsModDeclItem};
 
@@ -38,7 +39,13 @@ impl CargoBenchRunConfigurationProducer {
     }
 
     fn has_bench_function(db: &RoverDb, mod_: &AnyRsMod) -> bool {
-        todo!()
+        mod_.process_expanded_items_except_impls_and_uses(db, |item| match item {
+            AnyRsItemElement::Function(function) => function.is_bench(db),
+            AnyRsItemElement::ModItem(mod_item) => {
+                Self::has_bench_function(db, &AnyRsMod::ModItem(mod_item.clone()))
+            }
+            _ => false,
+        })
     }
 }
 
@@ -67,6 +74,10 @@ impl CargoTestRunConfigurationProducerBase for CargoBenchRunConfigurationProduce
         if !is_suitable_base(db, element) {
             return false;
         }
-        todo!()
+        if let Some(mod_) = AnyRsMod::from_psi_node(element.clone()) {
+            return Self::has_bench_function(db, &mod_);
+        }
+        PsiNode::<RsFunction>::from_psi_node(element.clone())
+            .is_some_and(|function| function.is_bench(db))
     }
 }
