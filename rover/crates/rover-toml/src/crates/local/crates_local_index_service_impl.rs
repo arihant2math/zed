@@ -1,13 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/crates/local/CratesLocalIndexServiceImpl.kt
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::env;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 use std::thread;
 use std::time::Duration;
@@ -22,6 +23,7 @@ use rover_base::vfs::{VfsEvent, VfsPath, VirtualFile};
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use super::crates_local_index_service::{
     CargoRegistryCrate, CargoRegistryCrateVersion, CratesLocalIndexService, Error, InternalError,
@@ -31,9 +33,11 @@ const CARGO_REGISTRY_INDEX_TAG: &str = "origin/HEAD";
 const INVALID_COMMIT_HASH: &str = "<invalid>";
 const CRATES_INDEX_VERSION: i32 = 1;
 
-/// Crates.io index hash is permanent.
-/// See <https://github.com/rust-lang/cargo/issues/8572>.
-const CRATES_IO_HASH: &str = "github.com-1ecc6299db9ec823";
+/// Directory names of the crates.io git index, newest first.
+///
+/// The hash was meant to be permanent (see <https://github.com/rust-lang/cargo/issues/8572>),
+/// but cargo 1.85 switched to a stable hash algorithm, which changed it.
+const CRATES_IO_HASHES: [&str; 2] = ["github.com-25cdd57fae9f0462", "github.com-1ecc6299db9ec823"];
 const CORRUPTION_MARKER_NAME: &str = "corruption.marker";
 
 /// Crates local index, created from the user's cargo registry index on the host machine. Used
@@ -346,11 +350,17 @@ impl CratesLocalIndexServiceImpl {
     }
 
     /// Currently, for crates.io only.
+    ///
+    /// Picks the first existing index among the known directory names, the newest name if
+    /// none exists.
     fn cargo_registry_index_path() -> PathBuf {
-        Self::cargo_home()
-            .join("registry/index/")
-            .join(CRATES_IO_HASH)
-            .join(".git/")
+        let registry_index = Self::cargo_home().join("registry/index/");
+        let candidates = CRATES_IO_HASHES.map(|hash| registry_index.join(hash).join(".git/"));
+        candidates
+            .iter()
+            .find(|path| path.join("refs").exists())
+            .unwrap_or(&candidates[0])
+            .clone()
     }
 
     /// Marks the index as corrupted so it is rebuilt on the next start. Must not load the
@@ -599,9 +609,9 @@ impl PersistentCratesMap {
             is_dirty: Mutex::new(false),
             is_closed: Mutex::new(false),
         };
-        match File::open(path) {
-            Ok(file) => {
-                let crates = Self::read_crates(&mut BufReader::new(file), version)
+        match fs::read(path) {
+            Ok(content) => {
+                let crates = Self::read_crates(&mut content.as_slice(), version)
                     .map_err(|e| corrupted(path, e))?;
                 *map.crates.write() = crates;
             }
@@ -655,17 +665,26 @@ impl PersistentCratesMap {
         if !*is_dirty {
             return Ok(());
         }
+        static TEMP_FILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
         let mut temp_name = self.path.file_name().unwrap_or_default().to_owned();
-        temp_name.push(".tmp");
+        temp_name.push(format!(
+            ".{}-{}.tmp",
+            std::process::id(),
+            TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
         let temp_path = self.path.with_file_name(temp_name);
-        {
+        let written = (|| {
             let mut out = BufWriter::new(File::create(&temp_path)?);
             Self::write_crates(&mut out, self.version, &self.crates.read())?;
             out.into_inner()
                 .map_err(io::IntoInnerError::into_error)?
                 .sync_all()?;
+            fs::rename(&temp_path, &self.path)
+        })();
+        if let Err(e) = written {
+            let _ = fs::remove_file(&temp_path);
+            return Err(e);
         }
-        fs::rename(&temp_path, &self.path)?;
         *is_dirty = false;
         Ok(())
     }
@@ -757,6 +776,11 @@ impl IndexFileFilter {
         }
     }
 }
+
+/// The maximal number of concurrent `git cat-file` processes reading crate files.
+const MAX_GIT_READ_JOBS: usize = 16;
+/// Smaller batches are not worth an extra `git cat-file` process.
+const MIN_FILES_PER_GIT_READ_JOB: usize = 1024;
 
 type WriteCratesUpdate = dyn Fn(&CratesUpdate) -> io::Result<()> + Send;
 
@@ -892,53 +916,42 @@ impl CratesLocalIndexUpdateTask {
         }
     }
 
-    /// Reads and parses the crate files `(object id, crate name)` with `git cat-file --batch`.
+    /// Reads and parses the crate files `(object id, crate name)`, splitting large batches
+    /// between several `git cat-file` processes.
     fn read_crate_files(
         &self,
         indicator: &CancellationToken,
         files: &[(String, String)],
     ) -> io::Result<Vec<(String, CargoRegistryCrate)>> {
-        if files.is_empty() {
-            return Ok(Vec::new());
+        let jobs = thread::available_parallelism()
+            .map_or(1, |it| it.get())
+            .min(MAX_GIT_READ_JOBS)
+            .min(files.len().div_ceil(MIN_FILES_PER_GIT_READ_JOB))
+            .max(1);
+        let git_dir = &self.cargo_registry_index_path;
+        if jobs == 1 {
+            return read_crate_files_batch(git_dir, indicator, files);
         }
-        let mut child = self
-            .git_command(&["cat-file", "--batch"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(io::Error::other(
-                "cannot access the pipes of `git cat-file`",
-            ));
-        };
-        let result = thread::scope(|scope| {
-            scope.spawn(move || {
-                let mut stdin = BufWriter::new(stdin);
-                for (object_id, _) in files {
-                    if writeln!(stdin, "{object_id}").is_err() {
-                        return;
-                    }
-                }
-                let _ = stdin.flush();
-            });
-            let result = read_batch(&mut BufReader::new(stdout), files, indicator);
-            if !matches!(result, Ok(Some(_))) {
-                // Unblocks the writer thread.
-                let _ = child.kill();
-            }
-            result
+        let chunk_size = files.len().div_ceil(jobs);
+        let results: Vec<_> = thread::scope(|scope| {
+            let handles: Vec<_> = files
+                .chunks(chunk_size)
+                .map(|chunk| scope.spawn(move || read_crate_files_batch(git_dir, indicator, chunk)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
+                .collect()
         });
-        let _ = child.wait();
-        match result? {
-            Some(crates) => Ok(crates),
-            None => {
-                check_canceled(indicator);
-                Ok(Vec::new())
-            }
+        let mut crates = Vec::with_capacity(files.len());
+        for result in results {
+            crates.extend(result?);
         }
+        Ok(crates)
     }
 
     fn resolve_tree_object(&self, hash: &str) -> io::Result<Option<String>> {
@@ -972,15 +985,75 @@ impl CratesLocalIndexUpdateTask {
     }
 
     fn git_command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new("git");
-        command
-            .arg("--git-dir")
-            .arg(&self.cargo_registry_index_path)
-            .args(args)
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            .stdin(Stdio::null());
-        command
+        git_command(&self.cargo_registry_index_path, args)
     }
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "git runs synchronously on the background task thread"
+)]
+/// Reads and parses the crate files `(object id, crate name)` with `git cat-file --batch`.
+fn read_crate_files_batch(
+    git_dir: &Path,
+    indicator: &CancellationToken,
+    files: &[(String, String)],
+) -> io::Result<Vec<(String, CargoRegistryCrate)>> {
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut child = git_command(git_dir, &["cat-file", "--batch"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(io::Error::other(
+            "cannot access the pipes of `git cat-file`",
+        ));
+    };
+    let result = thread::scope(|scope| {
+        scope.spawn(move || {
+            let mut stdin = BufWriter::new(stdin);
+            for (object_id, _) in files {
+                if writeln!(stdin, "{object_id}").is_err() {
+                    return;
+                }
+            }
+            let _ = stdin.flush();
+        });
+        let result = read_batch(&mut BufReader::new(stdout), files, indicator);
+        if !matches!(result, Ok(Some(_))) {
+            // Unblocks the writer thread.
+            let _ = child.kill();
+        }
+        result
+    });
+    let _ = child.wait();
+    match result? {
+        Some(crates) => Ok(crates),
+        None => {
+            check_canceled(indicator);
+            Ok(Vec::new())
+        }
+    }
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "git runs synchronously on the background task thread"
+)]
+fn git_command(git_dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new("git");
+    command
+        .arg("--git-dir")
+        .arg(git_dir)
+        .args(args)
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .stdin(Stdio::null());
+    command
 }
 
 fn git_error(args: &[&str], output: &Output) -> io::Error {
@@ -1211,6 +1284,9 @@ fn read_utf(inp: &mut dyn Read) -> io::Result<String> {
     inp.read_exact(&mut len)?;
     let mut bytes = vec![0; usize::from(u16::from_be_bytes(len))];
     inp.read_exact(&mut bytes)?;
+    if bytes.is_ascii() {
+        return String::from_utf8(bytes).map_err(invalid_data);
+    }
 
     let malformed = || invalid_data("malformed modified UTF-8 input");
     let continuation = |index: usize| match bytes.get(index) {
@@ -1245,18 +1321,22 @@ fn read_utf(inp: &mut dyn Read) -> io::Result<String> {
 }
 
 /// A line of a crate file in the cargo registry index.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct ParsedVersion {
-    pub name: String,
-    pub vers: String,
+///
+/// Only the feature names are needed, so their dependencies are skipped.
+#[derive(Debug, Deserialize)]
+pub struct ParsedVersion<'a> {
+    #[serde(borrow)]
+    pub name: Cow<'a, str>,
+    #[serde(borrow)]
+    pub vers: Cow<'a, str>,
     pub yanked: bool,
-    pub features: FxHashMap<String, Vec<String>>,
+    pub features: FxHashMap<String, IgnoredAny>,
 }
 
 fn crate_from_json(json: &str) -> serde_json::Result<CargoRegistryCrateVersion> {
-    let parsed_version: ParsedVersion = serde_json::from_str(json)?;
+    let parsed_version: ParsedVersion<'_> = serde_json::from_str(json)?;
     Ok(CargoRegistryCrateVersion {
-        version: parsed_version.vers,
+        version: parsed_version.vers.into_owned(),
         is_yanked: parsed_version.yanked,
         features: parsed_version.features.into_keys().collect(),
     })
