@@ -24,16 +24,17 @@ use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
     RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
-    RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase,
-    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest,
-    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
-    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
-    RsPostfixTemplateTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
+    RsConsoleCompletionTestBase, RsControlFlowGraphTestBase,
+    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
+    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
+    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase,
+    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsPostfixTemplateTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    StructMemberSelection, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1250,6 +1251,57 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsConsoleCompletionTestBase.checkContainsCompletion(*commands, variants)` and
+/// `checkSingleCompletion(previousCommands, lastCommandBefore, lastCommandAfter)`. The base
+/// class is annotated with `@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)`.
+fn console_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let mut config = ctx.config.clone();
+    let has_descriptor = ctx
+        .file
+        .class_annotations
+        .iter()
+        .chain(&ctx.method.annotations)
+        .any(|it| it.name == "ProjectDescriptor");
+    if !has_descriptor {
+        config.descriptor = ProjectDescriptor::WithStdlib;
+    }
+    let base = RsConsoleCompletionTestBase::new()
+        .with_config(config)
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "checkContainsCompletion" => {
+            let commands = call
+                .positional()
+                .into_iter()
+                .map(|it| {
+                    it.as_str()
+                        .ok_or_else(|| Unsupported::new("console commands are not literal"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let variants = call
+                .named("variants")
+                .and_then(Arg::as_strings)
+                .ok_or_else(|| Unsupported::new("completion variants are not literal"))?;
+            if commands.is_empty() {
+                return Err(Unsupported::new(
+                    "`checkContainsCompletion` without commands",
+                ));
+            }
+            base.check_contains_completion(&commands, &variants);
+        }
+        "checkSingleCompletion" => {
+            base.check_single_completion(call.string(0)?, call.string(1)?, call.string(2)?)
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no console completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The mock dialog answers of `RsExtractFunctionTest.doTest(code, expected, name, pub,
 /// noSelected, mutabilityOverride)`.
 fn extract_function_answers(call: &Call) -> Result<ExtractFunctionAnswers, Unsupported> {
@@ -2094,6 +2146,13 @@ impl CorpusRunner {
             "checkAttributeCompletionByFileTree",
         ] {
             runner.register("RsAttributeCompletionTestBase", callee, completion_driver);
+        }
+        for callee in ["checkContainsCompletion", "checkSingleCompletion"] {
+            runner.register(
+                "RsConsoleCompletionTestBase",
+                callee,
+                console_completion_driver,
+            );
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {

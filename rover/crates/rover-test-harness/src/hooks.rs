@@ -752,6 +752,33 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("select_completion"))
     }
 
+    /// [`TestEngineHooks::complete`] in the input of a Rust console: the text of `editor` is an
+    /// `RsReplCodeFragment` whose context holds `previous_commands`, the commands the console
+    /// executed before (`RsConsoleCodeFragmentContext.updateContext`).
+    fn complete_in_console(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _previous_commands: &[String],
+        _invocation_count: u32,
+        _auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        Err(HookError::Unwired("complete_in_console"))
+    }
+
+    /// [`TestEngineHooks::select_completion`] in the input of a Rust console, see
+    /// [`TestEngineHooks::complete_in_console`].
+    fn select_completion_in_console(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _previous_commands: &[String],
+        _lookup_string: &str,
+        _completion_char: char,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("select_completion_in_console"))
+    }
+
     /// Reformats the file of `editor`, or `range` of it.
     fn reformat(
         &self,

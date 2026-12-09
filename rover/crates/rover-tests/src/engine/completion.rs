@@ -1,13 +1,18 @@
 //! Basic completion and lookup item selection, what `CodeCompletionHandlerBase` does: the
-//! contributors run on a copy of the file with the dummy identifier inserted at the caret.
+//! contributors run on a copy of the file (or of the console code fragment) with the dummy
+//! identifier inserted at the caret.
 
 use std::sync::{Arc, LazyLock};
 
 use rover_base::text::{TextRange, TextSize};
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement};
+use rover_core::psi::ext::RsElementExt;
+use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_ide::completion::ALL_COMPLETION_PROVIDERS;
 use rover_ide::completion::rs_completion_confidence::RsCompletionConfidence;
+use rover_ide::console::{RsConsoleCodeFragmentContext, RsConsoleOneCommandContext};
 use rover_ide::framework::{
     AUTO_INSERT_SELECT_CHAR, CompletionContributor, CompletionInitializationContext,
     CompletionParameters, CompletionResult, CompletionType, Editor, collect_completions,
@@ -30,24 +35,75 @@ struct Completion {
     offset: TextSize,
 }
 
+/// The text completion runs in: the file of the editor, or the input of a Rust console.
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    File,
+    /// The editor holds the input of a console that executed these commands.
+    Console(&'a [String]),
+}
+
+/// The `RsReplCodeFragment` of the console input `text` after `previous_commands`, set up the
+/// way `RsConsoleCompletionTestFixture.prepare` does.
+fn console_fragment(
+    db: &RoverDb,
+    text: &str,
+    previous_commands: &[String],
+) -> HookResult<RsCodeFragment> {
+    let initial_context = RsConsoleCodeFragmentContext::create_context(db, None, &[String::new()]);
+    let initial_context = AnyRsElement::from_psi_node(initial_context.psi())
+        .ok_or_else(|| HookError::Failed("the console context is not a Rust element".to_owned()))?;
+    let fragment = RsCodeFragment::new_repl(text, initial_context.clone());
+    let mut context = RsConsoleCodeFragmentContext::new(db, Some(&fragment));
+    for command in previous_commands {
+        let command = RsCodeFragment::new_repl(command, initial_context.clone());
+        context.add_to_context(&RsConsoleOneCommandContext::new(db, &command));
+    }
+    context.update_context(db, &fragment);
+    if fragment.crate_root(db).is_none() {
+        return Err(HookError::Failed(
+            "the console code fragment has no crate root".to_owned(),
+        ));
+    }
+    Ok(fragment)
+}
+
 fn run_completion(
     db: &RoverDb,
     editor: &mut Editor,
     invocation_count: u32,
 ) -> HookResult<Completion> {
+    run_completion_in(db, editor, invocation_count, Target::File)
+}
+
+fn run_completion_in(
+    db: &RoverDb,
+    editor: &mut Editor,
+    invocation_count: u32,
+    target: Target<'_>,
+) -> HookResult<Completion> {
     editor
         .commit(db)
         .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
     let file_id = editor.file_id();
-    let is_toml = db
-        .file_path(file_id)
-        .is_some_and(|path| path.extension() == Some("toml"));
+    let fragment = match target {
+        Target::File => None,
+        Target::Console(previous_commands) => {
+            Some(console_fragment(db, editor.text(), previous_commands)?)
+        }
+    };
+    let is_toml = fragment.is_none()
+        && db
+            .file_path(file_id)
+            .is_some_and(|path| path.extension() == Some("toml"));
     let contributors: &[Arc<dyn CompletionContributor>] = if is_toml {
         &TOML_CONTRIBUTORS
     } else {
         &ALL_COMPLETION_PROVIDERS
     };
-    let original: SyntaxNode = if is_toml {
+    let original: SyntaxNode = if let Some(fragment) = &fragment {
+        Some(fragment.root().clone())
+    } else if is_toml {
         db.parse_toml_file(file_id).map(|it| it.syntax().clone())
     } else {
         db.rust_syntax(file_id)
@@ -73,7 +129,13 @@ fn run_completion(
         TextRange::new(context.start_offset, context.selection_end_offset),
         context.dummy_identifier.clone(),
     );
-    let copy: SyntaxNode = if is_toml {
+    let copy: SyntaxNode = if let Some(fragment) = &fragment {
+        fragment
+            .copy_with_edit(edit)
+            .ok_or_else(|| HookError::Failed("cannot copy the code fragment".to_owned()))?
+            .root()
+            .clone()
+    } else if is_toml {
         let copied = edit
             .try_apply(&text)
             .map_err(|error| HookError::Failed(format!("cannot copy the file: {error}")))?;
@@ -165,7 +227,40 @@ pub fn complete(
     invocation_count: u32,
     auto_insert_single: bool,
 ) -> HookResult<CompletionOutcome> {
-    let completion = run_completion(db, editor, invocation_count)?;
+    complete_in(
+        db,
+        editor,
+        invocation_count,
+        auto_insert_single,
+        Target::File,
+    )
+}
+
+/// [`complete`] in the input of a Rust console that executed `previous_commands`.
+pub fn complete_in_console(
+    db: &RoverDb,
+    editor: &mut Editor,
+    previous_commands: &[String],
+    invocation_count: u32,
+    auto_insert_single: bool,
+) -> HookResult<CompletionOutcome> {
+    complete_in(
+        db,
+        editor,
+        invocation_count,
+        auto_insert_single,
+        Target::Console(previous_commands),
+    )
+}
+
+fn complete_in(
+    db: &RoverDb,
+    editor: &mut Editor,
+    invocation_count: u32,
+    auto_insert_single: bool,
+    target: Target<'_>,
+) -> HookResult<CompletionOutcome> {
+    let completion = run_completion_in(db, editor, invocation_count, target)?;
     if auto_insert_single && completion.results.len() == 1 {
         insert(db, editor, &completion, 0, AUTO_INSERT_SELECT_CHAR)?;
         return Ok(CompletionOutcome::Inserted);
@@ -194,7 +289,34 @@ pub fn select_completion(
     lookup_string: &str,
     completion_char: char,
 ) -> HookResult<()> {
-    let completion = run_completion(db, editor, 1)?;
+    select_completion_in(db, editor, lookup_string, completion_char, Target::File)
+}
+
+/// [`select_completion`] in the input of a Rust console that executed `previous_commands`.
+pub fn select_completion_in_console(
+    db: &RoverDb,
+    editor: &mut Editor,
+    previous_commands: &[String],
+    lookup_string: &str,
+    completion_char: char,
+) -> HookResult<()> {
+    select_completion_in(
+        db,
+        editor,
+        lookup_string,
+        completion_char,
+        Target::Console(previous_commands),
+    )
+}
+
+fn select_completion_in(
+    db: &RoverDb,
+    editor: &mut Editor,
+    lookup_string: &str,
+    completion_char: char,
+    target: Target<'_>,
+) -> HookResult<()> {
+    let completion = run_completion_in(db, editor, 1, target)?;
     let index = completion
         .results
         .iter()

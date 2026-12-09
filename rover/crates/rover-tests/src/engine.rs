@@ -301,6 +301,40 @@ impl TestEngineHooks for RoverEngine {
         completion::select_completion(db, editor, lookup_string, completion_char)
     }
 
+    fn complete_in_console(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        previous_commands: &[String],
+        invocation_count: u32,
+        auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        completion::complete_in_console(
+            db,
+            editor,
+            previous_commands,
+            invocation_count,
+            auto_insert_single,
+        )
+    }
+
+    fn select_completion_in_console(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        previous_commands: &[String],
+        lookup_string: &str,
+        completion_char: char,
+    ) -> HookResult<()> {
+        completion::select_completion_in_console(
+            db,
+            editor,
+            previous_commands,
+            lookup_string,
+            completion_char,
+        )
+    }
+
     fn reformat(
         &self,
         db: &RoverDb,
