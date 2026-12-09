@@ -1,6 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/lints/RsLint.kt
 
-use rover_core::psi::element::PsiElement;
+use rover_core::psi::element::{FromPsiNode, PsiElement};
+use rover_core::psi::ext::{
+    AnyRsDocAndAttributeOwner, AnyRsMod, RsDocAndAttributeOwnerExt as _, RsMetaItemExt as _,
+    RsMetaItemRsMetaItemPsiOrStubExt as _, RsModExt as _,
+};
 use rover_db::RoverDb;
 use smol_str::SmolStr;
 
@@ -115,10 +119,28 @@ impl RsLint {
     /// The level set by the innermost `#[allow(..)]`-like attribute naming the lint or one of its
     /// groups on `el` or its contexts.
     pub fn explicit_level(&self, db: &RoverDb, el: &impl PsiElement) -> Option<RsLintLevel> {
-        todo!()
+        let id = self.id();
+        let group_ids = self.group_ids();
+        el.contexts(db)
+            .filter_map(AnyRsDocAndAttributeOwner::from_psi_node)
+            .flat_map(|owner| owner.query_attributes(db).meta_items.into_iter().rev())
+            .filter(|meta_item| {
+                meta_item.meta_item_args(db).is_some_and(|args| {
+                    args.meta_item_list(db).iter().any(|item| {
+                        item.id(db)
+                            .is_some_and(|item_id| item_id == id || group_ids.contains(&&*item_id))
+                    })
+                })
+            })
+            .find_map(|meta_item| RsLintLevel::value_for_id(&meta_item.name(db)?))
     }
 
     fn super_mods_level(&self, db: &RoverDb, el: &impl PsiElement) -> Option<RsLintLevel> {
-        todo!()
+        el.contexts(db)
+            .filter_map(AnyRsMod::from_psi_node)
+            .last()?
+            .super_mods(db)
+            .iter()
+            .find_map(|mod_| self.explicit_level(db, mod_))
     }
 }
