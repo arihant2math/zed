@@ -1,3 +1,5 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/Substitution.kt
+//!
 //! Substitutions: bindings of type, lifetime and const parameters to their actual values.
 
 use std::hash::{BuildHasher, Hash, Hasher};
@@ -12,9 +14,10 @@ use triomphe::Arc;
 
 use crate::psi::element::PsiNode;
 use crate::types::consts::const_::{Const, CtConstParameter};
+use crate::types::infer::fold::*;
 use crate::types::regions::region::{ReEarlyBound, Region};
 use crate::types::ty::ty::{
-    Ty, TyTypeParameter, TypeFlags, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
+    Kind, Ty, TyTypeParameter, TypeFlags, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
     merge_flags,
 };
 
@@ -70,6 +73,14 @@ impl Substitution {
         self.const_subst.values()
     }
 
+    /// All the values: types, then regions, then consts.
+    pub fn kinds(&self) -> impl Iterator<Item = &dyn Kind> + '_ {
+        self.types()
+            .map(|it| it as &dyn Kind)
+            .chain(self.regions().map(|it| it as &dyn Kind))
+            .chain(self.consts().map(|it| it as &dyn Kind))
+    }
+
     /// The merged flags of all the values (IntelliJ-Rust `mergeFlags(subst.kinds)`).
     pub fn flags(&self) -> TypeFlags {
         merge_flags(self.types()) | merge_flags(self.regions()) | merge_flags(self.consts())
@@ -109,6 +120,29 @@ impl Substitution {
         psi: &PsiNode<RsConstParameter>,
     ) -> Option<&Const> {
         self.const_subst.get(&CtConstParameter::new(db, psi))
+    }
+
+    /// The bound type parameter rendered as `name`.
+    pub fn type_parameter_by_name(&self, db: &RoverDb, name: &str) -> Option<&TyTypeParameter> {
+        todo!()
+    }
+
+    /// This substitution with `map` applied to all its values.
+    pub fn substitute_in_values(&self, map: &Substitution) -> Substitution {
+        Substitution::new(
+            self.type_subst
+                .iter()
+                .map(|(key, value)| (key.clone(), value.substitute(map)))
+                .collect(),
+            self.region_subst
+                .iter()
+                .map(|(key, value)| (key.clone(), value.substitute(map)))
+                .collect(),
+            self.const_subst
+                .iter()
+                .map(|(key, value)| (key.clone(), value.substitute(map)))
+                .collect(),
+        )
     }
 
     pub fn fold_values<F: TypeFolder>(&self, folder: &mut F) -> Substitution {

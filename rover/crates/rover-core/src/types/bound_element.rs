@@ -1,13 +1,20 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/BoundElement.kt
+//!
 //! Potentially generic elements together with their generic arguments.
 
 use std::hash::{Hash, Hasher};
 
+use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsTypeAlias;
 use triomphe::Arc;
 
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode};
+use crate::psi::ext::RsGenericDeclaration;
+use crate::types::consts::const_::{Const, CtConstParameter};
 use crate::types::substitution::{FxIndexMap, Substitution, unordered_map_hash};
-use crate::types::ty::ty::{Ty, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor};
+use crate::types::ty::ty::{
+    Ty, TyTypeParameter, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
+};
 
 /// A potentially generic PSI element, like `fn make_t<T>() { }`, together with actual type
 /// arguments, like `T := i32` ([`BoundElement::subst`]), and associated type values
@@ -85,6 +92,49 @@ impl<E> BoundElement<E> {
                     .get(key)
                     .is_none_or(|b| a.is_equivalent_to(Some(b)))
             })
+    }
+}
+
+impl<E: RsGenericDeclaration> BoundElement<E> {
+    /// The values of the type parameters of the element in declaration order; unbound
+    /// parameters stand for themselves.
+    pub fn positional_type_arguments(&self, db: &RoverDb) -> Vec<Ty> {
+        self.element
+            .type_parameters(db)
+            .into_iter()
+            .map(|it| {
+                self.subst
+                    .get_rs_type_parameter(db, &it)
+                    .cloned()
+                    .unwrap_or_else(|| Ty::from(TyTypeParameter::named(db, &it)))
+            })
+            .collect()
+    }
+
+    /// The values of the const parameters of the element in declaration order; unbound
+    /// parameters stand for themselves.
+    pub fn positional_const_arguments(&self, db: &RoverDb) -> Vec<Const> {
+        self.element
+            .const_parameters(db)
+            .into_iter()
+            .map(|it| {
+                self.subst
+                    .get_rs_const_parameter(db, &it)
+                    .cloned()
+                    .unwrap_or_else(|| Const::from(CtConstParameter::new(db, &it)))
+            })
+            .collect()
+    }
+
+    /// The value of the only type parameter of the element, unknown if there isn't exactly one
+    /// or it is unbound.
+    pub fn single_param_value(&self, db: &RoverDb) -> Ty {
+        let type_parameters = self.element.type_parameters(db);
+        let value = match type_parameters.as_slice() {
+            [it] => self.subst.get_rs_type_parameter(db, it).cloned(),
+            _ => None,
+        };
+        value.unwrap_or_else(Ty::unknown)
     }
 }
 
