@@ -5,6 +5,7 @@ mod completion;
 mod editing;
 mod highlight;
 mod join_lines;
+mod mir_pretty_printer;
 mod presentation;
 mod project;
 mod resolve;
@@ -261,7 +262,7 @@ impl TestEngineHooks for RoverEngine {
     }
 
     fn mir_dump(&self, db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String> {
-        presentation::mir_dump(db, file, fn_name)
+        mir_pretty_printer::mir_dump(db, file, fn_name)
     }
 
     fn run_configurations(&self, db: &RoverDb, editor: &Editor) -> HookResult<String> {

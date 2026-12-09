@@ -197,10 +197,6 @@ pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option
     )
 }
 
-pub fn mir_dump(_db: &RoverDb, _file: FileId, _fn_name: &str) -> HookResult<String> {
-    Err(HookError::Unwired("mir_dump"))
-}
-
 pub fn run_configurations(_db: &RoverDb, _editor: &Editor) -> HookResult<String> {
     Err(HookError::Unwired("run_configurations"))
 }
