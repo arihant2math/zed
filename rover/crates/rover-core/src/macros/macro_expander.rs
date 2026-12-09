@@ -83,7 +83,7 @@ impl FunctionLikeMacroExpander {
                 rustc_version,
                 proc_macro_expander_path,
             ),
-            BuiltinMacroExpander::new(Weak::new()),
+            BuiltinMacroExpander::new(Weak::new()).with_crate(crate_.clone()),
         )
     }
 }

@@ -1,21 +1,24 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/builtin/BuiltinMacroExpander.kt
 
+use std::fmt;
 use std::ops::Range;
 use std::sync::{LazyLock, Weak};
 
 use regex::Regex;
+use rover_cargo::cargo::cfg_options::{CfgOptions, CfgPredicate};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::escapes::parse_rust_string_characters;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsExpr, RsFormatMacroArgument};
-use rover_syntax::lexer::get_rust_lexer_token_type;
+use rover_syntax::lexer::{RsLexer, get_rust_lexer_token_type};
 use rover_syntax::literal::{RsLitExprExt, RsLiteralKindKind};
 use rover_syntax::parser::create_adapted_rust_psi_builder;
 use rover_syntax::parser::generated_parser;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_syntax::token_type::RS_IDENTIFIER_TOKENS;
 
+use crate::crate_::CrateRef;
 use crate::macros::docs_lowering::DocsLoweringExt;
 use crate::macros::errors::BuiltinMacroExpansionError;
 use crate::macros::{
@@ -27,16 +30,31 @@ use crate::psi::ext::PsiElementSyntaxElementExt;
 const BUILTIN_FORMAT_MACROS: [&str; 2] = ["format_args", "format_args_nl"];
 
 /// A macro expander for built-in macros like `concat!()` and `stringify!()`
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct BuiltinMacroExpander {
     pub db: Weak<RoverDb>,
+    /// The crate the expanded calls belong to; its `cfg` options select the `cfg_select!` arm.
+    crate_: Option<CrateRef>,
+}
+
+impl fmt::Debug for BuiltinMacroExpander {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BuiltinMacroExpander")
+            .field("db", &self.db)
+            .finish_non_exhaustive()
+    }
 }
 
 impl BuiltinMacroExpander {
     pub const EXPANDER_VERSION: u32 = 3;
 
     pub fn new(db: Weak<RoverDb>) -> BuiltinMacroExpander {
-        BuiltinMacroExpander { db }
+        BuiltinMacroExpander { db, crate_: None }
+    }
+
+    pub fn with_crate(mut self, crate_: CrateRef) -> BuiltinMacroExpander {
+        self.crate_ = Some(crate_);
+        self
     }
 }
 
@@ -50,6 +68,12 @@ impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMa
         let MacroCallBody::FunctionLike { text } = &call.macro_body else {
             return Err(BuiltinMacroExpansionError);
         };
+        if def.name == "cfg_select" {
+            let crate_ = self.crate_.as_ref().ok_or(BuiltinMacroExpansionError)?;
+            let selected =
+                expand_cfg_select(text, crate_.cfg_options()).ok_or(BuiltinMacroExpansionError)?;
+            return Ok((selected.text, selected.ranges));
+        }
         if !BUILTIN_FORMAT_MACROS.contains(&def.name.as_str()) {
             return Err(BuiltinMacroExpansionError);
         }
@@ -59,6 +83,94 @@ impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMa
             .ok_or(BuiltinMacroExpansionError)?;
         Ok((result.text, result.ranges))
     }
+}
+
+/// Expands `cfg_select! { predicate => { body } ... }` to the body of the first arm whose
+/// predicate holds under `options`. The braces of the body are dropped; a body without braces
+/// extends to the next top-level comma.
+fn expand_cfg_select(text: &str, options: &CfgOptions) -> Option<MappedText> {
+    let tokens: Vec<(SyntaxKind, Range<usize>)> = RsLexer::new(text)
+        .map(|token| {
+            let start = u32::from(token.range.start()) as usize;
+            let end = u32::from(token.range.end()) as usize;
+            (token.kind, start..end)
+        })
+        .filter(|(kind, _)| !kind.is_trivia())
+        .collect();
+
+    let mut pos = 0;
+    while pos < tokens.len() {
+        let arrow = tokens[pos..]
+            .iter()
+            .position(|(kind, _)| *kind == SyntaxKind::FAT_ARROW)?
+            + pos;
+        let predicate = &tokens[pos..arrow];
+        let (first, last) = (predicate.first()?, predicate.last()?);
+        let is_wildcard = matches!(predicate, [(SyntaxKind::UNDERSCORE, _)]);
+        let enabled =
+            is_wildcard || CfgPredicate::parse(&text[first.1.start..last.1.end])?.evaluate(options);
+
+        let (body, next) = match tokens.get(arrow + 1)? {
+            (SyntaxKind::LBRACE, open) => {
+                let close = matching_brace(&tokens, arrow + 1)?;
+                let body = open.end..tokens[close].1.start;
+                let next = match tokens.get(close + 1) {
+                    Some((SyntaxKind::COMMA, _)) => close + 2,
+                    _ => close + 1,
+                };
+                (body, next)
+            }
+            (_, start) => {
+                let end = top_level_comma(&tokens, arrow + 1).unwrap_or(tokens.len());
+                if end == arrow + 1 {
+                    return None;
+                }
+                (start.start..tokens[end - 1].1.end, end + 1)
+            }
+        };
+        if enabled {
+            return Some(MappedText::single(
+                text[body.clone()].to_owned(),
+                u32::try_from(body.start).ok()?,
+            ));
+        }
+        pos = next;
+    }
+    None
+}
+
+/// The index of the token closing the brace at `open`.
+fn matching_brace(tokens: &[(SyntaxKind, Range<usize>)], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, (kind, _)) in tokens.iter().enumerate().skip(open) {
+        match kind {
+            SyntaxKind::LBRACE | SyntaxKind::LPAREN | SyntaxKind::LBRACK => depth += 1,
+            SyntaxKind::RBRACE | SyntaxKind::RPAREN | SyntaxKind::RBRACK => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The index of the first comma at or after `start` that is not nested in brackets.
+fn top_level_comma(tokens: &[(SyntaxKind, Range<usize>)], start: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, (kind, _)) in tokens.iter().enumerate().skip(start) {
+        match kind {
+            SyntaxKind::LBRACE | SyntaxKind::LPAREN | SyntaxKind::LBRACK => depth += 1,
+            SyntaxKind::RBRACE | SyntaxKind::RPAREN | SyntaxKind::RBRACK => {
+                depth = depth.saturating_sub(1)
+            }
+            SyntaxKind::COMMA if depth == 0 => return Some(index),
+            _ => {}
+        }
+    }
+    None
 }
 
 fn parse_macro_body_as_format(
@@ -460,5 +572,29 @@ mod tests {
         assert_eq!(expand("format_args", r#""{}", 1"#), None);
         assert_eq!(expand("format_args", r#"b"{x}""#), None);
         assert_eq!(expand("format_args", "1"), None);
+    }
+
+    fn select(body: &str) -> Option<String> {
+        let options = CfgOptions::parse(&["unix", "target_os=\"linux\""]);
+        expand_cfg_select(body, &options).map(|mapped| mapped.text)
+    }
+
+    #[test]
+    fn selects_first_enabled_arm() {
+        let body = r#"
+            windows => { mod win; }
+            all(unix, target_os = "linux") => { mod linux; mod unix; }
+            _ => { mod other; }
+        "#;
+        assert_eq!(select(body).as_deref(), Some(" mod linux; mod unix; "));
+    }
+
+    #[test]
+    fn selects_wildcard_and_expression_arms() {
+        assert_eq!(
+            select(r#"windows => 1, not(unix) => 2, _ => f(1, 2)"#).as_deref(),
+            Some("f(1, 2)")
+        );
+        assert_eq!(select("windows => {}"), None);
     }
 }
