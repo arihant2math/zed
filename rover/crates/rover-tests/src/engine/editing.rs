@@ -22,6 +22,7 @@ use rover_ide::framework::{
     MockRefactoringUi, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
     RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
+use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
 use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
@@ -74,10 +75,79 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
         "OptimizeImports" => optimize_imports(db, editor),
         "EditorCompleteStatement" => complete_statement(db, editor),
-        other => Err(HookError::Unsupported(format!(
-            "editor action `{other}` is not supported"
-        ))),
+        other => match refactoring_action(other) {
+            Some(handler) => perform_refactoring_action(db, editor, handler),
+            None => Err(HookError::Unsupported(format!(
+                "editor action `{other}` is not supported"
+            ))),
+        },
     }
+}
+
+/// The refactoring handler behind the editor action `action_id`.
+fn refactoring_action(action_id: &str) -> Option<&'static dyn RefactoringHandler> {
+    match action_id {
+        "Rust.RsExtractEnumVariant" => Some(&RsExtractEnumVariantAction),
+        _ => None,
+    }
+}
+
+/// Whether the editor action `action_id` is enabled at the caret, like `launchAnAction` checks
+/// with `shouldBeEnabled`.
+pub fn is_editor_action_enabled(
+    db: &RoverDb,
+    editor: &mut Editor,
+    action_id: &str,
+) -> HookResult<bool> {
+    let handler = refactoring_action(action_id).ok_or_else(|| {
+        HookError::Unsupported(format!("editor action `{action_id}` is not supported"))
+    })?;
+    commit_editor(db, editor)?;
+    is_refactoring_available(db, editor, handler)
+}
+
+fn is_refactoring_available(
+    db: &RoverDb,
+    editor: &Editor,
+    handler: &dyn RefactoringHandler,
+) -> HookResult<bool> {
+    let file = rs_file_base(db, editor)?;
+    let root = file.syntax(db);
+    Ok(
+        find_element_at(&root, editor.caret_offset()).is_some_and(|token| {
+            handler.is_available_on_element_in_editor_and_file(db, &token, editor, &file)
+        }),
+    )
+}
+
+/// `BaseRefactoringAction` performed in the editor: invokes `handler` if it is available at
+/// the caret, else does nothing.
+fn perform_refactoring_action(
+    db: &RoverDb,
+    editor: &mut Editor,
+    handler: &dyn RefactoringHandler,
+) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    if !is_refactoring_available(db, editor, handler)? {
+        return Ok(());
+    }
+    let file = rs_file_base(db, editor)?;
+    let mut ui = MockRefactoringUi::new();
+    let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
+    handler.invoke(&mut ctx);
+    ctx.commit()
+        .map_err(|error| failed(format!("cannot apply the refactoring: {error}")))?;
+    drop(ctx);
+    let conflicts: Vec<String> = ui
+        .shown_conflicts()
+        .iter()
+        .flatten()
+        .map(|it| it.message.clone())
+        .collect();
+    if !conflicts.is_empty() {
+        return Err(failed(conflicts.join("\n")));
+    }
+    Ok(())
 }
 
 /// `SmartEnterAction`: completes the statement at the caret with the smart enter processor

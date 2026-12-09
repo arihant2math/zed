@@ -4,7 +4,7 @@
 mod attributes;
 mod completion;
 mod dfa;
-mod editing;
+pub(crate) mod editing;
 mod highlight;
 mod highlight_usages;
 mod join_lines;
