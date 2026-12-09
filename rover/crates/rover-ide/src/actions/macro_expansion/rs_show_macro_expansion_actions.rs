@@ -2,13 +2,17 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::macros::errors::GetMacroExpansionError;
-use rover_core::psi::ext::AnyRsPossibleMacroCall;
+use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::ext::{AnyRsPossibleMacroCall, RsPossibleMacroCallPsiElementExt};
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 
 use crate::actions::macro_expansion::macro_expansion_view_utils::{
     MacroExpansionView, MacroExpansionViewDetails, expand_macro_for_view_with_progress,
     show_macro_expansion_popup,
 };
+use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
 use crate::framework::editor_ext::EditorExt;
 
@@ -78,5 +82,9 @@ impl RsShowMacroExpansionActionBase for RsShowSingleStepMacroExpansionAction {
 
 /// Returns the closest macro call around the caret of `editor` if it's present.
 pub fn get_macro_under_caret(db: &RoverDb, editor: &Editor) -> Option<AnyRsPossibleMacroCall> {
-    todo!()
+    let file = RsFile::from_file_id(db, editor.file_id())?;
+    let root = file.syntax_node(db).syntax().clone();
+    let element_under_caret = find_element_at(&root, editor.caret_offset())?;
+    let element = PsiNode::new(RsNode::from(element_under_caret.parent()?));
+    element.context_macro_call(db)
 }
