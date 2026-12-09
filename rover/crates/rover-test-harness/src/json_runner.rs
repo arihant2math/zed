@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
+use rover_ide::refactoring::inline_value::InlineValueMode;
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use smol_str::SmolStr;
@@ -25,12 +26,12 @@ use crate::harness::{
     RsCompletionTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
     RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
     RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
-    RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
-    TestProcMacroAttribute,
+    RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
+    RsLineMarkerProviderTestBase, RsMacroExpansionTestBase, RsMemoryCategorizationTestBase,
+    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
+    RsParsingTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1157,6 +1158,24 @@ fn rename_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// The `mode` of `RsInlineValueTest.doTest`, `InlineAllAndRemoveOriginal` by default.
+fn inline_value_mode(call: &Call) -> Result<InlineValueMode, Unsupported> {
+    let Some(mode) = call
+        .named("mode")
+        .or_else(|| call.positional().get(2).copied())
+    else {
+        return Ok(InlineValueMode::InlineAllAndRemoveOriginal);
+    };
+    match mode.symbol_name() {
+        Some("InlineThisOnly") => Ok(InlineValueMode::InlineThisOnly),
+        Some("InlineAllAndKeepOriginal") => Ok(InlineValueMode::InlineAllAndKeepOriginal),
+        Some("InlineAllAndRemoveOriginal") => Ok(InlineValueMode::InlineAllAndRemoveOriginal),
+        _ => Err(Unsupported::new(format!(
+            "unknown inline value mode `{mode:?}`"
+        ))),
+    }
+}
+
 fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let config = ctx.config.clone();
@@ -1167,6 +1186,14 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsInlineValueTest") => RsInlineValueTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?, inline_value_mode(call)?),
+        "checkError" if class_is("RsInlineValueTest") => RsInlineValueTestBase::new()
+            .with_config(config)
+            .named(name)
+            .check_error(call.string(0)?, call.string(1)?),
         "doTest" if class_is("RsExtractFunctionTest") => RsExtractFunctionTestBase::new()
             .with_config(config)
             .named(name)
@@ -1792,6 +1819,8 @@ impl CorpusRunner {
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {
             runner.register("RenameTest", callee, rename_driver);
         }
+        runner.register("RsInlineValueTest", "doTest", editing_driver);
+        runner.register("RsInlineValueTest", "checkError", editing_driver);
         for callee in ["doTest", "doTestConflictsError", "doTestNoConflicts"] {
             runner.register("RsMoveTopLevelItemsTestBase", callee, editing_driver);
         }

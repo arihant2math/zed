@@ -211,7 +211,10 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
         };
         let range = reference.range_in_element(db) + node.text_range().start();
         if range.contains_inclusive(offset) {
-            return reference.resolve(db);
+            if let Some(target) = reference.resolve(db) {
+                return Some(target);
+            }
+            break;
         }
     }
     let is_name = matches!(

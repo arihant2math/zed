@@ -17,6 +17,7 @@ use rover_cargo::project::workspace::Edition;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
+use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
 use smol_str::SmolStr;
 
@@ -1877,6 +1878,14 @@ impl RsRefactoringTestBase {
     #[track_caller]
     pub fn do_error_test(&self, code: &str) -> String {
         let message = std::cell::RefCell::new(String::new());
+        self.check_error(code, |it| *message.borrow_mut() = it.to_owned());
+        message.into_inner()
+    }
+
+    /// Like [`RsRefactoringTestBase::do_error_test`], checking the error message inside the
+    /// test run.
+    #[track_caller]
+    pub fn check_error(&self, code: &str, check: impl Fn(&str)) {
         self.base.run(|fixture| {
             fixture.inline_main(&trim_indent(code));
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1887,12 +1896,9 @@ impl RsRefactoringTestBase {
                 Err(payload) if payload.is::<crate::hooks::HookError>() => {
                     std::panic::resume_unwind(payload)
                 }
-                Err(payload) => {
-                    *message.borrow_mut() = crate::util::panic_message(payload.as_ref());
-                }
+                Err(payload) => check(&crate::util::panic_message(payload.as_ref())),
             }
         });
-        message.into_inner()
     }
 }
 
@@ -2015,6 +2021,53 @@ impl RsInlineTestBase {
     #[track_caller]
     pub fn do_unavailable_test(&self, code: &str) {
         self.refactoring().do_error_test(code);
+    }
+}
+
+test_base!(
+    /// `RsInlineValueTest`: the `Inline` action with the inline mode answered by
+    /// `withMockInlineValueMode`.
+    RsInlineValueTestBase {}
+);
+
+impl Default for RsInlineValueTestBase {
+    fn default() -> Self {
+        RsInlineValueTestBase::new()
+    }
+}
+
+impl RsInlineValueTestBase {
+    pub fn new() -> RsInlineValueTestBase {
+        RsInlineValueTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    fn refactoring(&self, mode: InlineValueMode) -> RsRefactoringTestBase {
+        let mode = match mode {
+            InlineValueMode::InlineThisOnly => "InlineThisOnly",
+            InlineValueMode::InlineAllAndKeepOriginal => "InlineAllAndKeepOriginal",
+            InlineValueMode::InlineAllAndRemoveOriginal => "InlineAllAndRemoveOriginal",
+        };
+        RsRefactoringTestBase {
+            base: self.base.clone(),
+            kind: SmolStr::new("inline"),
+            options: serde_json::json!({ "mode": mode }),
+        }
+    }
+
+    /// `doTest(before, after, mode)`: `checkEditorAction(before, after, "Inline")` under
+    /// `withMockInlineValueMode(mode)`.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str, mode: InlineValueMode) {
+        self.refactoring(mode).do_test(before, after);
+    }
+
+    /// `checkError(code, errorMessage)`: the `Inline` action fails with `error_message`.
+    #[track_caller]
+    pub fn check_error(&self, code: &str, error_message: &str) {
+        self.refactoring(InlineValueMode::InlineAllAndRemoveOriginal)
+            .check_error(code, |message| assert_eq!(error_message, message));
     }
 }
 

@@ -28,7 +28,9 @@ use rover_ide::refactoring::extract_struct_fields::RsExtractStructFieldsAction;
 use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
-use rover_ide::refactoring::inline_value::RsInlineValueHandler;
+use rover_ide::refactoring::inline_value::{
+    InlineValueMode, RsInlineValueHandler, with_mock_inline_value_mode,
+};
 use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
 use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHandler};
 use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
@@ -472,6 +474,19 @@ fn inline(ctx: &mut RefactoringContext<'_>) -> HookResult<()> {
     ))
 }
 
+/// The `mode` option of the "Inline" action, `withMockInlineValueMode`.
+fn inline_value_mode(options: &serde_json::Value) -> HookResult<Option<InlineValueMode>> {
+    let Some(mode) = options.get("mode") else {
+        return Ok(None);
+    };
+    match mode.as_str() {
+        Some("InlineThisOnly") => Ok(Some(InlineValueMode::InlineThisOnly)),
+        Some("InlineAllAndKeepOriginal") => Ok(Some(InlineValueMode::InlineAllAndKeepOriginal)),
+        Some("InlineAllAndRemoveOriginal") => Ok(Some(InlineValueMode::InlineAllAndRemoveOriginal)),
+        _ => Err(failed(format!("unknown inline value mode {mode}"))),
+    }
+}
+
 /// The "Move" action on top level items, into the module at the `/*target*/` marker of
 /// `target_file` (`MOVE_TARGET_MOD_KEY`).
 const TARGET_MARKER: &str = "/*target*/";
@@ -704,7 +719,14 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
     };
     let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
     match request.kind.as_str() {
-        "inline" => inline(&mut ctx)?,
+        "inline" => match inline_value_mode(&request.options)? {
+            Some(mode) => {
+                let mut result = Ok(());
+                with_mock_inline_value_mode(mode, || result = inline(&mut ctx));
+                result?
+            }
+            None => inline(&mut ctx)?,
+        },
         "move_top_level_items" => move_top_level_items(&mut ctx, &request.options)?,
         "extract_function" => RsExtractFunctionHandler.invoke(&mut ctx),
         "change_signature" => {
