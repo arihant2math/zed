@@ -1,17 +1,21 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/Util.kt
 
 use rover_base::ids::FileId;
+use rover_base::text::TextSize;
 use rover_cargo::cargo::CargoConstants;
 use rover_cargo::manifest_edit::{self, DependencyElement};
 use rover_cargo::project::workspace::Package;
+use rover_core::psi::ext::RsElementFileIdExt;
 use rover_db::RoverDb;
+use rover_ide::framework::action::find_element_at;
 use rover_ide::framework::completion::{InsertHandler, InsertionContext, LookupElement};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::green::RawSyntaxKind;
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::toml_syntax::{
-    TomlElement, TomlFile, TomlKey, TomlKeySegment, TomlKeyValue, TomlKeyValueOwner, TomlLiteral,
-    TomlLiteralKind, TomlTable, TomlTableHeader, TomlValue,
+    TOML_STRING_LITERALS, TomlElement, TomlFile, TomlHeaderOwner, TomlKey, TomlKeySegment,
+    TomlKeyValue, TomlKeyValueOwner, TomlLiteral, TomlLiteralKind, TomlSyntaxKind, TomlTable,
+    TomlTableHeader, TomlValue, parse_toml_file,
 };
 
 /// Whether the TOML support can be used. Rover's TOML syntax is part of the engine itself, so
@@ -53,7 +57,23 @@ impl UtilTomlKeySegmentExt for TomlKeySegment {
     }
 
     fn is_feature_def(&self, db: &RoverDb) -> bool {
-        todo!()
+        let Some(table) = self
+            .syntax()
+            .parent()
+            .and_then(|key| key.parent())
+            .and_then(TomlKeyValue::cast)
+            .and_then(|key_value| key_value.syntax().parent())
+            .and_then(TomlTable::cast)
+        else {
+            return false;
+        };
+        table
+            .header()
+            .is_some_and(|header| header.is_feature_list_header())
+            && table
+                .syntax()
+                .file_id()
+                .is_some_and(|file_id| file_id.is_cargo_toml(db))
     }
 }
 
@@ -99,8 +119,40 @@ impl StringValueInsertionHandler {
 }
 
 impl InsertHandler for StringValueInsertionHandler {
-    fn handle_insert(&self, context: &mut InsertionContext<'_>, item: &LookupElement) {
-        todo!()
+    fn handle_insert(&self, context: &mut InsertionContext<'_>, _item: &LookupElement) {
+        let mut start_offset = context.start_offset();
+        let value = element_at_tail(context)
+            .and_then(|leaf| leaf.parent_ancestors().find_map(TomlValue::cast));
+        let has_eq = self
+            .key_value
+            .syntax()
+            .children_with_tokens()
+            .any(|child| child.kind() == TomlSyntaxKind::EQ.raw());
+        let has_quotes = value.is_some_and(|value| match &value {
+            TomlValue::Literal(literal) => !is_number(literal),
+            TomlValue::Array(_) | TomlValue::InlineTable(_) => true,
+        });
+
+        if !has_eq {
+            let eq_offset = if has_quotes {
+                start_offset
+                    .checked_sub(TextSize::from(1))
+                    .unwrap_or(start_offset)
+            } else {
+                start_offset
+            };
+            if !insert_string(context, eq_offset, "= ") {
+                return;
+            }
+            if let Err(err) = context.commit_document() {
+                tracing::debug!("failed to commit the document: {err}");
+            }
+            start_offset += TextSize::of("= ");
+        }
+
+        if !has_quotes {
+            wrap_in_quotes(context, start_offset);
+        }
     }
 }
 
@@ -109,9 +161,64 @@ impl InsertHandler for StringValueInsertionHandler {
 pub struct StringLiteralInsertionHandler;
 
 impl InsertHandler for StringLiteralInsertionHandler {
-    fn handle_insert(&self, context: &mut InsertionContext<'_>, item: &LookupElement) {
-        todo!()
+    fn handle_insert(&self, context: &mut InsertionContext<'_>, _item: &LookupElement) {
+        let Some(leaf) = element_at_tail(context) else {
+            return;
+        };
+        let has_quotes = TOML_STRING_LITERALS.contains(leaf.kind())
+            && leaf
+                .parent()
+                .is_some_and(|parent| TomlLiteral::can_cast(parent.kind()));
+
+        if !has_quotes {
+            let start_offset = context.start_offset();
+            wrap_in_quotes(context, start_offset);
+        }
     }
+}
+
+fn wrap_in_quotes(context: &mut InsertionContext<'_>, start_offset: TextSize) {
+    if insert_string(context, start_offset, "\"") {
+        let end_offset = context.selection_end_offset();
+        insert_string(context, end_offset, "\"");
+    }
+}
+
+fn insert_string(context: &mut InsertionContext<'_>, offset: TextSize, text: &str) -> bool {
+    match context.editor.insert_string(offset, text) {
+        Ok(()) => true,
+        Err(err) => {
+            tracing::debug!("failed to insert `{text}` at {offset:?}: {err}");
+            false
+        }
+    }
+}
+
+/// The leaf at the end of the inserted text, IntelliJ's `InsertionContext.getElementOfType`
+/// for `PsiElement`.
+fn element_at_tail(context: &InsertionContext<'_>) -> Option<SyntaxToken> {
+    let offset = context.tail_offset().checked_sub(TextSize::from(1))?;
+    find_element_at(&current_syntax(context), offset)
+}
+
+/// The syntax tree of the current text of the document being completed in: the tree of the
+/// file if the document is committed, a detached tree of the text otherwise.
+fn current_syntax(context: &InsertionContext<'_>) -> SyntaxNode {
+    let document = context.document();
+    let file_id = document.file_id();
+    if !document.is_modified()
+        && let Some(file) = context.db.parse_toml_file(file_id)
+        && file.syntax().text_range().len() == document.len()
+    {
+        return file.syntax().clone();
+    }
+    parse_toml_file(document.text(), file_id).syntax().clone()
+}
+
+fn is_number(literal: &TomlLiteral) -> bool {
+    literal_type(literal).is_some_and(|kind| {
+        kind == TomlSyntaxKind::INTEGER.raw() || kind == TomlSyntaxKind::FLOAT.raw()
+    })
 }
 
 /// The kind of the first child of the literal.
@@ -138,7 +245,23 @@ impl<T: TomlKeyValueOwner + ?Sized> UtilTomlKeyValueOwnerExt for T {
 /// absent, or the caret must be inside a literal value, which forbids completion in cases like
 /// `key = "" <caret>`.
 pub fn get_closest_key_value_ancestor(position: &SyntaxElement) -> Option<TomlKeyValue> {
-    todo!()
+    let parent = position.parent()?;
+    let Some(key_value) = parent.ancestors().find_map(TomlKeyValue::cast) else {
+        tracing::error!("position outside of a TOML key-value");
+        return None;
+    };
+    let accepts = match key_value.value() {
+        None => true,
+        Some(TomlValue::Literal(literal)) => {
+            let value = literal.syntax();
+            match position {
+                SyntaxElement::Node(node) => node.ancestors().any(|it| it == *value),
+                SyntaxElement::Token(_) => parent.ancestors().any(|it| it == *value),
+            }
+        }
+        Some(TomlValue::Array(_) | TomlValue::InlineTable(_)) => false,
+    };
+    accepts.then_some(key_value)
 }
 
 pub trait UtilPackageExt {
@@ -147,8 +270,16 @@ pub trait UtilPackageExt {
 
 impl UtilPackageExt for Package {
     fn get_package_cargo_toml_file(&self, db: &RoverDb) -> Option<TomlFile> {
-        todo!()
+        db.parse_toml_file(package_cargo_toml_file_id(db, self)?)
     }
+}
+
+fn package_cargo_toml_file_id(db: &RoverDb, pkg: &Package) -> Option<FileId> {
+    let manifest = db
+        .vfs()
+        .find_file(&pkg.content_root())?
+        .find_child(CargoConstants::MANIFEST_FILE)?;
+    Some(manifest.file_id())
 }
 
 pub trait UtilTomlElementExt {
@@ -158,12 +289,17 @@ pub trait UtilTomlElementExt {
 
 impl<T: TomlElement + ?Sized> UtilTomlElementExt for T {
     fn find_cargo_package_for_cargo_toml(&self, db: &RoverDb) -> Option<Package> {
-        todo!()
+        let file_id = self.syntax().file_id()?;
+        file_id
+            .find_cargo_package(db)
+            .filter(|pkg| package_cargo_toml_file_id(db, pkg) == Some(file_id))
     }
 }
 
 fn find_dependency_by_package_name(pkg: &Package, pkg_name: &str) -> Option<Package> {
-    todo!()
+    pkg.dependencies()
+        .find(|dep| dep.cargo_feature_dependency_package_name() == pkg_name)
+        .map(|dep| dep.pkg())
 }
 
 /// The `Cargo.toml` of the dependency `dep_name` of the package whose `Cargo.toml` contains
@@ -173,7 +309,10 @@ pub fn find_dependency_toml_file(
     element: &impl TomlElement,
     dep_name: &str,
 ) -> Option<TomlFile> {
-    todo!()
+    element
+        .find_cargo_package_for_cargo_toml(db)
+        .and_then(|pkg| find_dependency_by_package_name(&pkg, dep_name))
+        .and_then(|pkg| pkg.get_package_cargo_toml_file(db))
 }
 
 pub trait UtilTomlValueExt {
@@ -199,7 +338,19 @@ pub trait UtilTomlValueExt {
 
 impl UtilTomlValueExt for TomlValue {
     fn containing_dependency_key(&self) -> Option<TomlKeySegment> {
-        todo!()
+        let parent_parent = self.syntax().parent()?.parent()?;
+        if let Some(table) = TomlTable::cast(parent_parent.clone()) {
+            // [dependencies.foo]
+            table.header()?.key()?.segments().last()
+        } else {
+            // [dependencies]
+            // foo = { ... }
+            let mut segments = TomlKeyValue::cast(parent_parent.parent()?)?
+                .key()?
+                .segments();
+            let segment = segments.next()?;
+            segments.next().is_none().then_some(segment)
+        }
     }
 
     fn string_value(&self) -> Option<String> {
