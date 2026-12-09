@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::sync::{Arc, LazyLock};
 
+use camino::Utf8PathBuf;
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
@@ -19,6 +20,7 @@ use rover_core::macros::macro_expansion_manager::{
     MacroExpansionManagerExt, MacroExpansionScope as EngineScope, MacroExpansionUnitTestDisposable,
     macro_expansion_manager,
 };
+use rover_core::macros::proc::ProcMacroServerPool;
 use rover_core::macros::{
     FunctionLikeMacroExpander, MacroExpansion, MacroExpansionMacroExpanderExt, RsExpandedElement,
     RsMacroDataWithHash,
@@ -44,6 +46,12 @@ include!(concat!(env!("OUT_DIR"), "/testmarks.rs"));
 struct MacroExpansionSession(Mutex<Option<MacroExpansionUnitTestDisposable>>);
 
 pub fn on_project_created(fixture: &TestFixture) {
+    fixture
+        .cargo_projects()
+        .set_proc_macro_expander_locator(Arc::new(|toolchain, sysroot| {
+            ProcMacroServerPool::find_expander_executable_path(toolchain.as_ref(), sysroot)
+                .and_then(|it| Utf8PathBuf::from_path_buf(it).ok())
+        }));
     let db = fixture.db();
     let crate_graph: Arc<dyn CrateGraphService> = Arc::new(CrateGraphServiceImpl::new(db));
     db.register_service(crate_graph);

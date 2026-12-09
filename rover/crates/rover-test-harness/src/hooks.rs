@@ -23,6 +23,7 @@ use rover_ide::runconfig::buildtool::{
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::runconfig::test::ServiceMessageBuilder;
 use rover_syntax::ptr::NodeKey;
+use rover_syntax::red::SyntaxNode;
 use smol_str::SmolStr;
 
 use crate::fixture::TestFixture;
@@ -123,6 +124,15 @@ pub struct TypeReferenceTypes {
     /// type reference re-rendered with `PsiSubstitutingPsiRenderer` (with the path's
     /// `pathPsiSubst`), parsed again and placed into the context of the original one.
     pub reconstructed: Option<String>,
+}
+
+/// An element found by its PSI class with what its reference resolves to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceElement {
+    /// The text of the element.
+    pub text: String,
+    /// [`ResolveOutcome::NoReference`] if the element has no reference.
+    pub resolved: ResolveOutcome,
 }
 
 /// The annotators and inspections taking part in highlighting.
@@ -398,6 +408,41 @@ pub trait TestEngineHooks: Send + Sync {
         _offset: TextSize,
     ) -> HookResult<ResolveOutcome> {
         Err(HookError::Unwired("resolve_at"))
+    }
+
+    /// `findElementInFile<T>()` followed by `reference.resolve()`: the innermost element of the
+    /// PSI class `psi_class` (e.g. `RsPath` or `RsMethodCall`) containing `offset`, if any.
+    fn resolve_reference_of(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _psi_class: &str,
+    ) -> HookResult<Option<ReferenceElement>> {
+        Err(HookError::Unwired("resolve_reference_of"))
+    }
+
+    /// Excludes the directory `path` from the indices, like adding an exclude folder to the
+    /// content entry of the module.
+    fn exclude_from_index(&self, _db: &RoverDb, _path: &VfsPath) -> HookResult<()> {
+        Err(HookError::Unwired("exclude_from_index"))
+    }
+
+    /// `elementType.shouldCreateStub(node)`: whether the stub builder creates a stub for
+    /// `node`; `false` for elements that are not stub based.
+    fn should_create_stub(&self, _node: &SyntaxNode) -> HookResult<bool> {
+        Err(HookError::Unwired("should_create_stub"))
+    }
+
+    /// `RsFileStub.Type.builder.skipChildProcessingWhenBuildingStubs(parent, node)`.
+    fn skip_child_processing_when_building_stubs(
+        &self,
+        _parent: &SyntaxNode,
+        _node: &SyntaxNode,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired(
+            "skip_child_processing_when_building_stubs",
+        ))
     }
 
     /// The innermost `RsNamedElement` containing `offset`, the `//X` target of resolve tests.

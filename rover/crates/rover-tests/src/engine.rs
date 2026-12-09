@@ -17,6 +17,8 @@ mod typing;
 
 use std::sync::Arc;
 
+pub use highlight::EXTERNAL_LINTER_PASS;
+
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
@@ -31,8 +33,8 @@ use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CompletionOutcome, ExecutionOutcome,
     HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, RefactoringRequest,
-    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind, TestEngineHooks,
-    TypeReferenceTypes, TypeRenderMode,
+    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
+    TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -102,6 +104,16 @@ impl TestEngineHooks for RoverEngine {
         offset: TextSize,
     ) -> HookResult<ResolveOutcome> {
         resolve::resolve_at(db, file, offset)
+    }
+
+    fn resolve_reference_of(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        psi_class: &str,
+    ) -> HookResult<Option<ReferenceElement>> {
+        resolve::resolve_reference_of(db, file, offset, psi_class)
     }
 
     fn named_element_at(

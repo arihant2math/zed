@@ -4,6 +4,7 @@
 
 pub mod engine;
 mod runconfig;
+mod slow_tests;
 
 use std::sync::Arc;
 
@@ -59,7 +60,10 @@ pub fn corpus_main(binary: &str) {
         binary,
         select,
         Arc::new(engine::RoverEngine::new()),
-        runconfig::register,
+        |runner| {
+            runconfig::register(runner);
+            slow_tests::register(runner);
+        },
     );
 }
 

@@ -6,7 +6,12 @@ use rover_base::ids::FileId;
 use rover_base::vfs::{Vfs, VfsPath};
 use rover_db::{Change, RoverDb};
 
-use crate::markers::{has_caret_marker, has_selection_marker, replace_caret_marker};
+use crate::fixture::TestFixture;
+use crate::harness::check_resolved_file;
+use crate::hooks::{ResolveOutcome, expect_hook};
+use crate::markers::{
+    find_single_line_marker, has_caret_marker, has_selection_marker, replace_caret_marker,
+};
 use crate::util::{convert_line_separators, trim_indent};
 
 /// An entry of a [`FileTree`].
@@ -165,6 +170,7 @@ impl FileTree {
         };
         let mut directories = Vec::new();
         go(
+            db,
             &self.root,
             root,
             "",
@@ -292,6 +298,7 @@ impl FileTree {
 
 #[track_caller]
 fn go(
+    db: &RoverDb,
     dir: &Directory,
     root: &VfsPath,
     prefix: &str,
@@ -309,10 +316,10 @@ fn go(
         match entry {
             Entry::File(text) => {
                 let Some(text) = text else {
-                    change.set_file_text(path, "");
+                    save_text(db, change, path, "");
                     continue;
                 };
-                change.set_file_text(path, replace_caret_marker(text));
+                save_text(db, change, path, &replace_caret_marker(text));
                 project.files.push(relative.clone());
                 if has_caret_marker(text) || text.contains("//^") || text.contains("#^") {
                     project.files_with_caret.push(relative.clone());
@@ -325,7 +332,7 @@ fn go(
                 if child.children.is_empty() {
                     directories.push(path);
                 }
-                go(child, root, &relative, change, project, directories);
+                go(db, child, root, &relative, change, project, directories);
             }
             Entry::Symlink(target) => {
                 let Some(local) = root.as_local() else {
@@ -341,6 +348,19 @@ fn go(
                 change.reload_file(path);
             }
         }
+    }
+}
+
+/// `VfsUtil.saveText`: local files are written to disk, like IntelliJ saving the document.
+#[track_caller]
+fn save_text(db: &RoverDb, change: &mut Change, path: VfsPath, text: &str) {
+    if path.is_local() {
+        db.vfs()
+            .write_file(&path, text)
+            .unwrap_or_else(|error| panic!("cannot write {path}: {error}"));
+        change.reload_file(path);
+    } else {
+        change.set_file_text(path, text);
     }
 }
 
@@ -411,6 +431,100 @@ impl TestProject {
         vfs.find_file(&path)
             .map(|it| it.file_id())
             .unwrap_or_else(|| panic!("Can't find `{relative}`"))
+    }
+}
+
+/// The expectations of [`TestProject::check_reference_is_resolved`] besides resolving at all.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ResolveExpectation<'a> {
+    pub should_not_resolve: bool,
+    /// The package of the target, as `name version`.
+    pub to_crate: Option<&'a str>,
+    /// The file of the target, as checked by [`check_resolved_file`].
+    pub to_file: Option<&'a str>,
+}
+
+impl<'a> ResolveExpectation<'a> {
+    pub const RESOLVED: ResolveExpectation<'static> = ResolveExpectation {
+        should_not_resolve: false,
+        to_crate: None,
+        to_file: None,
+    };
+
+    pub const UNRESOLVED: ResolveExpectation<'static> = ResolveExpectation {
+        should_not_resolve: true,
+        to_crate: None,
+        to_file: None,
+    };
+
+    pub fn to_crate(to_crate: &'a str) -> ResolveExpectation<'a> {
+        ResolveExpectation {
+            to_crate: Some(to_crate),
+            ..ResolveExpectation::RESOLVED
+        }
+    }
+
+    pub fn to_file(to_file: &'a str) -> ResolveExpectation<'a> {
+        ResolveExpectation {
+            to_file: Some(to_file),
+            ..ResolveExpectation::RESOLVED
+        }
+    }
+}
+
+impl TestProject {
+    /// `checkReferenceIsResolved<T>(path, shouldNotResolve, toCrate, toFile)`: the reference
+    /// of the `psi_class` element (e.g. `RsPath`) at the `//^` marker of `path`.
+    #[track_caller]
+    pub fn check_reference_is_resolved(
+        &self,
+        fixture: &TestFixture,
+        psi_class: &str,
+        path: &str,
+        expectation: ResolveExpectation<'_>,
+    ) {
+        let file_id = self.file(fixture.vfs(), path);
+        let text = fixture
+            .db()
+            .file_text(file_id)
+            .unwrap_or_else(|| panic!("`{path}` is not a file"));
+        let marker = find_single_line_marker(&text, "^", "//");
+        assert!(marker.data.is_empty(), "Did not expect marker data");
+        let element = expect_hook(fixture.hooks().resolve_reference_of(
+            fixture.db(),
+            file_id,
+            marker.offset,
+            psi_class,
+        ))
+        .unwrap_or_else(|| panic!("No {psi_class} at the `//^` marker of `{path}`"));
+        let text = &element.text;
+        let resolved = match element.resolved {
+            ResolveOutcome::NoReference => panic!("Failed to get reference for `{text}`"),
+            ResolveOutcome::Resolved(resolved) => Some(resolved),
+            ResolveOutcome::Unresolved | ResolveOutcome::Ambiguous(_) => None,
+        };
+        if expectation.should_not_resolve {
+            assert!(
+                resolved.is_none(),
+                "Reference {text} should be unresolved in `{path}`"
+            );
+            return;
+        }
+        let Some(resolved) = resolved else {
+            panic!("Failed to resolve the reference `{text}` in `{path}`.");
+        };
+        if let Some(to_crate) = expectation.to_crate {
+            let pkg = resolved.package.as_deref().unwrap_or("[nowhere]");
+            assert!(
+                pkg == to_crate,
+                "Expected to be resolved to {to_crate} but actually resolved to {pkg}"
+            );
+        }
+        if let Some(to_file) = expectation.to_file
+            && let Err(message) = check_resolved_file(fixture, &resolved.file, to_file)
+        {
+            panic!("{message}");
+        }
     }
 }
 

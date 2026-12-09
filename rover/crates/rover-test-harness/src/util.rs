@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rover_cargo::project::model::{CargoProject, CargoProjectsService};
-use rover_cargo::project::workspace::{CargoWorkspace, FeatureName, FeatureState, Package};
+use rover_cargo::project::workspace::{
+    CargoWorkspace, FeatureName, FeatureState, Package, PackageFeature,
+};
+use rustc_hash::FxHashSet;
 use serde_json::Value;
 
 /// `TestCase.testResourcesPath`, relative to the intellij-rust checkout.
@@ -188,6 +191,16 @@ pub fn expect_panic(f: impl FnOnce()) -> String {
     }
 }
 
+/// `expect<T> { ... }`: `f` must fail, and its failure message is returned. Engine parts that
+/// are not wired or not supported are not failures of the test and propagate.
+pub fn expect_failure(f: impl FnOnce()) -> String {
+    match panic::catch_unwind(AssertUnwindSafe(f)) {
+        Ok(()) => panic!("No exception was thrown during the test"),
+        Err(payload) if payload.is::<crate::hooks::HookError>() => panic::resume_unwind(payload),
+        Err(payload) => panic_message(payload.as_ref()),
+    }
+}
+
 /// The message of a panic payload.
 pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     if let Some(message) = payload.downcast_ref::<String>() {
@@ -277,6 +290,31 @@ pub fn single_package(service: &dyn CargoProjectsService, name: &str) -> Package
         (Some(pkg), None) => pkg,
         _ => panic!("Package with name `{name}` does not exists"),
     }
+}
+
+/// `CargoProjectsService.enableCargoFeature(packageName, featureName)`.
+pub fn enable_cargo_feature(service: &dyn CargoProjectsService, package_name: &str, feature: &str) {
+    modify_cargo_feature(service, package_name, feature, FeatureState::Enabled);
+}
+
+/// `CargoProjectsService.disableCargoFeature(packageName, featureName)`.
+pub fn disable_cargo_feature(
+    service: &dyn CargoProjectsService,
+    package_name: &str,
+    feature: &str,
+) {
+    modify_cargo_feature(service, package_name, feature, FeatureState::Disabled);
+}
+
+fn modify_cargo_feature(
+    service: &dyn CargoProjectsService,
+    package_name: &str,
+    feature: &str,
+    state: FeatureState,
+) {
+    let project = single_project(service);
+    let feature = PackageFeature::new(single_package(service, package_name), feature);
+    service.modify_features(&project, &FxHashSet::from_iter([feature]), state);
 }
 
 /// `CargoWorkspace.Package.checkFeatureState`.

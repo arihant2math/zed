@@ -353,26 +353,7 @@ impl RsTestBase {
                 self.config.test_wrapping.name()
             ));
         }
-        let config = &self.config;
-        if config.min_rustc_version.is_none() && config.max_rustc_version.is_none() {
-            return None;
-        }
-        let rustc_version = descriptor.rustc_info()?.version?.semver;
-        if let Some(required) = config.min_rustc_version.as_ref().map(|it| &it.semver)
-            && rustc_version < *required
-        {
-            return Some(format!(
-                "At least {required} Rust version required, {rustc_version} found"
-            ));
-        }
-        if let Some(required) = config.max_rustc_version.as_ref().map(|it| &it.semver)
-            && rustc_version > *required
-        {
-            return Some(format!(
-                "At most {required} Rust version required, {rustc_version} found"
-            ));
-        }
-        None
+        check_rustc_version_requirements(&self.config, || descriptor.rustc_info()?.version.map(Ok))
     }
 
     /// Sets up a fixture without running anything.
@@ -434,6 +415,37 @@ impl RsTestBase {
             std::panic::resume_unwind(payload);
         }
     }
+}
+
+/// `checkRustcVersionRequirements`: why the rustc version from `rustc_version` does not
+/// satisfy `@MinRustcVersion` and `@MaxRustcVersion`. The supplier is only called when the test
+/// has a requirement; `None` skips the check, an error is the skip reason itself.
+pub fn check_rustc_version_requirements(
+    config: &TestConfig,
+    rustc_version: impl FnOnce() -> Option<Result<RustcVersion, String>>,
+) -> Option<String> {
+    if config.min_rustc_version.is_none() && config.max_rustc_version.is_none() {
+        return None;
+    }
+    let rustc_version = match rustc_version()? {
+        Ok(version) => version.semver,
+        Err(reason) => return Some(reason),
+    };
+    if let Some(required) = config.min_rustc_version.as_ref().map(|it| &it.semver)
+        && rustc_version < *required
+    {
+        return Some(format!(
+            "At least {required} Rust version required, {rustc_version} found"
+        ));
+    }
+    if let Some(required) = config.max_rustc_version.as_ref().map(|it| &it.semver)
+        && rustc_version > *required
+    {
+        return Some(format!(
+            "At most {required} Rust version required, {rustc_version} found"
+        ));
+    }
+    None
 }
 
 /// Checks all testmarks around `f`, `collectTestmarksFromAnnotations().checkHit(f)`.
@@ -527,15 +539,17 @@ impl TestFixture {
     /// `setUp`.
     #[track_caller]
     fn new(base: RsTestBase, hooks: Arc<dyn TestEngineHooks>) -> TestFixture {
-        TestFixture::new_in(base, hooks, VfsPath::new_memory(PROJECT_DIR))
+        TestFixture::new_in(base, hooks, VfsPath::new_memory(PROJECT_DIR), true)
     }
 
-    /// `setUp` with the project in `project_dir`, e.g. a real directory on disk.
+    /// `setUp` of a fixture whose project lives in `project_dir`. Unless the test configures
+    /// macro expansion, `default_macro_expansion` sets the expansion scope of light tests up.
     #[track_caller]
     pub(crate) fn new_in(
         base: RsTestBase,
         hooks: Arc<dyn TestEngineHooks>,
         project_dir: VfsPath,
+        default_macro_expansion: bool,
     ) -> TestFixture {
         let (descriptor, _) = base.effective_descriptor();
         let config = base.config.clone();
@@ -602,20 +616,24 @@ impl TestFixture {
             _restore: Vec::new(),
             _features: Vec::new(),
         };
-        let (scope, cache_key) = config.expand_macros.clone().unwrap_or_else(|| {
-            (
-                MacroExpansionScope::All,
-                fixture
-                    .descriptor
-                    .macro_expansion_caching_key()
-                    .unwrap_or_default()
-                    .to_owned(),
-            )
+        let expansion = config.expand_macros.clone().or_else(|| {
+            default_macro_expansion.then(|| {
+                (
+                    MacroExpansionScope::All,
+                    fixture
+                        .descriptor
+                        .macro_expansion_caching_key()
+                        .unwrap_or_default()
+                        .to_owned(),
+                )
+            })
         });
         fixture.hooks.on_project_created(&fixture);
-        let _ = fixture
-            .hooks
-            .set_macro_expansion_scope(&fixture.db, scope, &cache_key);
+        if let Some((scope, cache_key)) = expansion {
+            let _ = fixture
+                .hooks
+                .set_macro_expansion_scope(&fixture.db, scope, &cache_key);
+        }
         fixture.set_up_mock_rustc_version(&config);
         fixture.set_up_mock_edition(&config);
         fixture.set_up_mock_cfg_options(&config);
@@ -882,6 +900,11 @@ impl TestFixture {
         }
         self.open_editor(file_id, &extracted.carets);
         file_id
+    }
+
+    /// `openFileInEditor(file)` for any file, also outside of the project directory.
+    pub fn open_file_id_in_editor(&mut self, file_id: FileId) {
+        self.open_editor(file_id, &[]);
     }
 
     /// `openFileInEditor(path)`.

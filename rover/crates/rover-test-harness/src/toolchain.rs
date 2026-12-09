@@ -1,27 +1,46 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/cargo/RsWithToolchainTestBase.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/cargo/RustupTestFixture.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/annotator/RsWithToolchainAnnotationTestBase.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/inspections/RsWithToolchainInspectionTestBase.kt
 //!
 //! `RsWithToolchainTestBase`: tests running the real Cargo. Unlike [`RsTestBase`] the project
 //! is not in memory but in a temporary directory on disk, and its model comes from
 //! `cargo metadata`.
 
 use std::ops::{Deref, DerefMut};
+use std::sync::{Arc, Weak};
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use rover_base::experiments::{Experiments, FeatureOverrideGuard, RsExperiments};
 use rover_base::ids::FileId;
 use rover_base::vfs::VfsPath;
+use rover_cargo::project::model::{CargoEventListener, CargoProject, CargoProjectsService};
 use rover_cargo::project::settings::{
     RustProjectSettings, RustProjectSettingsService, SettingsRestoreGuard,
 };
-use rover_cargo::toolchain::RustChannel;
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_cargo::toolchain::tools::RustupExt;
+use rover_cargo::toolchain::{RsToolchainBase, RustChannel};
+use rover_db::index::SourceRootKind;
+use rover_db::{Change, RoverDb};
+use rover_ide::framework::{Annotation, HighlightSeverity};
+use smol_str::SmolStr;
 use tempfile::TempDir;
 
 use crate::descriptors::ProjectDescriptor;
 use crate::file_tree::{FileTree, FileTreeBuilder, TestProject, file_tree};
 use crate::fixture::{RsTestBase, TestFixture, check_testmarks};
+use crate::harness::{HighlightFlags, annotation_to_marker};
+use crate::hooks::{HighlightRequest, expect_hook};
+use crate::markers::{
+    HighlightCheck, HighlightMarker, STANDARD_HIGHLIGHT_TAGS, extract_carets, parse_highlighting,
+};
 use crate::stdlib_cache::{TestToolchain, test_toolchain};
+
+/// The toolchain tests run Cargo with, `RustupTestFixture.toolchain`.
+pub fn toolchain() -> Option<Arc<dyn RsToolchainBase>> {
+    test_toolchain().map(|it| it.toolchain.clone())
+}
 
 /// The configuration of a test running the real Cargo.
 #[derive(Debug, Clone)]
@@ -87,24 +106,22 @@ impl RsWithToolchainTestBase {
     #[track_caller]
     pub fn set_up(&self) -> ToolchainFixture {
         let toolchain = test_toolchain().expect("a test with a toolchain is skipped without one");
-        let dir = tempfile::Builder::new()
-            .prefix("rover-toolchain-test")
-            .tempdir()
-            .unwrap_or_else(|error| panic!("cannot create a temporary directory: {error}"));
-        let root = dir
-            .path()
-            .canonicalize()
-            .ok()
-            .and_then(|it| Utf8PathBuf::from_path_buf(it).ok())
-            .expect("the temporary directory has a UTF-8 path");
-        let project_dir = VfsPath::new_local(&root);
-        let fixture = TestFixture::new_in(self.base.clone(), self.base.engine(), project_dir);
-        let settings = fixture.db().service::<RustProjectSettingsService>();
+        let (dir, project_dir) = new_temp_dir();
+        let fixture = TestFixture::new_in(
+            self.base.clone(),
+            self.base.engine(),
+            project_dir.clone(),
+            false,
+        );
+        let db = fixture.db().clone();
+        let settings = db.service::<RustProjectSettingsService>();
         let settings_guard =
             settings.modify_temporary(|it| it.set_toolchain(Some(&*toolchain.toolchain)));
-        fixture
-            .cargo_projects()
-            .set_content_roots(vec![fixture.project_dir().clone()]);
+        let cargo_projects = fixture.cargo_projects().clone();
+        cargo_projects.set_content_roots(vec![project_dir]);
+        cargo_projects.subscribe(Arc::new(LibraryRootsUpdater {
+            db: Arc::downgrade(&db),
+        }));
         // Fetching the actual standard library metadata significantly slows down tests.
         let fetch_actual_stdlib =
             Experiments::override_on_thread(RsExperiments::FETCH_ACTUAL_STDLIB_METADATA, false);
@@ -113,7 +130,7 @@ impl RsWithToolchainTestBase {
             toolchain,
             _settings: settings_guard,
             _fetch_actual_stdlib: fetch_actual_stdlib,
-            _dir: dir,
+            temp_dirs: vec![dir],
         }
     }
 
@@ -142,13 +159,57 @@ impl RsWithToolchainTestBase {
     }
 }
 
+/// `RsWithToolchainAnnotationTestBase`: highlighting checks in a project built by Cargo.
+#[derive(Debug, Clone)]
+pub struct RsWithToolchainAnnotationTestBase {
+    base: RsWithToolchainTestBase,
+    request: HighlightRequest,
+}
+
+impl RsWithToolchainAnnotationTestBase {
+    /// `RsWithToolchainInspectionTestBase(inspectionClass)`.
+    pub fn with_inspection(
+        base: &RsTestBase,
+        inspection: &str,
+    ) -> RsWithToolchainAnnotationTestBase {
+        RsWithToolchainAnnotationTestBase {
+            base: RsWithToolchainTestBase::new(base.clone()),
+            request: HighlightRequest {
+                inspections: vec![SmolStr::new(inspection)],
+                ..HighlightRequest::default()
+            },
+        }
+    }
+
+    /// `check(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting) { ... }`: builds
+    /// the project and checks the highlighting markup of the file with the caret.
+    #[track_caller]
+    pub fn check(&self, flags: HighlightFlags, build: impl FnOnce(&mut FileTreeBuilder)) {
+        let mut request = self.request.clone();
+        request.batch_mode |= self.base.base().config().batch_mode;
+        request.inspections.extend(
+            self.base
+                .base()
+                .config()
+                .enabled_inspections
+                .iter()
+                .cloned(),
+        );
+        self.base.run(|f| {
+            let project = f.create(&file_tree(build));
+            f.check_highlighting(project.file_with_caret(), &request, flags);
+        });
+    }
+}
+
 /// A test project in a temporary directory, with the toolchain of the machine.
 pub struct ToolchainFixture {
     fixture: TestFixture,
     toolchain: &'static TestToolchain,
     _settings: SettingsRestoreGuard<RustProjectSettings>,
     _fetch_actual_stdlib: FeatureOverrideGuard,
-    _dir: TempDir,
+    /// The temporary directories, removed after the fixture is disposed.
+    temp_dirs: Vec<TempDir>,
 }
 
 impl Deref for ToolchainFixture {
@@ -202,10 +263,44 @@ impl ToolchainFixture {
             .expect("Can't get toolchain channel")
     }
 
+    pub fn fixture(&self) -> &TestFixture {
+        &self.fixture
+    }
+
+    pub fn fixture_mut(&mut self) -> &mut TestFixture {
+        &mut self.fixture
+    }
+
+    /// The Cargo projects of the test, `project.cargoProjects`.
+    pub fn cargo_projects(&self) -> &dyn CargoProjectsService {
+        &***self.fixture.cargo_projects()
+    }
+
+    /// The local path of `relative` in the project directory.
+    pub fn local_path(&self, relative: &str) -> Utf8PathBuf {
+        local(self.cargo_project_directory()).join(relative)
+    }
+
+    /// The root of another temporary directory, `tempDirFixture.getFile(".")`.
+    pub fn new_temp_dir(&mut self) -> VfsPath {
+        let (temp_dir, path) = new_temp_dir();
+        self.temp_dirs.push(temp_dir);
+        path
+    }
+
+    /// `FileTree.create(project, directory)`: writes the tree without refreshing the Cargo
+    /// projects.
+    #[track_caller]
+    pub fn create_in(&self, tree: &FileTree, directory: &VfsPath) -> TestProject {
+        let project = tree.create(self.db(), directory);
+        self.fixture.update_macro_expansions();
+        project
+    }
+
     /// `FileTree.create()`: writes the files to disk and loads the project with Cargo.
     #[track_caller]
     pub fn create(&self, tree: &FileTree) -> TestProject {
-        let project = tree.create(self.db(), self.project_dir());
+        let project = self.create_in(tree, self.cargo_project_directory());
         self.save_all_documents();
         self.refresh_workspace();
         project
@@ -219,7 +314,136 @@ impl ToolchainFixture {
 
     /// `refreshWorkspace`: discovers the Cargo project and runs `cargo metadata`.
     pub fn refresh_workspace(&self) {
-        self.cargo_projects().discover_and_refresh_sync();
+        self.fixture.cargo_projects().discover_and_refresh_sync();
+        self.fixture.update_macro_expansions();
+    }
+
+    /// `testCargoProjects.refreshAllProjectsSync()`.
+    pub fn refresh_all_projects(&self) {
+        self.fixture.cargo_projects().refresh_all_projects_sync();
+        self.fixture.update_macro_expansions();
+    }
+
+    /// `testCargoProjects.attachCargoProject(manifest)` for a manifest relative to the project
+    /// directory.
+    pub fn attach_cargo_project(&self, manifest: &str) -> bool {
+        let attached = self
+            .cargo_projects()
+            .attach_cargo_project(&self.local_path(manifest));
+        self.fixture.update_macro_expansions();
+        attached
+    }
+
+    /// `testCargoProjects.attachCargoProjects(manifests)` for manifests relative to the project
+    /// directory.
+    pub fn attach_cargo_projects(&self, manifests: &[&str]) {
+        let manifests: Vec<Utf8PathBuf> = manifests.iter().map(|it| self.local_path(it)).collect();
+        self.cargo_projects().attach_cargo_projects(&manifests);
+        self.fixture.update_macro_expansions();
+    }
+
+    /// Excludes a directory of the project from the indices, `excludeDirectoryFromIndex`.
+    #[track_caller]
+    pub fn exclude_directory_from_index(&self, relative: &str) {
+        let path = self.cargo_project_directory().join(relative);
+        expect_hook(self.fixture.hooks().exclude_from_index(self.db(), &path));
+    }
+
+    /// `myFixture.openFileInEditor(file)`: opens a project file, moving its caret markers into
+    /// the editor.
+    #[track_caller]
+    pub fn open_file_in_editor(&mut self, relative: &str) {
+        self.fixture.configure_from_temp_project_file(relative);
+    }
+
+    /// `myFixture.openFileInEditor(file)` for a file anywhere, e.g. in a dependency.
+    #[track_caller]
+    pub fn open_path_in_editor(&mut self, path: &VfsPath) {
+        let file_id = self
+            .db()
+            .vfs()
+            .find_file(path)
+            .unwrap_or_else(|| panic!("Can't find `{path}`"))
+            .file_id();
+        self.fixture.open_file_id_in_editor(file_id);
+    }
+
+    /// `myFixture.doHighlighting(minimalSeverity)`: the highlights of the file in the editor at
+    /// least as severe as `minimal_severity`.
+    #[track_caller]
+    pub fn do_highlighting(
+        &self,
+        request: &HighlightRequest,
+        minimal_severity: HighlightSeverity,
+    ) -> Vec<Annotation> {
+        let mut annotations = expect_hook(self.fixture.hooks().highlight(
+            self.db(),
+            self.fixture.file_id(),
+            request,
+        ));
+        annotations.retain(|it| it.severity >= minimal_severity);
+        annotations
+    }
+
+    /// `configureFromExistingVirtualFile(file)` followed by `checkHighlighting(checkWarn,
+    /// checkInfo, checkWeakWarn, ignoreExtraHighlighting)`: the highlighting markup of the file
+    /// is the expectation; the file is saved without it before highlighting.
+    #[track_caller]
+    pub fn check_highlighting(
+        &mut self,
+        relative: &str,
+        request: &HighlightRequest,
+        flags: HighlightFlags,
+    ) {
+        let tags = STANDARD_HIGHLIGHT_TAGS;
+        let text = self.load_text(relative);
+        let expected = parse_highlighting(&extract_carets(&text).text, tags);
+        let without_markup = parse_highlighting(&text, tags).text;
+        if without_markup != text {
+            self.save_text(relative, &without_markup);
+        }
+        self.open_file_in_editor(relative);
+        let actual: Vec<HighlightMarker> = self
+            .do_highlighting(request, HighlightSeverity::Information)
+            .iter()
+            .map(annotation_to_marker)
+            .collect();
+        let check = HighlightCheck {
+            check_warnings: flags.check_warn,
+            check_infos: flags.check_info,
+            check_weak_warnings: flags.check_weak_warn,
+            ignore_extra_highlighting: flags.ignore_extra_highlighting,
+            extra_tags: Vec::new(),
+        };
+        check.assert_matches(&expected, &actual);
+    }
+
+    /// Replaces the text of a project file on disk, `VfsUtil.saveText`.
+    #[track_caller]
+    pub fn save_text(&self, relative: &str, text: &str) {
+        let path = self.cargo_project_directory().join(relative);
+        self.db()
+            .vfs()
+            .write_file(&path, text)
+            .unwrap_or_else(|error| panic!("cannot write {path}: {error}"));
+        let mut change = Change::new();
+        change.reload_file(path);
+        self.db()
+            .apply_change(change)
+            .unwrap_or_else(|error| panic!("cannot reload {relative}: {error}"));
+    }
+
+    /// The text of a project file, `VfsUtil.loadText`.
+    #[track_caller]
+    pub fn load_text(&self, relative: &str) -> String {
+        let file_id = self
+            .fixture
+            .find_file_in_temp_dir(relative)
+            .unwrap_or_else(|| panic!("Can't find `{relative}`"));
+        self.db()
+            .file_text(file_id)
+            .unwrap_or_else(|| panic!("`{relative}` is not a file"))
+            .to_string()
     }
 
     /// Writes the unsaved contents of the project files to disk, `saveAllDocuments`, so that
@@ -243,5 +467,63 @@ impl ToolchainFixture {
             vfs.write_file(&path, text)
                 .unwrap_or_else(|error| panic!("cannot save {path}: {error}"));
         }
+    }
+}
+
+#[track_caller]
+fn local(path: &VfsPath) -> &Utf8Path {
+    path.as_local()
+        .unwrap_or_else(|| panic!("`{path}` is not a local path"))
+}
+
+/// A fresh temporary directory with its canonical path, so that paths reported by Cargo match
+/// the paths of the test.
+#[track_caller]
+fn new_temp_dir() -> (TempDir, VfsPath) {
+    let temp_dir = tempfile::Builder::new()
+        .prefix("rover-toolchain-test")
+        .tempdir()
+        .unwrap_or_else(|error| panic!("cannot create a temporary directory: {error}"));
+    let path = temp_dir
+        .path()
+        .canonicalize()
+        .ok()
+        .and_then(|it| Utf8PathBuf::from_path_buf(it).ok())
+        .unwrap_or_else(|| panic!("bad temporary directory {}", temp_dir.path().display()));
+    (temp_dir, VfsPath::new_local(path))
+}
+
+/// Keeps the library roots of the database in sync with the Cargo projects: the files of
+/// dependencies and of the standard library are library files, the project model roots of
+/// IntelliJ.
+struct LibraryRootsUpdater {
+    db: Weak<RoverDb>,
+}
+
+impl CargoEventListener for LibraryRootsUpdater {
+    fn cargo_projects_updated(
+        &self,
+        _service: &dyn CargoProjectsService,
+        projects: &[Arc<CargoProject>],
+    ) {
+        let Some(db) = self.db.upgrade() else {
+            return;
+        };
+        let library_roots: Vec<VfsPath> = projects
+            .iter()
+            .filter_map(|it| it.workspace())
+            .flat_map(|ws| ws.packages())
+            .filter(|pkg| pkg.origin() != PackageOrigin::Workspace)
+            .map(|pkg| pkg.content_root_url().to_owned())
+            .filter(|url| !url.is_empty())
+            .map(|url| VfsPath::parse(&url))
+            .collect();
+        db.set_source_root_classifier(move |_, path| {
+            if library_roots.iter().any(|root| path.starts_with(root)) {
+                SourceRootKind::Library
+            } else {
+                SourceRootKind::Workspace
+            }
+        });
     }
 }

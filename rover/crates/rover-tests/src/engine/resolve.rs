@@ -6,13 +6,15 @@ use rover_base::text::TextSize;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
-use rover_core::psi::ext::{PsiElementExt, RsReferenceElement};
+use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxNode;
-use rover_test_harness::hooks::{HookError, HookResult, ResolveOutcome, ResolvedElement};
+use rover_test_harness::hooks::{
+    HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
+};
 
 /// The syntax tree of a Rust file.
 pub fn rust_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
@@ -38,6 +40,21 @@ pub fn innermost_at(
         .find(|node| accept(node)))
 }
 
+/// The syntax kind of a PSI class like `RsMethodCall`.
+fn kind_of_psi_class(psi_class: &str) -> Option<SyntaxKind> {
+    let name = psi_class.strip_prefix("Rs")?;
+    let mut kind_name = String::with_capacity(name.len() + 4);
+    for (index, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() && index > 0 {
+            kind_name.push('_');
+        }
+        kind_name.push(c.to_ascii_uppercase());
+    }
+    (0..)
+        .map_while(SyntaxKind::from_u16)
+        .find(|it| !it.is_token() && it.debug_name() == kind_name)
+}
+
 fn resolved_element(db: &RoverDb, element: &AnyRsElement) -> ResolvedElement {
     let file = element
         .contextual_file(db)
@@ -52,8 +69,26 @@ fn resolved_element(db: &RoverDb, element: &AnyRsElement) -> ResolvedElement {
     ResolvedElement {
         key: Some(element.node_key()),
         file,
-        package: None,
+        package: element
+            .containing_cargo_package(db)
+            .map(|it| format!("{} {}", it.name(), it.version())),
         text,
+    }
+}
+
+fn resolve_reference(db: &RoverDb, element: &PsiNode<RsNode>) -> ResolveOutcome {
+    let Some(reference) = element.reference(db) else {
+        return ResolveOutcome::NoReference;
+    };
+    if let Some(resolved) = reference.resolve(db) {
+        return ResolveOutcome::Resolved(resolved_element(db, &resolved));
+    }
+    let variants = reference.multi_resolve(db);
+    match variants.as_slice() {
+        [] => ResolveOutcome::Unresolved,
+        _ => {
+            ResolveOutcome::Ambiguous(variants.iter().map(|it| resolved_element(db, it)).collect())
+        }
     }
 }
 
@@ -61,19 +96,22 @@ pub fn resolve_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<Re
     let Some(element) = innermost_at(db, file, offset, |it| it.is_reference_element())? else {
         return Ok(ResolveOutcome::NoReference);
     };
-    let Some(reference) = element.reference(db) else {
-        return Ok(ResolveOutcome::NoReference);
-    };
-    if let Some(resolved) = reference.resolve(db) {
-        return Ok(ResolveOutcome::Resolved(resolved_element(db, &resolved)));
-    }
-    let variants = reference.multi_resolve(db);
-    Ok(match variants.as_slice() {
-        [] => ResolveOutcome::Unresolved,
-        _ => {
-            ResolveOutcome::Ambiguous(variants.iter().map(|it| resolved_element(db, it)).collect())
-        }
-    })
+    Ok(resolve_reference(db, &element))
+}
+
+pub fn resolve_reference_of(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    psi_class: &str,
+) -> HookResult<Option<ReferenceElement>> {
+    let kind = kind_of_psi_class(psi_class)
+        .ok_or_else(|| HookError::Unsupported(format!("unknown PSI class `{psi_class}`")))?;
+    let element = innermost_at(db, file, offset, |it| it.kind() == kind)?;
+    Ok(element.map(|element| ReferenceElement {
+        text: element.text(db),
+        resolved: resolve_reference(db, &element),
+    }))
 }
 
 pub fn named_element_at(

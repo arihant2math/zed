@@ -7,6 +7,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
 use rover_ide::annotator::ALL_ANNOTATORS;
 use rover_ide::annotator::annotator_base::EnabledAnnotators;
+use rover_ide::annotator::rs_external_linter_pass::RsExternalLinterPass;
 use rover_ide::framework::{
     ActionContext, Annotation, AnnotationHolder, Editor, HighlightSeverity, IntentionAction,
     LocalInspection, LocalQuickFix, ProblemDescriptor, ProblemsHolder, annotate_tree,
@@ -109,15 +110,25 @@ fn configure(
 struct Passes {
     annotators: Vec<&'static str>,
     inspections: Vec<Inspection>,
+    external_linter: bool,
 }
+
+/// The highlighting pass running the external linter (`cargo check` or `clippy`), which takes
+/// part in highlighting like an annotator.
+pub const EXTERNAL_LINTER_PASS: &str = "RsExternalLinterPass";
 
 fn passes(request: &HighlightRequest) -> HookResult<Passes> {
     let mut passes = Passes {
         annotators: Vec::new(),
         inspections: Vec::new(),
+        external_linter: false,
     };
     for name in request.annotators.iter().chain(&request.inspections) {
-        if let Some((annotator, _)) = ALL_ANNOTATORS.iter().find(|(it, _)| *it == name.as_str()) {
+        if name == EXTERNAL_LINTER_PASS {
+            passes.external_linter = true;
+        } else if let Some((annotator, _)) =
+            ALL_ANNOTATORS.iter().find(|(it, _)| *it == name.as_str())
+        {
             passes.annotators.push(annotator);
         } else if let Some(inspection) = inspection(name) {
             if !passes
@@ -306,6 +317,15 @@ pub fn highlight(
                 .into_iter()
                 .map(|problem| problem_to_annotation(problem, inspection, &text)),
         );
+    }
+
+    if passes.external_linter && !is_toml(db, file) {
+        let mut pass = RsExternalLinterPass::new(file);
+        pass.do_collect_information(db);
+        let highlights = pass.do_apply_information_to_editor(db).ok_or_else(|| {
+            HookError::Failed("the external linter result is outdated".to_owned())
+        })?;
+        annotations.extend(highlights);
     }
     Ok(annotations)
 }

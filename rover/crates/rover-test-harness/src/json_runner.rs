@@ -479,6 +479,9 @@ impl MethodContext<'_> {
     }
 }
 
+/// Why a test cannot run here, given its configuration.
+pub type SkipTestReason = fn(&RsTestBase) -> Option<String>;
+
 /// A hand-ported test method, for methods that are not fully literal; fails by panicking.
 pub type MethodDriver = Box<dyn Fn(&MethodContext<'_>) -> Result<(), Unsupported> + Send + Sync>;
 
@@ -1252,6 +1255,7 @@ pub struct CorpusRunner {
     drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
     methods: FxHashMap<(SmolStr, SmolStr), MethodDriver>,
     supported_deferred: Vec<SmolStr>,
+    skip_reasons: FxHashMap<SmolStr, SkipTestReason>,
     hooks: Arc<dyn TestEngineHooks>,
 }
 
@@ -1268,6 +1272,7 @@ impl CorpusRunner {
             drivers: FxHashMap::default(),
             methods: FxHashMap::default(),
             supported_deferred: Vec::new(),
+            skip_reasons: FxHashMap::default(),
             hooks,
         };
         for callee in [
@@ -1394,6 +1399,12 @@ impl CorpusRunner {
         self.supported_deferred.push(SmolStr::new(prefix));
     }
 
+    /// Skips the tests of `class` (or of classes extending it) for which `reason` gives a
+    /// reason, like an override of `runTestRunnable` returning early.
+    pub fn register_skip_reason(&mut self, class: &str, reason: SkipTestReason) {
+        self.skip_reasons.insert(SmolStr::new(class), reason);
+    }
+
     /// Whether the tests of the Kotlin file `kotlin` run although the plan defers them.
     pub fn supports_deferred(&self, kotlin: &str) -> bool {
         self.supported_deferred
@@ -1451,6 +1462,16 @@ impl CorpusRunner {
             if let Some(reason) = probe.skip_test_reason() {
                 return Outcome::Skipped(reason);
             }
+        }
+        let base = RsTestBase::new()
+            .named(&method.name)
+            .with_config(config.clone());
+        let class_skip_reason = file
+            .class_chain()
+            .filter_map(|class| self.skip_reasons.get(class))
+            .find_map(|reason| reason(&base));
+        if let Some(reason) = class_skip_reason {
+            return Outcome::Skipped(reason);
         }
         let mut drivers = Vec::with_capacity(method.calls.len());
         if method_driver.is_none() {
@@ -1719,5 +1740,52 @@ mod tests {
             runner().run_method(&file, &non_literal),
             Outcome::NonLiteral
         );
+    }
+
+    #[test]
+    fn hand_ported_methods_and_class_skip_reasons() {
+        let file = CorpusFile {
+            file: "X.kt".to_owned(),
+            package: "x".to_owned(),
+            class: "XTest".to_owned(),
+            kind: None,
+            base_classes: vec!["XTestBase".to_owned(), "RsTestBase".to_owned()],
+            base_class_args: Vec::new(),
+            class_annotations: Vec::new(),
+            methods: Vec::new(),
+            helpers: Vec::new(),
+        };
+        let method = |name: &str| TestMethod {
+            name: name.to_owned(),
+            annotations: Vec::new(),
+            calls: Vec::new(),
+            fully_literal: false,
+            body: None,
+        };
+        let mut runner = runner();
+        runner.register_method("XTest", "test passes", |ctx| {
+            assert_eq!(ctx.base().name(), Some("test passes"));
+            Ok(())
+        });
+        runner.register_method("XTest", "test fails", |_| panic!("boom"));
+        assert_eq!(
+            runner.run_method(&file, &method("test passes")),
+            Outcome::Passed
+        );
+        assert!(matches!(
+            runner.run_method(&file, &method("test fails")),
+            Outcome::Failed(_) | Outcome::Panicked(_)
+        ));
+        runner.register_skip_reason("XTestBase", |base| {
+            (base.name() == Some("test passes")).then(|| "no helper".to_owned())
+        });
+        assert_eq!(
+            runner.run_method(&file, &method("test passes")),
+            Outcome::Skipped("no helper".to_owned())
+        );
+        assert!(matches!(
+            runner.run_method(&file, &method("test fails")),
+            Outcome::Failed(_) | Outcome::Panicked(_)
+        ));
     }
 }
