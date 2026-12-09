@@ -4,10 +4,12 @@
 //! fingerprint-keyed indices ([`RS_IMPL_INDEX`], [`RS_ALIAS_INDEX`]) are the names of the
 //! `TyFingerprint`s of the indexed types.
 
+use std::sync::{Arc, LazyLock};
+
 use rover_base::ids::{FileId, IndexId};
 use rover_db::RoverDb;
 use rover_db::index::{IndexSink, StubIndex};
-use rover_db::stubs::StubTree;
+use rover_db::stubs::{SharedStubCache, StubTree};
 use rover_syntax::generated::SyntaxKind::*;
 use rover_syntax::generated::nodes::{RsImplItem, RsInnerAttr, RsMacro, RsMetaItem, RsModDeclItem};
 use smallvec::{SmallVec, smallvec};
@@ -85,10 +87,15 @@ pub const TYPE_PARAMETER_OR_MACRO_FINGERPRINT: &str = "#T";
 const ANY_INTEGER_FINGERPRINT: &str = "{integer}";
 const ANY_FLOAT_FINGERPRINT: &str = "{float}";
 
+/// The stubs built by [`build_stub_tree`], shared by all databases.
+static SHARED_STUBS: LazyLock<Arc<SharedStubCache>> =
+    LazyLock::new(|| Arc::new(SharedStubCache::new(512 << 20)));
+
 /// Makes `db` build stubs of Rust files with [`build_stub_tree`] and index them with
 /// [`index_stub_tree`].
 pub fn register_stub_indexing(db: &RoverDb) {
     db.set_stub_builder(build_stub_tree);
+    db.set_shared_stub_cache(SHARED_STUBS.clone());
     db.set_stub_indexer(index_stub_tree);
 }
 

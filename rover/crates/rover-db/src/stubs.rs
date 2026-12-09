@@ -1,8 +1,11 @@
 use std::any::Any;
 use std::fmt;
 use std::iter;
+use std::sync::Arc;
 
+use parking_lot::Mutex;
 use rover_base::ids::{FileId, StubId, TreeId};
+use rover_base::vfs::VfsPath;
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::SyntaxNode;
@@ -138,6 +141,71 @@ impl fmt::Debug for StubTree {
         f.debug_struct("StubTree")
             .field("nodes", &self.nodes)
             .finish_non_exhaustive()
+    }
+}
+
+/// The last stub tree built for each file path together with the text it was built from, shared
+/// by every database that registers the cache. The counterpart of IntelliJ's persistent stub
+/// storage: files whose text did not change, such as the standard library opened by many
+/// projects, are parsed and stubbed only once. The trees must depend on the text alone. Once
+/// the cached texts exceed the capacity, the cache starts over.
+pub struct SharedStubCache {
+    capacity: usize,
+    entries: Mutex<SharedStubEntries>,
+}
+
+#[derive(Default)]
+struct SharedStubEntries {
+    by_path: FxHashMap<VfsPath, (Arc<str>, Option<Arc<StubTree>>)>,
+    text_len: usize,
+}
+
+impl SharedStubCache {
+    /// A cache holding stubs of at most `capacity` bytes of file text.
+    pub fn new(capacity: usize) -> SharedStubCache {
+        SharedStubCache {
+            capacity,
+            entries: Mutex::default(),
+        }
+    }
+
+    /// The cached stub tree of the file at `path` if it was built from `text`, otherwise the one
+    /// `build` makes, which replaces it.
+    pub fn get_or_build(
+        &self,
+        path: &VfsPath,
+        text: &Arc<str>,
+        build: impl FnOnce() -> Option<Arc<StubTree>>,
+    ) -> Option<Arc<StubTree>> {
+        if let Some((cached_text, stub)) = self.entries.lock().by_path.get(path)
+            && **cached_text == **text
+        {
+            return stub.clone();
+        }
+        let stub = build();
+        let mut entries = self.entries.lock();
+        let replaced = entries
+            .by_path
+            .insert(path.clone(), (text.clone(), stub.clone()));
+        entries.text_len += text.len();
+        if let Some((replaced_text, _)) = replaced {
+            entries.text_len -= replaced_text.len();
+        }
+        if entries.text_len > self.capacity {
+            *entries = SharedStubEntries::default();
+        }
+        stub
+    }
+}
+
+impl fmt::Debug for SharedStubCache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let entries = self.entries.lock();
+        f.debug_struct("SharedStubCache")
+            .field("capacity", &self.capacity)
+            .field("files", &entries.by_path.len())
+            .field("text_len", &entries.text_len)
+            .finish()
     }
 }
 
@@ -309,5 +377,45 @@ mod tests {
             NodeKey::new(TreeId::from_file(FileId(7)), ptr(3, 60, 70))
         );
         assert!(tree.payloads::<u32>().is_none());
+    }
+
+    #[test]
+    fn shared_cache_reuses_trees_of_unchanged_texts() {
+        let cache = SharedStubCache::new(1 << 20);
+        let path = VfsPath::new_memory("/lib.rs");
+        let text: Arc<str> = Arc::from("fn a() {}");
+        let first = cache.get_or_build(&path, &text, || Some(Arc::new(sample())));
+        let same_text: Arc<str> = Arc::from("fn a() {}");
+        let again = cache.get_or_build(&path, &same_text, || panic!("must be cached"));
+        assert!(Arc::ptr_eq(
+            first.as_ref().unwrap(),
+            again.as_ref().unwrap()
+        ));
+        let changed: Arc<str> = Arc::from("fn b() {}");
+        assert!(cache.get_or_build(&path, &changed, || None).is_none());
+        assert!(
+            cache
+                .get_or_build(&path, &changed, || panic!("must be cached"))
+                .is_none()
+        );
+        let built = cache.get_or_build(&path, &text, || Some(Arc::new(sample())));
+        assert!(!Arc::ptr_eq(
+            first.as_ref().unwrap(),
+            built.as_ref().unwrap()
+        ));
+    }
+
+    #[test]
+    fn shared_cache_starts_over_when_full() {
+        let cache = SharedStubCache::new(4);
+        let text: Arc<str> = Arc::from("abc");
+        cache.get_or_build(&VfsPath::new_memory("/a.rs"), &text, || None);
+        cache.get_or_build(&VfsPath::new_memory("/b.rs"), &text, || None);
+        let mut rebuilt = false;
+        cache.get_or_build(&VfsPath::new_memory("/a.rs"), &text, || {
+            rebuilt = true;
+            None
+        });
+        assert!(rebuilt);
     }
 }

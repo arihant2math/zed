@@ -13,7 +13,7 @@ use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
 use rustc_hash::FxBuildHasher;
 
 use crate::index::SourceRootKind;
-use crate::stubs::{StubBuilderFn, StubTree};
+use crate::stubs::{SharedStubCache, StubBuilderFn, StubTree};
 
 /// The language of a file, decided by its extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -144,8 +144,13 @@ impl FileData {
     }
 
     /// The stub tree of the file, built with `builder` from the loaded tree or from a parse
-    /// that is dropped right away.
-    pub(crate) fn stub(&self, builder: Option<&StubBuilderFn>) -> Option<Arc<StubTree>> {
+    /// that is dropped right away. Stubs of files other than macro expansions are shared through
+    /// `shared`.
+    pub(crate) fn stub(
+        &self,
+        builder: Option<&StubBuilderFn>,
+        shared: Option<&SharedStubCache>,
+    ) -> Option<Arc<StubTree>> {
         if let Some(stub) = self.stub.get() {
             return stub.clone();
         }
@@ -155,10 +160,18 @@ impl FileData {
         }
         self.stub
             .get_or_init(|| {
-                let root = self
-                    .loaded_rust_tree()
-                    .unwrap_or_else(|| parse_file(&self.text, self.file_id).syntax_node());
-                builder(self.file_id, &root).map(Arc::new)
+                let build = || {
+                    let root = self
+                        .loaded_rust_tree()
+                        .unwrap_or_else(|| parse_file(&self.text, self.file_id).syntax_node());
+                    builder(self.file_id, &root).map(Arc::new)
+                };
+                match shared {
+                    Some(shared) if self.source_root != SourceRootKind::MacroExpansion => {
+                        shared.get_or_build(&self.path, &self.text, build)
+                    }
+                    _ => build(),
+                }
             })
             .clone()
     }

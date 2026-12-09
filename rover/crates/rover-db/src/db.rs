@@ -36,7 +36,7 @@ use crate::macro_overlay::MacroExpansionOverlay;
 use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 use crate::services::ServiceRegistry;
-use crate::stubs::{StubBuilderFn, StubTree};
+use crate::stubs::{SharedStubCache, StubBuilderFn, StubTree};
 
 /// Decides whether a change of a Rust file may affect name resolution or type inference.
 /// Receives the file, its tree before the change (`None` for new files), its tree after the
@@ -175,6 +175,7 @@ struct Hooks {
     structure_classifier: Option<Arc<StructureChangeClassifier>>,
     source_root_classifier: Option<Arc<SourceRootClassifier>>,
     stub_builder: Option<Arc<StubBuilderFn>>,
+    shared_stub_cache: Option<Arc<SharedStubCache>>,
     stub_indexer: Option<Arc<StubIndexer>>,
     file_indexers: Vec<(IndexId, ErasedFileIndexer)>,
 }
@@ -899,6 +900,12 @@ impl RoverDb {
         self.reindex_all();
     }
 
+    /// Makes the stubs of files other than macro expansions come from `cache`, which must only
+    /// hold trees built by the registered stub builder.
+    pub fn set_shared_stub_cache(&self, cache: Arc<SharedStubCache>) {
+        self.hooks.write().shared_stub_cache = Some(cache);
+    }
+
     pub fn set_stub_indexer(
         &self,
         indexer: impl Fn(FileId, &StubTree, &mut IndexSink) + Send + Sync + 'static,
@@ -1018,8 +1025,11 @@ impl RoverDb {
     /// The stub tree of a Rust file, built without retaining the syntax tree.
     pub fn file_stub(&self, file_id: FileId) -> Option<Arc<StubTree>> {
         let data = self.file_data(file_id)?;
-        let builder = self.hooks.read().stub_builder.clone();
-        data.stub(builder.as_deref())
+        let (builder, shared) = {
+            let hooks = self.hooks.read();
+            (hooks.stub_builder.clone(), hooks.shared_stub_cache.clone())
+        };
+        data.stub(builder.as_deref(), shared.as_deref())
     }
 
     // Indices
@@ -1254,7 +1264,7 @@ fn index_entries(hooks: &Hooks, data: &FileData, tree: Option<&SyntaxNode>) -> V
                 data.set_stub(stub.clone());
                 stub
             }
-            None => data.stub(Some(&**builder)),
+            None => data.stub(Some(&**builder), hooks.shared_stub_cache.as_deref()),
         };
         if let (Some(stub), Some(indexer)) = (stub, &hooks.stub_indexer) {
             let mut sink = IndexSink::new();
