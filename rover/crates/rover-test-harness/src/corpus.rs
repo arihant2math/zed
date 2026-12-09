@@ -9,6 +9,9 @@
 //! - `ROVER_CORPUS_TIMEOUT`: the per-test timeout in seconds (30 by default);
 //! - `ROVER_CORPUS_JOBS`: the number of worker processes (all cores by default);
 //! - `ROVER_CORPUS_MEMORY_MB`: the resident memory limit of a worker (8192 by default).
+//!
+//! Workers run without `CARGO_TARGET_DIR`, so the Cargo projects of toolchain tests build into
+//! their own target directories.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -418,6 +421,7 @@ impl Worker {
         let mut command = Command::new(exe);
         command
             .env(WORKER_ENV, "1")
+            .env_remove("CARGO_TARGET_DIR")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

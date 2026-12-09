@@ -10,17 +10,22 @@
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use rover_base::colors::RsColor;
 use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
+use rover_core::import::ImportCandidate;
 use rover_core::utils::evaluation::ThreeValuedLogic;
+use rover_db::RoverDb;
 use rover_ide::docs::with_external_documentation_base_url;
-use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
+use rover_ide::framework::{
+    AUTO_INSERT_SELECT_CHAR, Annotation, HighlightSeverity, InlayHintKind, StructureViewElement,
+};
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
+use rover_ide::inspections::import::ui::{ImportItemUi, with_mock_import_item_ui};
 use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
 use rover_syntax::generated::SyntaxKind;
@@ -327,7 +332,7 @@ pub fn check_resolved_file(
         }
         return Ok(());
     }
-    let expected_path = fixture.path(expected);
+    let expected_path = fixture.path(expected.trim_start_matches('/'));
     if fixture.vfs().find_file(&expected_path).is_none() {
         return Err(format!("Can't find `{expected}` file"));
     }
@@ -341,7 +346,7 @@ pub fn check_resolved_file(
 
 /// The file of a resolved element that `resolveByFileTree` checks (its `resolveFileProducer`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ResolveFile {
+pub(crate) enum ResolveFile {
     /// `getActualResolveFile`: the directory itself, or the file of the element or of the macro
     /// call it is expanded from (`contextualFile`).
     Contextual,
@@ -351,7 +356,7 @@ enum ResolveFile {
 
 impl ResolveFile {
     #[track_caller]
-    fn of(self, fixture: &TestFixture, element: &ResolvedElement) -> VfsPath {
+    pub(crate) fn of(self, fixture: &TestFixture, element: &ResolvedElement) -> VfsPath {
         match self {
             ResolveFile::Contextual => element.file.clone(),
             ResolveFile::Containing => {
@@ -1158,9 +1163,15 @@ impl RsCompletionTestBase {
         result
     }
 
-    /// `executeSoloCompletion`.
+    /// `executeSoloCompletion`. With several carets the completion runs at the primary caret,
+    /// the last one, and its single item is inserted at every caret.
     #[track_caller]
     pub fn execute_solo_completion(fixture: &mut TestFixture) {
+        let carets = fixture.all_caret_offsets();
+        if carets.len() > 1 {
+            Self::execute_solo_completion_at_carets(fixture, &carets);
+            return;
+        }
         match Self::complete(fixture, true) {
             CompletionOutcome::Inserted => {}
             CompletionOutcome::Lookup(variants) if variants.len() == 1 => {
@@ -1178,6 +1189,36 @@ impl RsCompletionTestBase {
         }
     }
 
+    #[track_caller]
+    fn execute_solo_completion_at_carets(fixture: &mut TestFixture, carets: &[TextSize]) {
+        fixture.remove_secondary_carets();
+        let (&primary, _) = carets.split_last().expect("invariant: several carets");
+        fixture.editor_mut().move_caret_to_offset(primary);
+        let variants = match Self::complete(fixture, false) {
+            CompletionOutcome::Lookup(variants) => variants,
+            CompletionOutcome::Inserted => unreachable!("completion without auto insertion"),
+        };
+        let [variant] = variants.as_slice() else {
+            panic!(
+                "Expected a single completion, but got {}\n{}",
+                variants.len(),
+                variants
+                    .iter()
+                    .map(|it| it.lookup_string.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+        };
+        for (index, &offset) in carets.iter().enumerate().rev() {
+            fixture.editor_mut().move_caret_to_offset(offset);
+            Self::select(fixture, &variant.lookup_string, AUTO_INSERT_SELECT_CHAR);
+            if index > 0 {
+                let caret = fixture.caret_offset();
+                fixture.add_secondary_caret(caret);
+            }
+        }
+    }
+
     /// `doSingleCompletion(before, after)`.
     #[track_caller]
     pub fn do_single_completion(&self, before: &str, after: &str) {
@@ -1185,6 +1226,33 @@ impl RsCompletionTestBase {
         self.base.run(|fixture| {
             self.prepare(fixture, before);
             Self::execute_solo_completion(fixture);
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `doSingleCompletionWithLiveTemplate(before, toType, after)`: the single completion
+    /// starts a template, which typing `to_type` finishes.
+    #[track_caller]
+    pub fn do_single_completion_with_live_template(
+        &self,
+        before: &str,
+        to_type: &str,
+        after: &str,
+    ) {
+        self.base.run(|fixture| {
+            fixture.inline_file(&trim_indent(before), "main.rs");
+            Self::execute_solo_completion(fixture);
+            assert!(
+                fixture.editor().template_state().is_some(),
+                "no template is running after the completion"
+            );
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, to_type)));
+            assert!(
+                fixture.editor().template_state().is_none(),
+                "the template is still running after typing {to_type:?}"
+            );
             fixture.unwrap_test_wrapping();
             fixture.check_result(&replace_caret_marker(&trim_indent(after)));
         });
@@ -1650,6 +1718,12 @@ pub fn annotation_to_marker(annotation: &Annotation) -> HighlightMarker {
         (HighlightSeverity::Information | HighlightSeverity::TextAttributes, Some(color)) => {
             color.name()
         }
+        (HighlightSeverity::Error, _) if annotation.after_end_of_line => {
+            crate::markers::END_LINE_HIGHLIGHT_MARKER
+        }
+        (HighlightSeverity::Warning, _) if annotation.after_end_of_line => {
+            crate::markers::END_LINE_WARNING_MARKER
+        }
         (HighlightSeverity::Error, _) => crate::markers::ERROR_MARKER,
         (HighlightSeverity::Warning, _) => crate::markers::WARNING_MARKER,
         (HighlightSeverity::WeakWarning, _) => crate::markers::WEAK_WARNING_MARKER,
@@ -1790,7 +1864,12 @@ impl RsAnnotationTestBase {
     #[track_caller]
     fn configure(&self, fixture: &mut TestFixture, text: &str) -> HighlightMarkup {
         let tags = self.tags();
-        let source = replace_highlighting_xml_tags_with_rust_comments(&trim_indent(text), &tags);
+        let text = trim_indent(text);
+        let source = if fixture.config().test_wrapping == TestWrapping::None {
+            text
+        } else {
+            replace_highlighting_xml_tags_with_rust_comments(&text, &tags)
+        };
         let mut expected = None;
         fixture.inline_file_with(&source, "main.rs", |wrapped| {
             let xml = replace_highlighting_comments_with_xml_tags(wrapped, &tags);
@@ -2012,19 +2091,80 @@ impl RsAnnotationTestBase {
         fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
     }
 
+    /// `checkFixAvailableInSelectionOnly(fixName, before, checkWarn, checkInfo,
+    /// checkWeakWarn)`: the fix is offered exactly at the offsets inside a `<selection>`, both
+    /// ends included. Passes without checking under a test wrapping, like
+    /// `RsAnnotationTestFixture`.
     #[track_caller]
-    fn apply_fix(fixture: &mut TestFixture, request: &HighlightRequest, fix_name: &str) {
+    pub fn check_fix_available_in_selection_only(
+        &self,
+        fix_name: &str,
+        before: &str,
+        flags: HighlightFlags,
+    ) {
+        self.base.run(|fixture| {
+            if fixture.config().test_wrapping != TestWrapping::None {
+                return;
+            }
+            let expected = self.configure(
+                fixture,
+                &before.replace("<selection>", "<selection><caret>"),
+            );
+            self.check_highlighting(
+                fixture,
+                &expected,
+                HighlightFlags {
+                    ignore_extra_highlighting: false,
+                    ..flags
+                },
+            );
+            let request = self.request(fixture);
+            check_available_in_selections_only(fixture, |fixture| {
+                Self::filter_available_intentions(fixture, &request, fix_name).len() == 1
+            });
+        });
+    }
+
+    /// `filterAvailableIntentions(hint)`: the available fixes and intentions whose text starts
+    /// with `hint`.
+    #[track_caller]
+    fn filter_available_intentions(
+        fixture: &mut TestFixture,
+        request: &HighlightRequest,
+        hint: &str,
+    ) -> Vec<String> {
         let hooks = fixture.hooks().clone();
         let available = fixture
             .with_editor(|db, editor| expect_hook(hooks.available_intentions(db, editor, request)));
-        let matching = available.iter().filter(|it| *it == fix_name).count();
-        assert!(
-            matching == 1,
-            "Expected a single `{fix_name}` intention, available: {available:?}"
-        );
+        available
+            .into_iter()
+            .filter(|it| it.starts_with(hint))
+            .collect()
+    }
+
+    /// `findSingleIntention(fixName)` followed by `launchAction`.
+    #[track_caller]
+    fn apply_fix(fixture: &mut TestFixture, request: &HighlightRequest, fix_name: &str) {
+        let matching = Self::filter_available_intentions(fixture, request, fix_name);
+        let hooks = fixture.hooks().clone();
+        let [action] = matching.as_slice() else {
+            let available = fixture.with_editor(|db, editor| {
+                expect_hook(hooks.available_intentions(db, editor, request))
+            });
+            panic!("Expected a single `{fix_name}` intention, available: {available:?}");
+        };
         fixture.with_editor(|db, editor| {
-            expect_hook(hooks.apply_intention(db, editor, request, fix_name))
+            expect_hook(hooks.apply_intention(db, editor, request, action))
         });
+    }
+
+    #[track_caller]
+    fn check_fix_is_not_available(&self, fixture: &mut TestFixture, fix_name: &str) {
+        let request = self.request(fixture);
+        assert!(
+            Self::filter_available_intentions(fixture, &request, fix_name).is_empty(),
+            "Fix {fix_name} should not be possible to apply."
+        );
     }
 
     /// `checkFixByText(fixName, before, after, checkWarn, checkInfo, checkWeakWarn)`.
@@ -2070,31 +2210,43 @@ impl RsAnnotationTestBase {
         before: &str,
         after: &str,
     ) {
-        self.base.run(|fixture| {
-            self.configure(fixture, before);
-            Self::apply_fix(fixture, &self.request(fixture), fix_name);
-            fixture.unwrap_test_wrapping();
-            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
-        });
+        self.base
+            .run(|fixture| self.fix_by_text_without_highlighting(fixture, fix_name, before, after));
+    }
+
+    #[track_caller]
+    fn fix_by_text_without_highlighting(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+    ) {
+        self.configure(fixture, before);
+        Self::apply_fix(fixture, &self.request(fixture), fix_name);
+        fixture.unwrap_test_wrapping();
+        fixture.check_result(&replace_caret_marker(&trim_indent(after)));
     }
 
     /// `checkFixIsUnavailable(fixName, text, ...)`.
     #[track_caller]
     pub fn check_fix_is_unavailable_with(&self, fix_name: &str, text: &str, flags: HighlightFlags) {
+        self.base
+            .run(|fixture| self.fix_is_unavailable(fixture, fix_name, text, flags));
+    }
+
+    #[track_caller]
+    fn fix_is_unavailable(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        text: &str,
+        flags: HighlightFlags,
+    ) {
         Self::check_warning_flags(text, flags);
-        self.base.run(|fixture| {
-            let expected = self.configure(fixture, text);
-            self.check_highlighting(fixture, &expected, flags);
-            let request = self.request(fixture);
-            let hooks = fixture.hooks().clone();
-            let available = fixture.with_editor(|db, editor| {
-                expect_hook(hooks.available_intentions(db, editor, &request))
-            });
-            assert!(
-                !available.iter().any(|it| it == fix_name),
-                "Fix {fix_name} should not be possible to apply."
-            );
-        });
+        let expected = self.configure(fixture, text);
+        self.check_highlighting(fixture, &expected, flags);
+        self.check_fix_is_not_available(fixture, fix_name);
     }
 
     /// `checkFixIsUnavailableByFileTree(fixName, text, ..., stubOnly)`.
@@ -2106,27 +2258,31 @@ impl RsAnnotationTestBase {
         flags: HighlightFlags,
         stub_only: bool,
     ) {
-        Self::check_warning_flags(text, flags);
         self.base.run(|fixture| {
-            let (project, expected) = self.configure_by_file_tree_with_markup(fixture, text, true);
-            if stub_only {
-                let caret_file = project.file_with_caret().to_owned();
-                fixture.check_ast_not_loaded(move |path| {
-                    !path.as_str().ends_with(&caret_file) && !path.is_macro()
-                });
-            }
-            self.check_highlighting(fixture, &expected, flags);
-            fixture.allow_ast_loading();
-            let request = self.request(fixture);
-            let hooks = fixture.hooks().clone();
-            let available = fixture.with_editor(|db, editor| {
-                expect_hook(hooks.available_intentions(db, editor, &request))
-            });
-            assert!(
-                !available.iter().any(|it| it == fix_name),
-                "Fix {fix_name} should not be possible to apply."
-            );
+            self.fix_is_unavailable_by_file_tree(fixture, fix_name, text, flags, stub_only)
         });
+    }
+
+    #[track_caller]
+    fn fix_is_unavailable_by_file_tree(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        text: &str,
+        flags: HighlightFlags,
+        stub_only: bool,
+    ) {
+        Self::check_warning_flags(text, flags);
+        let (project, expected) = self.configure_by_file_tree_with_markup(fixture, text, true);
+        if stub_only {
+            let caret_file = project.file_with_caret().to_owned();
+            fixture.check_ast_not_loaded(move |path| {
+                !path.as_str().ends_with(&caret_file) && !path.is_macro()
+            });
+        }
+        self.check_highlighting(fixture, &expected, flags);
+        fixture.allow_ast_loading();
+        self.check_fix_is_not_available(fixture, fix_name);
     }
 
     #[track_caller]
@@ -2179,11 +2335,43 @@ impl AutoImportFixTestBase {
         fixture.check_result(&text);
     }
 
+    /// `doTest(checkOptimizeImports, action)`.
+    #[track_caller]
+    fn do_test(
+        &self,
+        check_optimize_imports: bool,
+        action: impl Fn(&RsAnnotationTestBase, &mut TestFixture, &str),
+    ) {
+        let annotation = self.annotation_base();
+        let fix_name = Self::fix_name();
+        annotation.run(|fixture| {
+            action(&annotation, fixture, &fix_name);
+            if check_optimize_imports {
+                Self::check_no_change_after_optimize_imports(fixture);
+            }
+        });
+    }
+
     /// `checkAutoImportFixIsUnavailable(text)`.
     #[track_caller]
     pub fn check_auto_import_fix_is_unavailable(&self, text: &str) {
-        self.annotation_base()
-            .check_fix_is_unavailable(&Self::fix_name(), text);
+        self.do_test(false, |annotation, fixture, fix_name| {
+            annotation.fix_is_unavailable(fixture, fix_name, text, HighlightFlags::default())
+        });
+    }
+
+    /// `checkAutoImportFixIsUnavailableByFileTree(text)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_is_unavailable_by_file_tree(&self, text: &str) {
+        self.do_test(false, |annotation, fixture, fix_name| {
+            annotation.fix_is_unavailable_by_file_tree(
+                fixture,
+                fix_name,
+                text,
+                HighlightFlags::default(),
+                true,
+            )
+        });
     }
 
     /// `checkAutoImportFixByText(before, after, checkOptimizeImports)`.
@@ -2194,13 +2382,16 @@ impl AutoImportFixTestBase {
         after: &str,
         check_optimize_imports: bool,
     ) {
-        let annotation = self.annotation_base();
-        let fix_name = Self::fix_name();
-        annotation.run(|fixture| {
-            annotation.fix_by_text(fixture, &fix_name, before, after, HighlightFlags::default());
-            if check_optimize_imports {
-                Self::check_no_change_after_optimize_imports(fixture);
-            }
+        self.do_test(check_optimize_imports, |annotation, fixture, fix_name| {
+            annotation.fix_by_text(fixture, fix_name, before, after, HighlightFlags::default())
+        });
+    }
+
+    /// `checkAutoImportFixByTextWithoutHighlighting(before, after)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_text_without_highlighting(&self, before: &str, after: &str) {
+        self.do_test(true, |annotation, fixture, fix_name| {
+            annotation.fix_by_text_without_highlighting(fixture, fix_name, before, after)
         });
     }
 
@@ -2212,20 +2403,9 @@ impl AutoImportFixTestBase {
         after: &str,
         check_optimize_imports: bool,
     ) {
-        let annotation = self.annotation_base();
-        let fix_name = Self::fix_name();
-        annotation.run(|fixture| {
-            annotation.fix_by_file_tree(
-                fixture,
-                &fix_name,
-                before,
-                after,
-                HighlightFlags::default(),
-                true,
-            );
-            if check_optimize_imports {
-                Self::check_no_change_after_optimize_imports(fixture);
-            }
+        self.do_test(check_optimize_imports, |annotation, fixture, fix_name| {
+            let flags = HighlightFlags::default();
+            annotation.fix_by_file_tree(fixture, fix_name, before, after, flags, true)
         });
     }
 
@@ -2236,18 +2416,145 @@ impl AutoImportFixTestBase {
         before: &str,
         after: &str,
     ) {
-        let annotation = self.annotation_base();
-        let fix_name = Self::fix_name();
-        annotation.run(|fixture| {
-            annotation.fix_by_file_tree_without_highlighting(fixture, &fix_name, before, after);
-            Self::check_no_change_after_optimize_imports(fixture);
+        self.do_test(true, |annotation, fixture, fix_name| {
+            annotation.fix_by_file_tree_without_highlighting(fixture, fix_name, before, after)
         });
+    }
+
+    /// `checkAutoImportFixByTextWithMultipleChoice(before, expectedElements, choice, after)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_text_with_multiple_choice(
+        &self,
+        before: &str,
+        expected_elements: &[&str],
+        choice: &str,
+        after: &str,
+    ) {
+        self.do_test(true, |annotation, fixture, fix_name| {
+            check_auto_import_with_multiple_choice(expected_elements, Some(choice), || {
+                annotation.fix_by_text(fixture, fix_name, before, after, HighlightFlags::default())
+            });
+        });
+    }
+
+    /// `checkAutoImportFixByFileTreeWithMultipleChoice(before, expectedElements, choice,
+    /// after)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_file_tree_with_multiple_choice(
+        &self,
+        before: &str,
+        expected_elements: &[&str],
+        choice: &str,
+        after: &str,
+    ) {
+        self.do_test(true, |annotation, fixture, fix_name| {
+            check_auto_import_with_multiple_choice(expected_elements, Some(choice), || {
+                let flags = HighlightFlags::default();
+                annotation.fix_by_file_tree(fixture, fix_name, before, after, flags, true)
+            });
+        });
+    }
+
+    /// `checkAutoImportVariantsByText(before, expectedElements)`: the fix offers exactly the
+    /// paths `expected_elements` to choose from.
+    #[track_caller]
+    pub fn check_auto_import_variants_by_text(&self, before: &str, expected_elements: &[&str]) {
+        self.do_test(true, |annotation, fixture, fix_name| {
+            check_auto_import_with_multiple_choice(expected_elements, None, || {
+                annotation.configure(fixture, before);
+                RsAnnotationTestBase::apply_fix(fixture, &annotation.request(fixture), fix_name);
+            });
+        });
+    }
+}
+
+/// The import chooser of `checkAutoImportWithMultipleChoice`: records the offered paths and
+/// chooses `choice`.
+struct MockImportItemUi {
+    choice: Option<String>,
+    offered: std::sync::Mutex<Option<Vec<String>>>,
+}
+
+impl ImportItemUi for MockImportItemUi {
+    fn choose_item(&self, _db: &RoverDb, items: &[ImportCandidate]) -> Option<ImportCandidate> {
+        let offered: Vec<String> = items
+            .iter()
+            .map(|it| it.info.use_path().to_owned())
+            .collect();
+        let chosen = self.choice.as_deref().map(|choice| {
+            items
+                .iter()
+                .find(|it| it.info.use_path() == choice)
+                .cloned()
+                .unwrap_or_else(|| panic!("Can't find `{choice}` in `{offered:?}`"))
+        });
+        *self.offered.lock().expect("invariant: not poisoned") = Some(offered);
+        chosen
+    }
+}
+
+/// `checkAutoImportWithMultipleChoice(expectedElements, choice, action)`: `action` asks to
+/// choose among exactly `expected_elements`, and `choice` is chosen.
+#[track_caller]
+fn check_auto_import_with_multiple_choice(
+    expected_elements: &[&str],
+    choice: Option<&str>,
+    action: impl FnOnce(),
+) {
+    let ui = Arc::new(MockImportItemUi {
+        choice: choice.map(str::to_owned),
+        offered: std::sync::Mutex::new(None),
+    });
+    with_mock_import_item_ui(ui.clone(), action);
+    let offered = ui
+        .offered
+        .lock()
+        .expect("invariant: not poisoned")
+        .take()
+        .expect("`chooseItem` was not called");
+    assert_eq!(expected_elements, offered.as_slice());
+}
+
+/// Checks that `is_available` holds exactly at the offsets of the open file inside a
+/// selection, both ends included, the loop of `checkAvailableInSelectionOnly`.
+#[track_caller]
+fn check_available_in_selections_only(
+    fixture: &mut TestFixture,
+    is_available: impl Fn(&mut TestFixture) -> bool,
+) {
+    let selections = fixture.all_selections();
+    let text = fixture.file_text();
+    for (pos, _) in text.char_indices() {
+        let pos = TextSize::of(&text[..pos]);
+        fixture.editor_mut().move_caret_to_offset(pos);
+        let expect_available = selections
+            .iter()
+            .any(|it| it.start() <= pos && pos <= it.end());
+        let available = is_available(fixture);
+        let state = |available: bool| {
+            if available {
+                "available"
+            } else {
+                "unavailable"
+            }
+        };
+        assert!(
+            available == expect_available,
+            "Expect {}, actually {} at `{}/*caret*/{}`",
+            state(expect_available),
+            state(available),
+            &text[..usize::from(pos)],
+            &text[usize::from(pos)..]
+        );
     }
 }
 
 test_base!(
     /// `RsIntentionTestBase(intentionClass)`.
-    RsIntentionTestBase { intention: SmolStr }
+    RsIntentionTestBase {
+        intention: SmolStr,
+        file_name: String
+    }
 );
 
 impl RsIntentionTestBase {
@@ -2255,16 +2562,28 @@ impl RsIntentionTestBase {
         RsIntentionTestBase {
             base: RsTestBase::new(),
             intention: SmolStr::new(intention),
+            file_name: "main.rs".to_owned(),
         }
+    }
+
+    /// The `fileName` of the file the tests configure, `main.rs` by default.
+    pub fn in_file(mut self, file_name: &str) -> RsIntentionTestBase {
+        self.file_name = file_name.to_owned();
+        self
+    }
+
+    fn is_available(fixture: &mut TestFixture, intention: &str) -> bool {
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| {
+            expect_hook(hooks.is_intention_available(db, editor, intention))
+        })
     }
 
     #[track_caller]
     fn launch(&self, fixture: &mut TestFixture) -> Option<String> {
         let hooks = fixture.hooks().clone();
         let intention = self.intention.clone();
-        let available = fixture.with_editor(|db, editor| {
-            expect_hook(hooks.is_intention_available(db, editor, &intention))
-        });
+        let available = Self::is_available(fixture, &intention);
         assert!(available, "Failed to find `{intention}` intention");
         fixture
             .with_editor(|db, editor| expect_hook(hooks.invoke_intention(db, editor, &intention)))
@@ -2286,7 +2605,7 @@ impl RsIntentionTestBase {
                 has_caret_marker(&before),
                 "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
             );
-            fixture.inline_main(&before);
+            fixture.inline_file(&before, &self.file_name);
             let actual_preview = self.launch(fixture);
             fixture.unwrap_test_wrapping();
             fixture.check_result(&replace_caret_marker(&trim_indent(after)));
@@ -2300,13 +2619,25 @@ impl RsIntentionTestBase {
     #[track_caller]
     pub fn do_unavailable_test(&self, before: &str) {
         self.base.run(|fixture| {
-            fixture.inline_main(before);
-            let hooks = fixture.hooks().clone();
-            let intention = self.intention.clone();
-            let available = fixture.with_editor(|db, editor| {
-                expect_hook(hooks.is_intention_available(db, editor, &intention))
-            });
+            fixture.inline_file(before, &self.file_name);
+            let intention = &self.intention;
+            let available = Self::is_available(fixture, intention);
             assert!(!available, "\"{intention}\" should not be available");
+        });
+    }
+
+    /// `checkAvailableInSelectionOnly(code)`: the intention is available exactly at the
+    /// offsets inside a `<selection>`, both ends included.
+    #[track_caller]
+    pub fn check_available_in_selection_only(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_file(
+                &code.replace("<selection>", "<selection><caret>"),
+                &self.file_name,
+            );
+            check_available_in_selections_only(fixture, |fixture| {
+                Self::is_available(fixture, &self.intention)
+            });
         });
     }
 

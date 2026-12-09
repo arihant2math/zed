@@ -331,7 +331,8 @@ fn escape_attr(value: &str) -> String {
 }
 
 /// Removes the highlighting tags named in `tags` from `text`, collecting the ranges they
-/// enclose. Tags must nest properly.
+/// enclose. Tags must nest properly; like `ExpectedHighlightingData`, which looks for the
+/// closing tag of each opening tag, a closing tag of a kind that is not open stays in the text.
 #[track_caller]
 pub fn parse_highlighting(text: &str, tags: &[&str]) -> HighlightMarkup {
     let regex = highlight_tag_regex(tags);
@@ -341,14 +342,17 @@ pub fn parse_highlighting(text: &str, tags: &[&str]) -> HighlightMarkup {
     let mut last = 0;
     for captures in regex.captures_iter(text) {
         let whole = captures.get(0).expect("invariant: group 0 exists");
+        let name = SmolStr::new(&captures[2]);
+        let is_closing = captures.get(1).is_some();
+        if is_closing && !open.iter().any(|(open_name, _, _)| *open_name == name) {
+            continue;
+        }
         clean.push_str(&text[last..whole.start()]);
         last = whole.end();
         let offset = text_size(clean.len());
-        let name = SmolStr::new(&captures[2]);
-        if captures.get(1).is_some() {
-            let Some((open_name, start, mut marker)) = open.pop() else {
-                panic!("unexpected closing tag `</{name}>` at {offset:?} in\n{text}");
-            };
+        if is_closing {
+            let (open_name, start, mut marker) =
+                open.pop().expect("invariant: a tag of this kind is open");
             assert!(
                 open_name == name,
                 "`</{name}>` closes `<{open_name}>` at {offset:?} in\n{text}"
@@ -525,6 +529,9 @@ impl HighlightCheck {
                 }
             }
         }
+        let mut expected = expected;
+        dedup_highlights(&mut expected);
+        dedup_highlights(&mut actual);
         (
             render_highlighting(&expected_markup.text, &expected),
             render_highlighting(&expected_markup.text, &actual),
@@ -540,6 +547,13 @@ impl HighlightCheck {
             "highlighting differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
         );
     }
+}
+
+/// Removes repeated highlights: `ExpectedHighlightingData` matches actual and expected
+/// highlights as sets.
+fn dedup_highlights(highlights: &mut Vec<HighlightMarker>) {
+    let mut seen = std::collections::HashSet::new();
+    highlights.retain(|it| seen.insert(it.clone()));
 }
 
 fn comment_tag_regex(tags: &[&str]) -> Regex {
@@ -706,6 +720,29 @@ pub fn render_folds(text: &str, folds: &[FoldMarker]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_tags_without_opening_tag_stay_in_the_text() {
+        let markup = parse_highlighting(
+            r#"#[cfg(<error desc="x">not()</error>)] <error>a</error>"#,
+            STANDARD_HIGHLIGHT_TAGS,
+        );
+        assert_eq!(markup.text, r#"#[cfg(<error desc="x">not()</error>)] a"#);
+        assert_eq!(markup.highlights.len(), 1);
+    }
+
+    #[test]
+    fn repeated_highlights_match_once() {
+        let expected = parse_highlighting("<error descr=\"a\">x</error>", STANDARD_HIGHLIGHT_TAGS);
+        let actual = HighlightMarker::new(
+            ERROR_MARKER,
+            TextRange::new(size(0), size(1)),
+            Some("a".to_owned()),
+        );
+        let check = HighlightCheck::default();
+        let (expected, actual) = check.compare(&expected, &[actual.clone(), actual]);
+        assert_eq!(expected, actual);
+    }
 
     fn size(offset: u32) -> TextSize {
         TextSize::from(offset)

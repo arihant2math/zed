@@ -548,6 +548,8 @@ pub struct TestFixture {
     editor: Option<Editor>,
     /// The carets of the editor but the primary one, as range markers of the editor.
     secondary_carets: Vec<RangeMarkerId>,
+    /// The selections of the secondary carets, as range markers of the editor.
+    secondary_selections: Vec<RangeMarkerId>,
     unwrapper: Option<TestUnwrapper>,
     _restore: Vec<RestoreOnDrop>,
     _features: Vec<FeatureOverrideGuard>,
@@ -583,9 +585,11 @@ impl TestFixture {
             .iter()
             .flat_map(|ws| ws.packages())
             .filter(|pkg| pkg.origin() != PackageOrigin::Workspace)
-            .map(|pkg| pkg.content_root_url().to_owned())
-            .filter(|url| !url.is_empty())
-            .map(|url| VfsPath::parse(&url))
+            .flat_map(|pkg| {
+                let url = pkg.content_root_url();
+                let content_root = (!url.is_empty()).then(|| VfsPath::parse(url));
+                content_root.into_iter().chain(pkg.additional_roots(&vfs))
+            })
             .collect();
         db.set_source_root_classifier(move |_, path| {
             if library_roots.iter().any(|root| path.starts_with(root)) {
@@ -631,6 +635,7 @@ impl TestFixture {
             project_dir,
             editor: None,
             secondary_carets: Vec::new(),
+            secondary_selections: Vec::new(),
             unwrapper: None,
             _restore: Vec::new(),
             _features: Vec::new(),
@@ -965,6 +970,12 @@ impl TestFixture {
             .filter_map(CaretState::offset)
             .map(|offset| editor.create_range_marker(TextRange::empty(offset)))
             .collect();
+        self.secondary_selections = carets
+            .iter()
+            .skip(1)
+            .filter_map(|it| it.selection)
+            .map(|selection| editor.create_range_marker(selection))
+            .collect();
         self.editor = Some(editor);
     }
 
@@ -984,14 +995,40 @@ impl TestFixture {
         offsets
     }
 
+    /// The selections of all carets in document order, `selectionModel.blockSelectionStarts`
+    /// and `blockSelectionEnds`.
+    #[track_caller]
+    pub fn all_selections(&self) -> Vec<TextRange> {
+        let editor = self.editor();
+        let mut selections: Vec<TextRange> = editor
+            .selection_range()
+            .into_iter()
+            .chain(
+                self.secondary_selections
+                    .iter()
+                    .filter_map(|it| editor.marker_range(*it)),
+            )
+            .collect();
+        selections.sort_by_key(|it| (it.start(), it.end()));
+        selections
+    }
+
     /// `caretModel.removeSecondaryCarets()`.
     pub fn remove_secondary_carets(&mut self) {
         let carets = std::mem::take(&mut self.secondary_carets);
+        let selections = std::mem::take(&mut self.secondary_selections);
         if let Some(editor) = self.editor.as_mut() {
-            for caret in carets {
-                editor.dispose_range_marker(caret);
+            for marker in carets.into_iter().chain(selections) {
+                editor.dispose_range_marker(marker);
             }
         }
+    }
+
+    /// `caretModel.addCaret(offset)` without making the new caret primary.
+    pub fn add_secondary_caret(&mut self, offset: TextSize) {
+        let editor = self.editor_mut();
+        let marker = editor.create_range_marker(TextRange::empty(offset));
+        self.secondary_carets.push(marker);
     }
 
     /// Whether a file is open in the editor.
@@ -1110,6 +1147,33 @@ impl TestFixture {
         self.commit_editor();
         let expected = convert_line_separators(&replace_caret_marker(expected));
         let extracted = extract_carets(&expected);
+        if extracted.carets.len() > 1 {
+            let carets: Vec<CaretState> = self
+                .all_caret_offsets()
+                .into_iter()
+                .map(|offset| CaretState {
+                    caret: Some(offset),
+                    selection: None,
+                })
+                .collect();
+            let actual = render_carets(self.editor().text(), &carets);
+            let expected = render_carets(
+                &extracted.text,
+                &extracted
+                    .carets
+                    .iter()
+                    .map(|it| CaretState {
+                        caret: it.offset(),
+                        selection: None,
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            assert!(
+                expected == actual,
+                "text differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
+            );
+            return;
+        }
         let has_caret = has_caret_marker(&expected);
         let has_selection = extracted.selection().is_some();
         let expected = render_carets(

@@ -36,6 +36,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{HookError, HookResult, MacroExpansionScope};
 use rustc_hash::FxHashMap;
+use smol_str::SmolStr;
 
 include!(concat!(env!("OUT_DIR"), "/testmarks.rs"));
 
@@ -51,6 +52,14 @@ pub fn on_project_created(fixture: &TestFixture) {
     db.register_service(Arc::new(RsExternalLinterProjectSettingsService::default()));
     let folding: Arc<dyn RsCodeFoldingSettings> = Arc::new(RsCodeFoldingSettingsImpl::default());
     db.register_service(folding);
+    super::highlight::enable_inspections(
+        db,
+        fixture
+            .config()
+            .enabled_inspections
+            .iter()
+            .map(SmolStr::as_str),
+    );
 }
 
 pub fn on_project_disposed(fixture: &TestFixture) {

@@ -731,7 +731,8 @@ fn custom_annotation_fixture_classes(file: &CorpusFile) -> Option<Vec<String>> {
     )
 }
 
-fn annotation_base(ctx: &DriverContext<'_>) -> RsAnnotationTestBase {
+/// The annotation test base of the class: its annotators or its inspection.
+pub fn annotation_base(ctx: &DriverContext<'_>) -> RsAnnotationTestBase {
     let mut symbols: Vec<String> = ctx
         .file
         .base_class_symbols()
@@ -862,6 +863,11 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             highlight_flags(call, HighlightFlags::default()),
             call.named_bool("stubOnly").unwrap_or(true),
         ),
+        "checkFixAvailableInSelectionOnly" => base.check_fix_available_in_selection_only(
+            call.string(0)?,
+            call.string(1)?,
+            highlight_flags(call, HighlightFlags::default()),
+        ),
         other => {
             return Err(Unsupported::new(format!(
                 "no annotation driver for `{other}`"
@@ -936,32 +942,68 @@ fn add_import_on_copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupp
     Ok(())
 }
 
-/// `AutoImportFixTestBase.checkAutoImportFixByText`, its file tree variants and
-/// `checkAutoImportFixIsUnavailable`.
+/// The checks of `AutoImportFixTestBase`.
 fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let base = AutoImportFixTestBase::new()
         .with_config(ctx.config.clone())
         .named(&ctx.method.name);
+    let check_optimize_imports = || match call
+        .named("checkOptimizeImports")
+        .or_else(|| call.positional().get(2).copied())
+    {
+        Some(arg) => arg.as_bool().ok_or_else(|| {
+            Unsupported::new(format!("non-literal `checkOptimizeImports`: {arg:?}"))
+        }),
+        None => Ok(true),
+    };
+    let strings = |index: usize| -> Result<Vec<&str>, Unsupported> {
+        call.positional()
+            .get(index)
+            .and_then(|it| it.as_strings())
+            .ok_or_else(|| Unsupported::new("the expected elements are not literal"))
+    };
     match call.callee.as_str() {
         "checkAutoImportFixByText" => base.check_auto_import_fix_by_text(
             call.string(0)?,
             call.string(1)?,
-            call.named_bool("checkOptimizeImports").unwrap_or(true),
+            check_optimize_imports()?,
         ),
         "checkAutoImportFixIsUnavailable" => {
             base.check_auto_import_fix_is_unavailable(call.string(0)?)
         }
+        "checkAutoImportFixIsUnavailableByFileTree" => {
+            base.check_auto_import_fix_is_unavailable_by_file_tree(call.string(0)?)
+        }
+        "checkAutoImportFixByTextWithoutHighlighting" => base
+            .check_auto_import_fix_by_text_without_highlighting(call.string(0)?, call.string(1)?),
         "checkAutoImportFixByFileTree" => base.check_auto_import_fix_by_file_tree(
             call.string(0)?,
             call.string(1)?,
-            call.named_bool("checkOptimizeImports").unwrap_or(true),
+            check_optimize_imports()?,
         ),
         "checkAutoImportFixByFileTreeWithoutHighlighting" => base
             .check_auto_import_fix_by_file_tree_without_highlighting(
                 call.string(0)?,
                 call.string(1)?,
             ),
+        "checkAutoImportFixByTextWithMultipleChoice" => base
+            .check_auto_import_fix_by_text_with_multiple_choice(
+                call.string(0)?,
+                &strings(1)?,
+                call.string(2)?,
+                call.string(3)?,
+            ),
+        "checkAutoImportFixByFileTreeWithMultipleChoice" => base
+            .check_auto_import_fix_by_file_tree_with_multiple_choice(
+                call.string(0)?,
+                &strings(1)?,
+                call.string(2)?,
+                call.string(3)?,
+            ),
+        "checkAutoImportVariantsByText" => {
+            base.check_auto_import_variants_by_text(call.string(0)?, &strings(1)?)
+        }
         other => {
             return Err(Unsupported::new(format!(
                 "no auto-import driver for `{other}`"
@@ -1176,16 +1218,37 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         .first()
         .copied()
         .ok_or_else(|| Unsupported::new("intention class is not a constructor argument"))?;
+    let file_name = if call.defined_in.as_deref() == Some("CargoTomlIntentionTestBase") {
+        "Cargo.toml"
+    } else {
+        let index = match call.callee.as_str() {
+            "doAvailableTest" => 3,
+            _ => 1,
+        };
+        match call
+            .named("fileName")
+            .or_else(|| call.positional().get(index).copied())
+        {
+            Some(arg) => arg
+                .as_str()
+                .ok_or_else(|| Unsupported::new(format!("non-literal `fileName`: {arg:?}")))?,
+            None => "main.rs",
+        }
+    };
     let base = RsIntentionTestBase::new(intention)
+        .in_file(file_name)
         .with_config(ctx.config.clone())
         .named(&ctx.method.name);
     match call.callee.as_str() {
         "doAvailableTest" => base.do_available_test_with_preview(
             call.string(0)?,
             call.string(1)?,
-            call.named("preview").and_then(Arg::as_str),
+            call.named("preview")
+                .or_else(|| call.positional().get(2).copied())
+                .and_then(Arg::as_str),
         ),
         "doUnavailableTest" => base.do_unavailable_test(call.string(0)?),
+        "checkAvailableInSelectionOnly" => base.check_available_in_selection_only(call.string(0)?),
         "doAvailableTestWithFileTreeComplete" => {
             base.do_available_test_with_file_tree(call.string(0)?, call.string(1)?)
         }
@@ -1198,11 +1261,22 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// The completion test base of the class, `RsCompletionTestBase(defaultFileName)`.
+pub fn completion_base(ctx: &DriverContext<'_>) -> RsCompletionTestBase {
+    let file_name = match ctx.file.base_classes.first() {
+        Some(base) if base == "RsCompletionTestBase" => {
+            ctx.file.base_class_strings().first().copied()
+        }
+        _ => None,
+    };
+    RsCompletionTestBase::with_file_name(file_name.unwrap_or("main.rs"))
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+}
+
 fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
-    let base = RsCompletionTestBase::new()
-        .with_config(ctx.config.clone())
-        .named(&ctx.method.name);
+    let base = completion_base(ctx);
     let variants = |index: usize| -> Result<Vec<&str>, Unsupported> {
         call.positional()
             .get(index)
@@ -1236,12 +1310,24 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         "checkNotContainsCompletion" => {
             base.check_not_contains_completion(&variants(0)?, call.string(1)?)
         }
+        "checkContainsCompletionPrefixes" => {
+            base.check_contains_completion_prefixes(&variants(0)?, call.string(1)?)
+        }
+        "doSingleCompletionWithLiveTemplate" => base.do_single_completion_with_live_template(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+        ),
         "checkCompletion" => {
-            let completion_char = call
-                .positional()
-                .get(3)
-                .and_then(|it| it.as_char())
-                .unwrap_or('\n');
+            let completion_char = match call
+                .named("completionChar")
+                .or_else(|| call.positional().get(3).copied())
+            {
+                Some(arg) => arg.as_char().ok_or_else(|| {
+                    Unsupported::new(format!("non-literal `completionChar`: {arg:?}"))
+                })?,
+                None => '\n',
+            };
             base.check_completion(
                 call.string(0)?,
                 call.string(1)?,
@@ -2076,6 +2162,7 @@ impl CorpusRunner {
             "checkFixByFileTreeWithoutHighlighting",
             "checkFixIsUnavailable",
             "checkFixIsUnavailableByFileTree",
+            "checkFixAvailableInSelectionOnly",
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
         }
@@ -2089,6 +2176,11 @@ impl CorpusRunner {
             "checkAutoImportFixIsUnavailable",
             "checkAutoImportFixByFileTree",
             "checkAutoImportFixByFileTreeWithoutHighlighting",
+            "checkAutoImportFixIsUnavailableByFileTree",
+            "checkAutoImportFixByTextWithoutHighlighting",
+            "checkAutoImportFixByTextWithMultipleChoice",
+            "checkAutoImportFixByFileTreeWithMultipleChoice",
+            "checkAutoImportVariantsByText",
         ] {
             runner.register("AutoImportFixTestBase", callee, auto_import_driver);
         }
@@ -2136,6 +2228,7 @@ impl CorpusRunner {
             "doAvailableTest",
             "doUnavailableTest",
             "doAvailableTestWithFileTreeComplete",
+            "checkAvailableInSelectionOnly",
         ] {
             runner.register("RsIntentionTestBase", callee, intention_driver);
         }
@@ -2150,6 +2243,8 @@ impl CorpusRunner {
             "checkNotContainsCompletion",
             "checkCompletion",
             "checkSingleCompletion",
+            "checkContainsCompletionPrefixes",
+            "doSingleCompletionWithLiveTemplate",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
         }

@@ -7,7 +7,7 @@ use rover_base::vfs::{Vfs, VfsPath};
 use rover_db::{Change, RoverDb};
 
 use crate::fixture::TestFixture;
-use crate::harness::check_resolved_file;
+use crate::harness::{ResolveFile, check_resolved_file};
 use crate::hooks::{ResolveOutcome, expect_hook};
 use crate::markers::{
     find_single_line_marker, has_caret_marker, has_selection_marker, replace_caret_marker,
@@ -522,10 +522,11 @@ impl TestProject {
                 "Expected to be resolved to {to_crate} but actually resolved to {pkg}"
             );
         }
-        if let Some(to_file) = expectation.to_file
-            && let Err(message) = check_resolved_file(fixture, &resolved.file, to_file)
-        {
-            panic!("{message}");
+        if let Some(to_file) = expectation.to_file {
+            let file = ResolveFile::Containing.of(fixture, &resolved);
+            if let Err(message) = check_resolved_file(fixture, &file, to_file) {
+                panic!("{message}");
+            }
         }
     }
 }

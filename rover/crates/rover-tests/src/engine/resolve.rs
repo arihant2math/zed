@@ -13,11 +13,16 @@ use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEvaluator;
 use rover_ide::search::{FindUsagesUi, RsFindUsagesHandlerFactory, RsUsageTypeProvider};
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
+use rover_syntax::toml_syntax::TomlKeySegment;
 use rover_test_harness::hooks::{
     FoundUsage, HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
+};
+use rover_toml::resolve::{
+    CargoTomlReference, CargoTomlReferenceContributor, RsCargoTomlIntegrationReferenceContributor,
 };
 
 /// The syntax tree of a Rust file.
@@ -129,15 +134,123 @@ fn resolve_reference(db: &RoverDb, element: &PsiNode<RsNode>) -> ResolveOutcome 
     }
 }
 
+fn outcome_of(mut variants: Vec<ResolvedElement>) -> ResolveOutcome {
+    match variants.len() {
+        0 => ResolveOutcome::Unresolved,
+        1 => ResolveOutcome::Resolved(variants.remove(0)),
+        _ => ResolveOutcome::Ambiguous(variants),
+    }
+}
+
+/// A TOML key segment as a resolve target in the file it is written in.
+fn resolved_key_segment(db: &RoverDb, segment: &TomlKeySegment) -> ResolvedElement {
+    let syntax = segment.syntax();
+    ResolvedElement {
+        key: Some(syntax.node_key()),
+        file: syntax
+            .file_id()
+            .and_then(|it| db.file_path(it))
+            .unwrap_or_else(|| rover_base::vfs::VfsPath::new_memory("/<unknown>")),
+        package: None,
+        text: syntax.text(),
+    }
+}
+
+/// A file or a directory as a resolve target, `PsiFileSystemItem`.
+fn resolved_file_system_item(path: rover_base::vfs::VfsPath) -> ResolvedElement {
+    ResolvedElement {
+        key: None,
+        text: path.to_string(),
+        file: path,
+        package: None,
+    }
+}
+
+/// `findReferenceAt(offset)` of the references contributed to the TOML elements around
+/// `token`, resolved like `resolve()` and `multiResolve()`.
+fn resolve_toml_reference(db: &RoverDb, token: &SyntaxToken, offset: TextSize) -> ResolveOutcome {
+    let reference = token.parent_ancestors().find_map(|node| {
+        let start = node.text_range().start();
+        CargoTomlReferenceContributor::get_references(db, &node)
+            .into_iter()
+            .find(|it| (it.range_in_element() + start).contains_inclusive(offset))
+    });
+    let Some(reference) = reference else {
+        return ResolveOutcome::NoReference;
+    };
+    let variants = match reference {
+        CargoTomlReference::Dependency(it) => it
+            .resolve(db)
+            .and_then(|it| it.path(db))
+            .map(resolved_file_system_item)
+            .into_iter()
+            .collect(),
+        CargoTomlReference::File(it) => it
+            .multi_resolve(db)
+            .into_iter()
+            .map(resolved_file_system_item)
+            .collect(),
+        CargoTomlReference::FeatureDependency(it) => it
+            .multi_resolve(db)
+            .iter()
+            .map(|it| resolved_key_segment(db, it))
+            .collect(),
+        CargoTomlReference::DependencyFeature(it) => it
+            .multi_resolve(db)
+            .iter()
+            .map(|it| resolved_key_segment(db, it))
+            .collect(),
+    };
+    outcome_of(variants)
+}
+
+/// The references `RsCargoTomlIntegrationReferenceContributor` contributes to the Rust
+/// elements around `token` up to `limit` (exclusive), like `findReferenceAt(offset)` of an
+/// `RsLitExpr`; `None` if none contains `offset`.
+fn resolve_contributed_reference(
+    db: &RoverDb,
+    token: &SyntaxToken,
+    offset: TextSize,
+    limit: Option<&SyntaxNode>,
+) -> Option<ResolveOutcome> {
+    let reference = token
+        .parent_ancestors()
+        .take_while(|node| Some(node) != limit)
+        .find_map(|node| {
+            let start = node.text_range().start();
+            RsCargoTomlIntegrationReferenceContributor::get_references(db, &node)
+                .into_iter()
+                .find(|it| (it.range_in_element(db) + start).contains_inclusive(offset))
+        })?;
+    let variants = reference
+        .multi_resolve(db)
+        .iter()
+        .map(|it| resolved_key_segment(db, it))
+        .collect();
+    Some(outcome_of(variants))
+}
+
 pub fn resolve_at(
     db: &RoverDb,
     file: FileId,
     offset: TextSize,
     follow_macro_expansions: bool,
 ) -> HookResult<ResolveOutcome> {
+    if let Some(toml) = db.parse_toml_file(file) {
+        return Ok(find_element_at(toml.syntax(), offset)
+            .map_or(ResolveOutcome::NoReference, |token| {
+                resolve_toml_reference(db, &token, offset)
+            }));
+    }
     let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
         it.is_reference_element()
     })?;
+    if let Some(token) = find_element_at(&rust_root(db, file)?, offset) {
+        let limit = element.as_ref().map(|it| it.syntax(db));
+        if let Some(outcome) = resolve_contributed_reference(db, &token, offset, limit.as_ref()) {
+            return Ok(outcome);
+        }
+    }
     let Some(element) = element else {
         return Ok(ResolveOutcome::NoReference);
     };
@@ -168,6 +281,14 @@ pub fn named_element_at(
     offset: TextSize,
     follow_macro_expansions: bool,
 ) -> HookResult<Option<NodeKey>> {
+    if let Some(toml) = db.parse_toml_file(file) {
+        return Ok(find_element_at(toml.syntax(), offset).and_then(|token| {
+            token
+                .parent_ancestors()
+                .find_map(TomlKeySegment::cast)
+                .map(|it| it.syntax().node_key())
+        }));
+    }
     let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
         AnyRsNamedElement::can_cast(it.raw_kind())
     })?;

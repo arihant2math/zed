@@ -2,14 +2,17 @@
 //! the caret: what `CodeInsightTestFixture.checkHighlighting`, `getAvailableIntentions` and
 //! `launchAction` do.
 
+use std::sync::Arc;
+
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_db::RoverDb;
-use rover_ide::annotator::ALL_ANNOTATORS;
 use rover_ide::annotator::annotator_base::EnabledAnnotators;
 use rover_ide::annotator::rs_external_linter_pass::RsExternalLinterPass;
+use rover_ide::annotator::{ALL_ANNOTATORS, RsMacroExpansionHighlightingPass};
+use rover_ide::framework::annotator::{InspectionProfile, remove_warnings_covered_by_errors};
 use rover_ide::framework::{
     ActionContext, Annotation, AnnotationHolder, Editor, HighlightSeverity, IntentionAction,
     LocalInspection, LocalQuickFix, ProblemDescriptor, ProblemsHolder, annotate_tree,
@@ -20,6 +23,7 @@ use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
 use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
+use smol_str::SmolStr;
 
 use super::toml_unresolved_reference::TomlUnresolvedReferenceInspection;
 
@@ -39,6 +43,22 @@ fn file_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
 fn is_toml(db: &RoverDb, file: FileId) -> bool {
     db.file_path(file)
         .is_some_and(|path| path.extension() == Some("toml"))
+}
+
+/// The short name of the inspection class `name`, e.g. `RsUnusedImport` for
+/// `RsUnusedImportInspection`.
+pub fn inspection_short_name(name: &str) -> &str {
+    match inspection(name) {
+        Some(inspection) => inspection.short_name(),
+        None => name.strip_suffix("Inspection").unwrap_or(name),
+    }
+}
+
+/// `myFixture.enableInspections(...)`: the profile of the project enables exactly the
+/// inspections of `names`.
+pub fn enable_inspections<'a>(db: &RoverDb, names: impl IntoIterator<Item = &'a str>) {
+    let profile = InspectionProfile::new(names.into_iter().map(inspection_short_name));
+    db.register_service(Arc::new(profile));
 }
 
 /// The inspection of the class `name`, e.g. `RsBorrowCheckerInspection`.
@@ -314,13 +334,11 @@ pub fn highlight_infos(
         inspection_tool_id: None,
     };
     let passes = passes(request)?;
+    enable_inspections(db, request.inspections.iter().map(SmolStr::as_str));
     let root = file_root(db, file)?;
     let text = db.file_text(file).unwrap_or_default();
-    let mut infos: Vec<HighlightInfo> = parse_error_annotations(&root, &text)
-        .into_iter()
-        .map(without_tool)
-        .collect();
-
+    let mut general = parse_error_annotations(&root, &text);
+    let mut expansions = Vec::new();
     if !passes.annotators.is_empty() && !is_toml(db, file) {
         let enabled = EnabledAnnotators::get(db);
         for annotator in &passes.annotators {
@@ -333,8 +351,16 @@ pub fn highlight_infos(
         let mut holder = AnnotationHolder::new(session);
         let annotators: Vec<_> = ALL_ANNOTATORS.iter().map(|(_, it)| *it).collect();
         annotate_tree(db, &root, &annotators, &mut holder);
-        infos.extend(holder.into_annotations().into_iter().map(without_tool));
+        general.extend(holder.into_annotations());
+        let mut pass = RsMacroExpansionHighlightingPass::new(file, root.text_range());
+        pass.do_collect_information(db);
+        expansions = pass.into_results();
     }
+    let mut infos: Vec<HighlightInfo> = remove_warnings_covered_by_errors(general)
+        .into_iter()
+        .chain(expansions)
+        .map(without_tool)
+        .collect();
 
     for inspection in &passes.inspections {
         let inspection = inspection.get();
@@ -458,6 +484,17 @@ impl Available {
             Available::Intention(_, ctx) => ctx.text().to_owned(),
         }
     }
+
+    /// What makes two actions the same in the list of available actions,
+    /// `IntentionActionWithTextCaching.equals`: the action class (the family of a fix) and the
+    /// text.
+    fn identity(&self) -> (String, String) {
+        let class = match self {
+            Available::Fix(fix) => fix.family_name(),
+            Available::Intention(intention, _) => intention.class_name().to_owned(),
+        };
+        (class, self.name())
+    }
 }
 
 /// The quick fixes of the highlighting at the caret and the intentions applicable there, like
@@ -481,6 +518,8 @@ fn available(
             result.push(Available::Intention(intention, ctx));
         }
     }
+    let mut seen = std::collections::HashSet::new();
+    result.retain(|it| seen.insert(it.identity()));
     Ok(result)
 }
 

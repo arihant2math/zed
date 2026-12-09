@@ -31,7 +31,7 @@ fn test_simple_in_literal(ctx: &MethodContext<'_>) {
         #[cfg(feature = "foo")]
         fn foo() {}
     "#,
-            true,
+            false,
         );
 }
 
@@ -61,7 +61,7 @@ fn test_simple_without_literal(ctx: &MethodContext<'_>) {
         #[cfg(feature = "foo")]
         fn foo() {}
     "#,
-            true,
+            false,
         );
 }
 
@@ -93,7 +93,7 @@ fn test_complex_in_literal(ctx: &MethodContext<'_>) {
         #[cfg(any(feature = "foo", feature = "bar", feature = "qux"))]
         fn foo() {}
     "#,
-            true,
+            false,
         );
 }
 
@@ -125,7 +125,7 @@ fn test_complex_without_literal(ctx: &MethodContext<'_>) {
         #[cfg(any(feature = "foo", feature = "bar", feature = "qux"))]
         fn foo() {}
     "#,
-            true,
+            false,
         );
 }
 

@@ -26,9 +26,17 @@ use rover_syntax::text_edit::TextEdit;
 use rover_syntax::toml_syntax::parse_toml_file;
 use rover_test_harness::hooks::{CompletionOutcome, CompletionVariant, HookError, HookResult};
 use rover_toml::completion::cargo_toml_completion_contributor::CargoTomlCompletionContributor;
+use rover_toml::completion::rs_cargo_toml_integration_completion_contributor::RsCargoTomlIntegrationCompletionContributor;
 
 static TOML_CONTRIBUTORS: LazyLock<Vec<Arc<dyn CompletionContributor>>> =
     LazyLock::new(|| vec![Arc::new(CargoTomlCompletionContributor::new())]);
+
+/// The contributors of Rust files: Rust's own, then the one of the TOML plugin.
+static RUST_CONTRIBUTORS: LazyLock<Vec<Arc<dyn CompletionContributor>>> = LazyLock::new(|| {
+    let mut contributors = ALL_COMPLETION_PROVIDERS.clone();
+    contributors.push(Arc::new(RsCargoTomlIntegrationCompletionContributor::new()));
+    contributors
+});
 
 struct Completion {
     results: Vec<CompletionResult>,
@@ -99,7 +107,7 @@ fn run_completion_in(
     let contributors: &[Arc<dyn CompletionContributor>] = if is_toml {
         &TOML_CONTRIBUTORS
     } else {
-        &ALL_COMPLETION_PROVIDERS
+        &RUST_CONTRIBUTORS
     };
     let original: SyntaxNode = if let Some(fragment) = &fragment {
         Some(fragment.root().clone())
