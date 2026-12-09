@@ -2758,6 +2758,33 @@ impl RsIntentionTestBase {
         });
     }
 
+    /// `doAvailableTestWithLiveTemplate(before, toType, after)`: the intention starts a
+    /// template, which typing `to_type` finishes.
+    #[track_caller]
+    pub fn do_available_test_with_live_template(&self, before: &str, to_type: &str, after: &str) {
+        self.base.run(|fixture| {
+            let before = trim_indent(before);
+            assert!(
+                has_caret_marker(&before),
+                "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
+            );
+            fixture.inline_file(&before, &self.file_name);
+            self.launch(fixture);
+            assert!(
+                fixture.editor().template_state().is_some(),
+                "no template is running after the intention"
+            );
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, to_type)));
+            assert!(
+                fixture.editor().template_state().is_none(),
+                "the template is still running after typing {to_type:?}"
+            );
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
     /// `doUnavailableTest(before)`.
     #[track_caller]
     pub fn do_unavailable_test(&self, before: &str) {

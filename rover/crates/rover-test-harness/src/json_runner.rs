@@ -1274,7 +1274,7 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         "Cargo.toml"
     } else {
         let index = match call.callee.as_str() {
-            "doAvailableTest" => 3,
+            "doAvailableTest" | "doAvailableTestWithLiveTemplate" => 3,
             _ => 1,
         };
         match call
@@ -1298,6 +1298,11 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.named("preview")
                 .or_else(|| call.positional().get(2).copied())
                 .and_then(Arg::as_str),
+        ),
+        "doAvailableTestWithLiveTemplate" => base.do_available_test_with_live_template(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
         ),
         "doUnavailableTest" => base.do_unavailable_test(call.string(0)?),
         "checkAvailableInSelectionOnly" => base.check_available_in_selection_only(call.string(0)?),
@@ -2319,6 +2324,7 @@ impl CorpusRunner {
         runner.register("RsMacroGraphWalkerTest", "check", macro_graph_walker_driver);
         for callee in [
             "doAvailableTest",
+            "doAvailableTestWithLiveTemplate",
             "doUnavailableTest",
             "doAvailableTestWithFileTreeComplete",
             "checkAvailableInSelectionOnly",
