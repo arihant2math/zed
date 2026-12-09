@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/template/macros/RsSuggestIndexNameMacro.kt
 
-use rover_core::psi::element::RsElement;
+use rover_core::psi::element::{AnyRsElement, PsiElement, RsElement};
+use rover_core::psi::ext::rs_named_element::RsNamedElement;
+use rover_core::resolve::name_resolution::process_local_variables;
 use rover_db::RoverDb;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
@@ -24,12 +26,29 @@ impl Macro for RsSuggestIndexNameMacro {
         &self,
         params: &[&dyn Expression],
         context: &dyn ExpressionContext,
-        quick: bool,
+        _quick: bool,
     ) -> Option<TextResult> {
-        todo!()
+        if !params.is_empty() {
+            return None;
+        }
+        let db = context.db();
+        let pivot = context
+            .psi_element_at_start_offset()?
+            .ancestor_strict::<AnyRsElement>(db)?;
+        let pats = get_pat_binding_names_visible_at(db, &pivot);
+        ('i'..='z')
+            .map(String::from)
+            .find(|name| !pats.contains(name.as_str()))
+            .map(TextResult)
     }
 }
 
 fn get_pat_binding_names_visible_at(db: &RoverDb, pivot: &impl RsElement) -> FxHashSet<SmolStr> {
-    todo!()
+    let mut result = FxHashSet::default();
+    process_local_variables(db, pivot, |pat_binding| {
+        if let Some(name) = pat_binding.name(db) {
+            result.insert(name);
+        }
+    });
+    result
 }
