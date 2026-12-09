@@ -88,11 +88,14 @@ pub(crate) fn flush_and_commit(
         transaction.commit_to_db(db)?;
         return Ok(());
     };
-    if editor.document().is_modified() {
+    let edit = if editor.document().is_modified() {
         transaction.add_file_edit(editor.file_id(), editor.take_pending_edit())?;
-    }
+        None
+    } else {
+        transaction.pending_text_edit(editor.file_id()).cloned()
+    };
     transaction.commit_to_db(db)?;
-    editor.sync_with_db(db);
+    editor.sync_with_db_after_edit(db, edit.as_ref());
     Ok(())
 }
 

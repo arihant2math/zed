@@ -439,6 +439,11 @@ impl PsiTransaction {
         self.pending.add_file_system_edit(edit);
     }
 
+    /// The uncommitted edit of `file_id`, relative to its current (committed) text.
+    pub fn pending_text_edit(&self, file_id: FileId) -> Option<&TextEdit> {
+        self.pending.text_edit(file_id)
+    }
+
     /// Applies the pending edits to `db` atomically.
     pub fn commit_to_db(&mut self, db: &RoverDb) -> Result<AppliedChange, PsiTransactionError> {
         let change = self.pending.to_change(db)?;

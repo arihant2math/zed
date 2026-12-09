@@ -7,7 +7,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::edit::{Document, text_diff};
 use rover_db::{AppliedChange, ChangeError, RoverDb};
-use rover_syntax::text_edit::{TextEdit, TextEditError};
+use rover_syntax::text_edit::{Indel, TextEdit, TextEditError};
 use smol_str::SmolStr;
 
 /// A handle to a [`RangeMarker`] owned by an [`Editor`].
@@ -433,13 +433,23 @@ impl Editor {
     /// transaction committed edits of the file, moving the caret and markers along. The document
     /// counts as unmodified afterwards.
     pub fn sync_with_db(&mut self, db: &RoverDb) {
+        self.sync_with_db_after_edit(db, None);
+    }
+
+    /// Like [`Editor::sync_with_db`], where `edit` is the edit of the current text that produced
+    /// the text in `db`, if known. The caret and markers follow `edit` rather than a diff of the
+    /// two texts, which can place a deletion differently.
+    pub fn sync_with_db_after_edit(&mut self, db: &RoverDb, edit: Option<&TextEdit>) {
         let Some(text) = db.file_text(self.file_id()) else {
             return;
         };
         if *text != *self.text() {
-            let edit = text_diff(self.text(), &text);
+            let edit = edit
+                .filter(|edit| edit.try_apply(self.text()).is_ok_and(|new| *new == *text))
+                .and_then(|edit| trim_unchanged_text(self.text(), edit))
+                .unwrap_or_else(|| text_diff(self.text(), &text));
             self.apply_edit(&edit)
-                .expect("invariant: a diff of the current text applies to it");
+                .expect("invariant: an edit of the current text applies to it");
         }
         self.take_pending_edit();
     }
@@ -650,4 +660,20 @@ impl Editor {
         let edit = builder.finish()?;
         self.apply_edit(&edit)
     }
+}
+
+/// `edit` of `text` with the text each replacement keeps unchanged at its start and end left
+/// out, as IntelliJ's `DocumentImpl.replaceString` does, so that markers there stay put.
+fn trim_unchanged_text(text: &str, edit: &TextEdit) -> Option<TextEdit> {
+    let indels = edit
+        .iter()
+        .flat_map(|indel| {
+            let start = indel.delete.start();
+            text_diff(&text[indel.delete], &indel.insert)
+                .into_indels()
+                .into_iter()
+                .map(move |trimmed| Indel::replace(trimmed.delete + start, trimmed.insert))
+        })
+        .collect();
+    TextEdit::from_indels(indels).ok()
 }
