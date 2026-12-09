@@ -14,6 +14,8 @@ impl LocalQuickFix for ReloadProjectQuickFix {
     }
 
     fn apply(&self, ctx: &mut ActionContext<'_>) {
-        todo!()
+        if let Some(cargo_projects) = ctx.db.cargo_projects() {
+            drop(cargo_projects.refresh_all_projects());
+        }
     }
 }

@@ -3,10 +3,15 @@
 use rover_base::bundle::RsBundle;
 use rover_core::import::ImportInfo;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsPath;
+use rover_syntax::parser::rust_parser_util::PathParsingMode;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
+use crate::utils::import::import_utils::ImportUtilsImportInfoExt;
 
 /// Replaces a path with the path an item is imported by.
 #[derive(Debug, Clone)]
@@ -23,7 +28,25 @@ impl QualifyPathFix {
     /// Replaces `path` with the use path of `import_info`, keeping its type arguments, and
     /// inserts the `extern crate` item the import needs.
     pub fn qualify(ctx: &mut ActionContext<'_>, path: &PsiNode<RsPath>, import_info: &ImportInfo) {
-        todo!()
+        let db = ctx.db;
+        let type_arguments = path
+            .try_syntax_node(db)
+            .and_then(|path| path.type_argument_list())
+            .map(|list| list.syntax().text())
+            .unwrap_or_default();
+        let full_path = format!("{}{type_arguments}", import_info.use_path());
+        let Some(new_path) =
+            RsPsiFactory::new().try_create_path(&full_path, PathParsingMode::Type)
+        else {
+            return;
+        };
+
+        let mut editor = SyntaxEditor::new(path.syntax(db));
+        import_info.insert_extern_crate_if_needed(db, &mut editor, path);
+        editor.replace(path.syntax(db), new_path.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot qualify the path to `{full_path}`: {error}");
+        }
     }
 }
 

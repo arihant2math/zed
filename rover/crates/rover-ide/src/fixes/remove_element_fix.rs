@@ -2,6 +2,7 @@
 
 use rover_base::bundle::RsBundle;
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -48,6 +49,13 @@ impl RsQuickFixBase for RemoveElementFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &SyntaxElement) {
-        todo!()
+        let Some(parent) = element.parent() else {
+            return;
+        };
+        let mut editor = SyntaxEditor::new(parent);
+        editor.delete(element.clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove {}: {error}", self.removing_element_name);
+        }
     }
 }

@@ -2,6 +2,9 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::ext::RsElementExt;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -34,6 +37,25 @@ impl RsQuickFixBase for RemoveAssocTypeBindingFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsNode>) {
-        todo!()
+        let db = ctx.db;
+        let binding = element.syntax(db);
+        if binding.kind() != SyntaxKind::ASSOC_TYPE_BINDING.raw() {
+            return;
+        }
+        let parent = binding
+            .parent()
+            .filter(|parent| parent.kind() == SyntaxKind::TYPE_ARGUMENT_LIST.raw());
+
+        let mut editor = SyntaxEditor::new(binding.clone());
+        element.delete_with_surrounding_comma_and_whitespace(db, &mut editor);
+
+        if let Some(parent) = parent
+            && parent.children().all(|child| child == binding)
+        {
+            editor.delete(parent);
+        }
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove the associated type binding: {error}");
+        }
     }
 }

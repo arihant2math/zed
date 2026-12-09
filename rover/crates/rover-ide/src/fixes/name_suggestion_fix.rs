@@ -6,6 +6,7 @@ use std::sync::Arc;
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -43,8 +44,35 @@ impl<N: AstNode + Clone + Send + Sync + 'static> NameSuggestionFix<N> {
         max_distance: usize,
         element_factory: ElementFactory<N>,
     ) -> Vec<NameSuggestionFix<N>> {
-        todo!()
+        valid_names
+            .iter()
+            .filter(|valid_name| {
+                valid_name.as_str() != name && levenshtein(valid_name, name) <= max_distance
+            })
+            .map(|valid_name| {
+                NameSuggestionFix::new(element.clone(), valid_name.clone(), element_factory.clone())
+            })
+            .collect()
     }
+}
+
+/// The case-sensitive Levenshtein distance between `str1` and `str2`, in UTF-16 code units.
+fn levenshtein(str1: &str, str2: &str) -> usize {
+    let str1: Vec<u16> = str1.encode_utf16().collect();
+    let str2: Vec<u16> = str2.encode_utf16().collect();
+    let mut previous: Vec<usize> = (0..=str2.len()).collect();
+    let mut current = vec![0; str2.len() + 1];
+    for (i, c1) in str1.iter().enumerate() {
+        current[0] = i + 1;
+        for (j, c2) in str2.iter().enumerate() {
+            let cost = usize::from(c1 != c2);
+            current[j + 1] = (previous[j + 1] + 1)
+                .min(current[j] + 1)
+                .min(previous[j] + cost);
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+    previous[str2.len()]
 }
 
 impl<N: AstNode> fmt::Debug for NameSuggestionFix<N> {
@@ -72,6 +100,25 @@ impl<N: AstNode + Clone + Send + Sync + 'static> RsQuickFixBase for NameSuggesti
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<N>) {
-        todo!()
+        let new_element = (self.element_factory)(&self.new_name);
+        let mut editor = SyntaxEditor::new(element.syntax(ctx.db));
+        editor.replace(element.syntax(ctx.db), new_element.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot change the name to `{}`: {error}", self.new_name);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::levenshtein;
+
+    #[test]
+    fn levenshtein_distance() {
+        assert_eq!(levenshtein("", ""), 0);
+        assert_eq!(levenshtein("abc", ""), 3);
+        assert_eq!(levenshtein("kitten", "sitting"), 3);
+        assert_eq!(levenshtein("Foo", "foo"), 1);
+        assert_eq!(levenshtein("derive", "derive"), 0);
     }
 }

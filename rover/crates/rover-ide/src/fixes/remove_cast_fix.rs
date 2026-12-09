@@ -3,7 +3,9 @@
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsCastExpr;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -23,7 +25,12 @@ impl RemoveCastFix {
 
     /// "Remove `as <type>`".
     fn fix_text(db: &RoverDb, element: &PsiNode<RsCastExpr>) -> String {
-        todo!()
+        let type_text = element
+            .try_syntax_node(db)
+            .and_then(|cast| cast.type_reference())
+            .map(|type_reference| type_reference.syntax().text())
+            .unwrap_or_default();
+        RsBundle::message("intention.name.remove.as", &[&type_text])
     }
 }
 
@@ -43,6 +50,16 @@ impl RsQuickFixBase for RemoveCastFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsCastExpr>) {
-        todo!()
+        let Some(expr) = element
+            .try_syntax_node(ctx.db)
+            .and_then(|cast| cast.expr())
+        else {
+            return;
+        };
+        let mut editor = SyntaxEditor::new(element.syntax(ctx.db));
+        editor.replace(element.syntax(ctx.db), expr.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove the cast: {error}");
+        }
     }
 }
