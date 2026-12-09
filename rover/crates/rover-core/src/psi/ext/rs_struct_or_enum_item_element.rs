@@ -2,20 +2,25 @@
 
 use indexmap::IndexMap;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::support;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsEnumItem, RsImplItem, RsMetaItem, RsStructItem, RsTraitItem, RsTypeParameterList,
-    RsWhereClause,
+    RsTypeReference, RsWhereClause,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::token_set::TokenSet;
 use smol_str::SmolStr;
 
-use crate::psi::element::PsiNode;
+use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::{
-    QueryAttributes, RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsGenericDeclaration,
-    RsItemElement, RsNameIdentifierOwner, RsNamedElement, RsOuterAttributeOwner,
-    RsQualifiedNamedElement, RsTypeDeclarationElement, RsVisibility, RsVisibilityOwner, RsVisible,
+    QueryAttributes, RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt,
+    RsElementExt, RsGenericDeclaration, RsItemElement, RsMetaItemExt, RsNameIdentifierOwner,
+    RsNamedElement, RsOuterAttributeOwner, RsQualifiedNamedElement, RsTypeDeclarationElement,
+    RsVisibility, RsVisibilityOwner, RsVisible,
 };
+use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
 use crate::stubs::common::RsMetaItemPsiOrStub;
 pub use crate::types::ty::AnyRsStructOrEnumItemElement;
 use crate::types::ty::Ty;
@@ -125,28 +130,59 @@ pub trait RsStructOrEnumItemElementExt: RsStructOrEnumItemElement {
 
 impl<T: RsStructOrEnumItemElement + ?Sized> RsStructOrEnumItemElementExt for T {
     fn derived_traits(&self, db: &RoverDb) -> Vec<PsiNode<RsTraitItem>> {
-        todo!()
+        self.derive_meta_items(db)
+            .into_iter()
+            .filter_map(|meta| meta.resolve_to_derived_trait(db))
+            .collect()
     }
 
     fn derived_traits_to_meta_items(
         &self,
         db: &RoverDb,
     ) -> IndexMap<PsiNode<RsTraitItem>, PsiNode<RsMetaItem>> {
-        todo!()
+        self.derive_meta_items(db)
+            .into_iter()
+            .filter_map(|meta| Some((meta.resolve_to_derived_trait(db)?, meta)))
+            .collect()
     }
 
     fn derive_meta_items(&self, db: &RoverDb) -> Vec<PsiNode<RsMetaItem>> {
-        todo!()
+        self.query_attributes(db).derive_meta_items(db)
     }
 
     fn first_keyword(&self, db: &RoverDb) -> Option<SyntaxElement> {
-        todo!()
+        let psi = self.psi();
+        if let Some(struct_item) = psi.cast::<RsStructItem>() {
+            return match struct_item.vis(db) {
+                Some(vis) => Some(vis.syntax(db).into()),
+                None => support::token_in(&struct_item.syntax(db), STRUCT_OR_UNION).map(Into::into),
+            };
+        }
+        let enum_item = psi.cast::<RsEnumItem>()?;
+        match enum_item.vis(db) {
+            Some(vis) => Some(vis.syntax(db).into()),
+            None => enum_item.syntax_node(db).enum_().map(Into::into),
+        }
     }
 
     fn search_for_implementations(&self, db: &RoverDb) -> Vec<PsiNode<RsImplItem>> {
-        todo!()
+        self.search_references(db, None)
+            .into_iter()
+            .filter_map(|reference| {
+                let mut topmost = reference
+                    .element()
+                    .ancestor_strict::<PsiNode<RsTypeReference>>(db)?;
+                while let Some(next) = topmost.ancestor_strict::<PsiNode<RsTypeReference>>(db) {
+                    topmost = next;
+                }
+                topmost.parent(db)?.cast::<RsImplItem>()
+            })
+            .collect()
     }
 }
+
+const STRUCT_OR_UNION: TokenSet =
+    TokenSet::new(&[SyntaxKind::STRUCT.raw(), SyntaxKind::UNION.raw()]);
 
 pub trait RsStructOrEnumItemElementQueryAttributesExt<T> {
     /// The meta items inside `#[derive(...)]` attributes.
@@ -160,10 +196,16 @@ impl<T: RsMetaItemPsiOrStub + Clone> RsStructOrEnumItemElementQueryAttributesExt
     for QueryAttributes<T>
 {
     fn derive_meta_items(&self, db: &RoverDb) -> Vec<T> {
-        todo!()
+        self.derive_attributes(db)
+            .iter()
+            .flat_map(|attr| attr.meta_item_args_list(db))
+            .collect()
     }
 
     fn custom_derive_meta_items(&self, db: &RoverDb) -> Vec<T> {
-        todo!()
+        RsStructOrEnumItemElementQueryAttributesExt::derive_meta_items(self, db)
+            .into_iter()
+            .filter(|meta| RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, meta))
+            .collect()
     }
 }

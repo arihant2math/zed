@@ -4,11 +4,11 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsImplItem, RsMembers, RsTraitItem, RsTypeAlias};
 use rover_syntax::red::SyntaxToken;
 
-use crate::psi::element::PsiNode;
+use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::{
     AnyRsAbstractable, RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsGenericDeclaration,
-    RsInnerAttributeOwner, RsItemElement, RsOuterAttributeOwner, RsTypeDeclarationElement,
-    RsUnsafetyOwner, RsVisibility, RsVisibilityOwner, RsVisible,
+    RsInnerAttributeOwner, RsItemElement, RsMembersExt, RsOuterAttributeOwner,
+    RsTypeDeclarationElement, RsUnsafetyOwner, RsVisibility, RsVisibilityOwner, RsVisible,
 };
 use crate::types::BoundElement;
 use crate::types::ty::Ty;
@@ -105,10 +105,14 @@ pub trait RsTraitOrImplExt: RsTraitOrImpl {
 
 impl<T: RsTraitOrImpl + ?Sized> RsTraitOrImplExt for T {
     fn expanded_members(&self, db: &RoverDb) -> Vec<AnyRsAbstractable> {
-        todo!()
+        self.members(db)
+            .map(|members| members.expanded_members(db))
+            .unwrap_or_default()
     }
 
     fn explicit_members(&self, db: &RoverDb) -> Vec<AnyRsAbstractable> {
-        todo!()
+        self.members(db)
+            .map(|members| members.stub_children_of_type(db))
+            .unwrap_or_default()
     }
 }

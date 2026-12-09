@@ -1,11 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsTupleFieldDecl.kt
 
-use rover_base::icons::RsIcon;
+use rover_base::icons::{RsIcon, RsIcons};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsTupleFieldDecl;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
+use crate::psi::ext::{
+    AnyRsFieldsOwner, RsFieldDeclExt, RsFieldsOwnerExt, RsVisibilityRsVisibilityOwnerExt,
+};
 
 pub trait RsTupleFieldDeclExt {
     /// The index of the field among the positional fields of its owner.
@@ -24,10 +27,17 @@ pub trait RsTupleFieldDeclExt {
 
 impl RsTupleFieldDeclExt for PsiNode<RsTupleFieldDecl> {
     fn position(&self, db: &RoverDb) -> Option<usize> {
-        todo!()
+        self.owner(db)?
+            .positional_fields(db)
+            .iter()
+            .position(|field| field == self)
     }
 
     fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
-        todo!()
+        if matches!(self.owner(db), Some(AnyRsFieldsOwner::EnumVariant(_))) {
+            RsIcons::FIELD
+        } else {
+            self.icon_with_visibility(db, flags, RsIcons::FIELD)
+        }
     }
 }

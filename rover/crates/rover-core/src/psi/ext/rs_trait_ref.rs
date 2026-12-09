@@ -4,6 +4,7 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsTraitItem, RsTraitRef};
 
 use crate::psi::element::PsiNode;
+use crate::psi::ext::RsReferenceElement;
 use crate::types::BoundElement;
 
 pub trait RsTraitRefExt {
@@ -18,11 +19,17 @@ pub trait RsTraitRefExt {
 
 impl RsTraitRefExt for PsiNode<RsTraitRef> {
     fn resolve_to_trait(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        self.path(db)?
+            .reference(db)?
+            .resolve(db)?
+            .cast::<PsiNode<RsTraitItem>>()
     }
 
     fn resolve_to_bound_trait(&self, db: &RoverDb) -> Option<BoundElement<PsiNode<RsTraitItem>>> {
-        todo!()
+        self.path(db)?
+            .reference(db)?
+            .advanced_resolve(db)?
+            .downcast()
     }
 
     fn parenthesized(&self, db: &RoverDb) -> bool {

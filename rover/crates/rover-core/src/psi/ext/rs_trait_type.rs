@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsTraitType.kt
 
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::support;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsTraitType;
 use rover_syntax::red::SyntaxToken;
 
@@ -24,6 +26,6 @@ impl RsTraitTypeExt for PsiNode<RsTraitType> {
     }
 
     fn dyn_(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        support::token(&self.syntax(db), SyntaxKind::DYN.raw())
     }
 }
