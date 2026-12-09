@@ -1,5 +1,6 @@
 //! Hand ports of the language core tests that are not fully literal.
 
+mod completion;
 mod doc;
 mod ext;
 mod macros;
@@ -13,6 +14,7 @@ mod utils;
 use rover_test_harness::json_runner::CorpusRunner;
 
 pub fn register(runner: &mut CorpusRunner) {
+    completion::register(runner);
     doc::register(runner);
     ext::register(runner);
     macros::register(runner);
