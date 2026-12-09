@@ -21,6 +21,8 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
 use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
 
+use super::toml_unresolved_reference::TomlUnresolvedReferenceInspection;
+
 /// The syntax tree of a Rust or TOML file.
 fn file_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
     let is_toml = db
@@ -41,9 +43,11 @@ fn is_toml(db: &RoverDb, file: FileId) -> bool {
 
 /// The inspection of the class `name`, e.g. `RsBorrowCheckerInspection`.
 fn inspection(name: &str) -> Option<&'static dyn LocalInspection> {
+    static TOML_PLUGIN_INSPECTIONS: &[&dyn LocalInspection] = &[&TomlUnresolvedReferenceInspection];
     rover_ide::inspections::ALL_INSPECTIONS
         .iter()
         .chain(rover_toml::inspections::ALL_INSPECTIONS)
+        .chain(TOML_PLUGIN_INSPECTIONS)
         .copied()
         .find(|it| {
             let short = it.short_name();
