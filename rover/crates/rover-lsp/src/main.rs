@@ -2,7 +2,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use rover_db::RoverDb;
-use rover_lsp::{Connection, NoEngine, ServerOptions};
+use rover_lsp::{Connection, RoverEngine, ServerOptions};
 use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "\
@@ -65,7 +65,7 @@ fn serve() -> anyhow::Result<bool> {
     let clean = rover_lsp::run(
         connection,
         Arc::new(RoverDb::new()),
-        Arc::new(NoEngine),
+        Arc::new(RoverEngine::new()),
         ServerOptions::default(),
     )?;
     io_threads.join()?;

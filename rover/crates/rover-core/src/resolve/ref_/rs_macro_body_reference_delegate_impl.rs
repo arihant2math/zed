@@ -96,7 +96,7 @@ impl RsMacroBodyReferenceDelegateImplTestmarks {
 }
 
 /// The reference of `element`, if it is an element that has one.
-fn reference_of(db: &RoverDb, element: &PsiNode<RsNode>) -> Option<Box<dyn RsReference>> {
+pub fn reference_of(db: &RoverDb, element: &PsiNode<RsNode>) -> Option<Box<dyn RsReference>> {
     macro_rules! reference_of {
         ($($kind:ident => $node:ident,)+) => {
             match SyntaxKind::from_raw(element.raw_kind())? {

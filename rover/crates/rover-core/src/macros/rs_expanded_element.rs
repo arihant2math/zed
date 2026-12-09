@@ -860,7 +860,7 @@ pub fn map_range_from_expansion_to_call_body_strict(
 }
 
 /// The `IDENTIFIER` token of `element` if it is a [`RsNameIdentifierOwner`] with one.
-fn name_identifier(db: &RoverDb, element: &PsiNode<RsNode>) -> Option<SyntaxToken> {
+pub fn name_identifier(db: &RoverDb, element: &PsiNode<RsNode>) -> Option<SyntaxToken> {
     macro_rules! name_identifier_of {
         ($($node:ty),+ $(,)?) => {
             $(

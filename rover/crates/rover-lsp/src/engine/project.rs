@@ -1,0 +1,354 @@
+//! The project model of the server: the services of the engine, Cargo workspace discovery
+//! through `cargo metadata`, and the indexing of the files of all packages.
+
+use std::sync::{Arc, Weak};
+
+use camino::{Utf8Path, Utf8PathBuf};
+use parking_lot::RwLock;
+use rover_base::notifications::{Notification, NotificationSink};
+use rover_base::settings::{RsCodeInsightSettings, RsProjectCodeInsightSettings};
+use rover_base::task_queue::RsProjectTaskQueueService;
+use rover_base::vfs::VfsPath;
+use rover_cargo::project::model::impl_::CargoProjectsServiceImpl;
+use rover_cargo::project::model::{
+    CargoEventListener, CargoProject, CargoProjectsService, CargoRefreshStatus,
+};
+use rover_cargo::project::settings::{
+    RsExternalLinterProjectSettingsService, RustProjectSettingsService,
+    RustfmtProjectSettingsService,
+};
+use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::toolchain::suggest;
+use rover_core::crate_::CrateGraphService;
+use rover_core::crate_::impl_::CrateGraphServiceImpl;
+use rover_core::macros::MacroExpansionManagerWaker;
+use rover_core::psi::rs_psi_manager::RsPsiManager;
+use rover_core::stubs::stub_indexing::register_stub_indexing;
+use rover_db::index::SourceRootKind;
+use rover_db::{Change, RoverDb};
+use rover_ide::folding::RsCodeFoldingSettings;
+use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
+use rover_toml::crates::local::{
+    CratesLocalIndexService, CratesLocalIndexServiceImpl, CratesLocalIndexUpdater,
+};
+
+/// Something the project model wants the client to know.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProjectEvent {
+    /// A Cargo sync started.
+    Loading,
+    /// The Cargo projects were synced and their files indexed.
+    Loaded { projects: usize, files: usize },
+    /// A Cargo sync failed.
+    Failed { message: String },
+    /// The engine notified the user, e.g. about an unsupported toolchain.
+    Message { message: String },
+}
+
+pub type ProjectEventSink = Arc<dyn Fn(ProjectEvent) + Send + Sync>;
+
+/// Directories never indexed below a package root.
+const SKIPPED_DIRECTORIES: &[&str] = &["target", ".git", "node_modules"];
+
+/// The engine services of a database and the Cargo projects loaded into it.
+pub struct ProjectModel {
+    cargo_projects: Arc<CargoProjectsServiceImpl>,
+    settings: Arc<RustProjectSettingsService>,
+    events: Arc<RwLock<Option<ProjectEventSink>>>,
+}
+
+impl ProjectModel {
+    /// Registers the engine services in `db`.
+    pub fn install(db: &Arc<RoverDb>) -> Arc<ProjectModel> {
+        if let Some(model) = db.try_service::<ProjectModel>() {
+            return model;
+        }
+        RsPsiManager::install(db);
+        register_stub_indexing(db);
+
+        let settings = Arc::new(RustProjectSettingsService::default());
+        if settings.toolchain().is_none()
+            && let Some(toolchain) = suggest()
+        {
+            settings.modify(|state| state.set_toolchain(Some(&*toolchain)));
+        }
+        db.register_service(settings.clone());
+        db.register_service(Arc::new(RustfmtProjectSettingsService::default()));
+        db.register_service(Arc::new(RsExternalLinterProjectSettingsService::default()));
+        db.register_service(Arc::new(RwLock::new(RsCodeInsightSettings::default())));
+        db.register_service(Arc::new(RwLock::new(
+            RsProjectCodeInsightSettings::default(),
+        )));
+        db.register_service::<dyn RsCodeFoldingSettings>(Arc::new(
+            RsCodeFoldingSettingsImpl::default(),
+        ));
+
+        let events: Arc<RwLock<Option<ProjectEventSink>>> = Arc::default();
+        let task_queue = Arc::new(RsProjectTaskQueueService::new(None));
+        db.register_service(task_queue.clone());
+        let cargo_projects = CargoProjectsServiceImpl::new(
+            db.vfs().clone(),
+            settings.clone(),
+            task_queue,
+            Arc::new(EventNotificationSink {
+                events: events.clone(),
+            }),
+        );
+        cargo_projects.subscribe(db.cargo_event_listener());
+        cargo_projects.subscribe(Arc::new(PackageIndexer {
+            db: Arc::downgrade(db),
+            events: events.clone(),
+        }));
+        db.register_service::<dyn CargoProjectsService>(cargo_projects.clone());
+        db.register_service(cargo_projects.clone());
+        cargo_projects.subscribe(Arc::new(MacroExpansionManagerWaker::new(Arc::downgrade(
+            db,
+        ))));
+        db.register_service(Arc::new(Arc::downgrade(db)));
+        db.register_service::<dyn CrateGraphService>(Arc::new(CrateGraphServiceImpl::new(db)));
+        db.register_service::<dyn CratesLocalIndexService>(CratesLocalIndexServiceImpl::new(db));
+        db.register_service(CratesLocalIndexUpdater::new(db));
+
+        let model = Arc::new(ProjectModel {
+            cargo_projects,
+            settings,
+            events,
+        });
+        db.register_service(model.clone());
+        model
+    }
+
+    pub fn set_event_sink(&self, sink: ProjectEventSink) {
+        *self.events.write() = Some(sink);
+    }
+
+    pub fn settings(&self) -> &Arc<RustProjectSettingsService> {
+        &self.settings
+    }
+
+    /// Uses the toolchain in `home` (the directory of `cargo` and `rustc`).
+    pub fn set_toolchain_home(&self, home: &Utf8Path) {
+        match rover_cargo::toolchain::get_toolchain(home) {
+            Some(toolchain) => self
+                .settings
+                .modify(|state| state.set_toolchain(Some(&*toolchain))),
+            None => tracing::warn!("no Rust toolchain in {home}"),
+        }
+    }
+
+    /// Discovers the Cargo projects of the workspace folders and starts syncing them:
+    /// `Cargo.toml` in a folder or, failing that, in its direct subdirectories.
+    pub fn load(&self, roots: &[VfsPath], linked_projects: &[Utf8PathBuf]) {
+        let mut manifests: Vec<Utf8PathBuf> = linked_projects.to_vec();
+        for root in roots {
+            let Some(root) = root.as_local() else {
+                continue;
+            };
+            manifests.extend(discover_manifests(root));
+        }
+        manifests.dedup();
+        self.cargo_projects
+            .set_content_roots(roots.iter().filter(|it| it.is_local()).cloned().collect());
+        if manifests.is_empty() {
+            tracing::info!("no Cargo.toml found in {roots:?}");
+            self.emit(ProjectEvent::Failed {
+                message: "No Cargo.toml found in the workspace".to_owned(),
+            });
+            return;
+        }
+        tracing::info!("attaching Cargo projects {manifests:?}");
+        self.emit(ProjectEvent::Loading);
+        self.cargo_projects.attach_cargo_projects(&manifests);
+    }
+
+    /// Detaches the projects outside of `roots` and loads the new ones.
+    pub fn update_roots(&self, roots: &[VfsPath]) {
+        for project in self.cargo_projects.all_projects() {
+            let manifest = VfsPath::new_local(project.manifest());
+            if !roots.iter().any(|root| manifest.starts_with(root)) {
+                self.cargo_projects.detach_cargo_project(&project);
+            }
+        }
+        self.load(roots, &[]);
+    }
+
+    /// Re-runs `cargo metadata` for all projects, or for the project of `manifest`.
+    pub fn refresh(&self, manifest: Option<&Utf8Path>) -> bool {
+        if self.cargo_projects.all_projects().is_empty() {
+            return false;
+        }
+        self.emit(ProjectEvent::Loading);
+        match manifest {
+            Some(manifest)
+                if !self
+                    .cargo_projects
+                    .all_projects()
+                    .iter()
+                    .any(|it| it.manifest() == manifest) =>
+            {
+                self.cargo_projects.attach_cargo_project(manifest)
+            }
+            _ => {
+                self.cargo_projects.refresh_all_projects();
+                true
+            }
+        }
+    }
+
+    fn emit(&self, event: ProjectEvent) {
+        emit(&self.events, event);
+    }
+}
+
+fn emit(events: &RwLock<Option<ProjectEventSink>>, event: ProjectEvent) {
+    if let Some(sink) = &*events.read() {
+        sink(event);
+    }
+}
+
+fn discover_manifests(root: &Utf8Path) -> Vec<Utf8PathBuf> {
+    let manifest = root.join("Cargo.toml");
+    if manifest.is_file() {
+        return vec![manifest];
+    }
+    let Ok(entries) = root.read_dir_utf8() else {
+        return Vec::new();
+    };
+    let mut manifests: Vec<Utf8PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("Cargo.toml"))
+        .filter(|manifest| manifest.is_file())
+        .collect();
+    manifests.sort();
+    manifests
+}
+
+struct EventNotificationSink {
+    events: Arc<RwLock<Option<ProjectEventSink>>>,
+}
+
+impl NotificationSink for EventNotificationSink {
+    fn notify(&self, notification: Notification) {
+        tracing::info!("{}", notification.content);
+        emit(
+            &self.events,
+            ProjectEvent::Message {
+                message: notification.content,
+            },
+        );
+    }
+}
+
+/// Indexes the files of all packages once the Cargo projects are synced, marking the files of
+/// dependencies and the standard library as library files.
+struct PackageIndexer {
+    db: Weak<RoverDb>,
+    events: Arc<RwLock<Option<ProjectEventSink>>>,
+}
+
+impl CargoEventListener for PackageIndexer {
+    fn cargo_projects_updated(
+        &self,
+        _service: &dyn CargoProjectsService,
+        projects: &[Arc<CargoProject>],
+    ) {
+        let Some(db) = self.db.upgrade() else {
+            return;
+        };
+        let mut workspace_roots = Vec::new();
+        let mut library_roots = Vec::new();
+        for package in projects
+            .iter()
+            .filter_map(|project| project.workspace())
+            .flat_map(|workspace| workspace.packages())
+        {
+            let root = package.content_root();
+            if !root.is_local() {
+                continue;
+            }
+            if package.origin() == PackageOrigin::Workspace {
+                workspace_roots.push(root);
+            } else {
+                library_roots.push(root);
+            }
+        }
+        workspace_roots.sort();
+        workspace_roots.dedup();
+        library_roots.sort();
+        library_roots.dedup();
+
+        let classifier_roots = library_roots.clone();
+        let workspace_for_classifier = workspace_roots.clone();
+        db.set_source_root_classifier(move |_, path| {
+            let in_library = classifier_roots.iter().any(|root| path.starts_with(root));
+            let in_workspace = workspace_for_classifier
+                .iter()
+                .any(|root| path.starts_with(root));
+            if in_library && !in_workspace {
+                SourceRootKind::Library
+            } else {
+                SourceRootKind::Workspace
+            }
+        });
+
+        let mut change = Change::new();
+        let mut files = 0;
+        let roots: Vec<VfsPath> = workspace_roots.into_iter().chain(library_roots).collect();
+        for root in &roots {
+            if let Some(local) = root.as_local() {
+                for file in source_files(local) {
+                    change.reload_file(VfsPath::new_local(file));
+                    files += 1;
+                }
+            }
+        }
+        if let Err(error) = db.apply_change(change) {
+            tracing::error!("failed to index the packages: {error}");
+        }
+        tracing::info!("indexed {files} files of {} Cargo projects", projects.len());
+        emit(
+            &self.events,
+            ProjectEvent::Loaded {
+                projects: projects.len(),
+                files,
+            },
+        );
+    }
+
+    fn on_refresh_finished(&self, status: CargoRefreshStatus) {
+        if status == CargoRefreshStatus::Failure {
+            emit(
+                &self.events,
+                ProjectEvent::Failed {
+                    message: "Failed to sync the Cargo projects".to_owned(),
+                },
+            );
+        }
+    }
+}
+
+/// The Rust sources and manifests below `root`.
+fn source_files(root: &Utf8Path) -> Vec<Utf8PathBuf> {
+    let mut files = Vec::new();
+    let mut stack = vec![root.to_owned()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = dir.read_dir_utf8() else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_dir() {
+                if !SKIPPED_DIRECTORIES.contains(&entry.file_name()) {
+                    stack.push(path.to_owned());
+                }
+            } else if path.extension() == Some("rs") {
+                files.push(path.to_owned());
+            }
+        }
+    }
+    files.sort();
+    files
+}

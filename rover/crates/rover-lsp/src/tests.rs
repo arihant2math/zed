@@ -24,7 +24,8 @@ use serde_json::{Value, json};
 use crate::convert;
 use crate::handlers::{EngineHooks, HoverResult, NoEngine, SourceChange};
 use crate::protocol::{CargoRunnableArgs, ExpandedMacro, ExternalDocsUrls, Runnable, RunnableArgs};
-use crate::server::{ServerOptions, run};
+use crate::sandbox::Sandbox;
+use crate::server::{Notifier, ServerOptions, run};
 use crate::transport::{
     Connection, Message, Notification, Request, RequestId, Response, error_code,
 };
@@ -339,7 +340,13 @@ struct TestHooks {
 }
 
 impl EngineHooks for TestHooks {
-    fn initialized(&self, _db: &Arc<RoverDb>, roots: &[VfsPath], _options: Option<&Value>) {
+    fn initialized(
+        &self,
+        _db: &Arc<RoverDb>,
+        roots: &[VfsPath],
+        _options: Option<&Value>,
+        _notifier: &Notifier,
+    ) {
         *self.roots.lock() = roots.to_vec();
     }
 
@@ -433,11 +440,11 @@ impl EngineHooks for TestHooks {
 
     fn join_lines(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         file_id: FileId,
         ranges: &[TextRange],
     ) -> Option<SourceChange> {
-        let text = db.file_text(file_id)?;
+        let text = sandbox.db().file_text(file_id)?;
         let start = usize::from(ranges.first()?.start());
         let newline = start + text[start..].find('\n')?;
         let newline = TextRange::at(TextSize::new(newline as u32), TextSize::of("\n"));
@@ -459,10 +466,16 @@ struct TestClient {
     server: Option<thread::JoinHandle<anyhow::Result<bool>>>,
     next_id: i64,
     pending: VecDeque<Message>,
+    timeout: Duration,
 }
 
 impl TestClient {
     fn start(hooks: Arc<dyn EngineHooks>) -> TestClient {
+        TestClient::start_with_timeout(hooks, TIMEOUT)
+    }
+
+    /// A client waiting up to `timeout` for each message of the server.
+    fn start_with_timeout(hooks: Arc<dyn EngineHooks>, timeout: Duration) -> TestClient {
         let (server, client) = Connection::memory();
         let server = thread::spawn(move || {
             run(
@@ -477,6 +490,7 @@ impl TestClient {
             server: Some(server),
             next_id: 0,
             pending: VecDeque::new(),
+            timeout,
         }
     }
 
@@ -496,7 +510,7 @@ impl TestClient {
     fn recv(&mut self) -> Message {
         self.connection
             .receiver
-            .recv_timeout(TIMEOUT)
+            .recv_timeout(self.timeout)
             .expect("the server did not answer in time")
     }
 
@@ -1203,3 +1217,5 @@ fn custom_protocol_types_match_the_wire_format() {
     );
     assert_eq!(serde_json::to_value(parsed).unwrap(), prepared);
 }
+
+mod engine;

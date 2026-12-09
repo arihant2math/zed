@@ -4,6 +4,11 @@
 //! bounded worker pool, each with its own [`DbSnapshot`](rover_db::DbSnapshot). A change cancels
 //! the snapshots of all running requests, which then answer with `RequestCancelled`; requests
 //! that start after a change they were not sent for are cancelled the same way.
+//!
+//! Requests whose engine actions edit the database while computing their result (code action
+//! and completion resolution, editing actions) run exclusively: the main loop handles no other
+//! message until they finish, and their changes are rolled back through a
+//! [`Sandbox`](crate::sandbox::Sandbox) before the edit is sent to the client.
 
 use std::any::Any;
 use std::ops::ControlFlow;
@@ -29,11 +34,14 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::convert;
-use crate::handlers::{self, Edited, EngineHooks, LspError, RequestContext, SyncContext};
+use crate::handlers::{
+    self, Edited, EngineHooks, ExclusiveContext, LspError, RequestContext, SyncContext,
+};
 use crate::protocol::{
     CancelFlycheck, ClearFlycheck, Health, RunFlycheck, RunFlycheckParams,
     ServerStatusNotification, ServerStatusParams,
 };
+use crate::sandbox::Sandbox;
 use crate::transport::{
     Connection, Message, Notification, Request, RequestId, Response, ResponseError, error_code,
 };
@@ -78,12 +86,17 @@ pub struct ClientConfig {
     pub hierarchical_document_symbols: bool,
     pub server_status_notification: bool,
     pub watched_files_dynamic_registration: bool,
+    pub snippet_support: bool,
+    pub semantic_tokens_refresh: bool,
+    pub inlay_hint_refresh: bool,
+    pub code_lens_refresh: bool,
 }
 
 impl ClientConfig {
     pub fn new(capabilities: &lsp::ClientCapabilities) -> ClientConfig {
         let text_document = capabilities.text_document.as_ref();
         let experimental = capabilities.experimental.as_ref();
+        let workspace = capabilities.workspace.as_ref();
         ClientConfig {
             link_support: text_document
                 .and_then(|it| it.definition.as_ref())
@@ -101,11 +114,26 @@ impl ClientConfig {
                 .and_then(|it| it.get("serverStatusNotification"))
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            watched_files_dynamic_registration: capabilities
-                .workspace
-                .as_ref()
+            watched_files_dynamic_registration: workspace
                 .and_then(|it| it.did_change_watched_files.as_ref())
                 .and_then(|it| it.dynamic_registration)
+                .unwrap_or(false),
+            snippet_support: text_document
+                .and_then(|it| it.completion.as_ref())
+                .and_then(|it| it.completion_item.as_ref())
+                .and_then(|it| it.snippet_support)
+                .unwrap_or(false),
+            semantic_tokens_refresh: workspace
+                .and_then(|it| it.semantic_tokens.as_ref())
+                .and_then(|it| it.refresh_support)
+                .unwrap_or(false),
+            inlay_hint_refresh: workspace
+                .and_then(|it| it.inlay_hint.as_ref())
+                .and_then(|it| it.refresh_support)
+                .unwrap_or(false),
+            code_lens_refresh: workspace
+                .and_then(|it| it.code_lens.as_ref())
+                .and_then(|it| it.refresh_support)
                 .unwrap_or(false),
         }
     }
@@ -139,6 +167,7 @@ pub fn server_capabilities() -> lsp::ServerCapabilities {
             work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
         }),
         definition_provider: Some(lsp::OneOf::Left(true)),
+        declaration_provider: Some(lsp::DeclarationCapability::Simple(true)),
         type_definition_provider: Some(lsp::TypeDefinitionProviderCapability::Simple(true)),
         implementation_provider: Some(lsp::ImplementationProviderCapability::Simple(true)),
         references_provider: Some(lsp::OneOf::Left(true)),
@@ -216,6 +245,37 @@ pub fn server_capabilities() -> lsp::ServerCapabilities {
     }
 }
 
+/// Lets the engine report its state to the client from any thread.
+#[derive(Clone)]
+pub struct Notifier {
+    sender: Sender<Task>,
+    status_reported: Arc<AtomicBool>,
+}
+
+impl Notifier {
+    /// Reports the health of the server through `experimental/serverStatus`.
+    pub fn status(&self, health: Health, quiescent: bool, message: Option<String>) {
+        self.status_reported.store(true, Ordering::Release);
+        let _ = self.sender.send(Task::Status(ServerStatusParams {
+            health,
+            quiescent,
+            message,
+        }));
+    }
+
+    /// The analysis results changed without a document change, e.g. once the project is
+    /// loaded: recomputes the diagnostics and asks the client to refresh its views.
+    pub fn refresh(&self) {
+        let _ = self.sender.send(Task::Refresh);
+    }
+
+    pub fn show_message(&self, typ: lsp::MessageType, message: String) {
+        let _ = self
+            .sender
+            .send(Task::ShowMessage(lsp::ShowMessageParams { typ, message }));
+    }
+}
+
 /// Runs the server until the client sends `exit` or disconnects. Returns whether the server
 /// exited after a `shutdown` request.
 pub fn run(
@@ -224,11 +284,7 @@ pub fn run(
     hooks: Arc<dyn EngineHooks>,
     options: ServerOptions,
 ) -> anyhow::Result<bool> {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(options.worker_threads.max(1))
-        .thread_name(|index| format!("rover-lsp-worker-{index}"))
-        .build()
-        .context("failed to start the worker pool")?;
+    let pool = WorkerPool::new(options.worker_threads.max(1))?;
     let (task_sender, task_receiver) = unbounded();
     let server = Server {
         sender: connection.sender,
@@ -247,8 +303,48 @@ pub fn run(
         next_request_id: 0,
         documents: FxHashMap::default(),
         diagnostics_generation: 0,
+        exclusive: None,
     };
     Ok(server.run())
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+
+/// Analysis recurses deeply on some code.
+const WORKER_STACK_SIZE: usize = 32 * 1024 * 1024;
+
+/// The threads running requests. Plain threads rather than a work-stealing pool: a worker
+/// holding a database snapshot must never pick up another request while the engine waits for
+/// its own parallel work.
+struct WorkerPool {
+    sender: Sender<Job>,
+}
+
+impl WorkerPool {
+    fn new(threads: usize) -> anyhow::Result<WorkerPool> {
+        let (sender, receiver) = unbounded::<Job>();
+        for index in 0..threads {
+            let receiver = receiver.clone();
+            std::thread::Builder::new()
+                .name(format!("rover-lsp-worker-{index}"))
+                .stack_size(WORKER_STACK_SIZE)
+                .spawn(move || {
+                    for job in receiver {
+                        if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(job)) {
+                            tracing::error!("a worker job panicked: {}", panic_message(&*payload));
+                        }
+                    }
+                })
+                .context("failed to start the worker pool")?;
+        }
+        Ok(WorkerPool { sender })
+    }
+
+    fn spawn(&self, job: impl FnOnce() + Send + 'static) {
+        if self.sender.send(Box::new(job)).is_err() {
+            tracing::error!("the worker pool is gone");
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,6 +403,9 @@ enum Task {
         version: i32,
         diagnostics: Vec<lsp::Diagnostic>,
     },
+    Status(ServerStatusParams),
+    Refresh,
+    ShowMessage(lsp::ShowMessageParams),
 }
 
 pub(crate) struct Server {
@@ -314,7 +413,7 @@ pub(crate) struct Server {
     receiver: Receiver<Message>,
     db: Arc<RoverDb>,
     hooks: Arc<dyn EngineHooks>,
-    pool: rayon::ThreadPool,
+    pool: WorkerPool,
     task_sender: Sender<Task>,
     task_receiver: Receiver<Task>,
     state: State,
@@ -326,11 +425,19 @@ pub(crate) struct Server {
     next_request_id: i64,
     documents: FxHashMap<lsp::Url, OpenDocument>,
     diagnostics_generation: u64,
+    /// The request running exclusively: no other message is handled until it is answered.
+    exclusive: Option<(RequestId, Revision)>,
 }
 
 impl Server {
     fn run(mut self) -> bool {
         loop {
+            if self.exclusive.is_some() {
+                if let Ok(task) = self.task_receiver.recv() {
+                    self.handle_task(task);
+                }
+                continue;
+            }
             select! {
                 recv(self.receiver) -> message => {
                     let Ok(message) = message else {
@@ -538,6 +645,7 @@ impl Server {
     fn handle_task(&mut self, task: Task) {
         match task {
             Task::Response(response) => {
+                self.finish_exclusive(&response.id);
                 if self.requests.remove(&response.id).is_some() {
                     self.respond(response);
                 }
@@ -549,6 +657,7 @@ impl Server {
                 applied,
                 rejected,
             } => {
+                self.finish_exclusive(&id);
                 if !self.requests.contains_key(&id) {
                     return;
                 }
@@ -580,6 +689,55 @@ impl Server {
                     });
                 }
             }
+            Task::Status(status) => {
+                if self.client.server_status_notification {
+                    self.notify::<ServerStatusNotification>(status);
+                }
+            }
+            Task::Refresh => self.refresh(),
+            Task::ShowMessage(params) => self.notify::<notif::ShowMessage>(params),
+        }
+    }
+
+    /// Ends the exclusive request `id`; the diagnostics are recomputed if it changed the
+    /// database in between.
+    fn finish_exclusive(&mut self, id: &RequestId) {
+        if let Some((exclusive, revision)) = &self.exclusive
+            && exclusive == id
+        {
+            let changed = *revision != self.db.revisions().global_rev();
+            self.exclusive = None;
+            if changed {
+                self.update_diagnostics();
+            }
+        }
+    }
+
+    fn refresh(&mut self) {
+        self.update_diagnostics();
+        if self.client.semantic_tokens_refresh {
+            self.send_request::<req::SemanticTokensRefresh>(
+                (),
+                Outgoing::Other {
+                    method: req::SemanticTokensRefresh::METHOD,
+                },
+            );
+        }
+        if self.client.inlay_hint_refresh {
+            self.send_request::<req::InlayHintRefreshRequest>(
+                (),
+                Outgoing::Other {
+                    method: req::InlayHintRefreshRequest::METHOD,
+                },
+            );
+        }
+        if self.client.code_lens_refresh {
+            self.send_request::<req::CodeLensRefresh>(
+                (),
+                Outgoing::Other {
+                    method: req::CodeLensRefresh::METHOD,
+                },
+            );
         }
     }
 
@@ -609,12 +767,19 @@ impl Server {
                 },
             );
         }
+        let notifier = Notifier {
+            sender: self.task_sender.clone(),
+            status_reported: Arc::new(AtomicBool::new(false)),
+        };
         self.hooks.initialized(
             &self.db,
             &self.workspace_roots,
             self.initialization_options.as_ref(),
+            &notifier,
         );
-        if self.client.server_status_notification {
+        if self.client.server_status_notification
+            && !notifier.status_reported.load(Ordering::Acquire)
+        {
             self.notify::<ServerStatusNotification>(ServerStatusParams {
                 health: Health::Ok,
                 quiescent: true,
@@ -821,7 +986,9 @@ impl Server {
                             diagnostics,
                         });
                     }
-                    Err(error) if error.code == error_code::REQUEST_CANCELLED => {}
+                    Err(error) if error.code == error_code::REQUEST_CANCELLED => {
+                        tracing::debug!("the diagnostics of {uri} were cancelled")
+                    }
                     Err(error) => {
                         tracing::error!("failed to compute diagnostics of {uri}: {}", error.message)
                     }
@@ -853,31 +1020,54 @@ impl Server {
             if cancelled.load(Ordering::Acquire) {
                 return;
             }
-            let task = match execute(&db, &*hooks, &client, revision, method, compute) {
-                Ok(Outcome::Response(result)) => Task::Response(Response {
-                    id,
-                    result: Some(result),
-                    error: None,
-                }),
-                Ok(Outcome::ApplyEdit {
-                    edit,
-                    label,
-                    applied,
-                    rejected,
-                }) => Task::ApplyEdit {
-                    id,
-                    edit,
-                    label,
-                    applied,
-                    rejected,
-                },
-                Err(error) => Task::Response(Response {
-                    id,
-                    result: None,
-                    error: Some(error),
-                }),
-            };
+            let task = outcome_task(
+                id,
+                execute(&db, &*hooks, &client, revision, method, compute),
+            );
             let _ = sender.send(task);
+        });
+    }
+
+    /// Runs `compute` on a worker thread with the database itself instead of a snapshot; no
+    /// other message is handled until it finishes.
+    fn spawn_exclusive(
+        &mut self,
+        id: RequestId,
+        method: &'static str,
+        compute: impl FnOnce(&ExclusiveContext<'_>) -> anyhow::Result<Outcome> + Send + 'static,
+    ) {
+        self.requests.insert(
+            id.clone(),
+            InFlight {
+                method,
+                cancelled: Arc::new(AtomicBool::new(false)),
+            },
+        );
+        self.exclusive = Some((id.clone(), self.db.revisions().global_rev()));
+        let documents = self
+            .documents
+            .values()
+            .filter_map(|document| {
+                Some((document.path.clone(), self.db.file_text(document.file_id)?))
+            })
+            .collect();
+        let sandbox = Sandbox::new(self.db.clone(), documents);
+        let hooks = self.hooks.clone();
+        let client = self.client.clone();
+        let sender = self.task_sender.clone();
+        self.pool.spawn(move || {
+            let cx = ExclusiveContext {
+                sandbox: &sandbox,
+                hooks: &*hooks,
+                client: &client,
+            };
+            let outcome = match panic::catch_unwind(AssertUnwindSafe(|| compute(&cx))) {
+                Ok(Ok(outcome)) => Ok(outcome),
+                Ok(Err(error)) => Err(response_error(method, error)),
+                Err(payload) if payload.is::<Cancelled>() => Err(cancelled_error()),
+                Err(payload) => Err(panic_error(method, payload.as_ref())),
+            };
+            let _ = sender.send(outcome_task(id, outcome));
         });
     }
 }
@@ -901,6 +1091,58 @@ fn cancelled_error() -> ResponseError {
         code: error_code::REQUEST_CANCELLED,
         message: "the request was cancelled by a change".to_owned(),
         data: None,
+    }
+}
+
+fn response_error(method: &str, error: anyhow::Error) -> ResponseError {
+    let (code, message) = match error.downcast_ref::<LspError>() {
+        Some(error) => (error.code, error.message.clone()),
+        None => {
+            tracing::error!("`{method}` failed: {error:#}");
+            (error_code::INTERNAL_ERROR, format!("{error:#}"))
+        }
+    };
+    ResponseError {
+        code,
+        message,
+        data: None,
+    }
+}
+
+fn panic_error(method: &str, payload: &(dyn Any + Send)) -> ResponseError {
+    let message = panic_message(payload);
+    tracing::error!("`{method}` panicked: {message}");
+    ResponseError {
+        code: error_code::INTERNAL_ERROR,
+        message: format!("`{method}` panicked: {message}"),
+        data: None,
+    }
+}
+
+fn outcome_task(id: RequestId, outcome: Result<Outcome, ResponseError>) -> Task {
+    match outcome {
+        Ok(Outcome::Response(result)) => Task::Response(Response {
+            id,
+            result: Some(result),
+            error: None,
+        }),
+        Ok(Outcome::ApplyEdit {
+            edit,
+            label,
+            applied,
+            rejected,
+        }) => Task::ApplyEdit {
+            id,
+            edit,
+            label,
+            applied,
+            rejected,
+        },
+        Err(error) => Task::Response(Response {
+            id,
+            result: None,
+            error: Some(error),
+        }),
     }
 }
 
@@ -934,30 +1176,9 @@ fn execute<T>(
     let outcome = panic::catch_unwind(AssertUnwindSafe(|| snapshot.run(|_| compute(&cx))));
     match outcome {
         Ok(Ok(Ok(value))) => Ok(value),
-        Ok(Ok(Err(error))) => {
-            let (code, message) = match error.downcast_ref::<LspError>() {
-                Some(error) => (error.code, error.message.clone()),
-                None => {
-                    tracing::error!("`{method}` failed: {error:#}");
-                    (error_code::INTERNAL_ERROR, format!("{error:#}"))
-                }
-            };
-            Err(ResponseError {
-                code,
-                message,
-                data: None,
-            })
-        }
+        Ok(Ok(Err(error))) => Err(response_error(method, error)),
         Ok(Err(Cancelled)) => Err(cancelled_error()),
-        Err(payload) => {
-            let message = panic_message(payload.as_ref());
-            tracing::error!("`{method}` panicked: {message}");
-            Err(ResponseError {
-                code: error_code::INTERNAL_ERROR,
-                message: format!("`{method}` panicked: {message}"),
-                data: None,
-            })
-        }
+        Err(payload) => Err(panic_error(method, payload.as_ref())),
     }
 }
 
@@ -977,6 +1198,34 @@ type EditHandler<R> =
         &'a RequestContext<'b, 'c>,
         <R as lsp::request::Request>::Params,
     ) -> anyhow::Result<Edited<<R as lsp::request::Request>::Result>>;
+
+type ExclusiveHandler<R> = for<'a, 'b> fn(
+    &'a ExclusiveContext<'b>,
+    <R as lsp::request::Request>::Params,
+) -> anyhow::Result<<R as lsp::request::Request>::Result>;
+
+type ExclusiveEditHandler<R> =
+    for<'a, 'b> fn(
+        &'a ExclusiveContext<'b>,
+        <R as lsp::request::Request>::Params,
+    ) -> anyhow::Result<Edited<<R as lsp::request::Request>::Result>>;
+
+fn edited_outcome<T: Serialize>(edited: Edited<T>) -> anyhow::Result<Outcome> {
+    Ok(match edited {
+        Edited::Immediate(result) => Outcome::Response(to_value(result)),
+        Edited::ApplyEdit {
+            edit,
+            label,
+            applied,
+            rejected,
+        } => Outcome::ApplyEdit {
+            edit,
+            label,
+            applied: to_value(applied),
+            rejected: to_value(rejected),
+        },
+    })
+}
 
 type SyncHandler<R> = for<'a, 'b> fn(
     &'a SyncContext<'b>,
@@ -1001,21 +1250,37 @@ impl RequestDispatcher<'_> {
         handler: EditHandler<R>,
     ) -> &mut Self {
         if let Some((id, params)) = self.parse::<R>() {
-            self.server
-                .spawn_request(id, R::METHOD, move |cx| match handler(cx, params)? {
-                    Edited::Immediate(result) => Ok(Outcome::Response(to_value(result))),
-                    Edited::ApplyEdit {
-                        edit,
-                        label,
-                        applied,
-                        rejected,
-                    } => Ok(Outcome::ApplyEdit {
-                        edit,
-                        label,
-                        applied: to_value(applied),
-                        rejected: to_value(rejected),
-                    }),
-                });
+            self.server.spawn_request(id, R::METHOD, move |cx| {
+                edited_outcome(handler(cx, params)?)
+            });
+        }
+        self
+    }
+
+    /// Handles the request on a worker thread with exclusive access to the database, for
+    /// actions that edit it while computing their result.
+    pub(crate) fn on_exclusive<R: lsp::request::Request>(
+        &mut self,
+        handler: ExclusiveHandler<R>,
+    ) -> &mut Self {
+        if let Some((id, params)) = self.parse::<R>() {
+            self.server.spawn_exclusive(id, R::METHOD, move |cx| {
+                handler(cx, params).map(|result| Outcome::Response(to_value(result)))
+            });
+        }
+        self
+    }
+
+    /// Like [`RequestDispatcher::on_exclusive`] for requests whose edit is applied by the
+    /// client before the request is answered.
+    pub(crate) fn on_exclusive_edit<R: lsp::request::Request>(
+        &mut self,
+        handler: ExclusiveEditHandler<R>,
+    ) -> &mut Self {
+        if let Some((id, params)) = self.parse::<R>() {
+            self.server.spawn_exclusive(id, R::METHOD, move |cx| {
+                edited_outcome(handler(cx, params)?)
+            });
         }
         self
     }

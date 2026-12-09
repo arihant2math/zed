@@ -38,7 +38,8 @@ use crate::protocol::{
     SurroundWithApply, SurroundWithApplyParams, SurroundWithList, SurroundWithListParams,
     SurroundWithListResult, Surrounder,
 };
-use crate::server::{ClientConfig, RequestDispatcher};
+use crate::sandbox::Sandbox;
+use crate::server::{ClientConfig, Notifier, RequestDispatcher};
 use crate::transport::error_code;
 
 /// Hover information of an element.
@@ -82,7 +83,8 @@ pub struct SsrFound {
 
 /// The entry points of the engine used by the server. Every hook runs on a worker thread with a
 /// snapshot of the database, except the ones receiving `&Arc<RoverDb>`, which run on the main
-/// loop and may start background work.
+/// loop and may start background work, and the ones receiving a [`Sandbox`], which run on a
+/// worker thread while no other message is handled and may edit the database through it.
 #[allow(unused_variables)]
 pub trait EngineHooks: Send + Sync + 'static {
     /// The client finished initialization; the place to start loading the Cargo projects of
@@ -92,6 +94,7 @@ pub trait EngineHooks: Send + Sync + 'static {
         db: &Arc<RoverDb>,
         workspace_roots: &[VfsPath],
         initialization_options: Option<&Value>,
+        notifier: &Notifier,
     ) {
     }
 
@@ -113,8 +116,9 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     fn resolve_completion(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         item: lsp::CompletionItem,
+        snippets: bool,
     ) -> lsp::CompletionItem {
         item
     }
@@ -133,6 +137,16 @@ pub trait EngineHooks: Send + Sync + 'static {
         position: FilePosition,
     ) -> Vec<NavigationTarget> {
         Vec::new()
+    }
+
+    /// Where the element at `position` is declared; its definition unless the language
+    /// separates the two.
+    fn goto_declaration(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+    ) -> Vec<NavigationTarget> {
+        self.goto_definition(db, position)
     }
 
     fn goto_type_definition(
@@ -183,7 +197,7 @@ pub trait EngineHooks: Send + Sync + 'static {
         Vec::new()
     }
 
-    fn resolve_code_action(&self, db: &DbSnapshot<'_>, action: lsp::CodeAction) -> lsp::CodeAction {
+    fn resolve_code_action(&self, sandbox: &Sandbox, action: lsp::CodeAction) -> lsp::CodeAction {
         action
     }
 
@@ -203,7 +217,7 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     fn on_type_formatting(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         position: FilePosition,
         typed: char,
     ) -> Option<TextEdit> {
@@ -335,7 +349,7 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     fn join_lines(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         file_id: FileId,
         ranges: &[TextRange],
     ) -> Option<SourceChange> {
@@ -344,7 +358,7 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     fn move_statement(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         selection: FileRange,
         direction: MoveDirection,
     ) -> Option<SourceChange> {
@@ -357,7 +371,7 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     fn surround_with(
         &self,
-        db: &DbSnapshot<'_>,
+        sandbox: &Sandbox,
         selection: FileRange,
         surrounder_id: &str,
     ) -> Option<SourceChange> {
@@ -544,6 +558,52 @@ impl RequestContext<'_, '_> {
         }
         convert::goto_response(self.db, None, targets, self.client.link_support).map(Some)
     }
+}
+
+/// What a handler running exclusively sees.
+pub struct ExclusiveContext<'a> {
+    pub sandbox: &'a Sandbox,
+    pub hooks: &'a dyn EngineHooks,
+    pub client: &'a ClientConfig,
+}
+
+impl ExclusiveContext<'_> {
+    fn db(&self) -> &RoverDb {
+        self.sandbox.db()
+    }
+
+    pub fn file_id(&self, url: &lsp::Url) -> anyhow::Result<FileId> {
+        convert::file_id(self.db(), url)
+    }
+
+    pub fn line_index(&self, file_id: FileId) -> anyhow::Result<Arc<LineIndex>> {
+        convert::line_index(self.db(), file_id)
+    }
+
+    pub fn file_position(
+        &self,
+        params: &lsp::TextDocumentPositionParams,
+    ) -> anyhow::Result<FilePosition> {
+        let file_id = self.file_id(&params.text_document.uri)?;
+        let line_index = self.line_index(file_id)?;
+        Ok(FilePosition {
+            file_id,
+            offset: convert::offset(&line_index, params.position),
+        })
+    }
+
+    pub fn file_range(
+        &self,
+        document: &lsp::TextDocumentIdentifier,
+        range: lsp::Range,
+    ) -> anyhow::Result<FileRange> {
+        let file_id = self.file_id(&document.uri)?;
+        let line_index = self.line_index(file_id)?;
+        Ok(FileRange {
+            file_id,
+            range: convert::text_range(&line_index, range)?,
+        })
+    }
 
     /// The range `selection` has once `edit` is applied.
     fn range_after_edit(
@@ -552,7 +612,7 @@ impl RequestContext<'_, '_> {
         selection: FileRange,
     ) -> anyhow::Result<lsp::Range> {
         let text = self
-            .db
+            .db()
             .file_text(selection.file_id)
             .ok_or_else(|| anyhow!("file {:?} has no text", selection.file_id))?;
         let line_index = match edit.text_edit(selection.file_id) {
@@ -580,7 +640,7 @@ impl RequestContext<'_, '_> {
             }));
         }
         Ok(Edited::ApplyEdit {
-            edit: convert::workspace_edit(self.db, &change.edit)?,
+            edit: convert::workspace_edit(self.db(), &change.edit)?,
             label: None,
             applied: EditActionResult {
                 applied: true,
@@ -600,10 +660,11 @@ pub struct SyncContext<'a> {
 pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
     dispatcher
         .on::<req::Completion>(completion)
-        .on::<req::ResolveCompletionItem>(resolve_completion)
+        .on_exclusive::<req::ResolveCompletionItem>(resolve_completion)
         .on::<req::HoverRequest>(hover)
         .on::<req::SignatureHelpRequest>(signature_help)
         .on::<req::GotoDefinition>(goto_definition)
+        .on::<req::GotoDeclaration>(goto_declaration)
         .on::<req::GotoTypeDefinition>(goto_type_definition)
         .on::<req::GotoImplementation>(goto_implementation)
         .on::<req::References>(references)
@@ -611,11 +672,11 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<req::DocumentSymbolRequest>(document_symbol)
         .on::<req::WorkspaceSymbolRequest>(workspace_symbol)
         .on::<req::CodeActionRequest>(code_action)
-        .on::<req::CodeActionResolveRequest>(resolve_code_action)
+        .on_exclusive::<req::CodeActionResolveRequest>(resolve_code_action)
         .on::<req::CodeLensRequest>(code_lens)
         .on::<req::Formatting>(formatting)
         .on::<req::RangeFormatting>(range_formatting)
-        .on::<req::OnTypeFormatting>(on_type_formatting)
+        .on_exclusive::<req::OnTypeFormatting>(on_type_formatting)
         .on::<req::PrepareRenameRequest>(prepare_rename)
         .on::<req::Rename>(rename)
         .on::<req::FoldingRangeRequest>(folding_range)
@@ -633,10 +694,10 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<Runnables>(runnables)
         .on::<RoverExpandMacro>(rover_expand_macro)
         .on::<GotoSuper>(goto_super)
-        .on_edit::<JoinLines>(join_lines)
-        .on_edit::<MoveStatement>(move_statement)
+        .on_exclusive_edit::<JoinLines>(join_lines)
+        .on_exclusive_edit::<MoveStatement>(move_statement)
         .on::<SurroundWithList>(surround_with_list)
-        .on_edit::<SurroundWithApply>(surround_with_apply)
+        .on_exclusive_edit::<SurroundWithApply>(surround_with_apply)
         .on::<RefactoringPrepare>(refactoring_prepare)
         .on::<RefactoringValidate>(refactoring_validate)
         .on_edit::<RefactoringApply>(refactoring_apply)
@@ -647,6 +708,9 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on_edit::<SsrReplace>(ssr_replace)
         .finish();
 }
+
+/// The client command running a runnable, handled by the editor.
+pub const RUN_SINGLE_COMMAND: &str = "rust-analyzer.runSingle";
 
 type Handled<R> = anyhow::Result<<R as lsp::request::Request>::Result>;
 
@@ -661,10 +725,12 @@ fn completion(
 }
 
 fn resolve_completion(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     item: lsp::CompletionItem,
 ) -> Handled<req::ResolveCompletionItem> {
-    Ok(cx.hooks.resolve_completion(cx.db, item))
+    Ok(cx
+        .hooks
+        .resolve_completion(cx.sandbox, item, cx.client.snippet_support))
 }
 
 fn hover(cx: &RequestContext<'_, '_>, params: lsp::HoverParams) -> Handled<req::HoverRequest> {
@@ -700,6 +766,14 @@ fn goto_definition(
 ) -> Handled<req::GotoDefinition> {
     let position = cx.file_position(&params.text_document_position_params)?;
     cx.goto(&cx.hooks.goto_definition(cx.db, position))
+}
+
+fn goto_declaration(
+    cx: &RequestContext<'_, '_>,
+    params: lsp::GotoDefinitionParams,
+) -> Handled<req::GotoDeclaration> {
+    let position = cx.file_position(&params.text_document_position_params)?;
+    cx.goto(&cx.hooks.goto_declaration(cx.db, position))
 }
 
 fn goto_type_definition(
@@ -826,10 +900,10 @@ fn code_action(
 }
 
 fn resolve_code_action(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     action: lsp::CodeAction,
 ) -> Handled<req::CodeActionResolveRequest> {
-    Ok(cx.hooks.resolve_code_action(cx.db, action))
+    Ok(cx.hooks.resolve_code_action(cx.sandbox, action))
 }
 
 fn code_lens(
@@ -839,12 +913,26 @@ fn code_lens(
     let uri = params.text_document.uri;
     let file_id = cx.file_id(&uri)?;
     let line_index = cx.line_index(file_id)?;
-    let lenses = cx
+    let mut lenses: Vec<lsp::CodeLens> = cx
         .hooks
-        .code_vision(cx.db, file_id)
-        .iter()
-        .map(|entry| convert::code_lens(cx.db, &line_index, &uri, entry))
-        .collect::<anyhow::Result<_>>()?;
+        .runnables(cx.db, file_id, None)
+        .into_iter()
+        .filter_map(|runnable| {
+            let range = runnable.location.as_ref()?.target_selection_range;
+            Some(lsp::CodeLens {
+                range,
+                command: Some(lsp::Command::new(
+                    format!("▶ {}", runnable.label),
+                    RUN_SINGLE_COMMAND.to_owned(),
+                    Some(vec![serde_json::to_value(&runnable).ok()?]),
+                )),
+                data: None,
+            })
+        })
+        .collect();
+    for entry in cx.hooks.code_vision(cx.db, file_id) {
+        lenses.push(convert::code_lens(cx.db, &line_index, &uri, &entry)?);
+    }
     Ok(Some(lenses))
 }
 
@@ -881,18 +969,22 @@ fn range_formatting(
 }
 
 fn on_type_formatting(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     params: lsp::DocumentOnTypeFormattingParams,
 ) -> Handled<req::OnTypeFormatting> {
     let position = cx.file_position(&params.text_document_position)?;
     let Some(typed) = params.ch.chars().next() else {
         return Ok(None);
     };
-    formatting_edits(
-        cx,
-        position.file_id,
-        cx.hooks.on_type_formatting(cx.db, position, typed),
-    )
+    let Some(edit) = cx
+        .hooks
+        .on_type_formatting(cx.sandbox, position, typed)
+        .filter(|edit| !edit.is_empty())
+    else {
+        return Ok(None);
+    };
+    let line_index = cx.line_index(position.file_id)?;
+    Ok(Some(convert::text_edits(&line_index, &edit)))
 }
 
 fn prepare_rename(
@@ -1145,7 +1237,7 @@ fn goto_super(
 }
 
 fn join_lines(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     params: JoinLinesParams,
 ) -> anyhow::Result<Edited<EditActionResult>> {
     let file_id = cx.file_id(&params.text_document.uri)?;
@@ -1155,15 +1247,18 @@ fn join_lines(
         .into_iter()
         .map(|range| convert::text_range(&line_index, range))
         .collect::<anyhow::Result<Vec<_>>>()?;
-    cx.source_change(cx.hooks.join_lines(cx.db, file_id, &ranges))
+    cx.source_change(cx.hooks.join_lines(cx.sandbox, file_id, &ranges))
 }
 
 fn move_statement(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     params: MoveStatementParams,
 ) -> anyhow::Result<Edited<EditActionResult>> {
     let selection = cx.file_range(&params.text_document, params.selection)?;
-    cx.source_change(cx.hooks.move_statement(cx.db, selection, params.direction))
+    cx.source_change(
+        cx.hooks
+            .move_statement(cx.sandbox, selection, params.direction),
+    )
 }
 
 fn surround_with_list(
@@ -1177,13 +1272,13 @@ fn surround_with_list(
 }
 
 fn surround_with_apply(
-    cx: &RequestContext<'_, '_>,
+    cx: &ExclusiveContext<'_>,
     params: SurroundWithApplyParams,
 ) -> anyhow::Result<Edited<EditActionResult>> {
     let selection = cx.file_range(&params.text_document, params.selection)?;
     cx.source_change(
         cx.hooks
-            .surround_with(cx.db, selection, &params.surrounder_id),
+            .surround_with(cx.sandbox, selection, &params.surrounder_id),
     )
 }
 
