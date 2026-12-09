@@ -6,11 +6,11 @@ use std::iter;
 use rover_core::psi::element::{AnyRsItemElement, AnyRsMod};
 use rover_core::psi::ext::AnyRsAttr;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::generated::nodes::{RsBlock, RsExpr, RsMacroCall, RsStmt};
 use rover_syntax::generated::SyntaxKind::{self, *};
+use rover_syntax::generated::nodes::{RsBlock, RsExpr, RsMacroCall, RsStmt};
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_set::TokenSet;
-use rover_syntax::token_type::{token_set_of as ts, RS_OPERATORS};
+use rover_syntax::token_type::{RS_OPERATORS, token_set_of as ts};
 
 pub const SPECIAL_MACRO_ARGS: TokenSet = ts(&[
     FORMAT_MACRO_ARGUMENT,
@@ -37,7 +37,8 @@ pub const PAREN_DELIMITED_BLOCKS: TokenSet = ts(&[
 .union(SPECIAL_MACRO_ARGS);
 pub const PAREN_LISTS: TokenSet = PAREN_DELIMITED_BLOCKS.union(ts(&[PAT_TUPLE_STRUCT]));
 
-pub const BRACK_DELIMITED_BLOCKS: TokenSet = ts(&[ARRAY_TYPE, ARRAY_EXPR]).union(SPECIAL_MACRO_ARGS);
+pub const BRACK_DELIMITED_BLOCKS: TokenSet =
+    ts(&[ARRAY_TYPE, ARRAY_EXPR]).union(SPECIAL_MACRO_ARGS);
 pub const BRACK_LISTS: TokenSet = BRACK_DELIMITED_BLOCKS.union(ts(&[INDEX_EXPR]));
 
 pub const BLOCK_LIKE: TokenSet = ts(&[
@@ -76,7 +77,9 @@ pub const ONE_LINE_ITEMS: TokenSet = ts(&[
 ]);
 
 fn parent_kind_is(element: &SyntaxElement, kinds: TokenSet) -> bool {
-    element.parent().is_some_and(|parent| kinds.contains(parent.kind()))
+    element
+        .parent()
+        .is_some_and(|parent| kinds.contains(parent.kind()))
 }
 
 fn is_macro_call_in_block(element: &SyntaxElement) -> bool {
@@ -102,7 +105,9 @@ impl UtilsPsiElementExt for SyntaxElement {
     }
 
     fn is_stmt_or_expr(&self) -> bool {
-        RsStmt::can_cast(self.kind()) || RsExpr::can_cast(self.kind()) || is_macro_call_in_block(self)
+        RsStmt::can_cast(self.kind())
+            || RsExpr::can_cast(self.kind())
+            || is_macro_call_in_block(self)
     }
 
     fn is_stmt_or_macro(&self) -> bool {
@@ -143,7 +148,27 @@ impl UtilsAstNodeExt for SyntaxElement {
     }
 
     fn is_block_delim(&self, parent: Option<&SyntaxElement>) -> bool {
-        todo!()
+        let Some(parent) = parent else {
+            return false;
+        };
+        let parent_kind = parent.kind();
+        let kind = self.kind();
+        if kind == LBRACE.raw() || kind == RBRACE.raw() {
+            BRACE_DELIMITED_BLOCKS.contains(parent_kind) || parent.is_flat_brace_block()
+        } else if kind == LBRACK.raw() || kind == RBRACK.raw() {
+            BRACK_LISTS.contains(parent_kind)
+        } else if kind == LPAREN.raw() || kind == RPAREN.raw() {
+            PAREN_LISTS.contains(parent_kind) || parent_kind == PAT_TUPLE_STRUCT.raw()
+        } else if kind == LT.raw() || kind == GT.raw() {
+            ANGLE_LISTS.contains(parent_kind)
+        } else if kind == OR.raw() {
+            parent_kind == VALUE_PARAMETER_LIST.raw()
+                && parent
+                    .parent()
+                    .is_some_and(|it| it.kind() == LAMBDA_EXPR.raw())
+        } else {
+            false
+        }
     }
 
     fn is_whitespace_or_empty(&self) -> bool {
@@ -177,17 +202,23 @@ pub struct CommaList {
 
 impl CommaList {
     const ALL: &'static [CommaList] = &[
-        CommaList::new(BLOCK_FIELDS, RBRACE, |it| it.kind() == NAMED_FIELD_DECL.raw()),
+        CommaList::new(BLOCK_FIELDS, RBRACE, |it| {
+            it.kind() == NAMED_FIELD_DECL.raw()
+        }),
         CommaList::new(STRUCT_LITERAL_BODY, RBRACE, |it| {
             it.kind() == STRUCT_LITERAL_FIELD.raw()
         }),
         CommaList::new(ENUM_BODY, RBRACE, |it| it.kind() == ENUM_VARIANT.raw()),
         CommaList::new(USE_GROUP, RBRACE, |it| it.kind() == USE_SPECK.raw()),
-        CommaList::new(TUPLE_FIELDS, RPAREN, |it| it.kind() == TUPLE_FIELD_DECL.raw()),
+        CommaList::new(TUPLE_FIELDS, RPAREN, |it| {
+            it.kind() == TUPLE_FIELD_DECL.raw()
+        }),
         CommaList::new(VALUE_PARAMETER_LIST, RPAREN, |it| {
             it.kind() == VALUE_PARAMETER.raw()
         }),
-        CommaList::new(VALUE_ARGUMENT_LIST, RPAREN, |it| RsExpr::can_cast(it.kind())),
+        CommaList::new(VALUE_ARGUMENT_LIST, RPAREN, |it| {
+            RsExpr::can_cast(it.kind())
+        }),
         CommaList::new(VEC_MACRO_ARGUMENT, RBRACK, |it| RsExpr::can_cast(it.kind())),
     ];
 
