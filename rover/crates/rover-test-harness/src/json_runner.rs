@@ -870,7 +870,7 @@ fn copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
-/// `AutoImportFixTestBase.checkAutoImportFixByText`.
+/// `AutoImportFixTestBase.checkAutoImportFixByText` and `checkAutoImportFixIsUnavailable`.
 fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let base = AutoImportFixTestBase::new()
@@ -882,6 +882,9 @@ fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(1)?,
             call.named_bool("checkOptimizeImports").unwrap_or(true),
         ),
+        "checkAutoImportFixIsUnavailable" => {
+            base.check_auto_import_fix_is_unavailable(call.string(0)?)
+        }
         other => {
             return Err(Unsupported::new(format!(
                 "no auto-import driver for `{other}`"
@@ -1800,11 +1803,12 @@ impl CorpusRunner {
             "doTest",
             needless_lifetimes_driver,
         );
-        runner.register(
-            "AutoImportFixTestBase",
+        for callee in [
             "checkAutoImportFixByText",
-            auto_import_driver,
-        );
+            "checkAutoImportFixIsUnavailable",
+        ] {
+            runner.register("AutoImportFixTestBase", callee, auto_import_driver);
+        }
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
         runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);

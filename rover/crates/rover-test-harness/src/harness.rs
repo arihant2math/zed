@@ -1702,6 +1702,13 @@ impl AutoImportFixTestBase {
         fixture.check_result(&text);
     }
 
+    /// `checkAutoImportFixIsUnavailable(text)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_is_unavailable(&self, text: &str) {
+        self.annotation_base()
+            .check_fix_is_unavailable(&Self::fix_name(), text);
+    }
+
     /// `checkAutoImportFixByText(before, after, checkOptimizeImports)`.
     #[track_caller]
     pub fn check_auto_import_fix_by_text(
