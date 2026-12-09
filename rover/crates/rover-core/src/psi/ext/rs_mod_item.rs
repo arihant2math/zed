@@ -1,0 +1,58 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsModItem.kt
+
+use rover_base::icons::RsIcon;
+use rover_db::RoverDb;
+use rover_syntax::generated::nodes::RsModItem;
+use smol_str::SmolStr;
+
+use crate::psi::element::{AnyRsMod, PsiNode};
+use crate::psi::ext::{RsMod, StubbedAttributeProperty};
+use crate::stubs::stub_implementations::RsModItemStub;
+
+impl RsMod for PsiNode<RsModItem> {
+    /// The containing module.
+    fn super_(&self, db: &RoverDb) -> Option<AnyRsMod> {
+        todo!()
+    }
+
+    fn mod_name(&self, db: &RoverDb) -> Option<SmolStr> {
+        todo!()
+    }
+
+    fn path_attribute(&self, db: &RoverDb) -> Option<String> {
+        todo!()
+    }
+
+    /// Any inline nested module owns a directory.
+    fn owns_directory(&self, db: &RoverDb) -> bool {
+        true
+    }
+
+    fn is_crate_root(&self, db: &RoverDb) -> bool {
+        false
+    }
+}
+
+pub trait RsModItemExt {
+    /// Whether the module has the `#[macro_use]` attribute.
+    fn has_macro_use(&self, db: &RoverDb) -> bool;
+
+    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon;
+}
+
+impl RsModItemExt for PsiNode<RsModItem> {
+    fn has_macro_use(&self, db: &RoverDb) -> bool {
+        MOD_ITEM_HAS_MACRO_USE_PROP.get_by_psi(db, self)
+    }
+
+    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+        todo!()
+    }
+}
+
+pub static MOD_ITEM_HAS_MACRO_USE_PROP: StubbedAttributeProperty<RsModItem> =
+    StubbedAttributeProperty::new(
+        |db, attrs| attrs.has_attribute(db, "macro_use"),
+        |db, attrs| attrs.has_attribute(db, "macro_use"),
+        RsModItemStub::may_have_macro_use,
+    );

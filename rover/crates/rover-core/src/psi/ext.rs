@@ -1,3 +1,137 @@
+//! IntelliJ-Rust's PSI interfaces and the extensions of the PSI element types: one trait per
+//! interface, one `<FileStem>Ext` trait per extended element type, and the closed sets of
+//! polymorphic elements (`AnyRs*`) of the interfaces.
+
+/// Declares a closed set of polymorphic PSI elements: an enum of [`PsiNode`] handles that
+/// compares and hashes by [`NodeKey`], with conversions from its variants and to
+/// [`AnyRsElement`].
+///
+/// [`PsiNode`]: crate::psi::element::PsiNode
+/// [`NodeKey`]: rover_syntax::ptr::NodeKey
+/// [`AnyRsElement`]: crate::psi::element::AnyRsElement
+macro_rules! any_rs_enum {
+    (
+        $d:tt $dispatch:ident;
+        $(#[$meta:meta])*
+        $name:ident {
+            $($variant:ident($node:ty) = $kind:ident,)+
+        }
+    ) => {
+        any_rs_enum! {
+            $(#[$meta])*
+            $name {
+                $($variant($node) = $kind,)+
+            }
+        }
+
+        /// Evaluates `body` with `it` bound to the handle of whichever variant `value` is.
+        #[allow(unused_macros)]
+        macro_rules! $dispatch {
+            ($d value:expr, |$d it:ident| $d body:expr) => {
+                match $d value {
+                    $($name::$variant($d it) => $d body,)+
+                }
+            };
+        }
+    };
+    (
+        $(#[$meta:meta])*
+        $name:ident {
+            $($variant:ident($node:ty) = $kind:ident,)+
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone)]
+        pub enum $name {
+            $($variant($crate::psi::element::PsiNode<$node>),)+
+        }
+
+        impl $name {
+            /// The kinds of the nodes in the set.
+            pub const KINDS: rover_syntax::token_set::TokenSet = rover_syntax::token_set::TokenSet::new(&[
+                $(rover_syntax::generated::SyntaxKind::$kind.raw(),)+
+            ]);
+
+            pub fn can_cast(kind: rover_syntax::green::RawSyntaxKind) -> bool {
+                $name::KINDS.contains(kind)
+            }
+
+            pub fn node_key(&self) -> rover_syntax::ptr::NodeKey {
+                match self {
+                    $($name::$variant(node) => node.node_key(),)+
+                }
+            }
+
+            pub fn is_stub_based(&self) -> bool {
+                match self {
+                    $($name::$variant(node) => node.is_stub_based(),)+
+                }
+            }
+
+            /// The handle of the element as a `T`, e.g. a typed `PsiNode`.
+            pub fn cast<T: $crate::psi::element::FromPsiNode>(&self) -> Option<T> {
+                T::from_psi_node($crate::psi::element::PsiElement::psi(self))
+            }
+        }
+
+        impl $crate::psi::element::PsiElement for $name {
+            fn psi(&self) -> $crate::psi::element::PsiNode<$crate::psi::element::RsNode> {
+                match self {
+                    $($name::$variant(node) => node.upcast(),)+
+                }
+            }
+
+            fn node_key(&self) -> rover_syntax::ptr::NodeKey {
+                $name::node_key(self)
+            }
+        }
+
+        impl $crate::psi::element::RsElement for $name {}
+
+        impl $crate::psi::element::FromPsiNode for $name {
+            fn from_psi_node(
+                node: $crate::psi::element::PsiNode<$crate::psi::element::RsNode>,
+            ) -> Option<$name> {
+                Some(match rover_syntax::generated::SyntaxKind::from_raw(node.raw_kind())? {
+                    $(rover_syntax::generated::SyntaxKind::$kind => $name::$variant(node.cast()?),)+
+                    _ => return None,
+                })
+            }
+        }
+
+        $(
+            impl From<$crate::psi::element::PsiNode<$node>> for $name {
+                fn from(node: $crate::psi::element::PsiNode<$node>) -> $name {
+                    $name::$variant(node)
+                }
+            }
+        )+
+
+        impl From<$name> for $crate::psi::element::AnyRsElement {
+            fn from(element: $name) -> $crate::psi::element::AnyRsElement {
+                <$crate::psi::element::AnyRsElement as $crate::psi::element::FromPsiNode>::from_psi_node(
+                    $crate::psi::element::PsiElement::psi(&element),
+                )
+                .expect("invariant: every Rust PSI element is an AnyRsElement")
+            }
+        }
+
+        impl PartialEq for $name {
+            fn eq(&self, other: &$name) -> bool {
+                self.node_key() == other.node_key()
+            }
+        }
+
+        impl Eq for $name {}
+
+        impl std::hash::Hash for $name {
+            fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+                self.node_key().hash(state);
+            }
+        }
+    };
+}
+
 pub mod cfg_utils;
 pub use self::cfg_utils::*;
 pub mod psi_element;

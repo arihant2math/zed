@@ -1,0 +1,18 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsMatchArm.kt
+
+use rover_db::RoverDb;
+use rover_syntax::generated::nodes::{RsMatchArm, RsPat};
+
+use crate::psi::element::PsiNode;
+
+pub trait RsMatchArmExt {
+    /// The alternatives of the pattern, the pattern itself if it is not an or-pattern.
+    #[deprecated = "support `RsOrPat`"]
+    fn pat_list(&self, db: &RoverDb) -> Vec<PsiNode<RsPat>>;
+}
+
+impl RsMatchArmExt for PsiNode<RsMatchArm> {
+    fn pat_list(&self, db: &RoverDb) -> Vec<PsiNode<RsPat>> {
+        todo!()
+    }
+}
