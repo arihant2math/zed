@@ -16024,6 +16024,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "rover_ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "collections",
+ "db",
+ "editor",
+ "futures 0.3.34",
+ "gpui",
+ "language",
+ "lsp",
+ "menu",
+ "multi_buffer",
+ "picker",
+ "project",
+ "rpc",
+ "serde",
+ "serde_json",
+ "settings",
+ "task",
+ "text",
+ "theme",
+ "ui",
+ "util",
+ "workspace",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
