@@ -4,17 +4,25 @@
 use std::sync::Arc;
 
 use camino::{Utf8Path, Utf8PathBuf};
+use rover_base::bundle::RsBundle;
 use rover_base::experiments::RsExperiments;
 use rover_base::openapiext::{is_feature_enabled, is_unit_test_mode};
 use rover_base::stdext::UtilsStrExt;
+use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::CargoProject;
+use rover_cargo::project::settings::{RustProjectSettingsService, toolchain};
 use rover_cargo::project::workspace::{Package, Target};
-use rover_cargo::toolchain::tools::{find_cargo_package, find_cargo_targets};
+use rover_cargo::toolchain::tools::{
+    RustupExt, TEST_NOCAPTURE_ENABLED, find_cargo_package, find_cargo_targets,
+};
 use rover_cargo::toolchain::{
     BacktraceMode, CargoCommandLine, EnvironmentVariablesData, RsToolchainBase, RustChannel,
 };
 use rover_cargo::util::ParametersListUtil;
 use rover_db::RoverDb;
+use std::sync::atomic::Ordering;
+
+use crate::runconfig::cargo_test_run_state::CargoTestRunState;
 
 use crate::runconfig::target::BuildTarget;
 
@@ -92,8 +100,19 @@ impl CargoCommandConfiguration {
 
     /// The file the input is redirected from, if the redirection is enabled and the path is set.
     /// A relative path is resolved against the working directory.
-    pub fn redirect_input_file(&self, db: &RoverDb) -> Option<Utf8PathBuf> {
-        todo!()
+    pub fn redirect_input_file(&self, _db: &RoverDb) -> Option<Utf8PathBuf> {
+        if !self.is_redirect_input {
+            return None;
+        }
+        let path = self
+            .redirect_input_path
+            .as_deref()
+            .filter(|it| !it.is_empty())?;
+        let path = Utf8PathBuf::from(to_system_dependent_name(path));
+        match &self.working_directory {
+            Some(working_directory) if !path.is_absolute() => Some(working_directory.join(path)),
+            _ => Some(path),
+        }
     }
 
     pub fn default_target_name(&self) -> Option<&str> {
@@ -109,7 +128,20 @@ impl CargoCommandConfiguration {
     }
 
     pub fn set_from_cmd(&mut self, cmd: &CargoCommandLine) {
-        todo!()
+        self.channel = cmd.channel;
+        self.command = to_raw_command(cmd);
+        self.required_features = cmd.required_features;
+        self.all_features = cmd.all_features;
+        self.emulate_terminal = cmd.emulate_terminal;
+        self.with_sudo = cmd.with_sudo;
+        self.backtrace = cmd.backtrace_mode;
+        self.working_directory = Some(cmd.working_directory.clone());
+        self.env = cmd.environment_variables.clone();
+        self.is_redirect_input = cmd.redirect_input_from.is_some();
+        self.redirect_input_path = cmd
+            .redirect_input_from
+            .as_ref()
+            .map(|it| it.as_str().to_owned());
     }
 
     pub fn can_be_from(&self, cmd: &CargoCommandLine) -> bool {
@@ -117,19 +149,124 @@ impl CargoCommandConfiguration {
     }
 
     pub fn check_configuration(&self, db: &RoverDb) -> Result<(), RuntimeConfigurationException> {
-        todo!()
+        if self.is_redirect_input {
+            let file = self.redirect_input_file(db);
+            match file {
+                Some(file) if file.exists() => {
+                    if !file.is_file() {
+                        return Err(RuntimeConfigurationWarning {
+                            message: RsBundle::message("dialog.message.input.file.not.valid", &[]),
+                        }
+                        .into());
+                    }
+                }
+                _ => {
+                    return Err(RuntimeConfigurationWarning {
+                        message: RsBundle::message("dialog.message.input.file.doesn.t.exist", &[]),
+                    }
+                    .into());
+                }
+            }
+        }
+
+        let config = match self.clean(db) {
+            CleanConfiguration::Ok(config) => config,
+            CleanConfiguration::Err(error) => return Err(error.into()),
+        };
+
+        // TODO: remove when `ElevationService` supports error stream redirection
+        // https://github.com/intellij-rust/intellij-rust/issues/7320
+        if self.with_sudo && self.show_test_tool_window(db, &config.cmd) {
+            let key = if cfg!(windows) {
+                "notification.run.tests.as.root.windows"
+            } else {
+                "notification.run.tests.as.root.unix"
+            };
+            return Err(RuntimeConfigurationWarning {
+                message: RsBundle::message(key, &[]),
+            }
+            .into());
+        }
+        Ok(())
     }
 
     pub(crate) fn show_test_tool_window(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         command_line: &CargoCommandLine,
     ) -> bool {
-        todo!()
+        if !CargoTestRunState::is_test_tool_window_enabled() {
+            false
+        } else if !matches!(command_line.command.as_str(), "test" | "bench") {
+            false
+        } else if command_line
+            .additional_arguments
+            .iter()
+            .any(|it| it == "--nocapture")
+        {
+            false
+        } else if TEST_NOCAPTURE_ENABLED.load(Ordering::Relaxed) {
+            false
+        } else {
+            !self.has_remote_target()
+        }
     }
 
     pub fn clean(&self, db: &RoverDb) -> CleanConfiguration {
-        todo!()
+        let Some(working_directory) = self.working_directory.clone() else {
+            return CleanConfiguration::error(RsBundle::message(
+                "dialog.message.no.working.directory.specified",
+                &[],
+            ));
+        };
+
+        let Some(parsed) = ParsedCommand::parse(&self.command) else {
+            return CleanConfiguration::error(RsBundle::message(
+                "dialog.message.no.command.specified",
+                &[],
+            ));
+        };
+        let cmd = CargoCommandLine {
+            command: parsed.command,
+            working_directory,
+            additional_arguments: parsed.additional_arguments,
+            redirect_input_from: self.redirect_input_file(db),
+            emulate_terminal: self.emulate_terminal,
+            backtrace_mode: self.backtrace,
+            toolchain: parsed.toolchain,
+            channel: self.channel,
+            environment_variables: self.env.clone(),
+            required_features: self.required_features,
+            all_features: self.all_features,
+            with_sudo: self.with_sudo,
+        };
+
+        let Some(toolchain) = db
+            .try_service::<RustProjectSettingsService>()
+            .and_then(|settings| toolchain(&settings))
+        else {
+            return CleanConfiguration::error(RsBundle::message(
+                "dialog.message.no.rust.toolchain.specified",
+                &[],
+            ));
+        };
+
+        if !toolchain.looks_like_valid_toolchain() {
+            return CleanConfiguration::error(RsBundle::message(
+                "dialog.message.invalid.toolchain",
+                &[&toolchain.presentable_location()],
+            ));
+        }
+
+        if !toolchain.is_rustup_available() && self.channel != RustChannel::Default {
+            let channel = self.channel.channel().unwrap_or("[default]");
+            return CleanConfiguration::error(RsBundle::message(
+                "dialog.message.channel.set.explicitly.with.no.rustup.available",
+                &[&channel],
+            ));
+        }
+
+        CleanConfiguration::Ok(CleanConfigurationOk { cmd, toolchain })
     }
 
     pub fn find_cargo_project_list(
@@ -137,7 +274,22 @@ impl CargoCommandConfiguration {
         additional_args: &[String],
         working_directory: Option<&Utf8Path>,
     ) -> Option<Arc<CargoProject>> {
-        todo!()
+        let cargo_projects = db.cargo_projects()?;
+        if let [single] = cargo_projects.all_projects().as_slice() {
+            return Some(single.clone());
+        }
+
+        let manifest_path = additional_args
+            .iter()
+            .position(|it| it == "--manifest-path")
+            .and_then(|index| additional_args.get(index + 1))
+            .map(Utf8Path::new);
+
+        manifest_path
+            .and_then(Utf8Path::parent)
+            .into_iter()
+            .chain(working_directory)
+            .find_map(|dir| cargo_projects.find_project_for_file(&VfsPath::new_local(dir)))
     }
 
     pub fn find_cargo_project_string(
@@ -170,7 +322,34 @@ impl CargoCommandConfiguration {
 }
 
 fn to_raw_command(cmd: &CargoCommandLine) -> String {
-    todo!()
+    let toolchain_override = cmd.toolchain.as_ref().map(|it| format!("+{it}"));
+    toolchain_override
+        .iter()
+        .chain(std::iter::once(&cmd.command))
+        .chain(&cmd.additional_arguments)
+        .map(|it| escape_parameter(it))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Escapes a single argument so that [`ParametersListUtil::parse`] reads it back.
+fn escape_parameter(argument: &str) -> String {
+    let mut escaped = argument.replace('"', "\\\"");
+    if escaped.is_empty() || escaped.contains(char::is_whitespace) || escaped.contains('|') {
+        // Don't let a trailing backslash unintentionally escape the closing quote.
+        let trailing_backslashes = escaped.len() - escaped.trim_end_matches('\\').len();
+        escaped = format!("\"{escaped}\"");
+        escaped.push_str(&"\\".repeat(trailing_backslashes));
+    }
+    escaped
+}
+
+fn to_system_dependent_name(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('/', "\\")
+    } else {
+        path.to_owned()
+    }
 }
 
 /// An invalid configuration that cannot be run.
@@ -243,5 +422,32 @@ impl ParsedCommand {
             toolchain,
             additional_arguments: args[command_index + 1..].to_vec(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_command_round_trips() {
+        let mut cmd = CargoCommandLine::with_arguments(
+            "test",
+            "/project",
+            vec!["--name".to_owned(), "a b".to_owned(), String::new()],
+        );
+        cmd.toolchain = Some("nightly".to_owned());
+        let raw = to_raw_command(&cmd);
+        assert_eq!(raw, "+nightly test --name \"a b\" \"\"");
+        let parsed = ParsedCommand::parse(&raw).unwrap();
+        assert_eq!(parsed.toolchain.as_deref(), Some("nightly"));
+        assert_eq!(parsed.command, "test");
+        assert_eq!(parsed.additional_arguments, ["--name", "a b", ""]);
+    }
+
+    #[test]
+    fn escapes_quotes() {
+        assert_eq!(escape_parameter("a\"b"), "a\\\"b");
+        assert_eq!(escape_parameter("a|b"), "\"a|b\"");
     }
 }
