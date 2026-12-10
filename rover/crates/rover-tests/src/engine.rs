@@ -710,6 +710,16 @@ impl TestEngineHooks for RoverEngine {
         runconfig::run_configuration_from_context(db, context, producer)
     }
 
+    fn is_configuration_from_context(
+        &self,
+        db: &RoverDb,
+        configuration: &CargoCommandConfiguration,
+        context: RunConfigurationContext<'_>,
+        producer: RunConfigurationProducerKind,
+    ) -> HookResult<bool> {
+        runconfig::is_configuration_from_context(db, configuration, context, producer)
+    }
+
     fn execute_run_configuration(
         &self,
         db: &RoverDb,

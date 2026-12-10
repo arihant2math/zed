@@ -60,6 +60,44 @@ pub fn run_configuration_from_context(
     context: RunConfigurationContext<'_>,
     producer: RunConfigurationProducerKind,
 ) -> HookResult<Option<CargoCommandConfiguration>> {
+    let context = configuration_context(db, context)?;
+    Ok(with_producer(producer, |producer| {
+        producer.create_configuration_from_context(&context)
+    })
+    .map(|it| it.configuration))
+}
+
+/// `RunConfigurationProducer.isConfigurationFromContext` for a caret or a location.
+pub fn is_configuration_from_context(
+    db: &RoverDb,
+    configuration: &CargoCommandConfiguration,
+    context: RunConfigurationContext<'_>,
+    producer: RunConfigurationProducerKind,
+) -> HookResult<bool> {
+    let context = configuration_context(db, context)?;
+    Ok(with_producer(producer, |producer| {
+        producer.is_configuration_from_context(configuration, &context)
+    }))
+}
+
+fn with_producer<R>(
+    producer: RunConfigurationProducerKind,
+    f: impl FnOnce(&dyn CargoRunConfigurationProducer) -> R,
+) -> R {
+    match producer {
+        RunConfigurationProducerKind::Executable => {
+            f(&CargoExecutableRunConfigurationProducer::new())
+        }
+        RunConfigurationProducerKind::Test => f(&CargoTestRunConfigurationProducer::new()),
+        RunConfigurationProducerKind::Bench => f(&CargoBenchRunConfigurationProducer::new()),
+    }
+}
+
+/// The configuration context of the element at the caret, or of a file or directory.
+fn configuration_context<'db>(
+    db: &'db RoverDb,
+    context: RunConfigurationContext<'_>,
+) -> HookResult<ConfigurationContext<'db>> {
     let element = match context {
         RunConfigurationContext::Caret(editor) => {
             let root = db
@@ -81,23 +119,12 @@ pub fn run_configuration_from_context(
             ContextElement::Node(file.psi())
         }
     };
-    let context = ConfigurationContext::new(
+    Ok(ConfigurationContext::new(
         db,
         Location::from_psi_element(db, element),
         None,
         Vec::new(),
-    );
-    let configuration = match producer {
-        RunConfigurationProducerKind::Executable => CargoExecutableRunConfigurationProducer::new()
-            .create_configuration_from_context(&context),
-        RunConfigurationProducerKind::Test => {
-            CargoTestRunConfigurationProducer::new().create_configuration_from_context(&context)
-        }
-        RunConfigurationProducerKind::Bench => {
-            CargoBenchRunConfigurationProducer::new().create_configuration_from_context(&context)
-        }
-    };
-    Ok(configuration.map(|it| it.configuration))
+    ))
 }
 
 /// The Cargo projects of a test fixture as the context of Cargo command lines.
