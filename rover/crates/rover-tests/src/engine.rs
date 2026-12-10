@@ -515,6 +515,10 @@ impl TestEngineHooks for RoverEngine {
         editing::reformat(db, editor, range)
     }
 
+    fn before_document_saving(&self, db: &RoverDb, file: FileId) -> HookResult<()> {
+        editing::before_document_saving(db, file)
+    }
+
     fn set_line_comment_add_space(&self, db: &RoverDb, enabled: bool) -> HookResult<()> {
         comment::set_line_comment_add_space(db, enabled)
     }

@@ -12,6 +12,7 @@ use rover_base::ids::FileId;
 use rover_base::notifications::RecordingNotificationSink;
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_cargo::project::settings::RustfmtProjectSettingsService;
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::AnyRsMod;
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
@@ -179,6 +180,21 @@ fn rustfmt_file(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     }
     RustfmtFileAction.action_performed(db, editor, &RecordingNotificationSink::default());
     commit_editor(db, editor)
+}
+
+/// `RustfmtWatcher.RustfmtListener.beforeDocumentSaving`: reformats the file with rustfmt
+/// when the project settings ask to run it on save.
+pub fn before_document_saving(db: &RoverDb, file: FileId) -> HookResult<()> {
+    let run_on_save = db
+        .try_service::<RustfmtProjectSettingsService>()
+        .is_some_and(|settings| settings.run_rustfmt_on_save());
+    if !run_on_save {
+        return Ok(());
+    }
+    let Some(mut editor) = Editor::for_file(db, file) else {
+        return Ok(());
+    };
+    rustfmt_file(db, &mut editor)
 }
 
 /// `Cargo.RustfmtCargoProject`: saves the documents, runs `cargo fmt` and reloads the files of

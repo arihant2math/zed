@@ -33,7 +33,7 @@ use crate::descriptors::ProjectDescriptor;
 use crate::file_tree::{FileTree, FileTreeBuilder, TestProject, file_tree, file_tree_from_text};
 use crate::fixture::{RsTestBase, TestFixture, check_testmarks};
 use crate::harness::{HighlightFlags, annotation_to_marker};
-use crate::hooks::{HighlightRequest, expect_hook};
+use crate::hooks::{HighlightRequest, HookError, expect_hook};
 use crate::json_runner::{DriverContext, Unsupported};
 use crate::kotlin_dsl::file_tree_from_kotlin;
 use crate::markers::{
@@ -508,18 +508,24 @@ impl ToolchainFixture {
     }
 
     /// Writes the unsaved contents of the project files to disk, `saveAllDocuments`, so that
-    /// Cargo sees what the editor shows.
+    /// Cargo sees what the editor shows. The save listeners of the engine run before each file
+    /// is written and may change its text.
     #[track_caller]
     pub fn save_all_documents(&self) {
         let vfs = self.vfs();
+        let mut unsaved = Vec::new();
         let mut pending = vec![self.cargo_project_directory_id()];
         while let Some(file_id) = pending.pop() {
             if vfs.is_directory(file_id) {
                 pending.extend(vfs.children(file_id));
-                continue;
+            } else if vfs.has_overlay(file_id) {
+                unsaved.push(file_id);
             }
-            if !vfs.has_overlay(file_id) {
-                continue;
+        }
+        for file_id in unsaved {
+            match self.hooks().before_document_saving(self.db(), file_id) {
+                Ok(()) | Err(HookError::Unwired(_)) => {}
+                Err(error) => expect_hook(Err(error)),
             }
             let path = vfs.path(file_id).expect("invariant: a child has a path");
             let text = vfs
@@ -527,6 +533,17 @@ impl ToolchainFixture {
                 .unwrap_or_else(|error| panic!("cannot read {path}: {error}"));
             vfs.write_file(&path, text)
                 .unwrap_or_else(|error| panic!("cannot save {path}: {error}"));
+        }
+    }
+
+    /// [`ToolchainFixture::save_all_documents`] including the modifications of the editor,
+    /// which shows the text the save listeners left afterwards.
+    #[track_caller]
+    pub fn save_all_documents_with_editor(&mut self) {
+        self.fixture.commit_editor();
+        self.save_all_documents();
+        if self.fixture.has_editor() {
+            self.fixture.with_editor(|db, editor| editor.sync_with_db(db));
         }
     }
 }

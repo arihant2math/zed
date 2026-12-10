@@ -85,6 +85,13 @@ pub fn register(runner: &mut CorpusRunner) {
                 expect_failure(|| reformat_cargo_project(f));
             },
         ),
+        ("test rustfmt on save", |f| {
+            let fixture = f.fixture_mut();
+            let hooks = fixture.hooks().clone();
+            expect_hook(fixture.with_editor(|db, editor| hooks.type_text(db, editor, "\n\n\n")));
+            modify_settings(f, |it| it.run_rustfmt_on_save = true);
+            f.save_all_documents_with_editor();
+        }),
         ("test use config from project root", reformat_whole_file),
         (
             "test use config from workspace root (rustfmt dot toml)",
@@ -106,11 +113,6 @@ pub fn register(runner: &mut CorpusRunner) {
     for &(name, action) in tests {
         runner.register_method(CLASS, name, move |ctx| do_test(ctx, action));
     }
-    runner.register_method(CLASS, "test rustfmt on save", |_| {
-        Err(Unsupported::new(
-            "running rustfmt on save (`RustfmtWatcher`) is not supported by the engine",
-        ))
-    });
 }
 
 /// `doTest(treeBuilder, expectedText, action)`: the tree and the expected text come from the

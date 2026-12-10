@@ -1070,6 +1070,13 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("reformat"))
     }
 
+    /// `FileDocumentManagerListener.beforeDocumentSaving`: runs the listeners of the engine
+    /// (`RustfmtWatcher`) right before the unsaved text of `file` is written to disk. They may
+    /// change the text, committing it to `db`.
+    fn before_document_saving(&self, _db: &RoverDb, _file: FileId) -> HookResult<()> {
+        Err(HookError::Unwired("before_document_saving"))
+    }
+
     /// Sets the `LINE_COMMENT_ADD_SPACE` option of the Rust common code style settings of the
     /// project, which the commenter reads.
     fn set_line_comment_add_space(&self, _db: &RoverDb, _enabled: bool) -> HookResult<()> {
