@@ -19,8 +19,8 @@ use crate::resolve::impl_lookup::DEFAULT_RECURSION_LIMIT;
 use crate::resolve2::crate_def_map::CrateDefMap;
 use crate::resolve2::mod_collector::ModCollectorRsFileBaseExt;
 use crate::resolve2::mod_collector_base::{
-    ImportLight, ItemLight, Macro2DefLight, MacroCallLight, MacroDefLight, ModCollectorBase,
-    ModOrEnumItemLight, ModVisitor, ProcMacroCallLight, SimpleItemLight,
+    ImplLight, ImportLight, ItemLight, Macro2DefLight, MacroCallLight, MacroDefLight,
+    ModCollectorBase, ModOrEnumItemLight, ModVisitor, ProcMacroCallLight, SimpleItemLight,
 };
 use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload};
 
@@ -182,6 +182,7 @@ fn calculate_mod_hash(
                 digest,
                 mod_data.macro2_defs.iter().map(|it| it as &dyn Writeable),
             )?;
+            write_elements(digest, mod_data.impls.iter().map(|it| it as &dyn Writeable))?;
             digest.write_all(&[stdlib_attributes_ordinal])
         };
         write().expect("invariant: writing to a hash never fails");
@@ -197,6 +198,7 @@ struct ModDataLight {
     proc_macro_calls: Vec<ProcMacroCallLight>,
     macro_defs: Vec<MacroDefLight>,
     macro2_defs: Vec<Macro2DefLight>,
+    impls: Vec<ImplLight>,
 }
 
 impl ModDataLight {
@@ -205,6 +207,10 @@ impl ModDataLight {
         self.enums.sort_by(|a, b| a.item.name.cmp(&b.item.name));
         self.imports.sort_by(|a, b| a.use_path.cmp(&b.use_path));
         self.macro2_defs.sort_by(|a, b| a.name.cmp(&b.name));
+        self.impls.sort_by(|a, b| {
+            (&a.fingerprints, a.is_deeply_enabled_by_cfg)
+                .cmp(&(&b.fingerprints, b.is_deeply_enabled_by_cfg))
+        });
     }
 }
 
@@ -384,6 +390,10 @@ impl ModVisitor for ModLightCollector<'_> {
 
     fn collect_macro2_def(&mut self, def: &Macro2DefLight) {
         self.mod_data.macro2_defs.push(def.clone());
+    }
+
+    fn collect_impl(&mut self, impl_: &ImplLight) {
+        self.mod_data.impls.push(impl_.clone());
     }
 
     fn after_collect_mod(&mut self) {

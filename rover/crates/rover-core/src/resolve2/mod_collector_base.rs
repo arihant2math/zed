@@ -6,6 +6,7 @@ use rover_base::stdext::{HashCode, HashCodeDataOutputExt, IoDataOutputExt};
 use rover_base::text::TextSize;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
+use smallvec::SmallVec;
 use smol_str::SmolStr;
 
 use crate::crate_::CrateRef;
@@ -23,6 +24,7 @@ use crate::resolve2::file_modification_tracker::Writeable;
 use crate::resolve2::util::PathUtilExt;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub};
 use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload, RsVisStubKind};
+use crate::stubs::stub_indexing::impl_fingerprints;
 
 /// This is used:
 /// - when collecting explicit items: filling `ModData` + calculating the hash
@@ -125,8 +127,10 @@ impl<'a> ModCollectorBase<'a> {
         macro_index_in_parent: i32,
     ) {
         match element.payload() {
-            // Impls are not named elements, so they are not needed for name resolution.
-            RsStubPayload::ImplItem(_) => {}
+            RsStubPayload::ImplItem(_) => {
+                self.collect_impl(element);
+                self.collect_nested_impls(element);
+            }
 
             RsStubPayload::ForeignMod(_) => self.collect_elements(element),
 
@@ -141,6 +145,12 @@ impl<'a> ModCollectorBase<'a> {
 
             // Must come after the macro stubs, which are named stubs too.
             payload if payload.as_named().is_some() => {
+                if !matches!(
+                    element.kind(),
+                    SyntaxKind::MOD_ITEM | SyntaxKind::MOD_DECL_ITEM
+                ) {
+                    self.collect_nested_impls(element);
+                }
                 self.collect_item(element, macro_index_in_parent)
             }
 
@@ -148,6 +158,64 @@ impl<'a> ModCollectorBase<'a> {
             // is a foreign mod item, etc.
             _ => {}
         }
+    }
+
+    fn collect_impl(&mut self, impl_: RsStubNode<'_>) {
+        if let Some(impl_light) = self.lower_impl(impl_, self.is_deeply_enabled_by_cfg) {
+            self.visitor.collect_impl(&impl_light);
+        }
+    }
+
+    /// Impls inside blocks of `item` (e.g. in function bodies) apply to the whole crate, so they
+    /// are collected as if they were declared in the module of `item`.
+    fn collect_nested_impls(&mut self, item: RsStubNode<'_>) {
+        for impl_light in self.lower_nested_impls(item) {
+            self.visitor.collect_impl(&impl_light);
+        }
+    }
+
+    /// `is_parent_deeply_enabled_by_cfg` - whether all the stubs from the collected module to
+    /// the parent of `impl_` are enabled by `#[cfg]`.
+    fn lower_impl(
+        &self,
+        impl_: RsStubNode<'_>,
+        is_parent_deeply_enabled_by_cfg: bool,
+    ) -> Option<ImplLight> {
+        let fingerprints = impl_fingerprints(impl_);
+        if fingerprints.is_empty() {
+            return None;
+        }
+        Some(ImplLight {
+            fingerprints,
+            is_deeply_enabled_by_cfg: is_parent_deeply_enabled_by_cfg
+                && impl_.is_enabled_by_cfg_self(self.db, self.crate_),
+        })
+    }
+
+    /// The impls nested in the blocks of `item`. Only the stubbed blocks are visited, see
+    /// `BlockMayHaveStubsHeuristic`.
+    fn lower_nested_impls(&self, item: RsStubNode<'_>) -> Vec<ImplLight> {
+        let tree = item.tree();
+        tree.descendants(item.id())
+            .skip(1)
+            .filter_map(|id| RsStubNode::new(tree, id))
+            .filter(|it| it.kind() == SyntaxKind::IMPL_ITEM)
+            .filter_map(|impl_| {
+                let is_parent_deeply_enabled_by_cfg = self.is_deeply_enabled_by_cfg
+                    && std::iter::successors(impl_.parent(), |it| {
+                        if it.id() == item.id() {
+                            None
+                        } else {
+                            it.parent()
+                        }
+                    })
+                    .all(|it| {
+                        it.payload().as_attribute_owner().is_none()
+                            || it.is_enabled_by_cfg_self(self.db, self.crate_)
+                    });
+                self.lower_impl(impl_, is_parent_deeply_enabled_by_cfg)
+            })
+            .collect()
     }
 
     fn collect_use_item(&mut self, use_item: RsStubNode<'_>) {
@@ -359,6 +427,16 @@ impl<'a> ModCollectorBase<'a> {
         } else {
             None
         };
+        // Impls are not named, but the item can fall back to them in the same way
+        let original_impls = if has_attr_macro {
+            let mut impls = self.lower_nested_impls(item);
+            if item.kind() == SyntaxKind::IMPL_ITEM {
+                impls.extend(self.lower_impl(item, self.is_deeply_enabled_by_cfg));
+            }
+            impls
+        } else {
+            Vec::new()
+        };
         let body_start_offset = offset_to_i32(stub.start_offset());
         let body_len = i32::try_from(raw_body.len()).unwrap_or(i32::MAX);
         let call_light = ProcMacroCallLight {
@@ -370,6 +448,7 @@ impl<'a> ModCollectorBase<'a> {
             body_start_offset_in_expansion: body_start_offset,
             body_end_offset_in_expansion: body_start_offset.saturating_add(body_len),
             original_item,
+            original_impls,
             fixup_rust_syntax_errors: has_attr_macro && item.kind() == SyntaxKind::FUNCTION,
         };
         self.visitor.collect_proc_macro_call(&call_light);
@@ -561,6 +640,7 @@ pub trait ModVisitor {
     fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight);
     fn collect_macro_def(&mut self, def: &MacroDefLight);
     fn collect_macro2_def(&mut self, def: &Macro2DefLight);
+    fn collect_impl(&mut self, impl_: &ImplLight);
     fn after_collect_mod(&mut self) {}
 }
 
@@ -612,6 +692,11 @@ impl ModVisitor for CompositeModVisitor<'_> {
     fn collect_macro2_def(&mut self, def: &Macro2DefLight) {
         self.visitor1.collect_macro2_def(def);
         self.visitor2.collect_macro2_def(def);
+    }
+
+    fn collect_impl(&mut self, impl_: &ImplLight) {
+        self.visitor1.collect_impl(impl_);
+        self.visitor2.collect_impl(impl_);
     }
 
     fn after_collect_mod(&mut self) {
@@ -901,6 +986,9 @@ pub struct ProcMacroCallLight {
     pub body_end_offset_in_expansion: i32,
 
     pub original_item: Option<SimpleItemLight>,
+    /// The impls of the item (the item itself and the impls nested in its blocks) to fall back
+    /// to if all the attribute macros are treated as identity ones.
+    pub original_impls: Vec<ImplLight>,
     pub fixup_rust_syntax_errors: bool,
 }
 
@@ -981,6 +1069,25 @@ impl Writeable for Macro2DefLight {
         self.visibility.write_to(data)?;
         data.write_hash_code(&self.body_hash)?;
         data.write_all(&[u8::from(self.has_rustc_builtin_macro)])
+    }
+}
+
+/// An inherent or trait impl, either declared directly in the module or nested in a block of
+/// one of its items.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ImplLight {
+    /// The fingerprints of the self type, see `TyFingerprint`.
+    pub fingerprints: SmallVec<[SmolStr; 2]>,
+    pub is_deeply_enabled_by_cfg: bool,
+}
+
+impl Writeable for ImplLight {
+    fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
+        data.write_all(&[self.fingerprints.len() as u8])?;
+        for fingerprint in &self.fingerprints {
+            write_utf(data, fingerprint)?;
+        }
+        data.write_all(&[u8::from(self.is_deeply_enabled_by_cfg)])
     }
 }
 

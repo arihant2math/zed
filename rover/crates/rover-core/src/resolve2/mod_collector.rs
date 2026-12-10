@@ -33,9 +33,9 @@ use crate::resolve2::def_collector::{
 use crate::resolve2::facade_build_def_map::CollectorContext;
 use crate::resolve2::file_modification_tracker::HashCalculator;
 use crate::resolve2::mod_collector_base::{
-    CompositeModVisitor, ImportLight, ItemLight, Macro2DefLight, MacroCallLight, MacroDefLight,
-    ModCollectorBase, ModOrEnumItemLight, ModVisitor, ProcMacroCallLight, SimpleItemLight,
-    VisibilityLight,
+    CompositeModVisitor, ImplLight, ImportLight, ItemLight, Macro2DefLight, MacroCallLight,
+    MacroDefLight, ModCollectorBase, ModOrEnumItemLight, ModVisitor, ProcMacroCallLight,
+    SimpleItemLight, VisibilityLight,
 };
 use crate::resolve2::util::{DollarCrateHelper, DollarCrateMap, RsBlockStubBuilderExt};
 use crate::stubs::stub_builder::RsStubBuilder;
@@ -249,6 +249,11 @@ impl<'a, 'c> ModCollector<'a, 'c> {
             let mod_data = self.mod_data.clone();
             self.propagate_legacy_macros(&mod_data);
         }
+    }
+
+    /// Impls of hanging modules and blocks are not part of the crate.
+    fn records_impls(&self) -> bool {
+        !self.mod_data.is_block && !self.context.is_hanging_mode()
     }
 
     fn add_item(
@@ -739,6 +744,15 @@ impl ModVisitor for ModCollector<'_, '_> {
             let vis_item = self.convert_to_vis_item(item, false, item.is_trait, false);
             (vis_item, item.namespaces, item.proc_macro_kind)
         });
+        let original_impls = if self.records_impls() {
+            call.original_impls
+                .iter()
+                .filter(|it| it.is_deeply_enabled_by_cfg)
+                .flat_map(|it| it.fingerprints.iter().cloned())
+                .collect()
+        } else {
+            Vec::new()
+        };
         let info = ProcMacroCallInfo::new(
             self.mod_data.clone(),
             macro_index,
@@ -750,6 +764,7 @@ impl ModVisitor for ModCollector<'_, '_> {
             call.end_of_attrs_offset,
             call.fixup_rust_syntax_errors,
             original_item,
+            original_impls,
         );
         self.context
             .context
@@ -805,6 +820,15 @@ impl ModVisitor for ModCollector<'_, '_> {
         let vis_item = VisItem::new(macro_path, visibility.clone(), false, false, true);
         let per_ns = PerNs::macros(vis_item);
         self.add_item(&self.mod_data, &def.name, per_ns, &visibility);
+    }
+
+    fn collect_impl(&mut self, impl_: &ImplLight) {
+        if !impl_.is_deeply_enabled_by_cfg || !self.records_impls() {
+            return;
+        }
+        for fingerprint in &impl_.fingerprints {
+            self.context.def_map.add_impl(fingerprint, &self.mod_data);
+        }
     }
 }
 

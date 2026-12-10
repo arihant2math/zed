@@ -530,6 +530,9 @@ impl<'a> DefCollector<'a> {
     }
 
     fn treat_as_identity_macro(&self, call: &ProcMacroCallInfo) {
+        for fingerprint in &call.original_impls {
+            self.def_map.add_impl(fingerprint, &call.containing_mod);
+        }
         let Some((vis_item, namespaces, proc_macro_kind)) = &call.original_item else {
             return;
         };
@@ -1172,6 +1175,9 @@ pub struct ProcMacroCallInfo {
 
     /// `Some` if we can fall back to the item (`RsProcMacroPsiUtil::can_fall_back_attr_macro_to_original_item`).
     pub original_item: Option<(VisItem, Namespaces, Option<RsProcMacroKind>)>,
+    /// The fingerprints of the cfg-enabled impls of the item, recorded in the def map if the
+    /// item falls back to the original one.
+    pub original_impls: Vec<SmolStr>,
 
     pub expanded_as_identity: bool,
 }
@@ -1231,6 +1237,7 @@ impl ProcMacroCallInfo {
         end_of_attrs_offset: i32,
         fixup_rust_syntax_errors: bool,
         original_item: Option<(VisItem, Namespaces, Option<RsProcMacroKind>)>,
+        original_impls: Vec<SmolStr>,
     ) -> ProcMacroCallInfo {
         ProcMacroCallInfo {
             containing_mod,
@@ -1243,6 +1250,7 @@ impl ProcMacroCallInfo {
             end_of_attrs_offset,
             fixup_rust_syntax_errors,
             original_item,
+            original_impls,
             expanded_as_identity: false,
         }
     }

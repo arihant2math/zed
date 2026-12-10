@@ -1,5 +1,7 @@
 pub mod crate_def_map;
 pub use self::crate_def_map::*;
+pub mod crate_impls;
+pub use self::crate_impls::*;
 pub mod crate_modification_tracker;
 pub use self::crate_modification_tracker::*;
 pub mod def_collector;

@@ -92,6 +92,11 @@ pub struct CrateDefMap {
 
     pub expansion_name_to_macro_call: RwLock<FxHashMap<String, MacroCallLightInfo>>,
     pub macro_call_to_expansion_name: RwLock<FxHashMap<MacroIndex, String>>,
+
+    /// The modules containing cfg-enabled impls (directly, in macro expansions or nested in
+    /// blocks of their items), by the fingerprints of the impl self types, see
+    /// `TyFingerprint`. The modules are in the order of collection, without duplicates.
+    pub impls: RwLock<FxHashMap<SmolStr, Vec<Arc<ModData>>>>,
 }
 
 impl CrateDefMap {
@@ -139,6 +144,7 @@ impl CrateDefMap {
             glob_import_graph: RwLock::new(GlobImportGraph::new()),
             expansion_name_to_macro_call: RwLock::new(FxHashMap::default()),
             macro_call_to_expansion_name: RwLock::new(FxHashMap::default()),
+            impls: RwLock::new(FxHashMap::default()),
         }
     }
 
@@ -254,6 +260,23 @@ impl CrateDefMap {
     /// Exported macros are just all macros in the root module scope. Note that it contains not
     /// only all `#[macro_export]` macros, but also all aliases created by `use` in the root
     /// module, ignoring the visibility of `use`.
+    pub fn add_impl(&self, fingerprint: &SmolStr, containing_mod: &Arc<ModData>) {
+        let mut impls = self.impls.write();
+        let mods = impls.entry(fingerprint.clone()).or_default();
+        if !mods.iter().any(|it| Arc::ptr_eq(it, containing_mod)) {
+            mods.push(containing_mod.clone());
+        }
+    }
+
+    /// The modules containing cfg-enabled impls for types with the fingerprint.
+    pub fn mods_with_impls(&self, fingerprint: &str) -> Vec<Arc<ModData>> {
+        self.impls
+            .read()
+            .get(fingerprint)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     pub fn import_all_macros_exported(&self, from: &CrateDefMap) {
         let exported: Vec<(SmolStr, PerNs)> = from
             .root

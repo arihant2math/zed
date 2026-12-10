@@ -272,10 +272,17 @@ fn name_without_extension(name: &str) -> &str {
 
 /// `RsImplIndex.index`
 fn index_impl(stub: RsStubNode<'_>, sink: &mut IndexSink) {
-    let Some(type_reference) = stub.type_reference() else {
-        return;
+    for fingerprint in impl_fingerprints(stub) {
+        sink.occurrence(&RS_IMPL_INDEX, &fingerprint, stub.id());
+    }
+}
+
+/// The fingerprints of the self type of an impl stub.
+pub fn impl_fingerprints(impl_: RsStubNode<'_>) -> SmallVec<[SmolStr; 2]> {
+    let Some(type_reference) = impl_.type_reference() else {
+        return SmallVec::new();
     };
-    let type_parameters: Vec<&str> = stub
+    let type_parameters: Vec<&str> = impl_
         .find_child_by_kind(TYPE_PARAMETER_LIST)
         .map(|list| {
             list.children_of_kind(TYPE_PARAMETER)
@@ -283,9 +290,7 @@ fn index_impl(stub: RsStubNode<'_>, sink: &mut IndexSink) {
                 .collect()
         })
         .unwrap_or_default();
-    for fingerprint in ty_fingerprints(type_reference, &type_parameters) {
-        sink.occurrence(&RS_IMPL_INDEX, &fingerprint, stub.id());
-    }
+    ty_fingerprints(type_reference, &type_parameters)
 }
 
 /// `RsAliasIndex`: type aliases outside of impls by the fingerprints of the aliased type.

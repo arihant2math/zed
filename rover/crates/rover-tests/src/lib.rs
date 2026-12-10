@@ -7,6 +7,8 @@ mod async_fn_in_trait_tests;
 mod cargo;
 mod core;
 #[cfg(test)]
+mod crate_def_map_impls_tests;
+#[cfg(test)]
 mod diagnostic_attribute_tests;
 #[cfg(test)]
 mod edition_2024_tests;

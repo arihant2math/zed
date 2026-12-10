@@ -20,7 +20,7 @@ use rover_syntax::generated::nodes::{
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
-use crate::crate_::{CrateExt, CrateRef};
+use crate::crate_::CrateRef;
 use crate::injected::RsDoctestLanguageInjectorRsElementExt;
 use crate::psi::element::{
     AnyRsElement, AnyRsInferenceContextOwner, AnyRsItemElement, FromPsiNode, PsiElement, PsiNode,
@@ -40,6 +40,7 @@ use crate::psi::proc_macro_attribute::ProcMacroAttribute;
 use crate::resolve::known_items::{KnownItems, KnownItemsRsElementExt};
 use crate::resolve::rs_cached_impl_item::{MembersByName, RsCachedImplItem};
 use crate::resolve::rs_impl_index_and_type_alias_cache::RsImplIndexAndTypeAliasCache;
+use crate::resolve2::crate_impls::{ImplsDefMap, impls_def_maps};
 use crate::types::bound_element::BoundElement;
 use crate::types::consts::const_::{
     ArithmeticOp, Const, CtConstParameter, CtInferVar, FreshCtInferVar,
@@ -442,6 +443,7 @@ struct ImplLookupData<'db> {
     trait_selection_cache: RefCell<FxHashMap<TraitRef, SelectionResult<SelectionCandidate>>>,
     find_impls_and_traits_cache: RefCell<FxHashMap<Ty, Rc<[TraitImplSource]>>>,
     index_cache: Arc<RsImplIndexAndTypeAliasCache>,
+    impls_def_maps: OnceCell<Vec<ImplsDefMap>>,
     fn_traits: Vec<PsiNode<RsTraitItem>>,
     fn_once_output: OnceCell<Option<PsiNode<RsTypeAlias>>>,
     deref_trait_and_target: Option<(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)>,
@@ -551,6 +553,7 @@ impl<'db> ImplLookup<'db> {
             trait_selection_cache: RefCell::default(),
             find_impls_and_traits_cache: RefCell::default(),
             index_cache: RsImplIndexAndTypeAliasCache::get_instance(db),
+            impls_def_maps: OnceCell::new(),
             fn_traits,
             fn_once_output: OnceCell::new(),
             deref_trait_and_target,
@@ -917,34 +920,34 @@ impl<'db> ImplLookup<'db> {
         processor(&TyFingerprint::TYPE_PARAMETER_OR_MACRO_FINGERPRINT)
     }
 
+    /// The def maps of the crate and of its transitive dependencies.
+    fn impls_def_maps(&self) -> &[ImplsDefMap] {
+        self.0
+            .impls_def_maps
+            .get_or_init(|| impls_def_maps(self.0.db, &self.0.containing_crate))
+    }
+
     fn find_potential_impls(&self, tyf: &TyFingerprint) -> Vec<Arc<RsCachedImplItem>> {
         let filter = self.impls_filter();
+        // The impls of a doctest are both in its def map and collected as nested ones
+        let mut seen = FxHashSet::default();
         self.0
             .index_cache
-            .find_potential_impls(self.0.db, tyf)
+            .find_potential_impls(self.0.db, self.impls_def_maps(), tyf)
             .iter()
-            .filter(|it| self.use_impls_from_crate(&it.containing_crates))
             .chain(
                 self.impls_from_nested_macros()
                     .get(tyf)
                     .into_iter()
                     .flatten(),
             )
-            .filter(|it| filter.can_process_impl(it))
+            .filter(|it| filter.can_process_impl(it) && seen.insert(it.impl_.clone()))
             .cloned()
             .collect()
     }
 
     fn find_potential_aliases(&self, tyf: &TyFingerprint) -> Arc<[smol_str::SmolStr]> {
         self.0.index_cache.find_potential_aliases(self.0.db, tyf)
-    }
-
-    fn use_impls_from_crate(&self, crates: &[CrateRef]) -> bool {
-        crates.iter().any(|it| {
-            self.0
-                .containing_crate
-                .has_transitive_dependency_or_self(it)
-        })
     }
 
     fn can_combine_types(
