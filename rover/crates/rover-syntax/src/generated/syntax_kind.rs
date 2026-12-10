@@ -81,6 +81,8 @@ pub enum SyntaxKind {
     ASYNC,
     TRY,
     RAW,
+    SAFE,
+    FINAL,
     MACRO_KW,
     CSELF,
     TYPE_KW,
@@ -344,13 +346,14 @@ pub enum SyntaxKind {
     LET_DECL,
     LET_ELSE_BRANCH,
     EMPTY_STMT,
+    PRECISE_CAPTURING,
 }
 
 use SyntaxKind::*;
 
 impl SyntaxKind {
     /// Every kind, indexed by its raw value.
-    pub const ALL: [SyntaxKind; 332] = [
+    pub const ALL: [SyntaxKind; 335] = [
         ERROR,
         EOF,
         DUMMY_BLOCK,
@@ -421,6 +424,8 @@ impl SyntaxKind {
         ASYNC,
         TRY,
         RAW,
+        SAFE,
+        FINAL,
         MACRO_KW,
         CSELF,
         TYPE_KW,
@@ -683,6 +688,7 @@ impl SyntaxKind {
         LET_DECL,
         LET_ELSE_BRANCH,
         EMPTY_STMT,
+        PRECISE_CAPTURING,
     ];
 
     pub const fn to_u16(self) -> u16 {
@@ -776,6 +782,8 @@ impl SyntaxKind {
             ASYNC |
             TRY |
             RAW |
+            SAFE |
+            FINAL |
             MACRO_KW |
             CSELF |
             TYPE_KW |
@@ -844,6 +852,8 @@ impl SyntaxKind {
             ASYNC |
             TRY |
             RAW |
+            SAFE |
+            FINAL |
             MACRO_KW |
             CSELF |
             TYPE_KW |
@@ -970,6 +980,8 @@ impl SyntaxKind {
             ASYNC => "async_kw",
             TRY => "try_kw",
             RAW => "raw_kw",
+            SAFE => "safe_kw",
+            FINAL => "final_kw",
             MACRO_KW => "macro",
             CSELF => "Self",
             TYPE_KW => "type",
@@ -1232,6 +1244,7 @@ impl SyntaxKind {
             LET_DECL => "LET_DECL",
             LET_ELSE_BRANCH => "LET_ELSE_BRANCH",
             EMPTY_STMT => "EMPTY_STMT",
+            PRECISE_CAPTURING => "PRECISE_CAPTURING",
         }
     }
 }

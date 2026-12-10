@@ -1029,3 +1029,44 @@ fn deeply_nested_input_terminates() {
     let text = format!("type T = {}u8{};", "Vec<".repeat(200), ">".repeat(200));
     assert_eq!(file(&text).syntax_node().text(), text);
 }
+
+#[test]
+fn modern_item_syntax() {
+    let cases = [
+        r#"unsafe extern "C" { pub safe fn f(x: u8) -> u8; safe static S: u8; unsafe fn g(); }"#,
+        "trait T { final fn f(&self) {} #[attr] final async fn g(&self) {} }",
+        "fn f<T>(x: T) -> impl Fn(T) + use<'_, T, Self> { move |y| x(y) }",
+        "type A = impl Sized + use<>;",
+        r#"type F = unsafe extern "efiapi" fn(_: *mut u8, _: ...) -> u8;"#,
+        "type F = extern \"C\" fn(u8, ...);",
+        "fn f() { super let _ = g(); super::h(); }",
+    ];
+    for text in cases {
+        assert_eq!(errors(text), Vec::<String>::new(), "{text}");
+    }
+    assert!(!errors("impl T for S { final fn f() {} }").is_empty());
+    check_dump(
+        "extern { safe fn f(); }",
+        r#"
+FILE
+  RsForeignModItemImpl(FOREIGN_MOD_ITEM)
+    RsExternAbiImpl(EXTERN_ABI)
+      PsiElement(extern)('extern')
+    PsiWhiteSpace(' ')
+    PsiElement({)('{')
+    PsiWhiteSpace(' ')
+    RsFunctionImpl(FUNCTION)
+      PsiElement(safe_kw)('safe')
+      PsiWhiteSpace(' ')
+      PsiElement(fn)('fn')
+      PsiWhiteSpace(' ')
+      PsiElement(identifier)('f')
+      RsValueParameterListImpl(VALUE_PARAMETER_LIST)
+        PsiElement(()('(')
+        PsiElement())(')')
+      PsiElement(;)(';')
+    PsiWhiteSpace(' ')
+    PsiElement(})('}')
+"#,
+    );
+}

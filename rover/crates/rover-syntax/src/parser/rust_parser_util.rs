@@ -134,6 +134,7 @@ const MACRO_BRACE_BRACES: u32 = make_bit_mask(9);
 
 const RESTRICTED_CONST_EXPR_MODE: u32 = make_bit_mask(10);
 const CONDITION_MODE: u32 = make_bit_mask(11);
+const TRAIT_BODY: u32 = make_bit_mask(12);
 
 /// The parser flags every Rust [`PsiBuilder`] starts with.
 pub const DEFAULT_FLAGS: u32 = STRUCT_ALLOWED | TYPE_QUAL_ALLOWED;
@@ -274,6 +275,12 @@ fn with_flags(b: &mut PsiBuilder, level: i32, flags: u32, parser: Parser<'_>) ->
     let result = parser(b, level);
     b.set_flags(old_flags);
     result
+}
+
+/// Parses the members of a trait, where `final` is a modifier of items.
+pub fn with_trait_body(b: &mut PsiBuilder, level: i32, parser: Parser<'_>) -> bool {
+    let flags = set_flag(b.flags(), TRAIT_BODY, true);
+    with_flags(b, level, flags, parser)
 }
 
 pub fn with_restricted_const_expr_mode(
@@ -755,6 +762,8 @@ pub fn andand_impl(b: &mut PsiBuilder, _level: i32) -> bool {
 const DEFAULT_NEXT_ELEMENTS: TokenSet = token_set_of(&[EXCL]);
 const ASYNC_NEXT_ELEMENTS: TokenSet = token_set_of(&[LBRACE, MOVE, OR]);
 const TRY_NEXT_ELEMENTS: TokenSet = token_set_of(&[LBRACE]);
+const SAFE_NEXT_ELEMENTS: TokenSet = token_set_of(&[FN, STATIC]);
+const FINAL_NEXT_ELEMENTS: TokenSet = token_set_of(&[FN, CONST, UNSAFE, EXTERN, IDENTIFIER]);
 
 fn not_in_default_next_elements(next: Option<RawSyntaxKind>) -> bool {
     next.is_none_or(|kind| !DEFAULT_NEXT_ELEMENTS.contains(kind))
@@ -762,6 +771,38 @@ fn not_in_default_next_elements(next: Option<RawSyntaxKind>) -> bool {
 
 pub fn default_keyword(b: &mut PsiBuilder, _level: i32) -> bool {
     contextual_keyword(b, "default", DEFAULT, not_in_default_next_elements)
+}
+
+pub fn final_keyword(b: &mut PsiBuilder, _level: i32) -> bool {
+    is_set(b.flags(), TRAIT_BODY)
+        && contextual_keyword(b, "final", FINAL, |next| {
+            next.is_some_and(|kind| FINAL_NEXT_ELEMENTS.contains(kind))
+        })
+}
+
+pub fn safe_keyword(b: &mut PsiBuilder, _level: i32) -> bool {
+    contextual_keyword(b, "safe", SAFE, |next| {
+        next.is_some_and(|kind| SAFE_NEXT_ELEMENTS.contains(kind))
+    })
+}
+
+pub fn is_safe_static(b: &mut PsiBuilder) -> bool {
+    let is_safe = match token_type(b) {
+        Some(SAFE) => true,
+        Some(IDENTIFIER) => b.token_text() == Some("safe"),
+        _ => false,
+    };
+    is_safe && look_ahead(b, 1) == Some(STATIC)
+}
+
+pub fn is_named_variadic(b: &mut PsiBuilder) -> bool {
+    matches!(token_type(b), Some(IDENTIFIER | UNDERSCORE))
+        && look_ahead(b, 1) == Some(COLON)
+        && look_ahead(b, 2) == Some(DOTDOTDOT)
+}
+
+pub fn is_super_let(b: &mut PsiBuilder) -> bool {
+    token_type(b) == Some(SUPER) && look_ahead(b, 1) == Some(LET)
 }
 
 pub fn union_keyword(b: &mut PsiBuilder, _level: i32) -> bool {

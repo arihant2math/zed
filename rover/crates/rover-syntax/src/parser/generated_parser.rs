@@ -1005,9 +1005,10 @@ fn vis_restriction_1(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// <<defaultKeyword>>
+// <<defaultKeyword>> | <<finalKeyword>>
 pub fn default_(builder: &mut PsiBuilder, level: i32) -> bool {
     rust_parser_util::default_keyword(builder, level + 1)
+        || rust_parser_util::final_keyword(builder, level + 1)
 }
 
 // <<unionKeyword>>
@@ -1909,6 +1910,11 @@ pub fn variadic_params_impl(builder: &mut PsiBuilder, level: i32, param: Parser<
     result || pinned
 }
 
+// &((identifier | '_') ':' '...') Variadic
+fn named_variadic(builder: &mut PsiBuilder, level: i32) -> bool {
+    rust_parser_util::is_named_variadic(builder) && variadic(builder, level + 1)
+}
+
 // (<<param>> (',' <<param>>)* (',' '...'?)?)?
 fn variadic_params_impl_1(builder: &mut PsiBuilder, level: i32, param: Parser<'_>) -> bool {
     if !builder.recursion_guard(level, "variadic_params_impl_1") {
@@ -1924,7 +1930,7 @@ fn variadic_params_impl_1_0(builder: &mut PsiBuilder, level: i32, param: Parser<
         return false;
     }
     let marker = builder.enter_section_simple();
-    let mut result = param(builder, level);
+    let mut result = named_variadic(builder, level + 1) || param(builder, level);
     result = result && variadic_params_impl_1_0_1(builder, level + 1, param);
     result = result && variadic_params_impl_1_0_2(builder, level + 1);
     builder.exit_section_simple(marker, None, result);
@@ -1955,7 +1961,7 @@ fn variadic_params_impl_1_0_1_0(builder: &mut PsiBuilder, level: i32, param: Par
     }
     let marker = builder.enter_section_simple();
     let mut result = builder.consume_token(COMMA.raw());
-    result = result && param(builder, level);
+    result = result && (named_variadic(builder, level + 1) || param(builder, level));
     builder.exit_section_simple(marker, None, result);
     result
 }
@@ -2494,10 +2500,34 @@ pub fn type_param_bounds(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// '(' PolyboundInner ')' | PolyboundInner
+// use '<' ((Lifetime | identifier | Self) (',' (Lifetime | identifier | Self))* ','?)? '>'
+pub fn precise_capturing(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PreciseCapturing") {
+        return false;
+    }
+    let marker = builder.enter_section(level, Modifiers::empty(), Some(PRECISE_CAPTURING.raw()), None);
+    let mut result = builder.consume_tokens(1, &[USE.raw(), LT.raw()]);
+    let pinned = result; // pin = 1
+    while result && !builder.next_token_is_fast(GT.raw()) {
+        result = lifetime(builder, level + 1)
+            || builder.consume_token(IDENTIFIER.raw())
+            || builder.consume_token(CSELF.raw());
+        if result && !builder.consume_token(COMMA.raw()) {
+            break;
+        }
+    }
+    result = pinned && builder.consume_token(GT.raw());
+    builder.exit_section(level, Some(marker), None, result, pinned, None);
+    result || pinned
+}
+
+// '(' PolyboundInner ')' | PolyboundInner | PreciseCapturing
 pub fn polybound(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Polybound") {
         return false;
+    }
+    if builder.next_token_is_fast(USE.raw()) {
+        return precise_capturing(builder, level + 1);
     }
     let marker = builder.enter_section(level, Modifiers::empty(), Some(POLYBOUND.raw()), Some("<polybound>"));
     let mut result = polybound_0(builder, level + 1);
@@ -2725,7 +2755,7 @@ pub fn ret_type(builder: &mut PsiBuilder, level: i32) -> bool {
     result || pinned
 }
 
-// async? const? unsafe? ExternAbi? fn identifier TypeParameterList? FnParameters RetType? WhereClause? (';' | ShallowBlock)
+// async? const? (unsafe | safe)? ExternAbi? fn identifier TypeParameterList? FnParameters RetType? WhereClause? (';' | ShallowBlock)
 pub fn function(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Function") {
         return false;
@@ -2764,12 +2794,12 @@ fn function_1(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// unsafe?
+// (unsafe | safe)?
 fn function_2(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Function_2") {
         return false;
     }
-    builder.consume_token(UNSAFE.raw());
+    let _ = builder.consume_token(UNSAFE.raw()) || rust_parser_util::safe_keyword(builder, level + 1);
     true
 }
 
@@ -3791,12 +3821,12 @@ fn binding_mode_0_1(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// (static mut? | const) (identifier | '_') TypeAscription? ('=' AnyExpr)? ';'
+// (safe? static mut? | const) (identifier | '_') TypeAscription? ('=' AnyExpr)? ';'
 pub fn constant(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant") {
         return false;
     }
-    if !builder.next_token_is_any(None, &[CONST.raw(), STATIC.raw()]) {
+    if !builder.next_token_is_any(None, &[CONST.raw(), STATIC.raw()]) && !rust_parser_util::is_safe_static(builder) {
         return false;
     }
     let marker = builder.enter_section(level, Modifiers::UPPER, Some(CONSTANT.raw()), None);
@@ -3810,7 +3840,7 @@ pub fn constant(builder: &mut PsiBuilder, level: i32) -> bool {
     result || pinned
 }
 
-// static mut? | const
+// safe? static mut? | const
 fn constant_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant_0") {
         return false;
@@ -3822,12 +3852,15 @@ fn constant_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// static mut?
+// safe? static mut?
 fn constant_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant_0_0") {
         return false;
     }
     let marker = builder.enter_section_simple();
+    if rust_parser_util::is_safe_static(builder) {
+        rust_parser_util::safe_keyword(builder, level + 1);
+    }
     let mut result = builder.consume_token(STATIC.raw());
     result = result && constant_0_0_1(builder, level + 1);
     builder.exit_section_simple(marker, None, result);
@@ -4836,7 +4869,7 @@ fn tuple_field_decl_2(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// (impl VisRestriction)? const? unsafe? auto? trait identifier TypeParameterList? TypeParamBounds? WhereClause? Members
+// (impl VisRestriction)? const? unsafe? auto? trait identifier TypeParameterList? TypeParamBounds? WhereClause? <<withTraitBody Members>>
 pub fn trait_item(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "TraitItem") {
         return false;
@@ -4851,7 +4884,7 @@ pub fn trait_item(builder: &mut PsiBuilder, level: i32) -> bool {
     result = result && { let parsed = trait_item_6(builder, level + 1); builder.report_error(parsed) };
     result = pinned && { let parsed = trait_item_7(builder, level + 1); builder.report_error(parsed) } && result;
     result = pinned && { let parsed = trait_item_8(builder, level + 1); builder.report_error(parsed) } && result;
-    result = pinned && members(builder, level + 1) && result;
+    result = pinned && rust_parser_util::with_trait_body(builder, level + 1, &members) && result;
     builder.exit_section(level, Some(marker), None, result, pinned, None);
     result || pinned
 }
@@ -9937,13 +9970,14 @@ fn block_element_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// BlockElementMacro | BlockElementMacroCall | ExprStmtImpl | Stmt | Item
+// BlockElementMacro | BlockElementMacroCall | &(super let) Stmt | ExprStmtImpl | Stmt | Item
 fn block_element_1(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "BlockElement_1") {
         return false;
     }
     let mut result = block_element_macro(builder, level + 1);
     result = result || block_element_macro_call(builder, level + 1);
+    result = result || (rust_parser_util::is_super_let(builder) && stmt(builder, level + 1));
     result = result || expr_stmt_impl(builder, level + 1);
     result = result || stmt(builder, level + 1);
     result = result || item(builder, level + 1);
@@ -10082,13 +10116,16 @@ fn expr_stmt_semicolon_1(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// OuterAttr* let TopPat TypeAscription? ('=' AnyExpr LetElseBranch?)? ';'
+// OuterAttr* super? let TopPat TypeAscription? ('=' AnyExpr LetElseBranch?)? ';'
 pub fn let_decl(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "LetDecl") {
         return false;
     }
     let marker = builder.enter_section(level, Modifiers::empty(), Some(LET_DECL.raw()), Some("<statement>"));
     let mut result = let_decl_0(builder, level + 1);
+    if rust_parser_util::is_super_let(builder) {
+        builder.consume_token(SUPER.raw());
+    }
     result = result && builder.consume_token(LET.raw());
     let pinned = result; // pin = "let"
     result = result && { let parsed = top_pat(builder, level + 1); builder.report_error(parsed) };
