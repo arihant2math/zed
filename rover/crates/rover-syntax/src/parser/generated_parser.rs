@@ -2553,7 +2553,7 @@ pub fn type_param_bounds(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// use '<' ((Lifetime | identifier | Self) (',' (Lifetime | identifier | Self))* ','?)? '>'
+// use '<' (PreciseCapturingArg (',' PreciseCapturingArg)* ','?)? '>'
 pub fn precise_capturing(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PreciseCapturing") {
         return false;
@@ -2562,9 +2562,7 @@ pub fn precise_capturing(builder: &mut PsiBuilder, level: i32) -> bool {
     let mut result = builder.consume_tokens(1, &[USE.raw(), LT.raw()]);
     let pinned = result; // pin = 1
     while result && !builder.next_token_is_fast(GT.raw()) {
-        result = lifetime(builder, level + 1)
-            || builder.consume_token(IDENTIFIER.raw())
-            || builder.consume_token(CSELF.raw());
+        result = precise_capturing_arg(builder, level + 1);
         if result && !builder.consume_token(COMMA.raw()) {
             break;
         }
@@ -2572,6 +2570,28 @@ pub fn precise_capturing(builder: &mut PsiBuilder, level: i32) -> bool {
     result = pinned && builder.consume_token(GT.raw());
     builder.exit_section(level, Some(marker), None, result, pinned, None);
     result || pinned
+}
+
+// Lifetime | PreciseCapturingPath
+fn precise_capturing_arg(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PreciseCapturingArg") {
+        return false;
+    }
+    lifetime(builder, level + 1) || precise_capturing_path(builder, level + 1)
+}
+
+// identifier | Self
+fn precise_capturing_path(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PreciseCapturingPath") {
+        return false;
+    }
+    if !builder.next_token_is_any_fast(&[IDENTIFIER.raw(), CSELF.raw()]) {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let result = builder.consume_token(IDENTIFIER.raw()) || builder.consume_token(CSELF.raw());
+    builder.exit_section_simple(marker, Some(PATH.raw()), result);
+    result
 }
 
 // '(' PolyboundInner ')' | PolyboundInner | PreciseCapturing

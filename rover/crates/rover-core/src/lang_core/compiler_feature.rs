@@ -66,6 +66,24 @@ static LET_CHAINS_EDITION_2024: LazyLock<CompilerFeature> = LazyLock::new(|| {
     )
 });
 
+static PRECISE_CAPTURING: LazyLock<CompilerFeature> =
+    LazyLock::new(|| accepted_feature("precise_capturing", Version::new(1, 82, 0)));
+
+static PRECISE_CAPTURING_IN_TRAITS: LazyLock<CompilerFeature> =
+    LazyLock::new(|| accepted_feature("precise_capturing_in_traits", Version::new(1, 87, 0)));
+
+/// The feature `name` of `compiler-features.json`, or a feature accepted in rustc `since` if the
+/// file does not list it yet.
+fn accepted_feature(name: &'static str, since: Version) -> CompilerFeature {
+    CompilerFeature::find(name).cloned().unwrap_or_else(|| {
+        CompilerFeature::new(
+            SmolStr::new_static(name),
+            FeatureState::Accepted,
+            Some(since),
+        )
+    })
+}
+
 fn read_features_from_resources() -> FxHashMap<SmolStr, CompilerFeature> {
     let features: Vec<CompilerFeature> = match serde_json::from_str(COMPILER_FEATURES_JSON) {
         Ok(features) => features,
@@ -321,6 +339,16 @@ impl CompilerFeature {
     /// Rust 1.88. Older editions keep the experimental [`CompilerFeature::let_chains`].
     pub fn let_chains_edition_2024() -> &'static CompilerFeature {
         &LET_CHAINS_EDITION_2024
+    }
+
+    /// `use<..>` bounds of return position `impl Trait`, stable since Rust 1.82.
+    pub fn precise_capturing() -> &'static CompilerFeature {
+        &PRECISE_CAPTURING
+    }
+
+    /// `use<..>` bounds of `impl Trait` in traits and trait impls, stable since Rust 1.87.
+    pub fn precise_capturing_in_traits() -> &'static CompilerFeature {
+        &PRECISE_CAPTURING_IN_TRAITS
     }
 
     pub fn find(feature_name: &str) -> Option<&'static CompilerFeature> {

@@ -1181,3 +1181,59 @@ FILE
 "#,
     );
 }
+
+#[test]
+fn precise_capturing() {
+    let cases = [
+        "fn f<'a, T>(x: &'a T) -> impl Iterator<Item = &'a T> + use<'a, T> { std::iter::once(x) }",
+        "fn f() -> impl Sized + use<> {}",
+        "fn f<const N: usize>() -> impl Sized + use<N,> {}",
+        "fn f<'a>() -> impl use<'a> + Sized {}",
+        "trait Service { fn handle<'a>(&self, req: &'a str) -> impl Sized + use<'_, Self>; }",
+        "impl S { fn f<'a, T>(&'a self, t: T) -> impl Sized + use<'a, T, Self> { t } }",
+    ];
+    for text in cases {
+        assert_eq!(errors(text), Vec::<String>::new(), "{text}");
+    }
+    assert!(!errors("fn f() -> impl Sized + use<'a T> {}").is_empty());
+    assert!(!errors("fn f() -> impl Sized + use<1> {}").is_empty());
+    check_dump(
+        "type A = impl Sized + use<'a, T, Self>;",
+        r#"
+FILE
+  RsTypeAliasImpl(TYPE_ALIAS)
+    PsiElement(type)('type')
+    PsiWhiteSpace(' ')
+    PsiElement(identifier)('A')
+    PsiWhiteSpace(' ')
+    PsiElement(=)('=')
+    PsiWhiteSpace(' ')
+    RsTraitTypeImpl(TRAIT_TYPE)
+      PsiElement(impl)('impl')
+      PsiWhiteSpace(' ')
+      RsPolyboundImpl(POLYBOUND)
+        RsBoundImpl(BOUND)
+          RsTraitRefImpl(TRAIT_REF)
+            RsPathImpl(PATH)
+              PsiElement(identifier)('Sized')
+      PsiWhiteSpace(' ')
+      PsiElement(+)('+')
+      PsiWhiteSpace(' ')
+      RsPreciseCapturingImpl(PRECISE_CAPTURING)
+        PsiElement(use)('use')
+        PsiElement(<)('<')
+        RsLifetimeImpl(LIFETIME)
+          PsiElement(QUOTE_IDENTIFIER)(''a')
+        PsiElement(,)(',')
+        PsiWhiteSpace(' ')
+        RsPathImpl(PATH)
+          PsiElement(identifier)('T')
+        PsiElement(,)(',')
+        PsiWhiteSpace(' ')
+        RsPathImpl(PATH)
+          PsiElement(Self)('Self')
+        PsiElement(>)('>')
+    PsiElement(;)(';')
+"#,
+    );
+}

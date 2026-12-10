@@ -299,6 +299,8 @@ pub mod rs_path_reference_element;
 pub use self::rs_path_reference_element::*;
 pub mod rs_polybound;
 pub use self::rs_polybound::*;
+pub mod rs_precise_capturing;
+pub use self::rs_precise_capturing::*;
 pub mod rs_possible_macro_call;
 pub use self::rs_possible_macro_call::*;
 pub mod rs_qualified_named_element;

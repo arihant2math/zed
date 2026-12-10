@@ -1148,6 +1148,7 @@ any_rs_enum! {
         ConstParameter(nodes::RsConstParameter) = CONST_PARAMETER,
         TypeParamBounds(nodes::RsTypeParamBounds) = TYPE_PARAM_BOUNDS,
         Polybound(nodes::RsPolybound) = POLYBOUND,
+        PreciseCapturing(nodes::RsPreciseCapturing) = PRECISE_CAPTURING,
         WhereClause(nodes::RsWhereClause) = WHERE_CLAUSE,
         SuperStructs(nodes::RsSuperStructs) = SUPER_STRUCTS,
         WherePred(nodes::RsWherePred) = WHERE_PRED,

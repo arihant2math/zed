@@ -1351,6 +1351,48 @@ impl RsPolybound {
 
 impl RsElement for RsPolybound {}
 
+// PreciseCapturing
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RsPreciseCapturing(SyntaxNode);
+
+impl AstNode for RsPreciseCapturing {
+    fn can_cast(kind: RawSyntaxKind) -> bool {
+        kind == SyntaxKind::PRECISE_CAPTURING.raw()
+    }
+
+    fn cast(syntax: SyntaxNode) -> Option<RsPreciseCapturing> {
+        Self::can_cast(syntax.kind()).then(|| RsPreciseCapturing(syntax))
+    }
+
+    fn syntax(&self) -> &SyntaxNode {
+        &self.0
+    }
+}
+
+impl RsPreciseCapturing {
+    pub fn lifetime_list(&self) -> AstChildren<RsLifetime> {
+        support::children(&self.0)
+    }
+
+    pub fn path_list(&self) -> AstChildren<RsPath> {
+        support::children(&self.0)
+    }
+
+    pub fn use_(&self) -> Option<SyntaxToken> {
+        support::token(&self.0, SyntaxKind::USE.raw())
+    }
+
+    pub fn lt(&self) -> Option<SyntaxToken> {
+        support::token(&self.0, SyntaxKind::LT.raw())
+    }
+
+    pub fn gt(&self) -> Option<SyntaxToken> {
+        support::token(&self.0, SyntaxKind::GT.raw())
+    }
+}
+
+impl RsElement for RsPreciseCapturing {}
+
 // WhereClause
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsWhereClause(SyntaxNode);

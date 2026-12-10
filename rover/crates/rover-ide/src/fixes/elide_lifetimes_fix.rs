@@ -6,8 +6,8 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsAssocTypeBinding, RsExpr, RsFunction, RsRefLikeType, RsSelfParameter, RsTypeArgumentList,
-    RsTypeParameterList, RsTypeReference, RsValueParameterList,
+    RsAssocTypeBinding, RsExpr, RsFunction, RsLifetime, RsRefLikeType, RsSelfParameter,
+    RsTypeArgumentList, RsTypeParameterList, RsTypeReference, RsValueParameterList,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
@@ -224,9 +224,23 @@ impl LifetimeRemover {
             self.visit_ref_like_type(&ref_like)
         } else if let Some(type_parameters) = RsTypeParameterList::cast(node.clone()) {
             self.visit_type_parameter_list(&type_parameters)
+        } else if node.kind() == SyntaxKind::PRECISE_CAPTURING.raw() {
+            Self::visit_precise_capturing(node)
         } else {
             self.visit_element(node)
         }
+    }
+
+    /// The text of the `use<..>` bound with the lifetimes elided: `use<'a, T>` becomes
+    /// `use<'_, T>`.
+    fn visit_precise_capturing(precise_capturing: &SyntaxNode) -> String {
+        precise_capturing
+            .children_with_tokens()
+            .map(|child| match child {
+                SyntaxElement::Node(node) if RsLifetime::can_cast(node.kind()) => "'_".to_owned(),
+                child => child.text(),
+            })
+            .collect()
     }
 
     /// The text of `element` after visiting its children.
@@ -263,6 +277,14 @@ mod tests {
         assert_eq!(
             elide("fn foo<'a, T>(x: &'a mut T) {}"),
             "fn foo<T>(x: &mut T) {}"
+        );
+    }
+
+    #[test]
+    fn elides_lifetimes_of_precise_capturing() {
+        assert_eq!(
+            elide("fn foo<'a, T>(x: &'a T) -> impl Sized + use<'a, T> { x }"),
+            "fn foo<T>(x: &T) -> impl Sized + use<'_, T> { x }"
         );
     }
 

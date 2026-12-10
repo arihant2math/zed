@@ -119,6 +119,8 @@ use crate::framework::annotator::{
     RsAnnotationHolder,
 };
 
+mod precise_capturing;
+
 /// Reports the semantic errors of the `E0xxx` family and unstable features used without being
 /// enabled: unresolved or private references, duplicate definitions, invalid labels and
 /// lifetimes, wrong argument counts, misplaced items, invalid trait implementations and so on.
@@ -773,6 +775,7 @@ impl Checker<'_, '_> {
             ARRAY_EXPR => check_array_expr,
             VARIANT_DISCRIMINANT => collect_diagnostics,
             POLYBOUND => check_polybound,
+            PRECISE_CAPTURING => check_precise_capturing,
             TILDE_CONST => check_tilde_const,
             TRAIT_REF => check_trait_ref,
             CALL_EXPR => check_call_expr,

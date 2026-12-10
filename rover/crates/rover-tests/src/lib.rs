@@ -24,6 +24,8 @@ mod lint_expect_tests;
 #[cfg(test)]
 mod macro_metavar_expr_tests;
 mod performance_tests;
+#[cfg(test)]
+mod precise_capturing_tests;
 mod psi_util;
 #[cfg(test)]
 mod raw_borrow_and_const_tests;

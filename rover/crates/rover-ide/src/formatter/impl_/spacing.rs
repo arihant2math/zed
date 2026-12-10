@@ -162,6 +162,8 @@ pub fn create_spacing_builder(
         .spaces(0)
         .between_inside(FOR.raw(), LT.raw(), FOR_LIFETIMES.raw())
         .spacing(0, 0, 0, true, 0)
+        .between_inside(USE.raw(), LT.raw(), PRECISE_CAPTURING.raw())
+        .spaces(0)
         .around(FOR_LIFETIMES.raw())
         .spacing(1, 1, 0, true, 0)
         .around_inside(EQ.raw(), ASSOC_TYPE_BINDING.raw())
