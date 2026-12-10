@@ -348,10 +348,10 @@ relocate_struct!(MethodResolveVariant {
 impl Relocate for TraitImplSource {
     fn relocate(&self, relocation: &TreeRelocation) -> Option<TraitImplSource> {
         Some(match self {
-            // The cached impl is bound to its handle, so only impls of other trees are kept.
+            // The cached impl is bound to its handle, so only impls that stay are kept.
             TraitImplSource::ExplicitImpl(cached_impl) => {
                 let impl_ = &cached_impl.impl_;
-                if impl_.tree_id() == relocation.tree_id() {
+                if relocation.moves(impl_.node_key()) {
                     return None;
                 }
                 impl_.relocate(relocation)?;

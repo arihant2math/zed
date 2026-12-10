@@ -2,19 +2,28 @@
 //!
 //! Mapping elements of a file copy (the copy completion parses with the dummy identifier
 //! inserted, or a copy of a code fragment) back to the original file, IntelliJ's
-//! `CompletionUtil.getOriginalElement`.
+//! `CompletionUtil.getOriginalElement`, and moving values computed for the original file to
+//! the copy.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::Key;
 use rover_db::RoverDb;
+use rover_db::relocate::TreeRelocation;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsMetaItem;
 use rover_syntax::green::RawSyntaxKind;
+use rover_syntax::ptr::SyntaxNodePtr;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::text_edit::TextEdit;
+use rover_syntax::token_set::TokenSet;
 
+use crate::psi::custom_attributes::CustomAttributes;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, PsiNodeRepr, RsNode};
+use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
 
 /// The file a copy was made from, stored in the user data of the copy's root.
 #[derive(Debug, Clone)]
@@ -86,6 +95,145 @@ pub fn safe_get_original_or_self<T: PsiElement + FromPsiNode + Clone>(
     element: &T,
 ) -> T {
     safe_get_original_element(db, element).unwrap_or_else(|| element.clone())
+}
+
+/// Declarations that types refer to by their original elements (`TyTypeParameter`, `Region`
+/// and `CtConstParameter` are made of `original_or_self`), so values moved to a copy keep
+/// referring to the originals.
+const REFERRED_TO_BY_ORIGINAL: TokenSet = TokenSet::new(&[
+    SyntaxKind::TYPE_PARAMETER.raw(),
+    SyntaxKind::LIFETIME_PARAMETER.raw(),
+    SyntaxKind::CONST_PARAMETER.raw(),
+]);
+
+/// Local declarations: the copy resolves names to its own ones, while types refer to the
+/// originals, so values computed for the original can't stand for the copy.
+const LOCAL_DECLARATIONS: TokenSet = TokenSet::new(&[
+    SyntaxKind::CONSTANT.raw(),
+    SyntaxKind::ENUM_ITEM.raw(),
+    SyntaxKind::EXTERN_CRATE_ITEM.raw(),
+    SyntaxKind::FOREIGN_MOD_ITEM.raw(),
+    SyntaxKind::FUNCTION.raw(),
+    SyntaxKind::IMPL_ITEM.raw(),
+    SyntaxKind::MACRO.raw(),
+    SyntaxKind::MACRO_2.raw(),
+    SyntaxKind::MOD_DECL_ITEM.raw(),
+    SyntaxKind::MOD_ITEM.raw(),
+    SyntaxKind::STRUCT_ITEM.raw(),
+    SyntaxKind::TRAIT_ALIAS.raw(),
+    SyntaxKind::TRAIT_ITEM.raw(),
+    SyntaxKind::TYPE_ALIAS.raw(),
+]);
+
+/// How the original of an element of a completion copy moves to the copy.
+pub struct CopyRelocation {
+    /// The original of the element.
+    pub original: SyntaxNode,
+    /// Moves the nodes of the original element to their counterparts in the copy.
+    pub relocation: TreeRelocation,
+    /// The offset of the original file the text of the copy was inserted at.
+    pub insertion_offset: TextSize,
+}
+
+/// The relocation of the values computed for the original of `copy`, an element of a file
+/// copy completion made by inserting the dummy identifier, to `copy`, if the insertion left
+/// the structure of the element intact: its nodes pair up with the nodes of the original
+/// except for a field lookup made of the inserted identifier where the original has an
+/// empty error element, as in `v.`.
+///
+/// There is none if the element has local declarations, if the text is inserted into a
+/// macro call, or if the element can be the input of an attribute procedural macro: the
+/// copy sees other declarations and expansions there than the original.
+pub fn copy_relocation(db: &RoverDb, copy: &SyntaxNode) -> Option<CopyRelocation> {
+    let original_file = original_file(copy)?;
+    let edit = &original_file.edit;
+    let mut indels = edit.iter();
+    let indel = indels.next()?;
+    if indels.next().is_some() || !indel.delete.is_empty() {
+        return None;
+    }
+    let offset = indel.delete.start();
+    let inserted = TextRange::at(offset, TextSize::of(indel.insert.as_str()));
+    let original_root = original_file.root.try_syntax(db)?;
+    let range = copy.text_range();
+    let original_range = TextRange::new(
+        translate_offset(edit, range.start())?,
+        translate_offset(edit, range.end())?,
+    );
+    let original = find_element_of_kind_at_range(&original_root, copy.kind(), original_range)?;
+    if original
+        .ancestors()
+        .any(|it| has_proc_macro_attribute(db, &it))
+    {
+        return None;
+    }
+
+    let corresponds = |original: &SyntaxNode, copy: &SyntaxNode| {
+        let range = copy.text_range();
+        original.kind() == copy.kind()
+            && translate_offset(edit, range.start()) == Some(original.text_range().start())
+            && translate_offset(edit, range.end()) == Some(original.text_range().end())
+    };
+    let is_error_at_insertion = |node: &SyntaxNode| {
+        node.kind() == SyntaxKind::ERROR.raw() && node.text_range() == TextRange::empty(offset)
+    };
+    let is_inserted_field_lookup = |node: &SyntaxNode| {
+        node.kind() == SyntaxKind::FIELD_LOOKUP.raw() && inserted.contains_range(node.text_range())
+    };
+
+    let mut moved = HashMap::new();
+    let mut stack = vec![(original.clone(), copy.clone())];
+    while let Some((original_node, copy_node)) = stack.pop() {
+        let kind = copy_node.kind();
+        if LOCAL_DECLARATIONS.contains(kind) && original_node != original {
+            return None;
+        }
+        let range = copy_node.text_range();
+        if kind == SyntaxKind::MACRO_CALL.raw()
+            && range.start() < inserted.end()
+            && inserted.start() < range.end()
+        {
+            return None;
+        }
+        if !REFERRED_TO_BY_ORIGINAL.contains(kind) {
+            moved.insert(SyntaxNodePtr::new(&original_node), copy_node.clone());
+        }
+        let original_children: Vec<SyntaxNode> = original_node.children().collect();
+        let copy_children: Vec<SyntaxNode> = copy_node.children().collect();
+        let (mut i, mut j) = (0, 0);
+        loop {
+            match (original_children.get(i), copy_children.get(j)) {
+                (None, None) => break,
+                (Some(o), Some(c)) if corresponds(o, c) => {
+                    stack.push((o.clone(), c.clone()));
+                    i += 1;
+                    j += 1;
+                }
+                (Some(o), _) if is_error_at_insertion(o) => i += 1,
+                (_, Some(c)) if is_inserted_field_lookup(c) => j += 1,
+                _ => return None,
+            }
+        }
+    }
+    Some(CopyRelocation {
+        original,
+        relocation: TreeRelocation::to_copy(original_root, copy.root(), moved),
+        insertion_offset: offset,
+    })
+}
+
+fn has_proc_macro_attribute(db: &RoverDb, node: &SyntaxNode) -> bool {
+    node.children()
+        .filter(|it| it.kind() == SyntaxKind::OUTER_ATTR.raw())
+        .flat_map(|attr| attr.children())
+        .filter_map(RsMetaItem::cast)
+        .any(|meta_item| {
+            RsProcMacroPsiUtil::can_be_proc_macro_attribute_call(
+                db,
+                &PsiNode::new(meta_item),
+                &CustomAttributes::default(),
+            )
+        })
 }
 
 fn are_ancestor_types_equals(db: &RoverDb, psi1: &impl PsiElement, psi2: &impl PsiElement) -> bool {

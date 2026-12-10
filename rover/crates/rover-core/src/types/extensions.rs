@@ -2,13 +2,18 @@
 
 use std::sync::Arc;
 
+use rover_base::openapiext::Testmark;
 use rover_db::RoverDb;
 use rover_db::cache::{CacheKey, CacheNs};
+use rover_db::relocate::Relocate;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsBlock, RsCallExpr, RsConstant, RsDotExpr, RsExpr, RsIndexExpr, RsPat, RsPatBinding,
-    RsPatField, RsPathExpr, RsStructLiteral, RsStructLiteralField, RsTypeReference,
+    RsBlock, RsCallExpr, RsConstant, RsDotExpr, RsExpr, RsFieldLookup, RsIndexExpr, RsMethodCall,
+    RsPat, RsPatBinding, RsPatField, RsPath, RsPathExpr, RsStructLiteral, RsStructLiteralField,
+    RsTypeReference,
 };
+use rover_syntax::red::{SyntaxNode, SyntaxToken, TokenAtOffset};
 
 use crate::dfa::borrowck::BorrowCheckResult;
 use crate::dfa::borrowck::BorrowCheckContext;
@@ -16,12 +21,14 @@ use crate::dfa::liveness::{Liveness, LivenessContext};
 use crate::dfa::{Cmt, ControlFlowGraph, MemoryCategorizationContext};
 use crate::mir::borrowck::{MirBorrowCheckResult, do_mir_borrow_check};
 use crate::mir::extensions::ExtensionsExt as _;
+use crate::psi::completion_utils::{CopyRelocation, copy_relocation, original_file};
 use crate::psi::element::{
-    AnyRsElement, AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
+    AnyRsElement, AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode, PsiNodeRepr,
+    RsElement, RsNode,
 };
 use crate::psi::ext::{
     AnyRsGenericDeclaration, AnyRsItemElement, AnyRsTraitOrImpl, AnyRsTypeDeclarationElement, RsAbstractableExt,
-    RsGenericDeclarationExt, CfgUtilsExt as _, RsIndexExprExt, RsInferenceContextOwnerExt, RsNamedElement, RsReferenceElement as _, RsStructLiteralFieldExt,
+    RsGenericDeclarationExt, CfgUtilsExt as _, RsIndexExprExt, RsInferenceContextOwnerExt, RsNamedElement, RsReferenceElement, RsStructLiteralFieldExt,
     RsTraitOrImpl, RsTypeDeclarationElement, RsTypeReferenceExt,
 };
 use crate::resolve::ImplLookup;
@@ -134,7 +141,119 @@ pub fn self_inference_result(
     }
     let key = CacheKey::new(TYPE_INFERENCE_KEY, owner.node_key());
     let deps = owner.create_cached_result(db, ()).1;
-    db.cached_relocatable(key, deps, || infer_types_in(db, owner))
+    db.cached_relocatable(key, deps, || {
+        let copy = match owner.psi().repr() {
+            PsiNodeRepr::Ast(node) => Some(node.syntax().clone()),
+            PsiNodeRepr::Stub { .. } => None,
+        };
+        let Some(copy) = copy.filter(|it| original_file(it).is_some()) else {
+            return infer_types_in(db, owner);
+        };
+        if let Some(result) = original_inference_moved_to_copy(db, &copy) {
+            InferenceTestmarks::ORIGINAL_REUSED_FOR_FILE_COPY.hit();
+            return result;
+        }
+        InferenceTestmarks::FILE_COPY_INFERRED.hit();
+        infer_types_in(db, owner)
+    })
+}
+
+pub struct InferenceTestmarks;
+
+impl InferenceTestmarks {
+    /// The types of an element of a file copy, like the one completion runs on, are inferred.
+    pub const FILE_COPY_INFERRED: Testmark = Testmark::new("InferenceTestmarks.FileCopyInferred");
+    /// The cached inference result of the original of an element of a file copy is moved to
+    /// the copy instead.
+    pub const ORIGINAL_REUSED_FOR_FILE_COPY: Testmark =
+        Testmark::new("InferenceTestmarks.OriginalReusedForFileCopy");
+}
+
+/// The inference result of the original of `copy`, an inference context owner of a
+/// completion file copy, moved to `copy`: completion would otherwise infer the types of the
+/// whole function again only because of the identifier inserted at the caret. The original
+/// stands for the copy only if the insertion keeps the structure of the owner (see
+/// [`copy_relocation`]) and the identifier it extends refers to nothing in the original, so
+/// that the original infers it as unknown just as the copy infers the dummy identifier.
+fn original_inference_moved_to_copy(
+    db: &RoverDb,
+    copy: &SyntaxNode,
+) -> Option<Arc<RsInferenceResult>> {
+    let relocation = copy_relocation(db, copy)?;
+    let original_owner = AnyRsInferenceContextOwner::from_psi_node(PsiNode::new(RsNode::from(
+        relocation.original.clone(),
+    )))?;
+    let original = self_inference_result(db, &original_owner);
+    if extended_identifier_refers(db, &relocation, &original) {
+        return None;
+    }
+    original.relocate(&relocation.relocation)
+}
+
+/// Whether the identifier of the original the inserted text is appended or prepended to
+/// refers to something, or may change its meaning in a way not known here.
+fn extended_identifier_refers(
+    db: &RoverDb,
+    relocation: &CopyRelocation,
+    original: &RsInferenceResult,
+) -> bool {
+    let tokens = match relocation
+        .original
+        .token_at_offset(relocation.insertion_offset)
+    {
+        TokenAtOffset::None => vec![],
+        TokenAtOffset::Single(token) => vec![token],
+        TokenAtOffset::Between(left, right) => vec![left, right],
+    };
+    let offset = relocation.insertion_offset;
+    tokens.into_iter().any(|token| {
+        let range = token.text_range();
+        let text = token.text();
+        let extended = if range.end() == offset {
+            text.ends_with(is_identifier_part)
+        } else if range.start() == offset {
+            text.starts_with(is_identifier_part)
+        } else {
+            false
+        };
+        extended && token_refers(db, &token, original)
+    })
+}
+
+fn is_identifier_part(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+fn token_refers(db: &RoverDb, token: &SyntaxToken, original: &RsInferenceResult) -> bool {
+    let Some(parent) = token.parent() else {
+        return true;
+    };
+    if let Some(path) = RsPath::cast(parent.clone()) {
+        if let Some(path_expr) = parent.parent().and_then(RsPathExpr::cast) {
+            return !original
+                .get_resolved_path(&PsiNode::new(path_expr))
+                .is_empty();
+        }
+        return RsReferenceElement::reference(&PsiNode::new(path), db)
+            .and_then(|it| it.resolve(db))
+            .is_some();
+    }
+    if let Some(field_lookup) = RsFieldLookup::cast(parent.clone()) {
+        return !original
+            .get_resolved_field(&PsiNode::new(field_lookup))
+            .is_empty();
+    }
+    if let Some(method_call) = RsMethodCall::cast(parent.clone()) {
+        return !original
+            .get_resolved_method(&PsiNode::new(method_call))
+            .is_empty();
+    }
+    if let Some(binding) = RsPatBinding::cast(parent) {
+        return RsReferenceElement::reference(&PsiNode::new(binding), db)
+            .and_then(|it| it.resolve(db))
+            .is_some();
+    }
+    true
 }
 
 /// The value cached for `owner` until the dependencies of its inference results change.

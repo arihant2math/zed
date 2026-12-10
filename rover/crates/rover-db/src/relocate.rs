@@ -4,6 +4,9 @@
 //! for other functions stay valid, like the values cached with the modification tracker of
 //! an `RsModificationTrackerOwner`. Only the syntax nodes they refer to moved. Values that
 //! implement [`Relocate`] are moved to the new tree instead of being dropped with it.
+//!
+//! Values computed for a file can also be moved to a copy of the file, so that completion
+//! reuses them for the copy it runs on.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hash};
@@ -16,15 +19,27 @@ use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use smol_str::SmolStr;
 
-/// How the nodes of a file moved when its text changed in one contiguous range.
+/// How the nodes of a tree move to another tree.
 pub struct TreeRelocation {
     tree_id: TreeId,
     old_root: SyntaxNode,
     new_root: SyntaxNode,
-    /// The changed range of the old text.
-    changed: TextRange,
-    /// The length of the text that replaced `changed`.
-    inserted: TextSize,
+    kind: RelocationKind,
+}
+
+enum RelocationKind {
+    /// The text of a file changed in one contiguous range and the file was reparsed.
+    Edit {
+        /// The changed range of the old text.
+        changed: TextRange,
+        /// The length of the text that replaced `changed`.
+        inserted: TextSize,
+    },
+    /// The nodes of the old tree paired with nodes of a copy of it, like the copy completion
+    /// runs on, move to their counterparts; all other nodes stay where they are.
+    Copy {
+        moved: HashMap<SyntaxNodePtr, SyntaxNode>,
+    },
 }
 
 impl TreeRelocation {
@@ -55,8 +70,25 @@ impl TreeRelocation {
             tree_id: TreeId::from_file(file_id),
             old_root,
             new_root,
-            changed: TextRange::new(size(prefix), size(old_text.len() - suffix)),
-            inserted: size(new_text.len() - suffix - prefix),
+            kind: RelocationKind::Edit {
+                changed: TextRange::new(size(prefix), size(old_text.len() - suffix)),
+                inserted: size(new_text.len() - suffix - prefix),
+            },
+        }
+    }
+
+    /// The relocation of the nodes `moved` maps from the tree of `old_root` to nodes of the
+    /// tree of `new_root`. Nodes not in `moved`, of either tree or of other trees, are kept.
+    pub fn to_copy(
+        old_root: SyntaxNode,
+        new_root: SyntaxNode,
+        moved: HashMap<SyntaxNodePtr, SyntaxNode>,
+    ) -> TreeRelocation {
+        TreeRelocation {
+            tree_id: old_root.tree_id(),
+            old_root,
+            new_root,
+            kind: RelocationKind::Copy { moved },
         }
     }
 
@@ -64,27 +96,40 @@ impl TreeRelocation {
         self.tree_id
     }
 
-    /// The root of the reparsed tree.
+    /// The root of the tree the nodes move to.
     pub fn new_root(&self) -> &SyntaxNode {
         &self.new_root
+    }
+
+    /// Whether the node `key` moves to the new tree rather than staying where it is.
+    pub fn moves(&self, key: NodeKey) -> bool {
+        match &self.kind {
+            RelocationKind::Edit { .. } => key.tree_id == self.tree_id,
+            RelocationKind::Copy { moved } => {
+                key.tree_id == self.tree_id && moved.contains_key(&key.ptr)
+            }
+        }
     }
 
     /// The range of the new text that holds the text of `range` of the old text: `range`
     /// itself before the change, shifted after it, grown or shrunk if it strictly contains
     /// the change. `None` if the change touches `range` otherwise.
-    fn relocate_range(&self, range: TextRange) -> Option<TextRange> {
-        let changed = self.changed;
+    fn relocate_range(
+        changed: TextRange,
+        inserted: TextSize,
+        range: TextRange,
+    ) -> Option<TextRange> {
         if range.end() < changed.start() {
             Some(range)
         } else if range.start() > changed.end() {
             Some(TextRange::new(
-                range.start() - changed.end() + changed.start() + self.inserted,
-                range.end() - changed.end() + changed.start() + self.inserted,
+                range.start() - changed.end() + changed.start() + inserted,
+                range.end() - changed.end() + changed.start() + inserted,
             ))
         } else if range.start() < changed.start() && changed.end() < range.end() {
             Some(TextRange::new(
                 range.start(),
-                range.end() - changed.end() + changed.start() + self.inserted,
+                range.end() - changed.end() + changed.start() + inserted,
             ))
         } else {
             None
@@ -94,25 +139,33 @@ impl TreeRelocation {
     /// The node of the new tree the node `ptr` points to in the old tree corresponds to, or
     /// `None` if the change touched the node.
     pub fn relocate_ptr(&self, ptr: SyntaxNodePtr) -> Option<SyntaxNode> {
-        let ptr = SyntaxNodePtr {
-            raw_kind: ptr.raw_kind,
-            range: self.relocate_range(ptr.range)?,
-        };
-        ptr.to_node(&self.new_root)
+        match &self.kind {
+            &RelocationKind::Edit { changed, inserted } => {
+                let ptr = SyntaxNodePtr {
+                    raw_kind: ptr.raw_kind,
+                    range: Self::relocate_range(changed, inserted, ptr.range)?,
+                };
+                ptr.to_node(&self.new_root)
+            }
+            RelocationKind::Copy { moved } => moved.get(&ptr).cloned(),
+        }
     }
 
     /// Whether the nodes of `tree_id`, a tree other than the relocated one, stay valid.
     fn keeps_tree(&self, tree_id: TreeId) -> bool {
-        tree_id != self.tree_id && tree_id.is_physical()
+        match self.kind {
+            RelocationKind::Edit { .. } => tree_id != self.tree_id && tree_id.is_physical(),
+            RelocationKind::Copy { .. } => true,
+        }
     }
 
     /// The key of the node of the new tree `key` corresponds to, or `None` if the change
-    /// touched the node. Keys of ephemeral trees can't be relocated, since their trees may
-    /// depend on the changed file.
+    /// touched the node. Keys of ephemeral trees can't be relocated after an edit, since
+    /// their trees may depend on the changed file.
     pub fn relocate_key(&self, key: NodeKey) -> Option<NodeKey> {
-        if key.tree_id == self.tree_id {
+        if self.moves(key) {
             Some(self.relocate_ptr(key.ptr)?.node_key())
-        } else if self.keeps_tree(key.tree_id) {
+        } else if key.tree_id == self.tree_id || self.keeps_tree(key.tree_id) {
             Some(key)
         } else {
             None
@@ -124,7 +177,13 @@ impl TreeRelocation {
     pub fn relocate_node(&self, node: &SyntaxNode) -> Option<SyntaxNode> {
         let tree_id = node.tree_id();
         if tree_id == self.tree_id {
-            return self.relocate_ptr(SyntaxNodePtr::new(node));
+            let ptr = SyntaxNodePtr::new(node);
+            return match self.kind {
+                RelocationKind::Edit { .. } => self.relocate_ptr(ptr),
+                RelocationKind::Copy { .. } => {
+                    Some(self.relocate_ptr(ptr).unwrap_or_else(|| node.clone()))
+                }
+            };
         }
         let kept = match node.origin() {
             TreeOrigin::Physical(_) => self.keeps_tree(tree_id),
@@ -139,11 +198,14 @@ impl TreeRelocation {
     /// The key of the node a value is cached for, if the change left the node and all of
     /// its contents untouched.
     pub(crate) fn relocate_owner(&self, key: NodeKey) -> Option<NodeKey> {
+        let RelocationKind::Edit { changed, .. } = self.kind else {
+            return None;
+        };
         if key.tree_id != self.tree_id {
             return None;
         }
         let range = key.ptr.range;
-        if range.end() >= self.changed.start() && range.start() <= self.changed.end() {
+        if range.end() >= changed.start() && range.start() <= changed.end() {
             return None;
         }
         let old = key.ptr.to_node(&self.old_root)?;

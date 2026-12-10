@@ -124,7 +124,11 @@ impl<N: AstNode> PsiNode<N> {
                 stub_id,
                 ptr,
             } => {
-                if TreeId::from_file(file_id) != relocation.tree_id() {
+                let key = NodeKey {
+                    tree_id: TreeId::from_file(file_id),
+                    ptr,
+                };
+                if !relocation.moves(key) {
                     return Some(PsiNode(PsiNodeRepr::Stub {
                         file_id,
                         stub_id,

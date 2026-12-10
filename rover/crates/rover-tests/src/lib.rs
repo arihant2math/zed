@@ -15,6 +15,8 @@ mod cargo;
 mod cargo_manifest_tests;
 #[cfg(test)]
 mod compiler_features_tests;
+#[cfg(test)]
+mod completion_inference_reuse_tests;
 mod core;
 #[cfg(test)]
 mod crate_def_map_impls_tests;
