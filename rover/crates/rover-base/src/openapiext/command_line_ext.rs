@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/openapiext/CommandLineExt.kt
 
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, Read, Write};
+#[cfg(not(unix))]
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
@@ -258,18 +260,7 @@ fn run_process(
         });
     }
     let (sender, receiver) = crossbeam_channel::unbounded();
-    let mut open_streams = 0;
-    if let Some(pipe) = child.stdout.take() {
-        let sender = sender.clone();
-        open_streams += usize::from(spawn_helper("process stdout reader", move || {
-            read_output(pipe, ProcessOutputType::Stdout, &sender)
-        }));
-    }
-    if let Some(pipe) = child.stderr.take() {
-        open_streams += usize::from(spawn_helper("process stderr reader", move || {
-            read_output(pipe, ProcessOutputType::Stderr, &sender)
-        }));
-    }
+    let mut open_streams = spawn_output_readers(&mut child, sender);
 
     let mut output = ProcessOutput::default();
     let started = Instant::now();
@@ -338,6 +329,146 @@ fn spawn_helper(name: &str, f: impl FnOnce() + Send + 'static) -> bool {
     }
 }
 
+/// Starts reading the output of `child`, returning the number of streams that will report
+/// `OutputEvent::Closed`.
+///
+/// Stderr and stdout are read by a single thread that prefers stderr when both have data, which
+/// keeps the status lines of a tool (Cargo's `Running ...`) ahead of the output of the processes
+/// it starts, however the scheduler orders the threads.
+#[cfg(unix)]
+fn spawn_output_readers(child: &mut Child, sender: Sender<OutputEvent>) -> usize {
+    let mut streams = Vec::new();
+    if let Some(pipe) = child.stderr.take() {
+        streams.push(OutputStream::new(pipe.into(), ProcessOutputType::Stderr));
+    }
+    if let Some(pipe) = child.stdout.take() {
+        streams.push(OutputStream::new(pipe.into(), ProcessOutputType::Stdout));
+    }
+    let count = streams.len();
+    if count == 0
+        || !spawn_helper("process output reader", move || {
+            read_outputs(streams, &sender)
+        })
+    {
+        return 0;
+    }
+    count
+}
+
+#[cfg(not(unix))]
+fn spawn_output_readers(child: &mut Child, sender: Sender<OutputEvent>) -> usize {
+    let mut count = 0;
+    if let Some(pipe) = child.stdout.take() {
+        let sender = sender.clone();
+        count += usize::from(spawn_helper("process stdout reader", move || {
+            read_output(pipe, ProcessOutputType::Stdout, &sender)
+        }));
+    }
+    if let Some(pipe) = child.stderr.take() {
+        count += usize::from(spawn_helper("process stderr reader", move || {
+            read_output(pipe, ProcessOutputType::Stderr, &sender)
+        }));
+    }
+    count
+}
+
+#[cfg(unix)]
+struct OutputStream {
+    pipe: std::fs::File,
+    output_type: ProcessOutputType,
+    pending: Vec<u8>,
+}
+
+#[cfg(unix)]
+impl OutputStream {
+    fn new(pipe: std::os::fd::OwnedFd, output_type: ProcessOutputType) -> OutputStream {
+        OutputStream {
+            pipe: pipe.into(),
+            output_type,
+            pending: Vec::new(),
+        }
+    }
+
+    /// Reads the available bytes and reports the complete lines. Returns `false` at the end of the
+    /// stream or if it cannot be read, and `Err` if the receiver is gone.
+    fn read_available(&mut self, sender: &Sender<OutputEvent>) -> Result<bool, ()> {
+        let mut buffer = [0; 8192];
+        let open = match self.pipe.read(&mut buffer) {
+            Ok(0) => false,
+            Ok(len) => {
+                self.pending.extend_from_slice(&buffer[..len]);
+                true
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => return Ok(true),
+            Err(error) => {
+                tracing::warn!("Failed to read process output: {error}");
+                false
+            }
+        };
+        let complete = if open {
+            self.pending
+                .iter()
+                .rposition(|&byte| byte == b'\n')
+                .map_or(0, |index| index + 1)
+        } else {
+            self.pending.len()
+        };
+        for line in self.pending[..complete].split_inclusive(|&byte| byte == b'\n') {
+            let text = String::from_utf8_lossy(line).into_owned();
+            sender
+                .send(OutputEvent::Text(self.output_type, text))
+                .map_err(drop)?;
+        }
+        self.pending.drain(..complete);
+        Ok(open)
+    }
+}
+
+#[cfg(unix)]
+fn read_outputs(mut streams: Vec<OutputStream>, sender: &Sender<OutputEvent>) {
+    use std::os::fd::AsRawFd;
+
+    while !streams.is_empty() {
+        let mut fds: Vec<libc::pollfd> = streams
+            .iter()
+            .map(|stream| libc::pollfd {
+                fd: stream.pipe.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            })
+            .collect();
+        // SAFETY: `fds` is a valid array of `fds.len()` initialized `pollfd`s.
+        let result = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, -1) };
+        if result < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            tracing::warn!("Failed to wait for process output: {error}");
+            break;
+        }
+        let Some(ready) = fds.iter().position(|fd| fd.revents != 0) else {
+            continue;
+        };
+        match streams[ready].read_available(sender) {
+            Ok(true) => {}
+            Ok(false) => {
+                streams.remove(ready);
+                if sender.send(OutputEvent::Closed).is_err() {
+                    return;
+                }
+            }
+            Err(()) => return,
+        }
+    }
+    for _ in &streams {
+        if sender.send(OutputEvent::Closed).is_err() {
+            return;
+        }
+    }
+}
+
+#[cfg(not(unix))]
 fn read_output(pipe: impl Read, output_type: ProcessOutputType, sender: &Sender<OutputEvent>) {
     let mut reader = BufReader::new(pipe);
     let mut line = Vec::new();

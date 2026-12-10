@@ -603,6 +603,7 @@ dependencies = [
  "crossbeam-channel",
  "dashmap",
  "indexmap",
+ "libc",
  "parking_lot",
  "regex",
  "rustc-hash",
