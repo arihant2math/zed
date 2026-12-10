@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/RemoveElementFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
@@ -66,11 +67,31 @@ impl RsQuickFixBase for RemoveElementFix {
         if let Some(whitespace) = redundant_whitespace_after_removal(&element) {
             editor.delete(whitespace);
         }
+        let is_first = element.prev_sibling_or_token().is_none();
         editor.delete(element);
-        if let Err(error) = apply_and_reformat_changes(ctx, editor) {
+        // Only the code inside the parent is reformatted, which has nothing left of the removed first element
+        let result = if is_first {
+            commit_edit(ctx, editor)
+        } else {
+            apply_and_reformat_changes(ctx, editor)
+        };
+        if let Err(error) = result {
             tracing::error!("cannot remove {}: {error}", self.removing_element_name);
         }
     }
+}
+
+fn commit_edit(
+    ctx: &mut ActionContext<'_>,
+    editor: SyntaxEditor,
+) -> Result<(), PsiTransactionError> {
+    let file_id = editor
+        .root()
+        .file_id()
+        .ok_or(PsiTransactionError::DetachedTree)?;
+    let edit = editor.finish()?.text_edit;
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()
 }
 
 /// The whitespace made redundant by removing `element`, after `CodeEditUtil.removeChild`.
