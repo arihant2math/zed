@@ -392,15 +392,14 @@ impl CacheStorage {
 
     /// Drops the values of the tree of `relocation` like [`CacheStorage::drop_tree`], except
     /// for the valid relocatable values cached for nodes the change of the tree left
-    /// untouched, which are moved to the new tree. The content revision of the file changes
-    /// from `old_content_rev` to `new_content_rev`; the relocated values stay valid as long as
-    /// their other dependencies do.
+    /// untouched, which are moved to the new tree. The relocated values stay valid across the
+    /// revision changes described by `shift`, and only as long as their other dependencies
+    /// stay the same.
     pub fn relocate_tree(
         &self,
         revisions: &DbRevisions,
         relocation: &TreeRelocation,
-        old_content_rev: u64,
-        new_content_rev: u64,
+        shift: &RelocationShift,
     ) {
         let tree_id = relocation.tree_id();
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
@@ -427,9 +426,7 @@ impl CacheStorage {
                 owner: CacheOwner::Node(node),
                 ..key
             };
-            let stamp = entry
-                .stamp
-                .wrapping_add(new_content_rev.wrapping_sub(old_content_rev));
+            let stamp = entry.stamp.wrapping_add(shift.of(entry.deps));
             relocated.entries.insert(
                 key,
                 CacheEntry {
@@ -503,8 +500,14 @@ fn stamp(revisions: &DbRevisions, key: &CacheKey, deps: Deps) -> u64 {
         }
     };
     add(DepsFlags::GLOBAL, revisions.global_rev().0);
-    add(DepsFlags::RUST_STRUCTURE, revisions.rust_structure_rev().0);
-    add(DepsFlags::DEPS_STRUCTURE, revisions.deps_structure_rev().0);
+    add(
+        DepsFlags::RUST_STRUCTURE,
+        revisions.rust_structure_stamp().0,
+    );
+    add(
+        DepsFlags::DEPS_STRUCTURE,
+        revisions.deps_structure_stamp().0,
+    );
     add(DepsFlags::PSI_ANY, revisions.psi_rev().0);
     add(DepsFlags::CARGO, revisions.cargo_rev().0);
     let owner_tree = key.owner.tree_id();
@@ -521,6 +524,30 @@ fn stamp(revisions: &DbRevisions, key: &CacheKey, deps: Deps) -> u64 {
 
 static REGISTERED_PROJECT_CACHES: LazyLock<Mutex<FxHashSet<&'static str>>> =
     LazyLock::new(Default::default);
+
+/// How the revisions a value relocated to the reparsed tree of an edited file depends on
+/// change with the edit: the content revision of the file, and the layout revisions bumped
+/// because the edit moved nodes (see [`DbRevisions::rust_structure_stamp`]), which only
+/// affect a relocated value if no other file's nodes moved.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RelocationShift {
+    pub content: u64,
+    pub rust_layout: u64,
+    pub deps_layout: u64,
+}
+
+impl RelocationShift {
+    fn of(&self, deps: Deps) -> u64 {
+        let mut shift = self.content;
+        if deps.flags.contains(DepsFlags::RUST_STRUCTURE) {
+            shift = shift.wrapping_add(self.rust_layout);
+        }
+        if deps.flags.contains(DepsFlags::DEPS_STRUCTURE) {
+            shift = shift.wrapping_add(self.deps_layout);
+        }
+        shift
+    }
+}
 
 /// A per-database concurrent map that is dropped whenever its dependency changes, by default
 /// the Rust structure. Keep instances in statics: every cache name may only be registered

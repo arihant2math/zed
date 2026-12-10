@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dashmap::DashMap;
 use parking_lot::Mutex;
 use rover_db::RoverDb;
-use rover_db::events::RustStructureChanged;
+use rover_db::events::{RustPsiChanged, RustStructureChanged};
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
@@ -17,7 +17,7 @@ type FingerprintMap<T> = Arc<DashMap<TyFingerprint, T>>;
 
 /// Project-wide caches of [`RsImplIndex`](crate::resolve::indexes::RsImplIndex) and
 /// [`RsAliasIndex`](crate::resolve::indexes::RsAliasIndex) lookups. The caches are dropped on
-/// every Rust structure change.
+/// every Rust structure change, and the impls, which refer to nodes, whenever nodes move.
 #[derive(Debug, Default)]
 pub struct RsImplIndexAndTypeAliasCache {
     impl_index_cache: Mutex<Option<FingerprintMap<Arc<[Arc<RsCachedImplItem>]>>>>,
@@ -26,7 +26,7 @@ pub struct RsImplIndexAndTypeAliasCache {
 }
 
 impl RsImplIndexAndTypeAliasCache {
-    /// Creates the cache and subscribes it to Rust structure changes of `db`.
+    /// Creates the cache and subscribes it to Rust structure and PSI changes of `db`.
     pub fn new(db: &RoverDb) -> Arc<RsImplIndexAndTypeAliasCache> {
         let cache = Arc::new(RsImplIndexAndTypeAliasCache::default());
         db.events().subscribe::<RustStructureChanged>({
@@ -34,6 +34,16 @@ impl RsImplIndexAndTypeAliasCache {
             move |_| {
                 if let Some(cache) = cache.upgrade() {
                     cache.invalidate();
+                }
+            }
+        });
+        db.events().subscribe::<RustPsiChanged>({
+            let cache = Arc::downgrade(&cache);
+            move |event| {
+                if event.moves_nodes
+                    && let Some(cache) = cache.upgrade()
+                {
+                    *cache.impl_index_cache.lock() = None;
                 }
             }
         });

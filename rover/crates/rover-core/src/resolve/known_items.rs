@@ -36,13 +36,14 @@ static DUMMY_KNOWN_ITEMS: LazyLock<KnownItems> =
     LazyLock::new(|| KnownItems::new(Arc::new(DummyKnownItemsLookup)));
 
 pub trait KnownItemsCargoProjectExt {
-    /// The known items of the project, cached until the next Rust structure change.
+    /// The known items of the project, cached until the next Rust structure change or change
+    /// that moves their nodes.
     fn known_items(&self, db: &RoverDb) -> KnownItems;
 }
 
 impl KnownItemsCargoProjectExt for CargoProject {
     fn known_items(&self, db: &RoverDb) -> KnownItems {
-        let revision = db.revisions().rust_structure_rev();
+        let revision = db.revisions().rust_structure_stamp();
         let slot = self
             .user_data()
             .get_or_insert_with(&KNOWN_ITEMS_KEY, || Mutex::new(None));

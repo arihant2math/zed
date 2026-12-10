@@ -8,6 +8,8 @@ mod dfa;
 pub(crate) mod editing;
 pub(crate) mod highlight;
 mod highlight_usages;
+#[cfg(test)]
+mod incremental;
 mod join_lines;
 mod live_templates;
 mod mir_pretty_printer;

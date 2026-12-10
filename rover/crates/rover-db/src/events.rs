@@ -27,6 +27,10 @@ pub struct RustStructureChanged {
 pub struct RustPsiChanged {
     pub file: FileId,
     pub is_structure_modification: bool,
+    /// Whether a change that is not a structure modification moved syntax nodes of the file,
+    /// so that handles of its nodes kept since before the change are stale, see
+    /// [`crate::revision::DbRevisions::rust_structure_stamp`].
+    pub moves_nodes: bool,
 }
 
 /// The Cargo project model changed.

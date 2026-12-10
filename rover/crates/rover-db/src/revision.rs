@@ -18,6 +18,8 @@ pub struct DbRevisions {
     global: AtomicModificationCounter,
     rust_structure: AtomicModificationCounter,
     deps_structure: AtomicModificationCounter,
+    rust_layout: AtomicModificationCounter,
+    deps_layout: AtomicModificationCounter,
     psi: AtomicModificationCounter,
     cargo: AtomicModificationCounter,
     files: DashMap<FileId, FileRevisions, FxBuildHasher>,
@@ -44,6 +46,20 @@ impl DbRevisions {
     /// The equivalent of `RsPsiManager.rustStructureModificationTrackerInDependencies`.
     pub fn deps_structure_rev(&self) -> Revision {
         Revision(self.deps_structure.get())
+    }
+
+    /// Bumped by every change of the Rust structure and by every other Rust change that moves
+    /// syntax nodes. Node handles are identified by the ranges of their nodes, so values that
+    /// depend on the Rust structure and refer to nodes of the edited file become stale when
+    /// the edit moves them, although name resolution and type inference stay the same. This
+    /// is the revision values that depend on the Rust structure are validated against.
+    pub fn rust_structure_stamp(&self) -> Revision {
+        Revision(self.rust_structure.get() + self.rust_layout.get())
+    }
+
+    /// Like [`DbRevisions::rust_structure_stamp`], but not bumped by changes of workspace files.
+    pub fn deps_structure_stamp(&self) -> Revision {
+        Revision(self.deps_structure.get() + self.deps_layout.get())
     }
 
     /// Bumped by every change of any file contents. The equivalent of
@@ -111,6 +127,15 @@ impl DbRevisions {
         }
     }
 
+    /// Records a change that moves syntax nodes without changing the Rust structure, also
+    /// counting it as a dependency change unless it happened in a workspace file.
+    pub(crate) fn bump_layout(&self, is_workspace_change: bool) {
+        self.rust_layout.increment();
+        if !is_workspace_change {
+            self.deps_layout.increment();
+        }
+    }
+
     pub(crate) fn record_file_change(&self, file_id: FileId, revision: Revision, structural: bool) {
         let mut entry = self.files.entry(file_id).or_default();
         entry.content = revision;
@@ -133,6 +158,20 @@ mod tests {
         revisions.bump_rust_structure(false);
         assert_eq!(revisions.rust_structure_rev(), Revision(2));
         assert_eq!(revisions.deps_structure_rev(), Revision(1));
+    }
+
+    #[test]
+    fn node_moves_bump_structure_stamps_but_not_the_structure() {
+        let revisions = DbRevisions::new();
+        revisions.bump_layout(true);
+        assert_eq!(revisions.rust_structure_rev(), Revision(0));
+        assert_eq!(revisions.rust_structure_stamp(), Revision(1));
+        assert_eq!(revisions.deps_structure_stamp(), Revision(0));
+        revisions.bump_layout(false);
+        revisions.bump_rust_structure(true);
+        assert_eq!(revisions.rust_structure_stamp(), Revision(3));
+        assert_eq!(revisions.deps_structure_rev(), Revision(0));
+        assert_eq!(revisions.deps_structure_stamp(), Revision(1));
     }
 
     #[test]

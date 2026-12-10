@@ -11,7 +11,7 @@ use rover_base::cancel::{
 };
 use rover_base::ids::{FileId, IndexId, StubId, TreeId};
 use rover_base::mod_tracker::Revision;
-use rover_base::text::LineIndex;
+use rover_base::text::{LineIndex, TextSize};
 use rover_base::vfs::{Vfs, VfsError, VfsListenerId, VfsPath};
 use rover_cargo::project::model::{CargoEventListener, CargoProject, CargoProjectsService};
 use rover_syntax::parser::{Parse, RsFile, parse_file};
@@ -20,7 +20,7 @@ use rover_syntax::text_edit::{TextEdit, TextEditError};
 use rover_syntax::toml_syntax::TomlFile;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::cache::{CacheConfig, CacheKey, CacheStorage, Deps};
+use crate::cache::{CacheConfig, CacheKey, CacheStorage, Deps, RelocationShift};
 use crate::edit::text_diff;
 use crate::events::{
     CargoProjectsChanged, DumbModeChanged, EventBus, FilesChanged, RustPsiChanged,
@@ -220,6 +220,9 @@ struct FileUpdate {
     source_root: SourceRootKind,
     new: Option<Arc<FileData>>,
     structural: bool,
+    /// Whether a change that is not structural moves syntax nodes, see
+    /// [`DbRevisions::rust_structure_stamp`].
+    moves_nodes: bool,
     /// How the nodes of the loaded tree moved, for a change that is not structural.
     relocation: Option<TreeRelocation>,
     entries: Vec<IndexEntry>,
@@ -609,6 +612,13 @@ impl RoverDb {
         let has_created_files = updates.iter().any(|it| {
             it.content_changed && it.new.is_some() && self.files.get(it.file_id).is_none()
         });
+        let moved: Vec<&FileUpdate> = updates
+            .iter()
+            .filter(|update| update.content_changed && update.moves_nodes)
+            .collect();
+        let moved_in_deps = moved
+            .iter()
+            .any(|update| !hooks.is_workspace_file(update.file_id, update.source_root));
         for update in &updates {
             let file_id = update.file_id;
             if !update.content_changed {
@@ -621,12 +631,20 @@ impl RoverDb {
             }
             content_changed = true;
             match &update.relocation {
-                Some(relocation) if !update.structural => self.caches.relocate_tree(
-                    &self.revisions,
-                    relocation,
-                    self.revisions.file_content_rev(file_id).0,
-                    revision.0,
-                ),
+                Some(relocation) if !update.structural => {
+                    // Relocated values may refer to nodes of other files, which stay valid
+                    // only if their nodes did not move.
+                    let only_moved = moved.iter().all(|it| it.file_id == file_id);
+                    let shift = RelocationShift {
+                        content: revision
+                            .0
+                            .wrapping_sub(self.revisions.file_content_rev(file_id).0),
+                        rust_layout: u64::from(only_moved && !moved.is_empty()),
+                        deps_layout: u64::from(only_moved && moved_in_deps),
+                    };
+                    self.caches
+                        .relocate_tree(&self.revisions, relocation, &shift);
+                }
                 _ => self.caches.drop_tree(TreeId::from_file(file_id)),
             }
             match &update.new {
@@ -666,8 +684,12 @@ impl RoverDb {
                 events.psi.push(RustPsiChanged {
                     file: file_id,
                     is_structure_modification: update.structural,
+                    moves_nodes: update.moves_nodes,
                 });
             }
+        }
+        if !moved.is_empty() {
+            self.revisions.bump_layout(!moved_in_deps);
         }
         if content_changed || change.drop_caches {
             self.revisions.bump_psi();
@@ -724,6 +746,7 @@ impl RoverDb {
                 source_root: old.source_root(),
                 new: None,
                 structural: kind == FileKind::Rust,
+                moves_nodes: false,
                 relocation: None,
                 entries: Vec::new(),
             });
@@ -736,6 +759,7 @@ impl RoverDb {
         let data = FileData::new(file_id, path, source_root, text).mark_indexed();
         let mut new_tree = None;
         let mut relocation = None;
+        let mut moves_nodes = false;
         let structural = match (&old, &hooks.structure_classifier) {
             _ if !content_changed || kind != FileKind::Rust => false,
             (None, _) | (_, None) => true,
@@ -746,6 +770,11 @@ impl RoverDb {
                 let parse = parse_file(data.text(), file_id);
                 let edits = consistent_edits(old.text(), data.text(), edits);
                 let structural = classifier(file_id, Some(&old_tree), &parse.syntax_node(), &edits);
+                moves_nodes = !structural
+                    && edits
+                        .iter()
+                        .flat_map(TextEdit::iter)
+                        .any(|indel| indel.delete.len() != TextSize::of(indel.insert.as_str()));
                 if old.is_ast_loaded() {
                     if !structural {
                         relocation = Some(TreeRelocation::new(
@@ -771,6 +800,7 @@ impl RoverDb {
             source_root,
             new: Some(Arc::new(data)),
             structural,
+            moves_nodes,
             relocation,
             entries,
         })
@@ -1563,6 +1593,14 @@ mod tests {
             .unwrap()
     }
 
+    fn replace_at(db: &RoverDb, file: FileId, needle: &str, text: &str) -> AppliedChange {
+        let offset = db.file_text(file).unwrap().find(needle).unwrap();
+        let range = TextRange::at(TextSize::new(offset as u32), TextSize::of(needle));
+        let edit = TextEdit::replace(range, text);
+        db.apply_change(Change::new().edit_file(file, edit).clone())
+            .unwrap()
+    }
+
     #[test]
     fn function_body_edits_keep_the_rust_structure() {
         let db = indexed_db();
@@ -1628,14 +1666,23 @@ mod tests {
         let project = CacheKey::project(NS);
         assert_eq!(db.cached(project, Deps::RUST_STRUCTURE, || 1), 1);
 
-        insert_at(&db, a, "1", "0");
+        replace_at(&db, a, "1", "0");
         assert_eq!(db.caches().tree_entry_count(TreeId::from_file(a)), 0);
         assert_eq!(db.cached(key_b, Deps::RUST_STRUCTURE, || "b2"), "b1");
         assert_eq!(db.cached(project, Deps::RUST_STRUCTURE, || 2), 1);
 
-        insert_at(&db, a, "fn a", "struct X;\n");
+        // The values may refer to the moved nodes of `a`.
+        let applied = insert_at(&db, a, "0", "1");
+        assert!(!applied.rust_structure_changed);
         assert_eq!(db.cached(key_b, Deps::RUST_STRUCTURE, || "b3"), "b3");
         assert_eq!(db.cached(project, Deps::RUST_STRUCTURE, || 3), 3);
+        let deps_project = project.with_discriminator(1);
+        assert_eq!(db.cached(deps_project, Deps::DEPS_STRUCTURE, || 4), 4);
+
+        insert_at(&db, a, "fn a", "struct X;\n");
+        assert_eq!(db.cached(key_b, Deps::RUST_STRUCTURE, || "b5"), "b5");
+        assert_eq!(db.cached(project, Deps::RUST_STRUCTURE, || 5), 5);
+        assert_eq!(db.cached(deps_project, Deps::DEPS_STRUCTURE, || 6), 4);
 
         let fragment = TreeId::next_ephemeral();
         db.cached(CacheKey::new(NS, fragment), Deps::NONE, || 0);
@@ -1691,15 +1738,44 @@ mod tests {
     }
 
     #[test]
+    fn relocated_values_are_dropped_when_nodes_of_other_files_move() {
+        let db = indexed_db();
+        let a = write(&db, "/a.rs", "fn foo() { 1; }\nfn bar() { 2; }\n");
+        let b = write(&db, "/b.rs", "fn baz() { 3; }\n");
+        let bar = || {
+            let root = db.rust_syntax(a).unwrap();
+            CacheKey::new(NS, root.children().nth(1).unwrap().node_key())
+        };
+        let edit = || TextEdit::insert(TextSize::new(11), "0");
+        db.cached_relocatable(bar(), Deps::RUST_STRUCTURE, || 1);
+
+        db.apply_change(Change::new().edit_file(a, edit()).clone())
+            .unwrap();
+        assert_eq!(db.cached_relocatable(bar(), Deps::RUST_STRUCTURE, || 2), 1);
+
+        db.rust_syntax(b).unwrap();
+        db.apply_change(
+            Change::new()
+                .edit_file(a, edit())
+                .edit_file(b, edit())
+                .clone(),
+        )
+        .unwrap();
+        assert_eq!(db.cached_relocatable(bar(), Deps::RUST_STRUCTURE, || 3), 3);
+    }
+
+    #[test]
     fn project_cache() {
         static CACHE: LazyLock<ProjectCache<u32, String>> =
             LazyLock::new(|| ProjectCache::new("db-test-project-cache"));
         let db = indexed_db();
-        let file = write(&db, "/main.rs", "fn main() {}\n");
+        let file = write(&db, "/main.rs", "fn main() { 1; }\n");
         assert_eq!(CACHE.get_or_put(&db, 1, || "one".into()), "one");
         assert_eq!(CACHE.get_or_put(&db, 1, || "uno".into()), "one");
-        insert_at(&db, file, "}", "1");
+        replace_at(&db, file, "1", "2");
         assert_eq!(CACHE.get_or_put(&db, 1, || "uno".into()), "one");
+        insert_at(&db, file, "2", "3");
+        assert_eq!(CACHE.get_or_put(&db, 1, || "uno".into()), "uno");
         db.inc_rust_structure_modification_count();
         assert_eq!(CACHE.get_or_put(&db, 1, || "eins".into()), "eins");
         let other = indexed_db();

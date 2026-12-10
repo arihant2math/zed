@@ -189,9 +189,14 @@ impl RsResolveCache {
 
     /// Drops the values of reference elements of the changed file from the Rust structure
     /// dependent cache: the file may have changed without a Rust structure change, so the
-    /// cached values of its references may be stale.
+    /// cached values of its references may be stale. If the change moved nodes of the file,
+    /// the values of all references may refer to stale nodes, so the cache is dropped.
     fn on_rust_psi_changed(&self, event: &RustPsiChanged) {
         RsResolveCacheTestmarks::REMOVE_CHANGED_ELEMENT.hit();
+        if event.moves_nodes {
+            *self.rust_structure_dependent_cache.lock() = None;
+            return;
+        }
         let Some(map) = self.rust_structure_dependent_cache.lock().clone() else {
             return;
         };
