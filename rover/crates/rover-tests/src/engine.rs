@@ -44,6 +44,7 @@ use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
     StructureViewElement,
 };
+use rover_ide::intentions::add_fmt_string_argument::CODE_FRAGMENT_TEXT;
 use rover_ide::runconfig::buildtool::{BuildProgress, CargoBuildResult};
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::typing::paste::Transferable;
@@ -329,6 +330,11 @@ impl TestEngineHooks for RoverEngine {
         intention: &str,
     ) -> HookResult<Option<String>> {
         highlight::invoke_intention(db, editor, intention)
+    }
+
+    fn set_add_fmt_string_argument_text(&self, text: &str) -> HookResult<()> {
+        *CODE_FRAGMENT_TEXT.lock() = text.to_owned();
+        Ok(())
     }
 
     fn complete(

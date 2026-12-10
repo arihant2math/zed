@@ -3025,20 +3025,46 @@ impl RsIntentionTestBase {
     /// the result when `None`.
     #[track_caller]
     pub fn do_available_test_with_preview(&self, before: &str, after: &str, preview: Option<&str>) {
+        self.base
+            .run(|fixture| self.check_available(fixture, before, after, preview));
+    }
+
+    /// `AddFmtStringArgumentIntentionTest.doTest(before, after, fragmentText)`: the intention
+    /// adds `fragment_text` as the new format argument.
+    #[track_caller]
+    pub fn do_add_fmt_string_argument_test(&self, before: &str, after: &str, fragment_text: &str) {
+        static FRAGMENT_TEXT_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+        let _guard = FRAGMENT_TEXT_LOCK.lock();
         self.base.run(|fixture| {
-            let before = trim_indent(before);
-            assert!(
-                has_caret_marker(&before),
-                "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
+            expect_hook(
+                fixture
+                    .hooks()
+                    .set_add_fmt_string_argument_text(fragment_text),
             );
-            fixture.inline_file(&before, &self.file_name);
-            let actual_preview = self.launch(fixture);
-            fixture.unwrap_test_wrapping();
-            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
-            if let (Some(expected), Some(actual)) = (preview, actual_preview) {
-                assert_same_lines(&trim_indent(expected), &actual);
-            }
+            self.check_available(fixture, before, after, None);
         });
+    }
+
+    #[track_caller]
+    fn check_available(
+        &self,
+        fixture: &mut TestFixture,
+        before: &str,
+        after: &str,
+        preview: Option<&str>,
+    ) {
+        let before = trim_indent(before);
+        assert!(
+            has_caret_marker(&before),
+            "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
+        );
+        fixture.inline_file(&before, &self.file_name);
+        let actual_preview = self.launch(fixture);
+        fixture.unwrap_test_wrapping();
+        fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        if let (Some(expected), Some(actual)) = (preview, actual_preview) {
+            assert_same_lines(&trim_indent(expected), &actual);
+        }
     }
 
     /// `doAvailableSymmetricTest(before, after)`: the intention turns `before` into `after` and

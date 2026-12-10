@@ -867,6 +867,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("invoke_intention"))
     }
 
+    /// Sets the text of the argument `AddFmtStringArgumentIntention` adds
+    /// (`AddFmtStringArgumentIntention.CODE_FRAGMENT_TEXT`).
+    fn set_add_fmt_string_argument_text(&self, _text: &str) -> HookResult<()> {
+        Err(HookError::Unwired("set_add_fmt_string_argument_text"))
+    }
+
     /// Basic completion at the caret, `invocation_count` times. With `auto_insert_single`
     /// (`AUTOCOMPLETE_ON_CODE_COMPLETION`) a single variant is inserted right away.
     fn complete(

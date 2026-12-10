@@ -1460,7 +1460,7 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     } else {
         let index = match call.callee.as_str() {
             "doAvailableTest" | "doAvailableTestWithLiveTemplate" => Some(3),
-            "doAvailableSymmetricTest" => None,
+            "doAvailableSymmetricTest" | "doTest" => None,
             _ => Some(1),
         };
         match call
@@ -1494,6 +1494,18 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(2)?,
         ),
         "doUnavailableTest" => base.do_unavailable_test(call.string(0)?),
+        "doTest" if intention == "AddFmtStringArgumentIntention" => {
+            let fragment_text = match call
+                .named("fragmentText")
+                .or_else(|| call.positional().get(2).copied())
+            {
+                Some(arg) => arg.as_str().ok_or_else(|| {
+                    Unsupported::new(format!("non-literal `fragmentText`: {arg:?}"))
+                })?,
+                None => "x",
+            };
+            base.do_add_fmt_string_argument_test(call.string(0)?, call.string(1)?, fragment_text)
+        }
         "checkAvailableInSelectionOnly" => base.check_available_in_selection_only(call.string(0)?),
         "doAvailableTestWithFileTreeComplete" => {
             base.do_available_test_with_file_tree(call.string(0)?, call.string(1)?)
@@ -2693,6 +2705,7 @@ impl CorpusRunner {
         ] {
             runner.register("RsIntentionTestBase", callee, intention_driver);
         }
+        runner.register("AddFmtStringArgumentIntentionTest", "doTest", intention_driver);
         for callee in [
             "doSingleCompletion",
             "doSingleCompletionByFileTree",
