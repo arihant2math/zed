@@ -37,7 +37,9 @@ use crate::framework::completion::{
     CompletionContributor, CompletionParameters, CompletionProvider, CompletionProviders,
     CompletionResultSet, CompletionType, InsertionContext, LookupElement,
 };
-use crate::framework::editor::TemplateExpression;
+use crate::framework::ActionContext;
+use crate::framework::editor::{Editor, TemplateExpression};
+use crate::template::postfix::match_postfix_template::fill_match_arms;
 use crate::utils::template::editor_ext::EditorExtExt;
 
 /// Completes Rust keywords.
@@ -205,13 +207,49 @@ impl RsKeywordCompletionContributor {
         let Some(expr) = expr else {
             return;
         };
+        let marker = context.editor.create_range_marker(element.text_range());
         let element = PsiNode::new(RsNode::from(element));
         let expr = PsiNode::new(expr);
         let Some(mut builder) = context.editor.new_template_builder(db, &element) else {
+            context.editor.dispose_range_marker(marker);
             return;
         };
-        builder.replace_element_expression(db, &expr, TemplateExpression::Constant(String::new()));
+        builder
+            .replace_element_expression(db, &expr, TemplateExpression::Constant(String::new()))
+            .with_finish_action(move |db, editor| {
+                let range = editor.marker_range(marker);
+                editor.dispose_range_marker(marker);
+                if let Some(range) = range {
+                    Self::after_condition_entered(db, editor, range.start(), kind);
+                }
+            });
         builder.run_inline(db);
+    }
+
+    /// Moves the caret into the block of the `if` or `match` at `start` once its condition is
+    /// entered, and adds the arms of the `match`.
+    fn after_condition_entered(
+        db: &RoverDb,
+        editor: &mut Editor,
+        start: TextSize,
+        kind: RawSyntaxKind,
+    ) {
+        let Some(element) = db
+            .rust_syntax(editor.file_id())
+            .and_then(|root| find_element_at(&root, start, kind))
+        else {
+            return;
+        };
+        editor.move_caret_to_offset(element.text_range().end() - TextSize::of(" }"));
+        if let Some(match_expr) = RsMatchExpr::cast(element)
+            && !db.is_dumb_mode()
+        {
+            let mut ctx = ActionContext::new(db).with_editor(editor);
+            fill_match_arms(&mut ctx, &PsiNode::new(match_expr));
+            if let Err(error) = ctx.commit() {
+                tracing::warn!("cannot commit the arms of the `match`: {error}");
+            }
+        }
     }
 
     /// A keyword followed by a block, like `async {  }`.

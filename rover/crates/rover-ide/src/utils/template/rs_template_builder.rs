@@ -9,8 +9,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::framework::editor::{
-    Editor, InlineTemplate, RangeMarkerId, TemplateExpression, TemplateListener, TemplateResult,
-    TemplateSegment,
+    Editor, InlineTemplate, RangeMarkerId, TemplateExpression, TemplateFinishAction,
+    TemplateListener, TemplateResult, TemplateSegment,
 };
 use crate::intentions::util::macros::{
     IntentionInMacroUtil, RsIntentionInsideMacroExpansionContext,
@@ -29,6 +29,7 @@ pub struct RsTemplateBuilder<'a> {
     highlight_expressions: bool,
     disable_daemon_highlighting: bool,
     listeners: Vec<TemplateListener>,
+    finish_actions: Vec<TemplateFinishAction>,
 }
 
 struct RsTemplateElement {
@@ -58,6 +59,7 @@ impl<'a> RsTemplateBuilder<'a> {
             highlight_expressions: false,
             disable_daemon_highlighting: false,
             listeners: Vec::new(),
+            finish_actions: Vec::new(),
         }
     }
 
@@ -240,6 +242,15 @@ impl<'a> RsTemplateBuilder<'a> {
         self.with_listener(Box::new(listener))
     }
 
+    /// Runs `action` once the user finishes the template, with the document committed.
+    pub fn with_finish_action(
+        &mut self,
+        action: impl FnOnce(&RoverDb, &mut Editor) + Send + 'static,
+    ) -> &mut Self {
+        self.finish_actions.push(Box::new(action));
+        self
+    }
+
     fn with_finish_result_listener(
         &mut self,
         on_finish: impl FnOnce() + Send + 'static,
@@ -345,7 +356,10 @@ impl<'a> RsTemplateBuilder<'a> {
 
         host.move_caret_to_offset(owner_range.start());
         let listeners = std::mem::take(&mut self.listeners);
-        if let Err(err) = host.run_inline_template(template.clone(), listeners) {
+        let finish_actions = std::mem::take(&mut self.finish_actions);
+        if let Err(err) =
+            host.run_inline_template_with_finish_actions(template.clone(), listeners, finish_actions)
+        {
             tracing::warn!("failed to run the inline template: {err}");
             return None;
         }

@@ -175,6 +175,11 @@ pub enum TemplateResult {
 
 pub type TemplateListener = Box<dyn FnOnce(TemplateResult) + Send>;
 
+/// Work on the code done once a template is finished, like the `runInline { ... }` callbacks of
+/// IntelliJ-Rust. It runs on the next [`Editor::commit`], when the tree reflects the values the
+/// user entered.
+pub type TemplateFinishAction = Box<dyn FnOnce(&RoverDb, &mut Editor) + Send>;
+
 struct ActiveSegment {
     marker: RangeMarkerId,
     variable: SmolStr,
@@ -190,6 +195,7 @@ pub struct TemplateState {
     end: RangeMarkerId,
     move_caret_to_end: bool,
     listeners: Vec<TemplateListener>,
+    finish_actions: Vec<TemplateFinishAction>,
 }
 
 impl TemplateState {
@@ -230,6 +236,7 @@ pub struct Editor {
     caret: RangeMarkerId,
     selection: Option<RangeMarkerId>,
     template: Option<TemplateState>,
+    pending_finish_actions: Vec<TemplateFinishAction>,
     error_hints: Vec<ErrorHint>,
     macro_expansion: Option<Box<MacroExpansionEditorContext>>,
     injection_host: Option<InjectionHost>,
@@ -248,6 +255,7 @@ impl Editor {
             caret: RangeMarkerId(0),
             selection: None,
             template: None,
+            pending_finish_actions: Vec::new(),
             error_hints: Vec::new(),
             macro_expansion: None,
             injection_host: None,
@@ -534,7 +542,17 @@ impl Editor {
         }
         let applied = db.commit_document(&self.document)?;
         self.take_pending_edit();
+        self.run_pending_finish_actions(db);
         Ok(applied)
+    }
+
+    /// Runs the [`TemplateFinishAction`]s of the templates finished since the last commit.
+    fn run_pending_finish_actions(&mut self, db: &RoverDb) {
+        while !self.pending_finish_actions.is_empty() {
+            for action in std::mem::take(&mut self.pending_finish_actions) {
+                action(db, self);
+            }
+        }
     }
 
     /// The modifications of the document since it was loaded or last committed; the document
@@ -568,7 +586,7 @@ impl Editor {
         template: InlineTemplate,
         listeners: Vec<TemplateListener>,
     ) -> Result<(), TextEditError> {
-        self.start_template(template, listeners, true)
+        self.start_template(template, listeners, Vec::new(), true)
     }
 
     /// Like [`Editor::run_template`] for IntelliJ's inline templates, which leave the caret
@@ -579,13 +597,25 @@ impl Editor {
         template: InlineTemplate,
         listeners: Vec<TemplateListener>,
     ) -> Result<(), TextEditError> {
-        self.start_template(template, listeners, false)
+        self.start_template(template, listeners, Vec::new(), false)
+    }
+
+    /// Like [`Editor::run_inline_template`], running `finish_actions` once the template is
+    /// finished.
+    pub fn run_inline_template_with_finish_actions(
+        &mut self,
+        template: InlineTemplate,
+        listeners: Vec<TemplateListener>,
+        finish_actions: Vec<TemplateFinishAction>,
+    ) -> Result<(), TextEditError> {
+        self.start_template(template, listeners, finish_actions, false)
     }
 
     fn start_template(
         &mut self,
         template: InlineTemplate,
         listeners: Vec<TemplateListener>,
+        finish_actions: Vec<TemplateFinishAction>,
         move_caret_to_end: bool,
     ) -> Result<(), TextEditError> {
         if self.template.is_some() {
@@ -627,6 +657,7 @@ impl Editor {
             end,
             move_caret_to_end,
             listeners,
+            finish_actions,
         });
         if let Err(err) = self
             .apply_edit(&initial)
@@ -690,6 +721,9 @@ impl Editor {
         }
         for listener in state.listeners {
             listener(result);
+        }
+        if result == TemplateResult::Finished {
+            self.pending_finish_actions.extend(state.finish_actions);
         }
     }
 
