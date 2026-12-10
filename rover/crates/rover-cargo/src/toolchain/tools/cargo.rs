@@ -419,6 +419,20 @@ impl Cargo {
         parse_cargo_config(&output, project_directory)
     }
 
+    /// The stable toolchain to compile the project with when `cargo` in `project_directory` would
+    /// pick a different one than the toolchain the project was analysed with. Proc macros have to
+    /// be built by the same compiler version as the one the expander is loaded from.
+    fn pinned_toolchain(
+        &self,
+        project_directory: &Utf8Path,
+        rustc_version: Option<&RustcVersion>,
+    ) -> Option<String> {
+        let expected = rustc_version.filter(|it| it.channel == RustChannel::Stable)?;
+        let actual = self.toolchain.rustc().query_version(Some(project_directory))?;
+        (actual.semver != expected.semver || actual.channel != expected.channel)
+            .then(|| expected.semver.to_string())
+    }
+
     fn fetch_build_scripts_info(
         &self,
         context: &dyn CargoProjectContext,
@@ -461,6 +475,7 @@ impl Cargo {
 
         let command_line = CargoCommandLine {
             environment_variables: EnvironmentVariablesData::create(env_map, true),
+            toolchain: self.pinned_toolchain(project_directory, rustc_version),
             ..CargoCommandLine::with_arguments("check", project_directory, additional_args)
         };
 
