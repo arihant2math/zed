@@ -658,6 +658,18 @@ pub trait TestEngineHooks: Send + Sync {
         ))
     }
 
+    /// `(file.findReferenceAt(offset) as? WebReference)?.url`: the URL of the only reference
+    /// containing `offset` if it is a web reference; `None` when there is no reference there,
+    /// it is not a web reference, or several references contain `offset`.
+    fn web_reference_url_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("web_reference_url_at"))
+    }
+
     /// The innermost `RsNamedElement` containing `offset`, the `//X` target of resolve tests.
     /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
     fn named_element_at(

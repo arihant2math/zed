@@ -459,6 +459,9 @@ pub fn highlight_infos(
         pass.do_collect_information(db);
         expansions = pass.into_results();
     }
+    if !request.batch_mode && !is_toml(db, file) {
+        general.extend(super::web_references::hyperlink_annotations(db, &root));
+    }
     let mut infos: Vec<HighlightInfo> = remove_warnings_covered_by_errors(general)
         .into_iter()
         .chain(expansions)

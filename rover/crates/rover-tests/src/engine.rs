@@ -29,6 +29,7 @@ mod suggested_refactoring;
 mod toml_unresolved_reference;
 pub(crate) mod types;
 mod typing;
+mod web_references;
 
 use std::sync::Arc;
 
@@ -162,6 +163,15 @@ impl TestEngineHooks for RoverEngine {
         follow_macro_expansions: bool,
     ) -> HookResult<Option<MultiResolvedReference>> {
         resolve::multi_resolve_at(db, file, offset, follow_macro_expansions)
+    }
+
+    fn web_reference_url_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        web_references::web_reference_url_at(db, file, offset)
     }
 
     fn named_element_at(
