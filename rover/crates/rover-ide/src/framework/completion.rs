@@ -18,6 +18,7 @@ use rover_syntax::pattern::{ProcessingContext, PsiPattern};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::text_edit::TextEditError;
+use rover_syntax::toml_syntax::TomlSyntaxKind;
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
@@ -103,6 +104,14 @@ fn is_identifier_part(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
+/// Whether `token` is in a TOML tree, whose raw kinds must not be read as Rust ones. Only TOML
+/// trees are rooted at a token-sized kind: the roots of Rust trees are nodes.
+fn is_toml_tree(token: &SyntaxToken) -> bool {
+    token
+        .parent()
+        .is_some_and(|parent| parent.ancestors().last().is_some_and(|root| root.kind() == TomlSyntaxKind::TOML_FILE.raw()))
+}
+
 /// The prefix before `offset` in `position`, IntelliJ's `CompletionData.findPrefixStatic`.
 ///
 /// Number literals and lifetimes have their whole text before the caret as the prefix. In
@@ -117,20 +126,25 @@ pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     let text = position.text();
     let before = &text[..usize::from(offset - range.start())];
     let kind = position.kind();
-    if kind == SyntaxKind::INTEGER_LITERAL.raw() || kind == SyntaxKind::FLOAT_LITERAL.raw() {
-        return before.to_owned();
-    }
-    if kind == SyntaxKind::QUOTE_IDENTIFIER.raw()
-        && position.parent().is_some_and(|parent| {
-            matches!(
-                SyntaxKind::from_raw(parent.kind()),
-                Some(SyntaxKind::LIFETIME | SyntaxKind::LABEL)
-            )
-        })
-    {
-        return before.to_owned();
-    }
-    if SyntaxKind::from_raw(position.kind()).is_some_and(SyntaxKind::is_trivia) {
+    let is_comment = if is_toml_tree(position) {
+        kind == TomlSyntaxKind::COMMENT.raw()
+    } else {
+        if kind == SyntaxKind::INTEGER_LITERAL.raw() || kind == SyntaxKind::FLOAT_LITERAL.raw() {
+            return before.to_owned();
+        }
+        if kind == SyntaxKind::QUOTE_IDENTIFIER.raw()
+            && position.parent().is_some_and(|parent| {
+                matches!(
+                    SyntaxKind::from_raw(parent.kind()),
+                    Some(SyntaxKind::LIFETIME | SyntaxKind::LABEL)
+                )
+            })
+        {
+            return before.to_owned();
+        }
+        SyntaxKind::from_raw(kind).is_some_and(SyntaxKind::is_trivia)
+    };
+    if is_comment {
         let start = before
             .char_indices()
             .rev()
