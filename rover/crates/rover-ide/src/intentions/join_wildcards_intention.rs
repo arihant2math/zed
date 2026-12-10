@@ -63,7 +63,7 @@ impl RsElementBaseIntentionAction for JoinWildcardsIntention {
         }
 
         let mut wildcards: Vec<RsPatWild> = Vec::new();
-        for pat in pat_list.into_iter().map(Some).chain(None) {
+        for pat in pat_list.into_iter().map(Some).chain([None]) {
             if let Some(RsPat::PatWild(wild)) = pat {
                 wildcards.push(wild);
                 continue;
