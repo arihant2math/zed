@@ -26,6 +26,12 @@ use rover_test_harness::real_project::RealProjectInfo;
 /// Registers the hand-ported performance tests.
 pub fn register(runner: &mut CorpusRunner) {
     runner.support_deferred("src/test/kotlin/org/rustPerformanceTests/");
+    runner.register_skip_reason("RsPerfTestBase", |_| {
+        Some(
+            "a profiling run that repeats until stopped by hand; upstream test runs exclude it"
+                .to_owned(),
+        )
+    });
     custom_real_project_analysis_test::register(runner);
     refactoring::register(runner);
     rs_build_def_map_test::register(runner);

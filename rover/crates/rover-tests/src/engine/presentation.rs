@@ -34,6 +34,7 @@ use rover_ide::hints::type_::rs_chain_method_type_hints_provider::{
     RsChainMethodTypeHintsProvider, RsChainMethodTypeHintsProviderSettings,
 };
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
+use rover_ide::hints::value::rs_inlay_value_hints_provider::RsInlayValueHintsProvider;
 use rover_ide::line_markers::{
     CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
     GutterIconNavigationHandler, RsCrateDocLineMarkerProvider, RsImplsLineMarkerProvider,
@@ -199,7 +200,11 @@ pub fn inlay_hints(db: &RoverDb, file: FileId, kind: InlayHintKind) -> HookResul
             RsChainMethodTypeHintsProvider.create_settings(),
             None,
         ),
-        InlayHintKind::Parameter | InlayHintKind::Other => {
+        InlayHintKind::Other => {
+            let provider = RsInlayValueHintsProvider;
+            provider.collect(db, &file, &provider.create_settings())
+        }
+        InlayHintKind::Parameter => {
             return Err(HookError::Unsupported(format!(
                 "inlay hints of kind {kind:?} are not wired"
             )));

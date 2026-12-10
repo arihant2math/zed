@@ -3,7 +3,8 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
-use rover_core::macros::rs_expanded_element::{RsExpandedElementSyntaxTokenExt, name_identifier};
+use rover_core::injected::injected_files;
+use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
 use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
@@ -25,6 +26,8 @@ use rover_test_harness::hooks::{
 use rover_toml::resolve::{
     CargoTomlReference, CargoTomlReferenceContributor, RsCargoTomlIntegrationReferenceContributor,
 };
+
+use super::navigation::named_element;
 
 /// The syntax tree of a Rust file.
 pub fn rust_root(db: &RoverDb, file: FileId) -> HookResult<SyntaxNode> {
@@ -59,7 +62,8 @@ fn innermost_around(
 
 /// The element at a marker, `findElementsWithDataAndOffsetInEditor`: like [`innermost_at`],
 /// but with `follow_macro_expansions`, the innermost accepted element around the single token
-/// the token at `offset` expands to comes first.
+/// the token at `offset` expands to comes first, and without an accepted element in the file
+/// itself, the one in the file injected at `offset` is looked up.
 pub fn element_at_marker(
     db: &RoverDb,
     file: FileId,
@@ -80,7 +84,24 @@ pub fn element_at_marker(
             return Ok(expanded);
         }
     }
-    Ok(innermost_around(&token, accept))
+    if let Some(element) = innermost_around(&token, &accept) {
+        return Ok(Some(element));
+    }
+    Ok(find_injected_element_at(db, &root, offset)
+        .and_then(|injected| innermost_around(&injected, accept)))
+}
+
+/// `InjectedLanguageManager.findInjectedElementAt(file, offset)`: the leaf of the file injected
+/// into the host file with the tree `root` shown at `offset` of the host.
+fn find_injected_element_at(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    offset: TextSize,
+) -> Option<SyntaxToken> {
+    injected_files(db, root).into_iter().find_map(|injected| {
+        let offset = injected.host_to_injected(offset)?;
+        find_element_at(injected.root(), offset)
+    })
 }
 
 /// The syntax kind of a PSI class like `RsMethodCall`.
@@ -369,14 +390,7 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
             break;
         }
     }
-    let is_name = matches!(
-        SyntaxKind::from_raw(token.kind()),
-        Some(SyntaxKind::IDENTIFIER | SyntaxKind::QUOTE_IDENTIFIER)
-    );
-    let parent = PsiNode::new(RsNode::from(token.parent()?));
-    (is_name && AnyRsNamedElement::can_cast(parent.raw_kind()))
-        .then(|| AnyRsElement::from_psi_node(parent))
-        .flatten()
+    named_element(db, &token)
 }
 
 /// `TargetElementUtil.findReference(editor, offset)`: the element of the reference at the caret,
@@ -424,21 +438,7 @@ pub fn element_at_caret(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement> {
             return target;
         }
     }
-    if let Some(named) = evaluator.get_named_element(db, &token) {
-        return Some(named);
-    }
-    let parent = token
-        .parent_ancestors()
-        .map(|node| PsiNode::new(RsNode::from(node)))
-        .find(|node| AnyRsNamedElement::can_cast(node.raw_kind()))?;
-    if parent.kind() == SyntaxKind::FILE {
-        return None;
-    }
-    let text_offset = name_identifier(db, &parent)
-        .map_or_else(|| parent.text_range().start(), |it| it.text_range().start());
-    (text_offset == token.text_range().start())
-        .then(|| AnyRsElement::from_psi_node(parent))
-        .flatten()
+    named_element(db, &token)
 }
 
 /// `defMapService.getOrUpdateIfNeeded(file.crate.id).timestamp`.

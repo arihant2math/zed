@@ -3221,7 +3221,13 @@ impl RsFormatterTestBase {
     /// `doTest()` with the golden files `<name>.rs` and `<name>_after.rs`.
     #[track_caller]
     pub fn do_test(&self, test_name: &str) {
-        let case = GoldenDir::new(dirs::FORMATTER).case(test_name);
+        self.do_test_in(dirs::FORMATTER, test_name);
+    }
+
+    /// `doTest()` with the golden files of the base path `base_path`, `getBasePath()`.
+    #[track_caller]
+    pub fn do_test_in(&self, base_path: &str, test_name: &str) {
+        let case = GoldenDir::new(base_path).case(test_name);
         let before = case.load("rs");
         let after_case = GoldenDir::at(case.path("rs").parent().expect("a fixture directory"))
             .case(&format!("{}_after", case.name()));
@@ -3362,17 +3368,26 @@ impl RsRenameTestBase {
     }
 
     /// Renames the element at the caret, a `RenameProcessor` refusing to proceed on conflicts
-    /// with `BaseRefactoringProcessor.ConflictsInTestsException`.
-    fn rename(fixture: &mut TestFixture, new_name: &str) -> HookResult<()> {
+    /// with `BaseRefactoringProcessor.ConflictsInTestsException`; `search_in_comments` renames
+    /// the occurrences in comments and strings too.
+    fn rename(
+        fixture: &mut TestFixture,
+        new_name: &str,
+        search_in_comments: bool,
+    ) -> HookResult<()> {
         let hooks = fixture.hooks().clone();
         let request = RefactoringRequest {
             kind: SmolStr::new_static("rename"),
-            options: serde_json::json!({ "new_name": new_name }),
+            options: serde_json::json!({
+                "new_name": new_name,
+                "search_in_comments": search_in_comments,
+            }),
         };
         fixture.with_editor(|db, editor| hooks.refactor(db, editor, &request))
     }
 
-    /// `doTest(newName, before, after)`: `checkByText(before, after) { rename }`.
+    /// `doTest(newName, before, after)`: `checkByText(before, after) { renameElement(
+    /// elementAtCaret, newName, searchInComments = true, searchTextOccurrences = true) }`.
     #[track_caller]
     pub fn do_test(&self, new_name: &str, before: &str, after: &str) {
         self.base.run(|fixture| {
@@ -3381,7 +3396,7 @@ impl RsRenameTestBase {
                 &trim_indent(before),
                 &trim_indent(after),
                 "main.rs",
-                |it| expect_hook(Self::rename(it, new_name)),
+                |it| expect_hook(Self::rename(it, new_name, true)),
             );
         });
     }
@@ -3392,7 +3407,7 @@ impl RsRenameTestBase {
     pub fn do_test_by_file_tree(&self, new_name: &str, before: &str, after: &str) {
         self.base.run(|fixture| {
             fixture.configure_by_file_tree(before);
-            expect_hook(Self::rename(fixture, new_name));
+            expect_hook(Self::rename(fixture, new_name, false));
             fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
         });
     }
@@ -3404,7 +3419,7 @@ impl RsRenameTestBase {
         self.base.run(|fixture| {
             let code = trim_indent(code);
             fixture.inline_main(&code);
-            match Self::rename(fixture, new_name) {
+            match Self::rename(fixture, new_name, true) {
                 Ok(()) => {
                     fixture.unwrap_test_wrapping();
                     fixture.check_result(&replace_caret_marker(&code));
@@ -3457,10 +3472,17 @@ impl RsInlineTestBase {
         self.refactoring().do_test(before, after);
     }
 
-    /// `doUnavailableTest(code)`.
+    /// `doUnavailableTest(code)`: the `Inline` action is disabled, no inline handler accepts
+    /// the element at the caret.
     #[track_caller]
     pub fn do_unavailable_test(&self, code: &str) {
-        self.refactoring().do_error_test(code);
+        self.refactoring().check_error(code, |message| {
+            assert!(
+                message.contains("There is no element to inline")
+                    || message.contains("The element cannot be inlined"),
+                "the `Inline` action should be disabled, but it failed with `{message}`"
+            );
+        });
     }
 }
 
@@ -3635,7 +3657,8 @@ impl RsMoveTopLevelItemsTestBase {
     pub fn do_test(&self, before: &str, after: &str) {
         self.base.run(|fixture| {
             expect_hook(Self::perform_move(fixture, before));
-            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+            fixture.commit_editor();
+            file_tree_from_text(after).assert_equals(fixture.db(), fixture.project_dir());
         });
     }
 
@@ -4666,7 +4689,8 @@ impl RsFoldingTestBase {
         }
     }
 
-    /// Checks the folding of `markup`.
+    /// Checks the folding of `markup`, `myFixture.testFolding`: the markup of the folding
+    /// regions of its text, without their collapse state, is `markup` verbatim.
     #[track_caller]
     pub fn check_by_text(&self, markup: &str) {
         let (text, _) = extract_folds(markup);
@@ -4682,14 +4706,10 @@ impl RsFoldingTestBase {
                 .map(|it| FoldMarker {
                     range: it.range,
                     placeholder: it.placeholder_text,
-                    collapsed_by_default: it.collapsed_by_default,
+                    collapsed_by_default: false,
                 })
                 .collect();
-            let (expected_text, expected) = extract_folds(markup);
-            assert_same_lines(
-                &render_folds(&expected_text, &expected),
-                &render_folds(&fixture.file_text(), &folds),
-            );
+            assert_same_lines(markup, &render_folds(&fixture.file_text(), &folds));
         });
     }
 
@@ -4921,6 +4941,29 @@ impl RsDocumentationTestBase {
             assert_eq!(
                 actual.map(|it| it.trim().to_owned()),
                 expected.map(|it| trim_indent(it).trim().to_owned())
+            );
+        });
+    }
+
+    /// `doTestRegex(code, expected)` of quick documentation: the trimmed documentation matches
+    /// the multiline, dot-matches-all regex `expected` entirely.
+    #[track_caller]
+    pub fn do_test_regex(&self, code: &str, expected: &str) {
+        let expected = regex::Regex::new(&format!(r"\A(?ms:{})\z", trim_indent(expected)))
+            .unwrap_or_else(|error| panic!("invalid regex `{expected}`: {error}"));
+        self.base.run(|fixture| {
+            fixture.configure_by_text(code);
+            Self::move_caret_to_marker(fixture);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .documentation(fixture.db(), fixture.editor()),
+            )
+            .expect("Expected not null result");
+            let actual = actual.trim();
+            assert!(
+                expected.is_match(actual),
+                "`{actual}` doesn't match `{expected}`"
             );
         });
     }

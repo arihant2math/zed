@@ -45,7 +45,7 @@ fn do_test(
                 .unwrap_or_else(|| panic!("`{element_path}` is not a Rust file"));
             RenameTarget::Element(AnyRsElement::from(file))
         };
-        expect_hook(rename(fixture.db(), None, target, new_name));
+        expect_hook(rename(fixture.db(), None, target, new_name, false));
         after.assert_equals(fixture.db(), fixture.project_dir());
     });
 }

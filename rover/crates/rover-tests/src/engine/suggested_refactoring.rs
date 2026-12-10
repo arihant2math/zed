@@ -451,7 +451,13 @@ fn perform_rename(
         .ok_or_else(|| failed("the renamed declaration disappeared"))?;
     let target = AnyRsElement::from_psi_node(declaration)
         .ok_or_else(|| failed("the renamed declaration is not a Rust element"))?;
-    super::editing::rename(db, Some(editor), RenameTarget::Element(target), &new_name)?;
+    super::editing::rename(
+        db,
+        Some(editor),
+        RenameTarget::Element(target),
+        &new_name,
+        false,
+    )?;
 
     if let Some(range) = editor.marker_range(marker) {
         let offset = offset_after(range.start(), relative_caret_offset, editor.text());

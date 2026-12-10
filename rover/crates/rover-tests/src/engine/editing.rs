@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
+use indexmap::IndexMap;
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_base::notifications::RecordingNotificationSink;
@@ -65,9 +66,11 @@ use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
 use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
 use rover_ide::typing::assist::RsSmartEnterProcessor;
 use rover_syntax::generated::nodes::RsTypeAlias;
+use rover_syntax::text_edit::TextEditBuilder;
 use rover_test_harness::hooks::{HookError, HookResult, RefactoringRequest};
 
 use super::resolve::find_target_element;
+use super::text_occurrences::usages_in_strings_and_comments;
 
 fn failed(message: impl std::fmt::Display) -> HookError {
     HookError::Failed(message.to_string())
@@ -739,6 +742,9 @@ fn move_top_level_items(
     else {
         return Err(failed("Move is not available at the caret"));
     };
+    if RsMoveTopLevelItemsHandler.try_to_move_leaf(ctx, &token) {
+        return Ok(());
+    }
     for node in token.parent_ancestors() {
         let element = PsiNode::new(RsNode::from(node));
         if RsMoveTopLevelItemsHandler.try_to_move(ctx, &element) {
@@ -899,12 +905,15 @@ fn extract_function_ui(options: &serde_json::Value) -> HookResult<MockRefactorin
 
 /// `RenameProcessor` with the Rust rename processors: renames `target` to `new_name` together
 /// with the elements its processor adds and the references to them in the project,
-/// `myFixture.renameElement(element, newName)`.
+/// `myFixture.renameElement(element, newName, searchInComments, _)`. With
+/// `search_in_comments`, the occurrences of the old names in comments and string literals are
+/// replaced too, `RenameUtil.renameNonCodeUsages`.
 pub fn rename(
     db: &RoverDb,
     editor: Option<&mut Editor>,
     target: RenameTarget,
     new_name: &str,
+    search_in_comments: bool,
 ) -> HookResult<()> {
     let processor = RsRenameProcessor;
     let directory_processor = RsDirectoryRenameProcessor::default();
@@ -917,6 +926,13 @@ pub fn rename(
         all_renames.insert(target.clone(), new_name.to_owned());
     } else {
         let target = processor.substitute_element_to_rename(db, &target, None);
+        let mut conflicts = Vec::new();
+        processor.find_existing_name_conflicts(db, &target, new_name, &mut conflicts);
+        if !conflicts.is_empty() {
+            return Err(HookError::Conflicts(
+                conflicts.into_iter().map(|it| it.message).collect(),
+            ));
+        }
         processor.prepare_renaming_with_scope(db, &target, new_name, &mut all_renames, &scope);
         processor.prepare_renaming(db, &target, new_name, &mut all_renames);
     }
@@ -925,14 +941,35 @@ pub fn rename(
         commit_editor(db, editor)?;
         ctx = ctx.with_editor(editor);
     }
-    for (target, name) in &all_renames {
-        let usages: Vec<UsageInfo> = processor
-            .find_references(db, target, &scope, false)
-            .into_iter()
-            .map(|reference| UsageInfo::from_reference(db, reference))
-            .collect();
+    let usages: Vec<Vec<UsageInfo>> = all_renames
+        .keys()
+        .map(|target| {
+            processor
+                .find_references(db, target, &scope, search_in_comments)
+                .into_iter()
+                .map(|reference| UsageInfo::from_reference(db, reference))
+                .collect()
+        })
+        .collect();
+    if search_in_comments {
+        let mut edits: IndexMap<FileId, TextEditBuilder> = IndexMap::new();
+        for ((target, name), usages) in all_renames.iter().zip(&usages) {
+            for (file, range) in usages_in_strings_and_comments(db, target, usages) {
+                edits.entry(file).or_default().replace(range, name.clone());
+            }
+        }
+        for (file, edit) in edits {
+            let edit = edit
+                .finish()
+                .map_err(|error| failed(format!("cannot rename in comments: {error}")))?;
+            ctx.transaction
+                .add_file_edit(file, edit)
+                .map_err(|error| failed(format!("cannot rename in comments: {error}")))?;
+        }
+    }
+    for ((target, name), usages) in all_renames.iter().zip(&usages) {
         processor
-            .rename_element(db, &mut ctx.transaction, target, name, &usages)
+            .rename_element(db, &mut ctx.transaction, target, name, usages)
             .map_err(|error| failed(format!("cannot rename: {error}")))?;
     }
     ctx.commit()
@@ -1014,7 +1051,18 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
             .ok_or_else(|| failed("no `new_name` option"))?;
         let target = find_target_element(db, editor)
             .ok_or_else(|| failed("no element to rename at the caret"))?;
-        return rename(db, Some(editor), RenameTarget::Element(target), new_name);
+        let search_in_comments = request
+            .options
+            .get("search_in_comments")
+            .and_then(|it| it.as_bool())
+            .unwrap_or(false);
+        return rename(
+            db,
+            Some(editor),
+            RenameTarget::Element(target),
+            new_name,
+            search_in_comments,
+        );
     }
     let file = rs_file_base(db, editor)?;
     let hints_before = editor.error_hints().len();

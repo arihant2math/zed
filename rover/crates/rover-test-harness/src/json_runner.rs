@@ -10,6 +10,7 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
+use rover_ide::framework::InlayHintKind;
 use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::lexer::{ESCAPABLE_LITERALS_TOKEN_SET, RsEscapesLexer};
@@ -294,6 +295,21 @@ impl CorpusFile {
                 return None;
             }
             Some(rest.rsplit_once('=')?.1.trim().to_owned())
+        })
+    }
+
+    /// The plain string literal the class overrides the function `name` with, e.g.
+    /// `override fun getBasePath() = "org/rust/fixtures"`.
+    pub fn overridden_string_function(&self, name: &str) -> Option<&str> {
+        self.helpers.iter().find_map(|helper| {
+            let rest = helper
+                .trim()
+                .strip_prefix("override fun ")?
+                .strip_prefix(name)?;
+            let rest = rest.trim_start().strip_prefix("()")?.trim_start();
+            let literal = rest.strip_prefix('=')?.trim();
+            let literal = literal.strip_prefix('"')?.strip_suffix('"')?;
+            (!literal.contains(['"', '\\', '$'])).then_some(literal)
         })
     }
 
@@ -1818,6 +1834,10 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doUnavailableTest" if class_is("RsInlineTestBase") => RsInlineTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_unavailable_test(call.string(0)?),
         "doTest" if class_is("RsInlineValueTest") => RsInlineValueTestBase::new()
             .with_config(config)
             .named(name)
@@ -1881,7 +1901,7 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test_raw(call.string(0)?, call.string(1)?),
-        "doTest" if class_is("RsSurrounderTestBase") => {
+        "doTest" | "doTestNotApplicable" if class_is("RsSurrounderTestBase") => {
             let surrounder = ctx
                 .file
                 .base_class_args
@@ -1891,10 +1911,14 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                     other => other.symbol_name(),
                 })
                 .ok_or_else(|| Unsupported::new("surrounder is not a constructor argument"))?;
-            RsSurrounderTestBase::new(surrounder)
+            let base = RsSurrounderTestBase::new(surrounder)
                 .with_config(config)
-                .named(name)
-                .do_test(call.string(0)?, call.string(1)?)
+                .named(name);
+            if call.callee == "doTestNotApplicable" {
+                base.do_test_not_applicable(call.string(0)?)
+            } else {
+                base.do_test(call.string(0)?, call.string(1)?)
+            }
         }
         "doTestByText" if class_is("RsTypingTestBase") => {
             let c = call
@@ -1964,13 +1988,27 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .named(name)
             .check_not_changed(call.string(0)?),
         "doTest" if class_is("RsFormatterTestBase") && call.positional().is_empty() => {
+            let base_path = ctx
+                .file
+                .overridden_string_function("getBasePath")
+                .unwrap_or(dirs::FORMATTER);
             RsFormatterTestBase::new()
                 .with_config(config)
                 .named(name)
-                .do_test(name)
+                .do_test_in(base_path, name)
         }
         "checkByText" if class_is("RsInlayTypeHintsTestBase") => {
-            RsInlayHintsTestBase::new(rover_ide::framework::InlayHintKind::Type)
+            let kind = match ctx.file.base_class_symbols().as_slice() {
+                ["RsInlayTypeHintsProvider"] => InlayHintKind::Type,
+                ["RsChainMethodTypeHintsProvider"] => InlayHintKind::Chaining,
+                ["RsInlayValueHintsProvider"] => InlayHintKind::Other,
+                symbols => {
+                    return Err(Unsupported::new(format!(
+                        "no inlay hints provider for {symbols:?}"
+                    )));
+                }
+            };
+            RsInlayHintsTestBase::new(kind)
                 .with_config(config)
                 .named(name)
                 .check_by_text(call.string(0)?)
@@ -2155,6 +2193,12 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.optional_string(1)),
+        ("RsQuickDocumentationTest", "doTestRegex") if call.positional().len() == 2 => {
+            RsDocumentationTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_regex(call.string(0)?, call.string(1)?)
+        }
         (_, "doUrlTestByText") => RsDocumentationTestBase::new()
             .with_config(config)
             .named(name)
@@ -2754,7 +2798,11 @@ impl CorpusRunner {
         ] {
             runner.register("RsIntentionTestBase", callee, intention_driver);
         }
-        runner.register("AddFmtStringArgumentIntentionTest", "doTest", intention_driver);
+        runner.register(
+            "AddFmtStringArgumentIntentionTest",
+            "doTest",
+            intention_driver,
+        );
         for callee in [
             "doSingleCompletion",
             "doSingleCompletionByFileTree",
@@ -2792,6 +2840,7 @@ impl CorpusRunner {
             );
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
+        runner.register("RsInlineTestBase", "doUnavailableTest", editing_driver);
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {
             runner.register("RenameTest", callee, rename_driver);
         }
@@ -2807,6 +2856,11 @@ impl CorpusRunner {
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
+        runner.register(
+            "RsSurrounderTestBase",
+            "doTestNotApplicable",
+            editing_driver,
+        );
         for callee in ["doTest", "doTestWithLiveTemplate", "doTestNotApplicable"] {
             runner.register("RsPostfixTemplateTest", callee, postfix_template_driver);
         }
@@ -2853,6 +2907,11 @@ impl CorpusRunner {
         runner.register("RsFormatterTestBase", "doTest", editing_driver);
         runner.register("RsFormatterTestBase", "checkNotChanged", editing_driver);
         runner.register("RsQuickDocumentationTest", "doTest", presentation_driver);
+        runner.register(
+            "RsQuickDocumentationTest",
+            "doTestRegex",
+            presentation_driver,
+        );
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
         runner.register("RsQuickDefinitionTest", "doTest", presentation_driver);
         runner.register("RsRenderedDocumentationTest", "doTest", presentation_driver);

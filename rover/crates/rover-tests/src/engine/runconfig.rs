@@ -505,6 +505,9 @@ impl BuildAdapterState<'_> {
         if !line.is_empty() {
             self.parse_line(&line);
         }
+        let listener = &mut *self.listener;
+        self.converter
+            .finish(&mut |event| listener(BuildViewEvent::Event(event)));
     }
 
     fn parse_line(&mut self, line: &str) {

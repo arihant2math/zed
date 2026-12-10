@@ -690,30 +690,31 @@ pub fn extract_folds(text: &str) -> (String, Vec<FoldMarker>) {
     (clean, folds)
 }
 
-/// Renders folding regions as `<fold text='...'>` markup.
+/// Renders folding regions as `<fold text='...'>` markup, `CodeInsightTestFixtureImpl
+/// .getTagsFromSegments` over the regions in the order of the folding model: by start offset,
+/// then by end offset. Tags at the same offset come in the order of the regions, opening tags
+/// before closing ones of the same region, so a region sharing its start with a longer one opens
+/// first.
 pub fn render_folds(text: &str, folds: &[FoldMarker]) -> String {
-    let mut events: Vec<(TextSize, u8, i64, String)> = Vec::new();
     let mut sorted = folds.to_vec();
-    sorted.sort_by_key(|it| (it.range.start(), Reverse(it.range.end())));
-    for (index, fold) in sorted.iter().enumerate() {
-        let index = index as i64;
+    sorted.sort_by_key(|it| (it.range.start(), it.range.end()));
+    let mut tags: Vec<(TextSize, String)> = Vec::with_capacity(sorted.len() * 2);
+    for fold in &sorted {
         let expand = if fold.collapsed_by_default {
             " expand='false'"
         } else {
             ""
         };
-        events.push((
+        tags.push((
             fold.range.start(),
-            1,
-            index,
             format!("<fold text='{}'{expand}>", fold.placeholder),
         ));
-        events.push((fold.range.end(), 0, -index, "</fold>".to_owned()));
+        tags.push((fold.range.end(), "</fold>".to_owned()));
     }
-    events.sort_by_key(|(offset, order, key, _)| (*offset, *order, *key));
+    tags.sort_by_key(|(offset, _)| *offset);
     let mut result = String::with_capacity(text.len());
     let mut last = 0;
-    for (offset, _, _, tag) in events {
+    for (offset, tag) in tags {
         let offset = usize::from(offset);
         result.push_str(&text[last..offset]);
         result.push_str(&tag);

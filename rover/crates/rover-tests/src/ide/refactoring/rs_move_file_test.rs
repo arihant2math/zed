@@ -3,11 +3,13 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileVisibilityTest.kt
 
 use rover_db::Change;
-use rover_test_harness::file_tree::file_tree_from_text;
+use rover_test_harness::file_tree::{FileTree, file_tree_from_directory, file_tree_from_text};
 use rover_test_harness::fixture::TestFixture;
+use rover_test_harness::golden::GoldenDir;
 use rover_test_harness::hooks::expect_hook;
 use rover_test_harness::json_runner::{Arg, Call, CorpusRunner, DriverContext, Unsupported};
 use rover_test_harness::kotlin_dsl::parse_lambda;
+use rover_test_harness::util::camel_or_words_to_snake;
 
 use crate::engine::move_files;
 
@@ -86,25 +88,46 @@ fn run_move(ctx: &DriverContext<'_>, call: &Call, mode: Mode) -> Result<(), Unsu
         .map_or(Some(true), Arg::as_bool)
         .ok_or_else(|| Unsupported::new("`searchForReferences` is not literal"))?;
     let (before, after) = match call.callee.as_str() {
-        "doTest" if positional.len() >= 4 => {
-            (call.string(2)?.to_owned(), Some(call.string(3)?.to_owned()))
-        }
+        "doTest" if positional.len() >= 4 => (
+            file_tree_from_text(call.string(2)?),
+            Some(file_tree_from_text(call.string(3)?)),
+        ),
         "doTest" => {
-            return Err(Unsupported::new(
-                "`checkByDirectory` with test data directories is not supported",
-            ));
+            let (before, after) = test_data_directories(ctx)?;
+            (before, Some(after))
         }
-        "doTestExpectError" => (call.string(2)?.to_owned(), None),
+        "doTestExpectError" => (file_tree_from_text(call.string(2)?), None),
         other => return Err(Unsupported::new(format!("unknown move `{other}`"))),
     };
     ctx.base().run(|fixture| {
-        fixture.create_file_tree(&file_tree_from_text(&before));
+        fixture.create_file_tree(&before);
         perform_move(fixture, &elements, &target, search_for_references, mode);
         if let Some(after) = &after {
-            file_tree_from_text(after).assert_equals(fixture.db(), fixture.project_dir());
+            after.assert_equals(fixture.db(), fixture.project_dir());
         }
     });
     Ok(())
+}
+
+/// The trees of `checkByDirectory { }`: the `<testName>/before` and `<testName>/after`
+/// directories below the `dataPath` of the class.
+fn test_data_directories(ctx: &DriverContext<'_>) -> Result<(FileTree, FileTree), Unsupported> {
+    let data_path = ctx
+        .file
+        .overridden_string_property("dataPath")
+        .ok_or_else(|| Unsupported::new("`checkByDirectory` without a literal `dataPath`"))?;
+    let directory = GoldenDir::new(&data_path)
+        .path()
+        .join(camel_or_words_to_snake(
+            ctx.method
+                .name
+                .strip_prefix("test")
+                .unwrap_or(&ctx.method.name),
+        ));
+    Ok((
+        file_tree_from_directory(&directory.join("before")),
+        file_tree_from_directory(&directory.join("after")),
+    ))
 }
 
 /// `performMove(rootDirectory, elementsToMove, targetDirectory, searchForReferences)`.

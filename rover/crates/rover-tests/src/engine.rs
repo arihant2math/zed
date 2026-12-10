@@ -26,6 +26,7 @@ mod run_configurations;
 mod runconfig;
 mod select_word;
 mod suggested_refactoring;
+mod text_occurrences;
 mod todo;
 mod toml_unresolved_reference;
 pub(crate) mod types;

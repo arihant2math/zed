@@ -15,6 +15,7 @@ use rover_ide::navigation::goto::{
     RsGoToDeclarationRunningService, RsTargetElementEvaluator, RsTypeDeclarationProvider,
 };
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsImplItem;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{HookError, HookResult};
@@ -199,7 +200,7 @@ fn find_reference(
 
 /// `TargetElementUtilBase.getNamedElement`: the named element `token` is the name identifier
 /// of.
-fn named_element(db: &RoverDb, token: &SyntaxToken) -> Option<AnyRsElement> {
+pub(crate) fn named_element(db: &RoverDb, token: &SyntaxToken) -> Option<AnyRsElement> {
     if let Some(element) = RsTargetElementEvaluator.get_named_element(db, token) {
         return Some(element);
     }
@@ -207,7 +208,7 @@ fn named_element(db: &RoverDb, token: &SyntaxToken) -> Option<AnyRsElement> {
         .parent_ancestors()
         .map(|node| PsiNode::new(RsNode::from(node)))
         .find(|node| AnyRsNamedElement::can_cast(node.raw_kind()))?;
-    (text_offset(db, &parent) == token.text_range().start())
+    (parent.kind() != SyntaxKind::FILE && text_offset(db, &parent) == token.text_range().start())
         .then(|| AnyRsElement::from_psi_node(parent))
         .flatten()
 }

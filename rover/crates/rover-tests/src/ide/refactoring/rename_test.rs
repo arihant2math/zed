@@ -57,17 +57,21 @@ pub fn register(runner: &mut CorpusRunner) {
     }
 }
 
-/// `myFixture.renameElement(myFixture.elementAtCaret, newName, true, true)`.
-fn rename_element_at_caret(fixture: &mut TestFixture, new_name: &str) {
+/// `myFixture.renameElement(myFixture.elementAtCaret, newName, searchInComments, _)`.
+fn rename_element_at_caret(fixture: &mut TestFixture, new_name: &str, search_in_comments: bool) {
     let hooks = fixture.hooks().clone();
     let request = RefactoringRequest {
         kind: SmolStr::new("rename"),
-        options: serde_json::json!({ "new_name": new_name }),
+        options: serde_json::json!({
+            "new_name": new_name,
+            "search_in_comments": search_in_comments,
+        }),
     };
     fixture.with_editor(|db, editor| expect_hook(hooks.refactor(db, editor, &request)));
 }
 
-/// `doTest(newName, before, after)`.
+/// `doTest(newName, before, after)`: renames with `searchInComments` and
+/// `searchTextOccurrences`.
 fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let new_name = call.string(0)?;
@@ -75,7 +79,7 @@ fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let after = trim_indent(call.string(2)?);
     ctx.base().run(|fixture| {
         check_by_text(fixture, &before, &after, "main.rs", |fixture| {
-            rename_element_at_caret(fixture, new_name);
+            rename_element_at_caret(fixture, new_name, true);
         });
     });
     Ok(())
@@ -90,7 +94,7 @@ fn do_test_by_file_tree_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupporte
     ctx.base().run(|fixture| {
         check_by_directory(fixture, before, after, |fixture, file_with_caret| {
             fixture.configure_from_temp_project_file(file_with_caret);
-            rename_element_at_caret(fixture, new_name);
+            rename_element_at_caret(fixture, new_name, false);
         });
     });
     Ok(())
@@ -123,7 +127,7 @@ fn rust_file(fixture: &mut TestFixture, relative: &str) -> AnyRsElement {
 /// `myFixture.renameElement(element, newName)`.
 #[track_caller]
 fn rename_element(fixture: &mut TestFixture, target: RenameTarget, new_name: &str) {
-    expect_hook(rename(fixture.db(), None, target, new_name));
+    expect_hook(rename(fixture.db(), None, target, new_name, false));
 }
 
 /// The single `mod foo` declaration of `main.rs`, opened in the editor.
@@ -324,6 +328,7 @@ fn test_do_not_invoke_rename_refactoring_for_directory_outside_of_cargo_project(
                 None,
                 RenameTarget::Directory(dir),
                 "dir2",
+                false,
             ));
         });
     });

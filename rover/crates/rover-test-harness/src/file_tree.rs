@@ -1,5 +1,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/FileTree.kt
 
+use std::path::{Path, PathBuf};
+
 use indexmap::IndexMap;
 use regex::Regex;
 use rover_base::ids::FileId;
@@ -103,6 +105,44 @@ pub fn file_tree(build: impl FnOnce(&mut FileTreeBuilder)) -> FileTree {
 #[track_caller]
 pub fn file_tree_from_text(text: &str) -> FileTree {
     file_tree_from_text_with_prefix(text, "//")
+}
+
+/// The files below the test data directory `path` as a tree, for `copyDirectoryToProject` and
+/// `PlatformTestUtil.assertDirectoriesEqual`; children are sorted by name.
+#[track_caller]
+pub fn file_tree_from_directory(path: &Path) -> FileTree {
+    #[track_caller]
+    fn go(path: &Path) -> Directory {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()))
+            .map(|entry| {
+                entry
+                    .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()))
+                    .path()
+            })
+            .collect();
+        entries.sort();
+        let children = entries
+            .into_iter()
+            .map(|entry| {
+                let name = entry
+                    .file_name()
+                    .and_then(|it| it.to_str())
+                    .unwrap_or_else(|| panic!("bad file name {}", entry.display()))
+                    .to_owned();
+                let child = if entry.is_dir() {
+                    Entry::Directory(go(&entry))
+                } else {
+                    let text = std::fs::read_to_string(&entry)
+                        .unwrap_or_else(|error| panic!("cannot read {}: {error}", entry.display()));
+                    Entry::File(Some(convert_line_separators(&text)))
+                };
+                (name, child)
+            })
+            .collect();
+        Directory { children }
+    }
+    FileTree { root: go(path) }
 }
 
 /// `fileTreeFromText`: splits `text` at `<comment_prefix>- path/to/file` lines into files,

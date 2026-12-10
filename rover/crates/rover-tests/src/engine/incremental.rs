@@ -5,7 +5,7 @@ use std::sync::Arc;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::PsiElement;
-use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
+use rover_core::psi::ext::RsReferenceElement;
 use rover_db::{Change, RoverDb};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
