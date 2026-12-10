@@ -29,6 +29,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
 use smol_str::SmolStr;
 
+use super::ssr::{CriteriaError, SearchConfiguration, SsBasedInspection, transform_criteria};
 use super::toml_unresolved_reference::TomlUnresolvedReferenceInspection;
 
 /// The syntax tree of a Rust or TOML file.
@@ -68,10 +69,12 @@ pub fn enable_inspections<'a>(db: &RoverDb, names: impl IntoIterator<Item = &'a 
 /// The inspection of the class `name`, e.g. `RsBorrowCheckerInspection`.
 fn inspection(name: &str) -> Option<&'static dyn LocalInspection> {
     static TOML_PLUGIN_INSPECTIONS: &[&dyn LocalInspection] = &[&TomlUnresolvedReferenceInspection];
+    static PLATFORM_INSPECTIONS: &[&dyn LocalInspection] = &[&SsBasedInspection::new()];
     rover_ide::inspections::ALL_INSPECTIONS
         .iter()
         .chain(rover_toml::inspections::ALL_INSPECTIONS)
         .chain(TOML_PLUGIN_INSPECTIONS)
+        .chain(PLATFORM_INSPECTIONS)
         .copied()
         .find(|it| {
             let short = it.short_name();
@@ -104,6 +107,46 @@ fn bool_option(option: &InspectionOption) -> HookResult<bool> {
     })
 }
 
+/// The search templates `StructuralSearchProfileActionProvider.createNewInspection` adds to
+/// `SSBasedInspection`: objects with the `searchPattern`, the `fileType` it is for and an
+/// optional `name`.
+fn search_configurations(option: &InspectionOption) -> HookResult<Vec<SearchConfiguration>> {
+    let failed = |message: &str| {
+        HookError::Failed(format!(
+            "option `{}` of `{}`: {message}",
+            option.name, option.inspection
+        ))
+    };
+    let configurations = option
+        .value
+        .as_array()
+        .ok_or_else(|| failed("an array of search configurations expected"))?;
+    configurations
+        .iter()
+        .map(|configuration| {
+            let field = |name: &str| configuration.get(name).and_then(|it| it.as_str());
+            let pattern = field("searchPattern").ok_or_else(|| failed("no `searchPattern`"))?;
+            if let Some(file_type) = field("fileType")
+                && file_type != rover_base::constants::RsFileType::NAME
+            {
+                return Err(HookError::Unsupported(format!(
+                    "structural search in `{file_type}` files is not supported"
+                )));
+            }
+            let criteria = transform_criteria(pattern).map_err(|error| match error {
+                CriteriaError::Malformed(message) => {
+                    failed(&format!("malformed pattern `{pattern}`: {message}"))
+                }
+                CriteriaError::Unsupported(message) => HookError::Unsupported(message),
+            })?;
+            Ok(SearchConfiguration {
+                name: field("name").unwrap_or(pattern).to_owned(),
+                criteria,
+            })
+        })
+        .collect()
+}
+
 /// `inspection` with `options` applied, the way tests set the properties of the inspection
 /// instance of their profile.
 fn configure(
@@ -127,6 +170,18 @@ fn configure(
                     "ignoreWithoutQuickFix" => {
                         configured.ignore_without_quick_fix = bool_option(option)?
                     }
+                    _ => return Err(unsupported(option)),
+                }
+            }
+            Ok(Inspection::Configured(Box::new(configured)))
+        }
+        SsBasedInspection::SHORT_NAME => {
+            let mut configured = SsBasedInspection::new();
+            for option in options {
+                match option.name.as_str() {
+                    "configurations" => configured
+                        .configurations
+                        .extend(search_configurations(option)?),
                     _ => return Err(unsupported(option)),
                 }
             }

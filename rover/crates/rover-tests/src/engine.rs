@@ -27,6 +27,7 @@ pub(crate) mod resolve;
 mod run_configurations;
 mod runconfig;
 mod select_word;
+mod ssr;
 mod suggested_refactoring;
 mod text_occurrences;
 mod todo;
