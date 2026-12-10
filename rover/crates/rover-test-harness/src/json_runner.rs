@@ -2176,6 +2176,21 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_unavailable_test(call.string(0)?),
+        "expectError" if class_is("RsInlineTestBase") => {
+            let exception = call
+                .type_args
+                .first()
+                .map(|it| it.rsplit('.').next().unwrap_or(it));
+            if exception != Some("RefactoringErrorHintException") {
+                return Err(Unsupported::new(format!(
+                    "`expectError` with exception {exception:?}"
+                )));
+            }
+            RsInlineTestBase::new()
+                .with_config(config)
+                .named(name)
+                .expect_error(call.string(0)?)
+        }
         "doTest" if class_is("RsInlineValueTest") => RsInlineValueTestBase::new()
             .with_config(config)
             .named(name)
@@ -3379,6 +3394,7 @@ impl CorpusRunner {
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsInlineTestBase", "doUnavailableTest", editing_driver);
+        runner.register("RsInlineTestBase", "expectError", editing_driver);
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {
             runner.register("RenameTest", callee, rename_driver);
         }

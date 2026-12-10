@@ -3885,6 +3885,29 @@ impl RsInlineTestBase {
             );
         });
     }
+
+    /// `expectError<RefactoringErrorHintException>(code)`: the `Inline` action fails with an
+    /// error hint.
+    #[track_caller]
+    pub fn expect_error(&self, code: &str) {
+        assert!(has_caret_marker(code), "`code` must have a caret marker");
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let hooks = fixture.hooks().clone();
+            let request = RefactoringRequest {
+                kind: SmolStr::new_static("inline"),
+                options: serde_json::Value::Null,
+            };
+            match fixture.with_editor(|db, editor| hooks.refactor(db, editor, &request)) {
+                Ok(()) => panic!("Expected exception `RefactoringErrorHintException`"),
+                Err(HookError::Failed(_)) => {}
+                Err(error @ HookError::Conflicts(_)) => panic!(
+                    "Expected exception `RefactoringErrorHintException`, got conflicts: {error}"
+                ),
+                Err(error) => expect_hook(Err(error)),
+            }
+        });
+    }
 }
 
 test_base!(
@@ -4987,7 +5010,11 @@ impl RsLineMarkerProviderTestBase {
             );
             let index = markers
                 .iter()
-                .position(|it| it.tooltip.as_deref().is_some_and(|it| it.contains(&tooltip)))
+                .position(|it| {
+                    it.tooltip
+                        .as_deref()
+                        .is_some_and(|it| it.contains(&tooltip))
+                })
                 .unwrap_or_else(|| panic!("no line marker with the tooltip `{tooltip}`"));
             expect_hook(fixture.hooks().invoke_line_marker_navigation_handler(
                 fixture.db(),
