@@ -1731,27 +1731,55 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(2)?,
             call.string(3)?,
         ),
-        "checkCompletion" => {
-            let completion_char = match call
-                .named("completionChar")
-                .or_else(|| call.positional().get(3).copied())
-            {
-                Some(arg) => arg.as_char().ok_or_else(|| {
-                    Unsupported::new(format!("non-literal `completionChar`: {arg:?}"))
-                })?,
-                None => '\n',
-            };
-            base.check_completion(
-                call.string(0)?,
-                call.string(1)?,
-                call.string(2)?,
-                completion_char,
-            )
-        }
+        "checkCompletion" => base.check_completion(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+            completion_char(call, 3)?,
+        ),
         other => {
             return Err(Unsupported::new(format!(
                 "no completion driver for `{other}`"
             )));
+        }
+    }
+    Ok(())
+}
+
+/// The `completionChar` argument of a completion helper, `'\n'` by default.
+fn completion_char(call: &Call, index: usize) -> Result<char, Unsupported> {
+    match call
+        .named("completionChar")
+        .or_else(|| call.positional().get(index).copied())
+    {
+        Some(arg) => arg
+            .as_char()
+            .ok_or_else(|| Unsupported::new(format!("non-literal `completionChar`: {arg:?}"))),
+        None => Ok('\n'),
+    }
+}
+
+/// `RsImplForCompletionTest.checkCompletionInDumbModeOnly(lookupString, before, after,
+/// completionChar)`. The class runs once per `runInMode` parameter (`SMART`, `DUMB`); the
+/// completion must apply in dumb mode and must not be offered in smart mode.
+fn completion_in_dumb_mode_only_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let (lookup_string, before, after) = (call.string(0)?, call.string(1)?, call.string(2)?);
+    let completion_char = completion_char(call, 3)?;
+    for run_in_dumb_mode in [false, true] {
+        let mut config = ctx.config.clone();
+        config.dumb_mode = Some(config.dumb_mode.unwrap_or(run_in_dumb_mode));
+        let base = completion_base(&DriverContext {
+            runner: ctx.runner,
+            file: ctx.file,
+            method: ctx.method,
+            call,
+            config,
+        });
+        if run_in_dumb_mode {
+            base.check_completion(lookup_string, before, after, completion_char);
+        } else {
+            base.check_not_contains_completion(&[lookup_string], before);
         }
     }
     Ok(())
@@ -3079,6 +3107,11 @@ impl CorpusRunner {
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
         }
+        runner.register(
+            "RsImplForCompletionTest",
+            "checkCompletionInDumbModeOnly",
+            completion_in_dumb_mode_only_driver,
+        );
         for callee in ["doTest", "doTestWithTemplate"] {
             runner.register(
                 "RsLambdaExprCompletionTest",
