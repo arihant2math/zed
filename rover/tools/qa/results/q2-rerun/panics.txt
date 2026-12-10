@@ -1,0 +1,1 @@
+no panics logged in any rover-lsp stderr (RUST_BACKTRACE=1)

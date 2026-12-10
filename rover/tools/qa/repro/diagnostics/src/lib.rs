@@ -1,5 +1,8 @@
+mod borrow_q;
+mod cfg_expr_attr;
 mod cfg_field;
 mod clone_ref_binding;
+mod copy_and_borrow;
 mod diagnostic_attr;
 mod display_impl;
 mod edition_2024;
@@ -8,4 +11,5 @@ mod match_inner_attr;
 mod prelude_variants;
 mod stale_stub;
 mod std_reexport;
+mod unsized_refs;
 mod variant_reexport;
