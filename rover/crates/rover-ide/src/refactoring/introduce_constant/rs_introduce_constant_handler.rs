@@ -20,9 +20,13 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
+use crate::fixes::add_remaining_arms_fix::inserted_ranges;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{Editor, InlineTemplate, TemplateExpression, TemplateSegment};
 use crate::framework::editor_ext::EditorExt;
 use crate::framework::refactoring::{RefactoringContext, RefactoringHandler};
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::introduce_constant::ui::{InsertionCandidate, show_insertion_chooser};
 use crate::refactoring::{
     RsNameSuggestionsRsExprExt, find_candidate_expressions_to_extract, find_occurrences,
@@ -199,23 +203,16 @@ fn replace_with_constant(
     };
 
     let insertion_len = TextSize::of(insertion.as_str());
-    let (Some(constant_start), Some(mut usages)) = (
+    let (Some(constant_start), Some(usages)) = (
         edit.apply_to_offset(anchor_start),
         ranges
             .iter()
-            .map(|range| {
-                let start = edit.apply_to_offset(range.start())?;
-                Some(if range.start() == anchor_start {
-                    start + insertion_len
-                } else {
-                    start
-                })
-            })
+            .map(|range| token_start_after(&edit, range.start()))
             .collect::<Option<Vec<_>>>(),
     ) else {
         return;
     };
-    let mut name_offset = constant_start + TextSize::of("const ");
+    let name_offset = constant_start + TextSize::of("const ");
 
     if let Err(error) = ctx.transaction.add_file_edit(file_id, edit) {
         tracing::error!("cannot introduce a constant: {error}");
@@ -225,6 +222,15 @@ fn replace_with_constant(
         tracing::error!("cannot introduce a constant: {error}");
         return;
     }
+    let Some((mut name_offset, mut usages)) = reformat(
+        ctx,
+        file_id,
+        &[TextRange::at(constant_start, insertion_len)],
+        name_offset,
+        usages,
+    ) else {
+        return;
+    };
 
     for index in 0..usages.len() {
         let Some(path) = path_at(db, file_id, usages[index]) else {
@@ -261,14 +267,15 @@ fn replace_with_constant(
             }
         };
         let (Some(new_name_offset), Some(new_usages)) = (
-            import_edit.apply_to_offset(name_offset),
+            token_start_after(&import_edit, name_offset),
             usages
                 .iter()
-                .map(|offset| import_edit.apply_to_offset(*offset))
+                .map(|offset| token_start_after(&import_edit, *offset))
                 .collect::<Option<Vec<_>>>(),
         ) else {
             break;
         };
+        let inserted = inserted_ranges(&import_edit);
         if let Err(error) = ctx.transaction.add_file_edit(file_id, import_edit) {
             tracing::error!("cannot import the introduced constant: {error}");
             break;
@@ -277,6 +284,11 @@ fn replace_with_constant(
             tracing::error!("cannot import the introduced constant: {error}");
             break;
         }
+        let Some((new_name_offset, new_usages)) =
+            reformat(ctx, file_id, &inserted, new_name_offset, new_usages)
+        else {
+            break;
+        };
         name_offset = new_name_offset;
         usages = new_usages;
     }
@@ -302,6 +314,56 @@ fn replace_with_constant(
     if let Err(error) = ctx.editor.run_template(template, Vec::new()) {
         tracing::error!("cannot rename the introduced constant: {error}");
     }
+}
+
+/// Reformats `ranges` of the current text of `file_id` and maps the token starts `name_offset`
+/// and `usages` to the reformatted text.
+fn reformat(
+    ctx: &mut RefactoringContext<'_>,
+    file_id: FileId,
+    ranges: &[TextRange],
+    name_offset: TextSize,
+    usages: Vec<TextSize>,
+) -> Option<(TextSize, Vec<TextSize>)> {
+    let db = ctx.db;
+    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
+        return Some((name_offset, usages));
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let edit = format_ranges(&*model, &text, ranges, settings.common_settings());
+    if edit.is_empty() {
+        return Some((name_offset, usages));
+    }
+    let name_offset = token_start_after(&edit, name_offset)?;
+    let usages = usages
+        .into_iter()
+        .map(|offset| token_start_after(&edit, offset))
+        .collect::<Option<Vec<_>>>()?;
+    if let Err(error) = ctx.transaction.add_file_edit(file_id, edit) {
+        tracing::error!("cannot reformat the introduced constant: {error}");
+        return None;
+    }
+    if let Err(error) = ctx.commit() {
+        tracing::error!("cannot reformat the introduced constant: {error}");
+        return None;
+    }
+    Some((name_offset, usages))
+}
+
+/// Maps the start of a token at `offset` to the text edited by `edit`, which may insert text
+/// right before the token.
+fn token_start_after(edit: &TextEdit, offset: TextSize) -> Option<TextSize> {
+    let start = edit.apply_to_offset(offset)?;
+    let inserted_before: TextSize = edit
+        .iter()
+        .filter(|indel| indel.delete.is_empty() && indel.delete.start() == offset)
+        .map(|indel| TextSize::of(indel.insert.as_str()))
+        .sum();
+    Some(start + inserted_before)
 }
 
 fn path_at(db: &RoverDb, file_id: FileId, offset: TextSize) -> Option<PsiNode<RsPath>> {
