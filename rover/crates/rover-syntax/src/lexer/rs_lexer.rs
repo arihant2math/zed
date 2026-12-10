@@ -184,46 +184,48 @@ fn is_hex_digit(c: char) -> bool {
     c.is_ascii_hexdigit()
 }
 
-const KEYWORDS: &[(&str, SyntaxKind)] = &[
-    ("true", BOOL_LITERAL),
-    ("false", BOOL_LITERAL),
-    ("as", AS),
-    ("box", BOX),
-    ("break", BREAK),
-    ("const", CONST),
-    ("continue", CONTINUE),
-    ("crate", CRATE),
-    ("else", ELSE),
-    ("enum", ENUM),
-    ("extern", EXTERN),
-    ("fn", FN),
-    ("for", FOR),
-    ("if", IF),
-    ("impl", IMPL),
-    ("in", IN),
-    ("let", LET),
-    ("loop", LOOP),
-    ("macro", MACRO_KW),
-    ("match", MATCH),
-    ("mod", MOD),
-    ("move", MOVE),
-    ("mut", MUT),
-    ("pub", PUB),
-    ("ref", REF),
-    ("return", RETURN),
-    ("Self", CSELF),
-    ("self", SELF),
-    ("static", STATIC),
-    ("struct", STRUCT),
-    ("super", SUPER),
-    ("trait", TRAIT),
-    ("type", TYPE_KW),
-    ("unsafe", UNSAFE),
-    ("use", USE),
-    ("where", WHERE),
-    ("while", WHILE),
-    ("yield", YIELD),
-];
+fn keyword_kind(word: &str) -> Option<SyntaxKind> {
+    Some(match word {
+        "true" | "false" => BOOL_LITERAL,
+        "as" => AS,
+        "box" => BOX,
+        "break" => BREAK,
+        "const" => CONST,
+        "continue" => CONTINUE,
+        "crate" => CRATE,
+        "else" => ELSE,
+        "enum" => ENUM,
+        "extern" => EXTERN,
+        "fn" => FN,
+        "for" => FOR,
+        "if" => IF,
+        "impl" => IMPL,
+        "in" => IN,
+        "let" => LET,
+        "loop" => LOOP,
+        "macro" => MACRO_KW,
+        "match" => MATCH,
+        "mod" => MOD,
+        "move" => MOVE,
+        "mut" => MUT,
+        "pub" => PUB,
+        "ref" => REF,
+        "return" => RETURN,
+        "Self" => CSELF,
+        "self" => SELF,
+        "static" => STATIC,
+        "struct" => STRUCT,
+        "super" => SUPER,
+        "trait" => TRAIT,
+        "type" => TYPE_KW,
+        "unsafe" => UNSAFE,
+        "use" => USE,
+        "where" => WHERE,
+        "while" => WHILE,
+        "yield" => YIELD,
+        _ => return None,
+    })
+}
 
 #[derive(Clone, Copy)]
 struct Cursor<'a> {
@@ -251,6 +253,22 @@ impl<'a> Cursor<'a> {
             .map_or(rest.len(), |(index, _)| index)
     }
 
+    /// Like `skip_while(pos, is_xid_continue)`, with a fast path for ASCII.
+    fn skip_xid_continue(&self, pos: usize) -> usize {
+        let bytes = self.text.as_bytes();
+        let mut end = pos;
+        while let Some(&byte) = bytes.get(end) {
+            if byte.is_ascii_alphanumeric() || byte == b'_' {
+                end += 1;
+            } else if byte.is_ascii() {
+                return end;
+            } else {
+                return self.skip_while(end, is_xid_continue);
+            }
+        }
+        end
+    }
+
     fn punct(&self, single: SyntaxKind, longer: &[(&str, SyntaxKind)]) -> (SyntaxKind, usize) {
         longer
             .iter()
@@ -274,10 +292,10 @@ impl<'a> Cursor<'a> {
     /// The end of `IDENTIFIER = ("r#")?[_\p{xidstart}][\p{xidcontinue}]*` at `pos`.
     fn identifier_end(&self, pos: usize) -> Option<usize> {
         if self.starts_with_at(pos, "r#") && self.char_at(pos + 2).is_some_and(is_ident_start) {
-            return Some(self.skip_while(pos + 2, is_xid_continue));
+            return Some(self.skip_xid_continue(pos + 2));
         }
         match self.char_at(pos) {
-            Some(c) if is_ident_start(c) => Some(self.skip_while(pos, is_xid_continue)),
+            Some(c) if is_ident_start(c) => Some(self.skip_xid_continue(pos)),
             _ => None,
         }
     }
@@ -343,7 +361,7 @@ impl<'a> Cursor<'a> {
             })
             .max()
             .unwrap_or(body);
-        let word_end = self.skip_while(body, is_xid_continue);
+        let word_end = self.skip_xid_continue(body);
         let second_alternative = if self.starts_with_at(word_end, "'") {
             self.suffix_end(word_end + 1)
         } else {
@@ -530,10 +548,7 @@ impl<'a> Cursor<'a> {
         if best.1 == start + 1 && self.starts_with_at(start, "_") {
             best.0 = UNDERSCORE;
         }
-        if let Some(&(_, kind)) = KEYWORDS
-            .iter()
-            .find(|(word, _)| &self.text[start..best.1] == *word)
-        {
+        if let Some(kind) = keyword_kind(&self.text[start..best.1]) {
             best.0 = kind;
         }
         let mut consider = |kind: SyntaxKind, end: usize| {

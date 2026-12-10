@@ -1,9 +1,10 @@
+use std::collections::hash_map::Entry;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::OnceLock;
 
 use rover_base::text::{TextRange, TextSize};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHasher};
 use smol_str::SmolStr;
 use triomphe::Arc;
 
@@ -122,7 +123,7 @@ impl GreenLazyNode {
             Some(node)
                 if node.kind() == self.kind && node.text_len() == TextSize::of(&self.text) =>
             {
-                node.children().to_vec().into_boxed_slice()
+                node.into_children()
             }
             parsed => {
                 if parsed.is_some() {
@@ -249,6 +250,14 @@ impl GreenNode {
 
     pub fn text_len(&self) -> TextSize {
         self.0.text_len
+    }
+
+    /// The children of this node, moved out of it unless the node is shared.
+    fn into_children(self) -> Box<[GreenChild]> {
+        match Arc::try_unwrap(self.0) {
+            Ok(data) => data.children,
+            Err(shared) => GreenNode(shared).children().to_vec().into_boxed_slice(),
+        }
     }
 
     /// The children of this node. Forces the parsing of a lazy node.
@@ -439,7 +448,9 @@ pub struct Checkpoint(usize);
 pub struct GreenNodeBuilder {
     parents: Vec<(RawSyntaxKind, Option<SmolStr>, usize)>,
     children: Vec<GreenElement>,
-    tokens: FxHashMap<(RawSyntaxKind, SmolStr), GreenToken>,
+    /// The tokens built so far by the hash of their kind and text. Tokens whose hashes collide
+    /// are not deduplicated.
+    tokens: FxHashMap<u64, GreenToken>,
 }
 
 impl GreenNodeBuilder {
@@ -448,11 +459,16 @@ impl GreenNodeBuilder {
     }
 
     pub fn token(&mut self, kind: RawSyntaxKind, text: &str) {
-        let token = self
-            .tokens
-            .entry((kind, SmolStr::new(text)))
-            .or_insert_with(|| GreenToken::new(kind, text))
-            .clone();
+        let mut hasher = FxHasher::default();
+        kind.hash(&mut hasher);
+        text.hash(&mut hasher);
+        let token = match self.tokens.entry(hasher.finish()) {
+            Entry::Occupied(entry) if entry.get().kind() == kind && entry.get().text() == text => {
+                entry.get().clone()
+            }
+            Entry::Occupied(_) => GreenToken::new(kind, text),
+            Entry::Vacant(entry) => entry.insert(GreenToken::new(kind, text)).clone(),
+        };
         self.children.push(token.into());
     }
 

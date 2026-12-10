@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::fmt::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use indexmap::IndexMap;
 use parking_lot::Mutex;
@@ -162,20 +162,87 @@ impl Statistics {
     }
 }
 
+/// The default wall-clock budget of [`repeat_benchmark`], overridden by the environment variable
+/// [`BENCHMARK_BUDGET_VAR`] (in seconds, `0` disables the budget).
+const DEFAULT_BENCHMARK_BUDGET: Duration = Duration::from_secs(10);
+pub const BENCHMARK_BUDGET_VAR: &str = "ROVER_BENCHMARK_BUDGET_SECS";
+
+fn benchmark_budget() -> Option<Duration> {
+    match std::env::var(BENCHMARK_BUDGET_VAR)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        Some(0) => None,
+        Some(seconds) => Some(Duration::from_secs(seconds)),
+        None => Some(DEFAULT_BENCHMARK_BUDGET),
+    }
+}
+
+/// Runs `action` `warmup_iterations` times and then `iterations` times, printing the statistics
+/// of the measurements after every run.
+///
+/// The benchmark is limited by a wall-clock budget: no iteration is started that is expected to
+/// end after it (judging by the previous one), but the first iteration always runs. This keeps
+/// the benchmarks of workloads that are slow in the current build from running for minutes.
 pub fn repeat_benchmark(
     warmup_iterations: usize,
     iterations: usize,
     mut action: impl FnMut(&mut Timings),
 ) {
-    repeat_benchmark_internal(warmup_iterations, "Warmup iteration", &mut action);
-    repeat_benchmark_internal(iterations, "Iteration", &mut action);
+    let mut budget = Budget::new(benchmark_budget());
+    repeat_benchmark_internal(
+        warmup_iterations,
+        "Warmup iteration",
+        &mut budget,
+        &mut action,
+    );
+    repeat_benchmark_internal(iterations, "Iteration", &mut budget, &mut action);
 }
 
-fn repeat_benchmark_internal(times: usize, label: &str, action: &mut impl FnMut(&mut Timings)) {
+struct Budget {
+    limit: Option<Duration>,
+    start: Instant,
+    last_iteration: Duration,
+    exhausted: bool,
+}
+
+impl Budget {
+    fn new(limit: Option<Duration>) -> Budget {
+        Budget {
+            limit,
+            start: Instant::now(),
+            last_iteration: Duration::ZERO,
+            exhausted: false,
+        }
+    }
+
+    fn allows_another_iteration(&mut self) -> bool {
+        if !self.exhausted
+            && let Some(limit) = self.limit
+            && self.start.elapsed() + self.last_iteration > limit
+        {
+            self.exhausted = true;
+            eprintln!("The benchmark time budget of {limit:?} is exhausted, stopping");
+        }
+        !self.exhausted
+    }
+}
+
+fn repeat_benchmark_internal(
+    times: usize,
+    label: &str,
+    budget: &mut Budget,
+    action: &mut impl FnMut(&mut Timings),
+) {
     let mut timings = ListTimings::new();
     for i in 0..times {
+        if !budget.allows_another_iteration() {
+            return;
+        }
         eprintln!("{label} #{}", i + 1);
+        let start = Instant::now();
         timings.add_action(&mut *action);
+        budget.last_iteration = start.elapsed();
         timings.print();
         eprintln!();
     }

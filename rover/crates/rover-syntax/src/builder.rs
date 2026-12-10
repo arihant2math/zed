@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 
 use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
@@ -154,6 +154,12 @@ struct MarkerData {
     done_lexeme: i32,
     element_type: Option<RawSyntaxKind>,
     collapsed: bool,
+    /// The rarely set parts of a marker, kept out of line to keep markers small.
+    extra: Option<Box<MarkerExtra>>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct MarkerExtra {
     error_message: Option<String>,
     left_binder: Option<Binder>,
     right_binder: Option<Binder>,
@@ -167,10 +173,16 @@ impl MarkerData {
             done_lexeme: -1,
             element_type: None,
             collapsed: false,
-            error_message: None,
-            left_binder: None,
-            right_binder: None,
+            extra: None,
         }
+    }
+
+    fn extra_mut(&mut self) -> &mut MarkerExtra {
+        self.extra.get_or_insert_with(Box::default)
+    }
+
+    fn error_message(&self) -> Option<&str> {
+        self.extra.as_deref()?.error_message.as_deref()
     }
 
     fn lexeme_index(&self, done: bool) -> i32 {
@@ -192,8 +204,16 @@ impl MarkerData {
     fn binder(&self, done: bool) -> Binder {
         match self.kind {
             MarkerKind::Error => DEFAULT_RIGHT_BINDER,
-            MarkerKind::Start if done => self.right_binder.unwrap_or(DEFAULT_RIGHT_BINDER),
-            MarkerKind::Start => self.left_binder.unwrap_or(DEFAULT_LEFT_BINDER),
+            MarkerKind::Start if done => self
+                .extra
+                .as_deref()
+                .and_then(|extra| extra.right_binder)
+                .unwrap_or(DEFAULT_RIGHT_BINDER),
+            MarkerKind::Start => self
+                .extra
+                .as_deref()
+                .and_then(|extra| extra.left_binder)
+                .unwrap_or(DEFAULT_LEFT_BINDER),
         }
     }
 
@@ -264,7 +284,7 @@ impl Marker {
     ) {
         let lexeme_index = before.data(builder).lexeme_index;
         let error = builder.allocate(MarkerKind::Error, lexeme_index);
-        error.data_mut(builder).error_message = Some(message.into());
+        error.data_mut(builder).extra_mut().error_message = Some(message.into());
         builder.add_before(error, before);
         self.done_before(builder, kind, before);
     }
@@ -298,12 +318,15 @@ impl Marker {
         left: Option<Binder>,
         right: Option<Binder>,
     ) {
-        let data = self.data_mut(builder);
+        if left.is_none() && right.is_none() {
+            return;
+        }
+        let extra = self.data_mut(builder).extra_mut();
         if left.is_some() {
-            data.left_binder = left;
+            extra.left_binder = left;
         }
         if right.is_some() {
-            data.right_binder = right;
+            extra.right_binder = right;
         }
     }
 
@@ -325,7 +348,7 @@ impl Marker {
     }
 
     pub fn error_message(self, builder: &PsiBuilder) -> Option<&str> {
-        self.data(builder).error_message.as_deref()
+        self.data(builder).error_message()
     }
 
     /// The index of the first lexeme of the marker.
@@ -579,7 +602,8 @@ pub struct PsiBuilder {
     text: String,
     lex_starts: Vec<u32>,
     lex_types: Vec<RawSyntaxKind>,
-    types_to_restore_on_rollback: BTreeMap<usize, RawSyntaxKind>,
+    /// The original kinds of remapped lexemes, ordered by lexeme index.
+    types_to_restore_on_rollback: Vec<(usize, RawSyntaxKind)>,
     current_lexeme: usize,
     token_type_checked: bool,
     markers: Vec<MarkerData>,
@@ -623,7 +647,7 @@ impl PsiBuilder {
             text,
             lex_starts,
             lex_types,
-            types_to_restore_on_rollback: BTreeMap::new(),
+            types_to_restore_on_rollback: Vec::new(),
             current_lexeme: 0,
             token_type_checked: false,
             // Index 0 is never used so that done markers can be stored as negated ids.
@@ -803,9 +827,14 @@ impl PsiBuilder {
 
     pub fn remap_current_token_and_restore_on_rollback(&mut self, kind: RawSyntaxKind) {
         if let Some(&old) = self.lex_types.get(self.current_lexeme) {
-            self.types_to_restore_on_rollback
-                .entry(self.current_lexeme)
-                .or_insert(old);
+            if self
+                .types_to_restore_on_rollback
+                .last()
+                .is_none_or(|&(index, _)| index < self.current_lexeme)
+            {
+                self.types_to_restore_on_rollback
+                    .push((self.current_lexeme, old));
+            }
             self.remap_current_token(kind);
         }
     }
@@ -830,7 +859,7 @@ impl PsiBuilder {
             }
         }
         let error = self.allocate(MarkerKind::Error, self.position());
-        error.data_mut(self).error_message = Some(message.into());
+        error.data_mut(self).extra_mut().error_message = Some(message.into());
         self.production.push(error.0 as i32);
     }
 
@@ -851,20 +880,25 @@ impl PsiBuilder {
         self.production[index + 1..].iter().any(|&id| {
             id > 0 && {
                 let data = &self.markers[id as usize];
-                data.kind == MarkerKind::Error || data.error_message.is_some()
+                data.kind == MarkerKind::Error || data.error_message().is_some()
             }
         })
     }
 
     fn allocate(&mut self, kind: MarkerKind, lexeme_index: i32) -> Marker {
-        let data = MarkerData::new(kind, lexeme_index);
         match self.free_markers.pop() {
             Some(id) => {
-                self.markers[id as usize] = data;
+                let data = &mut self.markers[id as usize];
+                data.kind = kind;
+                data.lexeme_index = lexeme_index;
+                data.done_lexeme = -1;
+                data.element_type = None;
+                data.collapsed = false;
+                data.extra = None;
                 Marker(id)
             }
             None => {
-                self.markers.push(data);
+                self.markers.push(MarkerData::new(kind, lexeme_index));
                 Marker((self.markers.len() - 1) as u32)
             }
         }
@@ -893,19 +927,24 @@ impl PsiBuilder {
         let lexeme_index = marker.data(self).lexeme_index;
         debug_assert!(lexeme_index >= 0, "the marker is already disposed");
         let lexeme_index = usize::try_from(lexeme_index).unwrap_or(0);
-        let restored = self.types_to_restore_on_rollback.split_off(&lexeme_index);
-        for (index, kind) in restored {
+        while let Some(&(index, kind)) = self.types_to_restore_on_rollback.last()
+            && index >= lexeme_index
+        {
             self.lex_types[index] = kind;
+            self.types_to_restore_on_rollback.pop();
         }
         self.current_lexeme = lexeme_index;
         self.token_type_checked = true;
         let Some(index) = self.index_of(marker) else {
             return;
         };
-        let removed: Vec<i32> = self.production.drain(index..).collect();
-        for id in removed.into_iter().filter(|&id| id > 0) {
-            self.free(Marker(id as u32));
+        for position in index..self.production.len() {
+            let id = self.production[position];
+            if id > 0 {
+                self.free(Marker(id as u32));
+            }
         }
+        self.production.truncate(index);
     }
 
     fn process_done(
@@ -919,7 +958,7 @@ impl PsiBuilder {
             return;
         }
         if error_message.is_some() {
-            marker.data_mut(self).error_message = error_message;
+            marker.data_mut(self).extra_mut().error_message = error_message;
         }
         let done_lexeme = match before {
             Some(before) => before.data(self).lexeme_index,
@@ -980,7 +1019,7 @@ impl PsiBuilder {
                     last_error_index = data.lexeme_index;
                     current_token =
                         self.insert_leaves(&mut builder, current_token, data.lexeme_index);
-                    let message = data.error_message.clone().unwrap_or_default();
+                    let message = data.error_message().unwrap_or_default().to_owned();
                     builder.push(GreenNode::new_error(self.config.error_kind, message, []));
                 }
             } else if id > 0 {
@@ -1000,7 +1039,7 @@ impl PsiBuilder {
                     index += 1;
                     continue;
                 }
-                match data.error_message.as_deref() {
+                match data.error_message() {
                     Some(message) if kind == self.config.error_kind => {
                         builder.start_error_node(kind, message)
                     }
@@ -1157,16 +1196,22 @@ impl PsiBuilder {
         self.position()
     }
 
+    #[inline]
     pub fn recursion_guard(&mut self, level: i32, func_name: &str) -> bool {
         if level > MAX_RECURSION_LEVEL {
-            let marker = self.mark();
-            marker.error(
-                self,
-                format!("Maximum recursion level ({MAX_RECURSION_LEVEL}) reached in '{func_name}'"),
-            );
+            self.report_recursion_limit(func_name);
             return false;
         }
         true
+    }
+
+    #[cold]
+    fn report_recursion_limit(&mut self, func_name: &str) {
+        let marker = self.mark();
+        marker.error(
+            self,
+            format!("Maximum recursion level ({MAX_RECURSION_LEVEL}) reached in '{func_name}'"),
+        );
     }
 
     pub fn empty_element_parsed_guard(&mut self, func_name: &str, position: i32) -> bool {
@@ -1921,25 +1966,31 @@ impl PsiBuilder {
         if self.state.suppress_errors {
             return;
         }
+        let position = self.position();
+        if self
+            .state
+            .frames
+            .last()
+            .is_none_or(|frame| frame.error_reported_at <= position)
+        {
+            return;
+        }
         let Some(mut frame) = self.state.frames.pop() else {
             return;
         };
-        let position = self.position();
-        if frame.error_reported_at > position {
-            let mut end_index = self
-                .latest_done_marker()
-                .map_or(position + 1, |marker| marker.end_index(self));
-            while end_index <= position
-                && self
-                    .raw_lookup(end_index - position)
-                    .is_some_and(|kind| self.is_whitespace_or_comment(kind))
-            {
-                end_index += 1;
-            }
-            let inner = end_index == position;
-            self.eof();
-            self.report_error_impl(&mut frame, inner, true, false);
+        let mut end_index = self
+            .latest_done_marker()
+            .map_or(position + 1, |marker| marker.end_index(self));
+        while end_index <= position
+            && self
+                .raw_lookup(end_index - position)
+                .is_some_and(|kind| self.is_whitespace_or_comment(kind))
+        {
+            end_index += 1;
         }
+        let inner = end_index == position;
+        self.eof();
+        self.report_error_impl(&mut frame, inner, true, false);
         self.state.frames.push(frame);
     }
 
