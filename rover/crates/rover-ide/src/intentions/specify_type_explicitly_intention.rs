@@ -17,11 +17,12 @@ use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::FxHashSet;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::utils::PsiInsertionPlace;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 
 /// Adds the inferred type to a `let` declaration without one.
 #[derive(Debug, Clone, Copy, Default)]
@@ -139,10 +140,12 @@ impl RsElementBaseIntentionAction for SpecifyTypeExplicitlyIntention {
                 created_type.syntax().clone().into(),
             ],
         );
+        let mut candidates = Vec::new();
         RsImportHelper::import_elements(db, let_decl, info.to_import, &mut |candidate| {
-            candidate.import(db, &mut editor, let_decl)
+            candidates.push(candidate.clone())
         });
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        import_candidates(db, &mut editor, &candidates, let_decl);
+        if let Err(error) = apply_and_reformat(ctx, editor) {
             tracing::error!("cannot specify the type explicitly: {error}");
         }
     }
