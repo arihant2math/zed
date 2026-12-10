@@ -9,3 +9,6 @@ edition = "2021"
 default = ["tls-rustls"]
 tls-rustls = []
 tls-openssl = []
+
+[profile.ci]
+inherits = "release"

@@ -9,12 +9,13 @@ use serde_json::Value;
 use crate::handlers::{Handled, LspError, RequestContext, SyncContext};
 use crate::protocol::{
     CargoAttach, CargoAttachCandidates, CargoAttachResult, CargoDetach, CargoDetachResult,
-    CargoModifyFeatures, CargoModifyFeaturesParams, CargoModifyFeaturesResult, CargoRefresh,
-    CargoRefreshParams, CargoRefreshResult, CargoResetFeatures, CargoResetFeaturesParams,
-    CargoRunTarget, CargoRunTargetParams, CargoWorkspace, CargoWorkspaceParams, EmptyParams,
-    LinterConfigure, LinterConfigureParams, LinterConfigureResult, LinterStatusNotification,
-    LinterStatusRequest, ManifestParams, REFRESH_CARGO_COMMAND, TOGGLE_CARGO_FEATURE_COMMAND,
-    ToggleCargoFeatureArgs, ToolchainConfigure, ToolchainConfigureParams, ToolchainConfigureResult,
+    CargoModifyFeatures, CargoModifyFeaturesParams, CargoModifyFeaturesResult, CargoProfiles,
+    CargoProfilesParams, CargoRefresh, CargoRefreshParams, CargoRefreshResult, CargoResetFeatures,
+    CargoResetFeaturesParams, CargoRunTarget, CargoRunTargetParams, CargoWorkspace,
+    CargoWorkspaceParams, EmptyParams, LinterConfigure, LinterConfigureParams,
+    LinterConfigureResult, LinterStatusNotification, LinterStatusRequest, ManifestParams,
+    REFRESH_CARGO_COMMAND, TOGGLE_CARGO_FEATURE_COMMAND, ToggleCargoFeatureArgs,
+    ToolchainConfigure, ToolchainConfigureParams, ToolchainConfigureResult,
 };
 use crate::transport::error_code;
 
@@ -96,6 +97,13 @@ pub(crate) fn run_target(
     params: CargoRunTargetParams,
 ) -> Handled<CargoRunTarget> {
     Ok(cx.hooks.run_target(cx.db, &params))
+}
+
+pub(crate) fn profiles(
+    cx: &RequestContext<'_, '_>,
+    params: CargoProfilesParams,
+) -> Handled<CargoProfiles> {
+    Ok(cx.hooks.cargo_profiles(cx.db, &params.manifest_path))
 }
 
 pub(crate) fn linter_status(

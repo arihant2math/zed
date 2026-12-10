@@ -23,6 +23,7 @@ use rover_db::RoverDb;
 use std::sync::atomic::Ordering;
 
 use crate::runconfig::cargo_test_run_state::CargoTestRunState;
+use crate::runconfig::profile::with_profile;
 
 use crate::runconfig::target::BuildTarget;
 
@@ -41,6 +42,9 @@ pub struct CargoCommandConfiguration {
     pub backtrace: BacktraceMode,
     pub env: EnvironmentVariablesData,
     pub remote_target: Option<String>,
+    /// The Cargo profile selected for the command, passed as `--profile` to the built-in
+    /// commands supporting it.
+    pub profile: Option<String>,
     is_redirect_input: bool,
     redirect_input_path: Option<String>,
 }
@@ -65,6 +69,7 @@ impl CargoCommandConfiguration {
             backtrace: BacktraceMode::Short,
             env: EnvironmentVariablesData::default(),
             remote_target: None,
+            profile: None,
             is_redirect_input: false,
             redirect_input_path: None,
         }
@@ -226,7 +231,7 @@ impl CargoCommandConfiguration {
                 &[],
             ));
         };
-        let cmd = CargoCommandLine {
+        let mut cmd = CargoCommandLine {
             command: parsed.command,
             working_directory,
             additional_arguments: parsed.additional_arguments,
@@ -240,6 +245,9 @@ impl CargoCommandConfiguration {
             all_features: self.all_features,
             with_sudo: self.with_sudo,
         };
+        if let Some(profile) = &self.profile {
+            cmd = with_profile(cmd, profile);
+        }
 
         let Some(toolchain) = db
             .try_service::<RustProjectSettingsService>()
@@ -267,6 +275,29 @@ impl CargoCommandConfiguration {
         }
 
         CleanConfiguration::Ok(CleanConfigurationOk { cmd, toolchain })
+    }
+
+    /// The arguments of `cargo` the configuration runs: the toolchain override, the command
+    /// and its arguments, with the selected profile applied.
+    pub fn cargo_arguments(&self) -> Option<Vec<String>> {
+        let parsed = ParsedCommand::parse(&self.command)?;
+        let mut cmd = CargoCommandLine::with_arguments(
+            parsed.command,
+            Utf8PathBuf::new(),
+            parsed.additional_arguments,
+        );
+        if let Some(profile) = &self.profile {
+            cmd = with_profile(cmd, profile);
+        }
+        Some(
+            parsed
+                .toolchain
+                .map(|it| format!("+{it}"))
+                .into_iter()
+                .chain(std::iter::once(cmd.command))
+                .chain(cmd.additional_arguments)
+                .collect(),
+        )
     }
 
     pub fn find_cargo_project_list(
@@ -333,7 +364,7 @@ fn to_raw_command(cmd: &CargoCommandLine) -> String {
 }
 
 /// Escapes a single argument so that [`ParametersListUtil::parse`] reads it back.
-fn escape_parameter(argument: &str) -> String {
+pub(crate) fn escape_parameter(argument: &str) -> String {
     let mut escaped = argument.replace('"', "\\\"");
     if escaped.is_empty() || escaped.contains(char::is_whitespace) || escaped.contains('|') {
         // Don't let a trailing backslash unintentionally escape the closing quote.

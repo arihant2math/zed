@@ -544,10 +544,15 @@ fn config_schema_describes_the_initialization_options() {
             "linkedProjects",
             "organizeImports",
             "procMacros",
+            "runnables",
             "rustfmt",
             "testRunner",
             "toolchainPath",
         ]
+    );
+    assert_eq!(
+        properties["runnables"]["properties"]["profile"]["type"],
+        json!(["string", "null"])
     );
     let linter = &properties["externalLinter"]["properties"];
     assert_eq!(linter["tool"]["enum"], json!(["cargoCheck", "clippy"]));

@@ -17,11 +17,12 @@ use rover_cargo::project::workspace::{
     FeatureSource as CargoFeatureSource, FeatureState as CargoFeatureState, Package,
     PackageFeature, PackageOrigin, StandardLibrary, Target, TargetKind,
 };
-use rover_cargo::toolchain::get_toolchain;
 use rover_cargo::toolchain::tools::RustupExt;
+use rover_cargo::toolchain::{CargoCommandLine, get_toolchain};
 use rover_core::psi::ext::RsElementFileIdExt;
 use rover_db::RoverDb;
 use rover_ide::line_markers::GutterIconNavigationHandler;
+use rover_ide::runconfig::profile::{cargo_profiles, with_profile};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::toml_syntax::{TomlKeySegment, TomlTableHeader};
@@ -35,10 +36,10 @@ use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::handlers::{CargoLens, CargoLensKind};
 use crate::protocol::{
-    Banner, BannerKind, CargoAttachCandidate, CargoFeatureInfo, CargoPackageInfo, CargoProjectInfo,
-    CargoProjectStatus, CargoProjectStatusKind, CargoRunTargetParams, CargoRunnableArgs,
-    CargoTargetInfo, CargoTargetKind, CargoWorkspaceResult, FeatureSource, FeatureState, Runnable,
-    RunnableArgs, ToggleCargoFeatureArgs,
+    Banner, BannerKind, CargoAttachCandidate, CargoFeatureInfo, CargoPackageInfo, CargoProfileInfo,
+    CargoProjectInfo, CargoProjectStatus, CargoProjectStatusKind, CargoRunTargetParams,
+    CargoRunnableArgs, CargoTargetInfo, CargoTargetKind, CargoWorkspaceResult, FeatureSource,
+    FeatureState, Runnable, RunnableArgs, ToggleCargoFeatureArgs,
 };
 
 fn target_kind(kind: &TargetKind) -> Option<CargoTargetKind> {
@@ -325,8 +326,30 @@ fn find_target(project: &CargoProject, params: &CargoRunTargetParams) -> Option<
         })
 }
 
-/// The runnable of a target of the Cargo panel.
-pub fn run_target(db: &RoverDb, params: &CargoRunTargetParams) -> Option<Runnable> {
+/// The Cargo profiles of the workspace of the project with the manifest `manifest_path`.
+pub fn profiles(db: &RoverDb, manifest_path: &str) -> Vec<CargoProfileInfo> {
+    let Some(project) = db
+        .cargo_projects()
+        .and_then(|service| find_project(&*service, manifest_path))
+    else {
+        return Vec::new();
+    };
+    cargo_profiles(db, &project)
+        .into_iter()
+        .map(|profile| CargoProfileInfo {
+            builtin: profile.is_builtin(),
+            name: profile.name,
+            inherits: profile.inherits,
+        })
+        .collect()
+}
+
+/// The runnable of a target of the Cargo panel, building with `profile` if given.
+pub fn run_target(
+    db: &RoverDb,
+    params: &CargoRunTargetParams,
+    profile: Option<&str>,
+) -> Option<Runnable> {
     let service = db.cargo_projects()?;
     let project = find_project(&*service, &params.manifest_path)?;
     let target = find_target(&project, params)?;
@@ -345,6 +368,17 @@ pub fn run_target(db: &RoverDb, params: &CargoRunTargetParams) -> Option<Runnabl
         }
         TargetKind::Lib(_) => cargo_args.push("--lib".to_owned()),
         TargetKind::CustomBuild | TargetKind::Unknown => {}
+    }
+    if let Some(profile) = profile {
+        let command_line = CargoCommandLine::with_arguments(
+            cargo_args.remove(0),
+            project.working_directory(),
+            cargo_args,
+        );
+        let command_line = with_profile(command_line, profile);
+        cargo_args = std::iter::once(command_line.command)
+            .chain(command_line.additional_arguments)
+            .collect();
     }
     let workspace_root = project
         .workspace_root_dir()

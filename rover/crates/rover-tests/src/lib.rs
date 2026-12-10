@@ -53,6 +53,8 @@ mod psi_util;
 mod raw_borrow_and_const_tests;
 mod runconfig;
 #[cfg(test)]
+mod runnables_tests;
+#[cfg(test)]
 mod rustfmt_tests;
 mod slow_tests;
 mod toml;

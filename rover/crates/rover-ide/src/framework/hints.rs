@@ -294,6 +294,8 @@ pub struct UsageInfo {
     pub access: Option<ReadWriteAccess>,
     /// Usages in comments and string literals.
     pub is_non_code_usage: bool,
+    /// Usages in test code rather than in production code.
+    pub is_test_usage: bool,
 }
 
 impl UsageInfo {
@@ -305,6 +307,7 @@ impl UsageInfo {
             usage_type: None,
             access: None,
             is_non_code_usage: false,
+            is_test_usage: false,
         }
     }
 }

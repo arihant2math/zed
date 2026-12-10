@@ -5,6 +5,7 @@ pub mod command;
 pub mod completion;
 pub mod filters;
 pub mod nextest;
+pub mod profile;
 pub mod target;
 pub mod test;
 pub mod utils;

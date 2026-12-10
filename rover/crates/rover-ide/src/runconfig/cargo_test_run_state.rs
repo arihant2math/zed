@@ -104,22 +104,12 @@ impl CargoTestRunState {
                 .as_ref()
                 .and_then(|it| it.rustc_info())
                 .and_then(|it| it.version.as_ref());
-            let requires_rustc_bootstrap = !rustc_version.is_some_and(|version| {
-                version.channel == RustChannel::Nightly
-                    || version.channel == RustChannel::Dev
-                    || version.semver < *RUSTC_1_70_BETA
-            });
-            let environment_variables = if requires_rustc_bootstrap {
-                if !boolean_property(DO_NOT_SHOW_KEY, false) {
-                    show_rustc_bootstrap_warning(&*notifications);
-                }
-                let old_variables = &command_line.environment_variables;
-                let mut envs = old_variables.envs.clone();
-                envs.insert(RUSTC_BOOTSTRAP.to_owned(), "1".to_owned());
-                EnvironmentVariablesData::create(envs, old_variables.is_pass_parent_envs)
-            } else {
-                command_line.environment_variables.clone()
-            };
+            if requires_rustc_bootstrap(rustc_version, &command_line)
+                && !boolean_property(DO_NOT_SHOW_KEY, false)
+            {
+                show_rustc_bootstrap_warning(&*notifications);
+            }
+            let environment_variables = test_environment(rustc_version, &command_line);
 
             // TODO: always pass `with_sudo` when `com.intellij.execution.process.ElevationService`
             // supports error stream redirection
@@ -219,6 +209,76 @@ impl CargoTestRunState {
             pre.extend(post);
             pre
         }
+    }
+}
+
+/// Whether the test harness run by `command_line` needs `RUSTC_BOOTSTRAP=1` to accept
+/// `-Z unstable-options --format json`: on stable and beta toolchains since 1.70. The toolchain
+/// the command line selects explicitly (`+nightly`, a channel) takes precedence over
+/// `rustc_version`, the version of the toolchain of the project.
+pub fn requires_rustc_bootstrap(
+    rustc_version: Option<&RustcVersion>,
+    command_line: &CargoCommandLine,
+) -> bool {
+    let explicit_channel = match command_line.channel {
+        RustChannel::Default => command_line
+            .toolchain
+            .as_deref()
+            .and_then(toolchain_channel),
+        channel => Some(channel),
+    };
+    if let Some(channel) = explicit_channel {
+        return !matches!(channel, RustChannel::Nightly | RustChannel::Dev);
+    }
+    if let Some(version) = command_line
+        .toolchain
+        .as_deref()
+        .and_then(|it| semver::Version::parse(&normalize_version(it)).ok())
+    {
+        return version >= *RUSTC_1_70_BETA;
+    }
+    !rustc_version.is_some_and(|version| {
+        version.channel == RustChannel::Nightly
+            || version.channel == RustChannel::Dev
+            || version.semver < *RUSTC_1_70_BETA
+    })
+}
+
+/// The environment of the test run of `command_line`: its own variables with
+/// `RUSTC_BOOTSTRAP=1` if [`requires_rustc_bootstrap`]. The build preceding the run must use the
+/// same environment, otherwise build scripts tracking `RUSTC_BOOTSTRAP` make Cargo compile
+/// everything twice.
+pub fn test_environment(
+    rustc_version: Option<&RustcVersion>,
+    command_line: &CargoCommandLine,
+) -> EnvironmentVariablesData {
+    let old_variables = &command_line.environment_variables;
+    if !requires_rustc_bootstrap(rustc_version, command_line) {
+        return old_variables.clone();
+    }
+    let mut envs = old_variables.envs.clone();
+    envs.insert(RUSTC_BOOTSTRAP.to_owned(), "1".to_owned());
+    EnvironmentVariablesData::create(envs, old_variables.is_pass_parent_envs)
+}
+
+/// The channel of a rustup toolchain name such as `nightly-2024-11-01` or
+/// `stable-x86_64-unknown-linux-gnu`, `None` for versions and custom toolchains.
+fn toolchain_channel(toolchain: &str) -> Option<RustChannel> {
+    let name = toolchain.split('-').next().unwrap_or(toolchain);
+    match name {
+        "stable" => Some(RustChannel::Stable),
+        "beta" => Some(RustChannel::Beta),
+        "nightly" => Some(RustChannel::Nightly),
+        _ => None,
+    }
+}
+
+/// A version toolchain name (`1.84`, `1.84.0-x86_64-unknown-linux-gnu`) as a full semver.
+fn normalize_version(toolchain: &str) -> String {
+    let version = toolchain.split('-').next().unwrap_or(toolchain);
+    match version.matches('.').count() {
+        1 => format!("{version}.0"),
+        _ => version.to_owned(),
     }
 }
 
@@ -328,6 +388,91 @@ mod tests {
                 "--nocapture",
                 "--show-output"
             ]
+        );
+    }
+
+    fn version(version: &str, channel: RustChannel) -> RustcVersion {
+        RustcVersion::new(
+            version.parse().unwrap(),
+            "x86_64-unknown-linux-gnu",
+            channel,
+        )
+    }
+
+    fn doctest_command_line(toolchain: Option<&str>, channel: RustChannel) -> CargoCommandLine {
+        let mut command_line = CargoCommandLine::with_arguments(
+            "test",
+            Utf8PathBuf::from("/project"),
+            ["--doc", "--", "foo"].map(str::to_owned).to_vec(),
+        );
+        command_line.toolchain = toolchain.map(str::to_owned);
+        command_line.channel = channel;
+        command_line
+    }
+
+    #[test]
+    fn stable_toolchains_need_rustc_bootstrap() {
+        let command_line = doctest_command_line(None, RustChannel::Default);
+        for minor in [70, 84, 85, 90, 99] {
+            let stable = version(&format!("1.{minor}.0"), RustChannel::Stable);
+            assert!(requires_rustc_bootstrap(Some(&stable), &command_line));
+            let beta = version(&format!("1.{minor}.0-beta.1"), RustChannel::Beta);
+            assert!(requires_rustc_bootstrap(Some(&beta), &command_line));
+            let nightly = version(&format!("1.{minor}.0-nightly"), RustChannel::Nightly);
+            assert!(!requires_rustc_bootstrap(Some(&nightly), &command_line));
+        }
+        let old = version("1.69.0", RustChannel::Stable);
+        assert!(!requires_rustc_bootstrap(Some(&old), &command_line));
+        assert!(requires_rustc_bootstrap(None, &command_line));
+    }
+
+    #[test]
+    fn explicit_toolchain_decides_rustc_bootstrap() {
+        let nightly = version("1.86.0-nightly", RustChannel::Nightly);
+        let stable = version("1.86.0", RustChannel::Stable);
+        for (toolchain, channel, expected) in [
+            (Some("stable"), RustChannel::Default, true),
+            (
+                Some("beta-x86_64-unknown-linux-gnu"),
+                RustChannel::Default,
+                true,
+            ),
+            (Some("1.84"), RustChannel::Default, true),
+            (Some("1.99.0"), RustChannel::Default, true),
+            (Some("1.65.0"), RustChannel::Default, false),
+            (Some("nightly-2025-01-01"), RustChannel::Default, false),
+            (None, RustChannel::Stable, true),
+            (None, RustChannel::Nightly, false),
+        ] {
+            let command_line = doctest_command_line(toolchain, channel);
+            for project_version in [&nightly, &stable] {
+                assert_eq!(
+                    requires_rustc_bootstrap(Some(project_version), &command_line),
+                    expected,
+                    "{toolchain:?} {channel:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_environment_adds_rustc_bootstrap() {
+        let mut command_line = doctest_command_line(None, RustChannel::Default);
+        command_line
+            .environment_variables
+            .envs
+            .insert("FOO".to_owned(), "1".to_owned());
+        let stable = version("1.84.0", RustChannel::Stable);
+        let environment = test_environment(Some(&stable), &command_line);
+        assert_eq!(environment.envs.get("FOO").map(String::as_str), Some("1"));
+        assert_eq!(
+            environment.envs.get(RUSTC_BOOTSTRAP).map(String::as_str),
+            Some("1")
+        );
+        let nightly = version("1.84.0-nightly", RustChannel::Nightly);
+        assert_eq!(
+            test_environment(Some(&nightly), &command_line),
+            command_line.environment_variables
         );
     }
 }

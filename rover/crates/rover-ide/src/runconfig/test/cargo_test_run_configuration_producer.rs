@@ -15,15 +15,17 @@ use rover_core::injected::DoctestInfo;
 use rover_core::psi::completion_utils::original_or_self;
 use rover_core::psi::element::{AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsItemElement, AnyRsQualifiedNamedElement, RsElementExt as _, RsElementFileIdExt as _,
-    RsFunctionExt as _, RsItemsOwnerExt as _, RsQualifiedNamedElement as _,
+    AnyRsItemElement, AnyRsQualifiedNamedElement,
+    RsDocAndAttributeOwnerRsOuterAttributeOwnerExt as _, RsElementExt as _,
+    RsElementFileIdExt as _, RsFunctionExt as _, RsItemsOwnerExt as _, RsMacroCallExt as _,
+    RsQualifiedNamedElement as _,
 };
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsFunction, RsModDeclItem};
+use rover_syntax::generated::nodes::{RsFunction, RsMacroCall, RsModDeclItem};
 
 use super::cargo_test_run_configuration_producer_base::{
     CargoTestRunConfigurationProducerBase, PsiElementOrDirectory, TestConfig, TestConfigProvider,
-    config_path, is_suitable_base,
+    config_path, is_parameterized_test, is_suitable_base,
 };
 
 /// Produces `cargo test` run configurations for test functions, modules, doctests, files,
@@ -45,6 +47,9 @@ impl CargoTestRunConfigurationProducer {
         });
         producer.register_config_provider(|producer, db, elements, climb_up| {
             producer.create_config_for::<PsiNode<RsFunction>>(db, elements, climb_up)
+        });
+        producer.register_config_provider(|producer, db, elements, climb_up| {
+            producer.create_config_for_macro_call(db, elements, climb_up)
         });
         producer.register_config_provider(|producer, db, elements, climb_up| {
             producer.create_config_for::<AnyRsMod>(db, elements, climb_up)
@@ -132,6 +137,47 @@ impl CargoTestRunConfigurationProducer {
         }))
     }
 
+    /// A configuration for the tests an item macro call expands to, e.g. the
+    /// `#[test] fn`s of a `macro_rules!` test generator.
+    fn create_config_for_macro_call(
+        &self,
+        db: &RoverDb,
+        elements: &[PsiElementOrDirectory],
+        climb_up: bool,
+    ) -> Option<Box<dyn TestConfig>> {
+        let [element] = elements else {
+            return None;
+        };
+        let macro_call = self.find_element::<PsiNode<RsMacroCall>>(db, element, climb_up)?;
+        if !is_item_macro_call(db, &macro_call) || !is_suitable_base(db, &macro_call.upcast()) {
+            return None;
+        }
+        let tests = expanded_test_functions(db, &macro_call);
+        let target = macro_call.containing_cargo_target(db)?;
+        let paths = tests
+            .iter()
+            .map(|function| config_path(function.crate_relative_path(db).as_deref()))
+            .collect::<Option<Vec<_>>>()?;
+        if paths.is_empty() {
+            return None;
+        }
+        let exact = !tests
+            .iter()
+            .any(|function| is_parameterized_test(db, function));
+        let is_ignored = tests
+            .iter()
+            .all(|function| function.find_outer_attr(db, "ignore").is_some());
+        Some(Box::new(MacroExpandedTestConfig {
+            command_name: self.command_name().to_owned(),
+            macro_name: macro_call.macro_name(db).to_string(),
+            paths,
+            exact,
+            is_ignored,
+            target,
+            source_element: macro_call,
+        }))
+    }
+
     fn has_test_function(db: &RoverDb, mod_: &AnyRsMod) -> bool {
         mod_.process_expanded_items_except_impls_and_uses(db, |item| match item {
             AnyRsItemElement::Function(function) => function.is_test(db),
@@ -175,6 +221,80 @@ impl CargoTestRunConfigurationProducerBase for CargoTestRunConfigurationProducer
             return function.is_test(db);
         }
         PsiNode::<RsDocCodeFence>::from_psi_node(element.clone()).is_some()
+    }
+}
+
+/// Whether `macro_call` is in an item position of a module, where it may expand to tests.
+pub fn is_item_macro_call(db: &RoverDb, macro_call: &PsiNode<RsMacroCall>) -> bool {
+    macro_call
+        .parent(db)
+        .is_some_and(|parent| AnyRsMod::from_psi_node(parent).is_some())
+}
+
+/// The test functions `macro_call` expands to, nested macro calls expanded too.
+pub fn expanded_test_functions(
+    db: &RoverDb,
+    macro_call: &PsiNode<RsMacroCall>,
+) -> Vec<PsiNode<RsFunction>> {
+    macro_call
+        .expansion_flatten(db)
+        .into_iter()
+        .filter_map(|element| element.psi().cast::<RsFunction>())
+        .filter(|function| function.is_test(db))
+        .collect()
+}
+
+#[derive(Debug, Clone)]
+struct MacroExpandedTestConfig {
+    command_name: String,
+    macro_name: String,
+    paths: Vec<String>,
+    exact: bool,
+    is_ignored: bool,
+    target: Target,
+    source_element: PsiNode<RsMacroCall>,
+}
+
+impl TestConfig for MacroExpandedTestConfig {
+    fn command_name(&self) -> &str {
+        &self.command_name
+    }
+
+    fn path(&self) -> String {
+        self.paths.join(" ")
+    }
+
+    fn filters(&self) -> Vec<String> {
+        self.paths.clone()
+    }
+
+    fn exact(&self) -> bool {
+        self.exact
+    }
+
+    fn targets(&self) -> Vec<Target> {
+        vec![self.target.clone()]
+    }
+
+    fn configuration_name(&self, _db: &RoverDb) -> String {
+        match self.paths.as_slice() {
+            [path] => format!("{} {path}", self.command_name.capitalized()),
+            _ => format!(
+                "{} {}! ({} {})",
+                self.command_name.capitalized(),
+                self.macro_name,
+                self.paths.len(),
+                self.command_name.pluralize()
+            ),
+        }
+    }
+
+    fn source_element(&self) -> PsiElementOrDirectory {
+        PsiElementOrDirectory::Node(self.source_element.upcast())
+    }
+
+    fn is_ignored(&self) -> bool {
+        self.is_ignored
     }
 }
 
@@ -345,6 +465,18 @@ impl CargoTestRunConfigurationProducerExt for PsiNode<RsDocCodeFence> {
     }
 }
 
+/// The path of the crate root of `target` relative to its package, as it starts the names of
+/// the doctests of the crate root module.
+fn crate_root_path(target: &Target) -> String {
+    let crate_root = target.crate_root();
+    let package_root = target.pkg().content_root();
+    crate_root
+        .as_str()
+        .strip_prefix(package_root.as_str())
+        .map(|path| path.trim_start_matches('/').to_owned())
+        .unwrap_or_else(|| crate_root.name().to_owned())
+}
+
 #[derive(Debug, Clone)]
 struct DocTestConfig {
     command_name: String,
@@ -359,19 +491,20 @@ impl TestConfig for DocTestConfig {
         &self.command_name
     }
 
-    /// `cargo test` uses a regex for matching the test names. Doctests contain spaces in their
-    /// name (e.g. `foo::bar (line X)`), so spaces are escaped to make the test lookup work.
+    /// Doctests are named `<file> - <owner path> (line <n>)`, e.g.
+    /// `src/lib.rs - foo::bar (line 3)`. Rustdoc splits test filters on whitespace and the test
+    /// harness matches any of the parts, so a filter naming the line of a doctest would select
+    /// every doctest. The owner path selects the doctests of the owner, the path of the crate root
+    /// those of a crate root module.
     fn path(&self) -> String {
-        let mut path = String::new();
-        if !self.owner_path.is_empty() {
-            path.push_str(&self.owner_path);
-            path.push_str("\\ ");
+        if self.owner_path.is_empty() {
+            crate_root_path(&self.target)
+        } else {
+            self.owner_path.clone()
         }
-        path.push_str(&format!("(line\\ {})", self.ctx.line_number));
-        path
     }
 
-    /// `cargo test` exact matching doesn't work with escaped spaces.
+    /// Doctest names never equal a path.
     fn exact(&self) -> bool {
         false
     }

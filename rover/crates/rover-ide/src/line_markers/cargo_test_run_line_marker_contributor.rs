@@ -8,8 +8,8 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsAlias, RsConstParameter, RsConstant, RsEnumItem, RsEnumVariant, RsExternCrateItem,
     RsFunction, RsLabelDecl, RsLifetime, RsLifetimeParameter, RsMacro, RsMacro2, RsMacroBinding,
-    RsModDeclItem, RsModItem, RsNamedFieldDecl, RsPatBinding, RsSelfParameter, RsStructItem,
-    RsTraitAlias, RsTraitItem, RsTypeAlias, RsTypeParameter,
+    RsMacroCall, RsModDeclItem, RsModItem, RsNamedFieldDecl, RsPatBinding, RsPath, RsSelfParameter,
+    RsStructItem, RsTraitAlias, RsTraitItem, RsTypeAlias, RsTypeParameter,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 
@@ -18,6 +18,7 @@ use crate::runconfig::command::{CargoExecutableRunConfigurationProducer, Context
 use crate::runconfig::test::{
     CargoBenchRunConfigurationProducer, CargoTestRunConfigurationProducer,
     CargoTestRunConfigurationProducerBase, CargoTestRunConfigurationProducerExt,
+    expanded_test_functions, is_item_macro_call,
 };
 
 /// Provides run gutter icons for tests, benchmarks and doctests.
@@ -38,16 +39,21 @@ impl CargoTestRunLineMarkerContributor {
             }
             kind if kind == SyntaxKind::IDENTIFIER.raw() => {
                 let parent = PsiNode::<RsNode>::new(RsNode::from(element.parent()?));
-                let name_identifier = name_identifier_of_owner(db, &parent)?;
-                if !matches!(element, SyntaxElement::Token(token) if *token == name_identifier) {
-                    return None;
+                if let Some(macro_call) = test_macro_call_of_path(db, &parent) {
+                    macro_call.upcast()
+                } else {
+                    let name_identifier = name_identifier_of_owner(db, &parent)?;
+                    if !matches!(element, SyntaxElement::Token(token) if *token == name_identifier)
+                    {
+                        return None;
+                    }
+                    if let Some(function) = parent.cast::<RsFunction>()
+                        && CargoExecutableRunConfigurationProducer::is_main_function(db, &function)
+                    {
+                        return None;
+                    }
+                    parent
                 }
-                if let Some(function) = parent.cast::<RsFunction>()
-                    && CargoExecutableRunConfigurationProducer::is_main_function(db, &function)
-                {
-                    return None;
-                }
-                parent
             }
             _ => return None,
         };
@@ -79,13 +85,23 @@ impl CargoTestRunLineMarkerContributor {
         db: &RoverDb,
         source_element: &PsiNode<RsNode>,
     ) -> Option<RunLineMarkerIcon> {
-        if AnyRsQualifiedNamedElement::from_psi_node(source_element.clone()).is_none() {
+        if AnyRsQualifiedNamedElement::from_psi_node(source_element.clone()).is_none()
+            && source_element.cast::<RsMacroCall>().is_none()
+        {
             source_element
                 .cast::<RsDocCodeFence>()?
                 .get_doctest_ctx(db)?;
         }
         Some(RunLineMarkerIcon::Test)
     }
+}
+
+/// The item macro call `path` is the path of, if the call expands to tests.
+fn test_macro_call_of_path(db: &RoverDb, path: &PsiNode<RsNode>) -> Option<PsiNode<RsMacroCall>> {
+    path.cast::<RsPath>()?;
+    let macro_call = path.parent(db)?.cast::<RsMacroCall>()?;
+    (is_item_macro_call(db, &macro_call) && !expanded_test_functions(db, &macro_call).is_empty())
+        .then_some(macro_call)
 }
 
 fn name_identifier_of_owner(db: &RoverDb, node: &PsiNode<RsNode>) -> Option<SyntaxToken> {

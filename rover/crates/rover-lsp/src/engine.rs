@@ -57,7 +57,7 @@ use crate::handlers::{
 };
 use crate::protocol::{
     Banner, CargoAttachCandidate, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
-    NewProjectTemplatesResult, NewProjectValidateResult, CargoProjectsChangedParams, CargoRunTargetParams,
+    NewProjectTemplatesResult, NewProjectValidateResult, CargoProfileInfo, CargoProjectsChangedParams, CargoRunTargetParams,
     CargoWorkspaceResult, DebugTarget, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
     MacroExpansion, MoveDirection, NextestDebugTargetsParams, NextestRerunFailedParams, PasteKind, PasteMode, Runnable, Surrounder,
     ToggleCargoFeatureArgs,
@@ -286,12 +286,19 @@ impl EngineHooks for RoverEngine {
         file_id: FileId,
         offset: Option<TextSize>,
         test_runner: Option<TestRunner>,
+        profile: Option<&str>,
     ) -> Vec<Runnable> {
-        let test_runner = test_runner.unwrap_or(self.options().test_runner);
-        presentation::runnables(db, file_id, offset)
+        let options = self.options();
+        let test_runner = test_runner.unwrap_or(options.test_runner);
+        let profile = profile.map(str::to_owned).or(options.runnables.profile);
+        presentation::runnables(db, file_id, offset, profile.as_deref())
             .into_iter()
             .map(|runnable| nextest::with_test_runner(runnable, test_runner))
             .collect()
+    }
+
+    fn cargo_profiles(&self, db: &DbSnapshot<'_>, manifest_path: &str) -> Vec<CargoProfileInfo> {
+        cargo::profiles(db, manifest_path)
     }
 
     fn nextest_rerun_failed(&self, params: &NextestRerunFailedParams) -> Option<Runnable> {
@@ -581,7 +588,11 @@ impl EngineHooks for RoverEngine {
     }
 
     fn run_target(&self, db: &DbSnapshot<'_>, params: &CargoRunTargetParams) -> Option<Runnable> {
-        cargo::run_target(db, params)
+        let profile = params
+            .profile
+            .clone()
+            .or_else(|| self.options().runnables.profile);
+        cargo::run_target(db, params, profile.as_deref())
     }
 
     fn cargo_lenses(&self, db: &DbSnapshot<'_>, file_id: FileId) -> Vec<CargoLens> {

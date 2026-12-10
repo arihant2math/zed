@@ -29,17 +29,23 @@ use crate::util::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoldenDir {
     path: PathBuf,
+    /// The directory of Rover's versions of the fixtures, see [`rover_resources_dir`].
+    overrides: Option<PathBuf>,
 }
 
 impl GoldenDir {
     pub fn new(relative: &str) -> GoldenDir {
         GoldenDir {
             path: test_resources_dir().join(relative),
+            overrides: Some(rover_resources_dir().join(relative)),
         }
     }
 
     pub fn at(path: impl Into<PathBuf>) -> GoldenDir {
-        GoldenDir { path: path.into() }
+        GoldenDir {
+            path: path.into(),
+            overrides: None,
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -57,6 +63,7 @@ impl GoldenDir {
         let name = name.strip_prefix("test_").unwrap_or(&name).to_owned();
         GoldenCase {
             dir: self.path.clone(),
+            overrides: self.overrides.clone(),
             name,
         }
     }
@@ -76,10 +83,18 @@ impl GoldenDir {
     }
 }
 
+/// Rover's versions of intellij-rust fixtures whose expected output intentionally differs from
+/// intellij-rust, mirroring `src/test/resources`. Each such file is listed in its directory's
+/// `README.md` with the reason of the difference.
+pub fn rover_resources_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("resources")
+}
+
 /// The files of one golden test: `<name>.rs` and `<name>.txt` and friends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoldenCase {
     dir: PathBuf,
+    overrides: Option<PathBuf>,
     name: String,
 }
 
@@ -88,9 +103,14 @@ impl GoldenCase {
         &self.name
     }
 
-    /// `pathToSourceTestFile` for extension `ext`.
+    /// `pathToSourceTestFile` for extension `ext`: Rover's version of the file if there is one.
     pub fn path(&self, ext: &str) -> PathBuf {
-        self.dir.join(format!("{}.{ext}", self.name))
+        let file_name = format!("{}.{ext}", self.name);
+        self.overrides
+            .as_ref()
+            .map(|overrides| overrides.join(&file_name))
+            .filter(|path| path.is_file())
+            .unwrap_or_else(|| self.dir.join(file_name))
     }
 
     /// `pathToGoldTestFile`.

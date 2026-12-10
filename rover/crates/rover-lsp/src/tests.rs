@@ -551,6 +551,7 @@ impl EngineHooks for TestHooks {
         _file_id: FileId,
         _offset: Option<TextSize>,
         _test_runner: Option<TestRunner>,
+        _profile: Option<&str>,
     ) -> Vec<Runnable> {
         vec![Runnable {
             label: "test foo".into(),

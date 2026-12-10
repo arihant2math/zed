@@ -5,7 +5,6 @@ use camino::Utf8PathBuf;
 use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
-use rover_cargo::util::ParametersListUtil;
 use rover_core::macros::name_identifier;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
@@ -338,8 +337,13 @@ pub fn code_vision(
 }
 
 /// The run configurations of the `main` functions, tests, benchmarks and test modules of a
-/// file, or only of the one at `offset`.
-pub fn runnables(db: &RoverDb, file_id: FileId, offset: Option<TextSize>) -> Vec<Runnable> {
+/// file, or only of the one at `offset`, building with the Cargo `profile`.
+pub fn runnables(
+    db: &RoverDb,
+    file_id: FileId,
+    offset: Option<TextSize>,
+    profile: Option<&str>,
+) -> Vec<Runnable> {
     let Some(root) = rust_root(db, file_id) else {
         return Vec::new();
     };
@@ -365,7 +369,7 @@ pub fn runnables(db: &RoverDb, file_id: FileId, offset: Option<TextSize>) -> Vec
             continue;
         }
         if let Some(runnable) = guarded("CompositeCargoRunConfigurationProducer", || {
-            runnable(db, &node)
+            runnable(db, &node, profile)
         })
         .flatten()
         {
@@ -375,14 +379,15 @@ pub fn runnables(db: &RoverDb, file_id: FileId, offset: Option<TextSize>) -> Vec
     runnables
 }
 
-fn runnable(db: &RoverDb, node: &SyntaxNode) -> Option<Runnable> {
+fn runnable(db: &RoverDb, node: &SyntaxNode, profile: Option<&str>) -> Option<Runnable> {
     let element = PsiNode::<RsNode>::new(RsNode::from(node.clone()));
     let location = Location::from_psi_element(db, ContextElement::Node(element.clone()))?;
     let context = ConfigurationContext::new(db, Some(location), None, Vec::new());
-    let configuration = CompositeCargoRunConfigurationProducer::new()
+    let mut configuration = CompositeCargoRunConfigurationProducer::new()
         .find_or_create_configuration_from_context(&context)?
         .configuration;
-    let arguments = ParametersListUtil::parse(&configuration.command);
+    configuration.profile = profile.map(str::to_owned);
+    let arguments = configuration.cargo_arguments()?;
     let (cargo_args, executable_args) = match arguments.iter().position(|it| it == "--") {
         Some(index) => (arguments[..index].to_vec(), arguments[index + 1..].to_vec()),
         None => (arguments, Vec::new()),

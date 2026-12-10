@@ -80,6 +80,10 @@ pub struct RunnablesParams {
     /// Runs tests with this runner instead of the configured one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test_runner: Option<TestRunner>,
+    /// The Cargo profile to build with, overriding `runnables.profile` of the initialization
+    /// options.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -986,6 +990,57 @@ pub struct CargoRunTargetParams {
     pub package_name: String,
     pub target_name: String,
     pub target_kind: CargoTargetKind,
+    /// The Cargo profile to build with, overriding `runnables.profile` of the initialization
+    /// options.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+}
+
+/// The Cargo profiles of the workspace of a Cargo project, for the profile selector of the
+/// client.
+pub enum CargoProfiles {}
+
+impl Request for CargoProfiles {
+    type Params = CargoProfilesParams;
+    type Result = Vec<CargoProfileInfo>;
+    const METHOD: &'static str = "rover/cargo/profiles";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoProfilesParams {
+    pub manifest_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoProfileInfo {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherits: Option<String>,
+    pub builtin: bool,
+}
+
+/// `textDocument/references` with the classification of the usages Find Usages groups them by.
+pub enum FindUsages {}
+
+impl Request for FindUsages {
+    type Params = lsp_types::ReferenceParams;
+    type Result = Vec<UsageItem>;
+    const METHOD: &'static str = "rover/findUsages";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageItem {
+    pub location: lsp_types::Location,
+    /// The kind of the usage, e.g. `function call` or `type reference`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_type: Option<String>,
+    /// Whether the usage is in test code rather than in production code.
+    pub is_test: bool,
+    #[serde(default)]
+    pub is_write: bool,
 }
 
 /// The arguments of `rover.toggleCargoFeature`.

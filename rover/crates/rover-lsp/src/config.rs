@@ -34,6 +34,7 @@ pub struct InitializationOptions {
     pub organize_imports: OrganizeImportsOptions,
     /// The tool the runnables of tests run with.
     pub test_runner: TestRunner,
+    pub runnables: RunnablesOptions,
     /// Experimental features of the engine to turn on or off, by id.
     pub experiments: BTreeMap<String, bool>,
 }
@@ -186,6 +187,14 @@ impl Default for CargoOptions {
             features: CargoFeaturesOption::default(),
         }
     }
+}
+
+/// The run and test commands of runnables.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RunnablesOptions {
+    /// The Cargo profile commands build with, `--profile <name>`; Cargo's default when unset.
+    pub profile: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -499,6 +508,20 @@ pub fn schema() -> Value {
                     "default": "cargo",
                     "description": "The tool the runnables of tests run with: `cargo test`, or `cargo nextest run` (doctests always run with `cargo test`).",
                 }),
+            ),
+            (
+                "runnables",
+                object(
+                    vec![(
+                        "profile",
+                        json!({
+                            "type": ["string", "null"],
+                            "default": null,
+                            "description": "The Cargo profile runnables build with, e.g. `release` or a custom `[profile.<name>]` of the workspace. Cargo's default profile of the command when null.",
+                        }),
+                    )],
+                    "Run, test and benchmark commands.",
+                ),
             ),
             (
                 "experiments",

@@ -36,11 +36,11 @@ use crate::config::ExternalLinterOptions;
 use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::protocol::{
-    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoRunTargetParams, CargoWorkspaceResult,
+    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoProfileInfo, CargoRunTargetParams, CargoWorkspaceResult,
     ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, DebugTarget, EditActionResult,
     ExpandMacro, ExpandMacroParams, ExpandedMacro, ExpressionType, ExpressionTypeInfo,
     ExpressionTypeParams, ExpressionTypeResult, ExternalDocs, ExternalDocsUrls, FeatureState,
-    GotoSuper, GotoSuperResult, InstallCargoGenerateResult, JoinLines, JoinLinesParams,
+    FindUsages, GotoSuper, GotoSuperResult, InstallCargoGenerateResult, JoinLines, JoinLinesParams,
     MacroExpansion, MoveDirection, MoveStatement, MoveStatementParams, NewParameterValue,
     NewProjectParams, NewProjectTemplatesResult, NewProjectValidateResult, NextestDebugTargets,
     NextestDebugTargetsParams, NextestRerunFailed, NextestRerunFailedParams,
@@ -50,7 +50,7 @@ use crate::protocol::{
     RunnablesParams, ShareInPlayground, ShareInPlaygroundParams, ShareInPlaygroundResult,
     SmartEnter, SmartEnterParams, SmartEnterResult, SsrTemplate, SurroundWithApply,
     SurroundWithApplyParams, SurroundWithList, SurroundWithListParams, SurroundWithListResult,
-    Surrounder, TOGGLE_CARGO_FEATURE_COMMAND, ToggleCargoFeatureArgs,
+    Surrounder, TOGGLE_CARGO_FEATURE_COMMAND, ToggleCargoFeatureArgs, UsageItem,
 };
 use crate::sandbox::Sandbox;
 use crate::server::{ClientConfig, Notifier, RequestDispatcher};
@@ -436,14 +436,20 @@ pub trait EngineHooks: Send + Sync + 'static {
     }
 
     /// Runnables of a file, or only those at `offset`; tests run with `test_runner`, or the
-    /// configured runner.
+    /// configured runner, and build with the Cargo `profile`, or the configured one.
     fn runnables(
         &self,
         db: &DbSnapshot<'_>,
         file_id: FileId,
         offset: Option<TextSize>,
         test_runner: Option<TestRunner>,
+        profile: Option<&str>,
     ) -> Vec<Runnable> {
+        Vec::new()
+    }
+
+    /// The Cargo profiles of the workspace of the Cargo project with the given manifest.
+    fn cargo_profiles(&self, db: &DbSnapshot<'_>, manifest_path: &str) -> Vec<CargoProfileInfo> {
         Vec::new()
     }
 
@@ -1048,6 +1054,7 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<Runnables>(runnables)
         .on::<NextestRerunFailed>(nextest_rerun_failed)
         .on_slow::<NextestDebugTargets>(nextest_debug_targets)
+        .on::<FindUsages>(find_usages)
         .on::<RoverExpandMacro>(rover_expand_macro)
         .on::<GotoSuper>(goto_super)
         .on::<ExpressionType>(expression_type)
@@ -1076,6 +1083,7 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on_sync::<protocol::CargoResetFeatures>(cargo::reset_features)
         .on_sync::<protocol::CargoAttachCandidates>(cargo::attach_candidates)
         .on::<protocol::CargoRunTarget>(cargo::run_target)
+        .on::<protocol::CargoProfiles>(cargo::profiles)
         .on_sync::<protocol::LinterStatusRequest>(cargo::linter_status)
         .on_sync::<protocol::LinterConfigure>(cargo::linter_configure)
         .on_sync::<protocol::ToolchainConfigure>(cargo::toolchain_configure)
@@ -1313,7 +1321,7 @@ fn code_lens(
     let line_index = cx.line_index(file_id)?;
     let mut lenses: Vec<lsp::CodeLens> = cx
         .hooks
-        .runnables(cx.db, file_id, None, None)
+        .runnables(cx.db, file_id, None, None, None)
         .into_iter()
         .filter_map(|runnable| {
             let range = runnable.location.as_ref()?.target_selection_range;
@@ -1689,7 +1697,13 @@ fn runnables(cx: &RequestContext<'_, '_>, params: RunnablesParams) -> Handled<Ru
     let offset = params
         .position
         .map(|position| convert::offset(&line_index, position));
-    Ok(cx.hooks.runnables(cx.db, file_id, offset, params.test_runner))
+    Ok(cx.hooks.runnables(
+        cx.db,
+        file_id,
+        offset,
+        params.test_runner,
+        params.profile.as_deref(),
+    ))
 }
 
 fn nextest_rerun_failed(
@@ -1706,6 +1720,29 @@ fn nextest_debug_targets(
     cx.hooks
         .nextest_debug_targets(cx.db, &params)
         .map_err(|error| LspError::request_failed(error).into())
+}
+
+fn find_usages(cx: &RequestContext<'_, '_>, params: lsp::ReferenceParams) -> Handled<FindUsages> {
+    let position = cx.file_position(&params.text_document_position)?;
+    cx.hooks
+        .find_usages(cx.db, position, params.context.include_declaration)
+        .iter()
+        .map(|usage| {
+            let location = convert::location(
+                cx.db,
+                FileRange {
+                    file_id: usage.file_id,
+                    range: usage.range,
+                },
+            )?;
+            Ok(UsageItem {
+                location,
+                usage_type: usage.usage_type.map(|it| it.name().to_owned()),
+                is_test: usage.is_test_usage,
+                is_write: usage.access.is_some_and(|it| it.is_write()),
+            })
+        })
+        .collect::<anyhow::Result<_>>()
 }
 
 fn rover_expand_macro(

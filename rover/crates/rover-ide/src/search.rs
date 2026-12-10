@@ -10,6 +10,8 @@ pub mod rs_import_filtering_rule;
 pub use self::rs_import_filtering_rule::*;
 pub mod rs_read_write_access_detector;
 pub use self::rs_read_write_access_detector::*;
+pub mod rs_test_sources_filter;
+pub use self::rs_test_sources_filter::*;
 pub mod rs_trait_or_impl_grouping_rule_provider;
 pub use self::rs_trait_or_impl_grouping_rule_provider::*;
 pub mod rs_usage_type_provider;

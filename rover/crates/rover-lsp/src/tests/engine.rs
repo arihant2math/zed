@@ -498,6 +498,31 @@ fn finds_references_and_highlights_occurrences() {
     expected.sort();
     assert_eq!(references(&mut session, true), expected);
 
+    let mut params = at(&lib_uri, &lib, "fn add", 4);
+    params["context"] = json!({ "includeDeclaration": false });
+    let mut usages: Vec<(u64, bool, Value)> = session
+        .result("rover/findUsages", params)
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| {
+            (
+                it["location"]["range"]["start"]["line"].as_u64().unwrap(),
+                it["isTest"].as_bool().unwrap(),
+                it["usageType"].clone(),
+            )
+        })
+        .collect();
+    usages.sort_by_key(|it| it.0);
+    assert!(
+        usages.contains(&(line_of(&lib, "assert_eq!(add"), true, json!("function call"))),
+        "{usages:?}"
+    );
+    assert!(
+        usages.contains(&(line_of(&main, "let sum"), false, json!("function call"))),
+        "{usages:?}"
+    );
+
     let highlights = session.result(
         "textDocument/documentHighlight",
         at(&main_uri, &main, "circle =", 1),
@@ -1109,11 +1134,32 @@ fn provides_runnables_and_code_lenses() {
             "test",
             "--package",
             "fixture",
-            "--lib",
-            "tests::adds_numbers"
+            "--lib"
         ])
     );
-    assert_eq!(test["args"]["executableArgs"], json!(["--exact"]));
+    assert_eq!(
+        test["args"]["executableArgs"],
+        json!(["tests::adds_numbers", "--exact"])
+    );
+    let mut params = document(&lib_uri);
+    params["profile"] = json!("release");
+    let with_profile = session.result("experimental/runnables", params);
+    let test_with_profile = find(&with_profile, "label", "Test tests::adds_numbers");
+    assert_eq!(
+        test_with_profile["args"]["cargoArgs"],
+        json!([
+            "test",
+            "--package",
+            "fixture",
+            "--lib",
+            "--profile",
+            "release"
+        ])
+    );
+    assert_eq!(
+        test_with_profile["args"]["executableArgs"],
+        json!(["tests::adds_numbers", "--exact"])
+    );
     assert_eq!(
         test["args"]["cwd"].as_str().unwrap(),
         session.root.to_str().unwrap()
@@ -1292,6 +1338,35 @@ fn describes_the_cargo_workspace_and_runs_its_targets() {
     assert_eq!(
         runnable["args"]["cargoArgs"],
         json!(["run", "--package", "fixture", "--bin", bin["name"]])
+    );
+
+    let profiles = session.result(
+        "rover/cargo/profiles",
+        json!({ "manifestPath": project["manifestPath"] }),
+    );
+    assert_eq!(
+        profiles,
+        json!([
+            { "name": "dev", "builtin": true },
+            { "name": "release", "builtin": true },
+            { "name": "test", "builtin": true },
+            { "name": "bench", "builtin": true },
+            { "name": "ci", "inherits": "release", "builtin": false },
+        ])
+    );
+    let runnable = session.result(
+        "rover/cargo/runTarget",
+        json!({
+            "manifestPath": project["manifestPath"],
+            "packageName": "fixture",
+            "targetName": bin["name"],
+            "targetKind": "bin",
+            "profile": "ci"
+        }),
+    );
+    assert_eq!(
+        runnable["args"]["cargoArgs"],
+        json!(["run", "--package", "fixture", "--bin", bin["name"], "--profile", "ci"])
     );
     assert_eq!(
         session.result(

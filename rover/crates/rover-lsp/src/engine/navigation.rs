@@ -17,9 +17,9 @@ use rover_ide::navigation::goto::{
     RsClassNavigationContributor, RsImplsSearch, RsNavigationContributorBase,
     RsSymbolNavigationContributor, RsTypeDeclarationProvider, goto_super_targets,
 };
-use rover_ide::search::RsReadWriteAccessDetector;
+use rover_ide::search::{RsReadWriteAccessDetector, RsTestSourcesFilter, RsUsageTypeProvider};
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::red::TokenAtOffset;
+use rover_syntax::red::{SyntaxElement, TokenAtOffset};
 use rover_syntax::toml_syntax::{TomlKeySegment, TomlSyntaxKind};
 use rover_toml::resolve::{CargoTomlReference, CargoTomlReferenceContributor};
 use rover_toml::toml::UtilFileIdExt;
@@ -210,6 +210,9 @@ pub fn usages(
             {
                 let mut usage = UsageInfo::new(target.file_id, range);
                 usage.access = Some(ReadWriteAccess::Write);
+                if file.is_none() {
+                    usage.is_test_usage = RsTestSourcesFilter::is_test_code(db, &element.psi());
+                }
                 usages.push(usage);
             }
         }
@@ -229,10 +232,22 @@ pub fn usages(
         usage.element = Some(referencing.psi().node_key());
         usage.access =
             Some(RsReadWriteAccessDetector.get_expression_access(db, &referencing.psi()));
+        if file.is_none() {
+            classify_usage(db, &referencing.psi(), &mut usage);
+        }
         usages.push(usage);
     }
     usages.sort_by_key(|usage| (usage.file_id, usage.range.start()));
     usages
+}
+
+/// Fills in the kind of the usage `element` and whether it is in test code, which Find Usages
+/// groups usages by.
+fn classify_usage(db: &RoverDb, element: &PsiNode<RsNode>, usage: &mut UsageInfo) {
+    usage.is_test_usage = RsTestSourcesFilter::is_test_code(db, element);
+    if let Some(syntax) = element.try_syntax(db) {
+        usage.usage_type = RsUsageTypeProvider.get_usage_type(db, &SyntaxElement::Node(syntax));
+    }
 }
 
 /// The occurrences of the element at `position` in its file.

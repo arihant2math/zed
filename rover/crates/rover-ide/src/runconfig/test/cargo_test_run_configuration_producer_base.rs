@@ -10,9 +10,9 @@ use rover_cargo::toolchain::{CargoCommandLine, EnvironmentVariablesData, RustCha
 use rover_core::crate_::CrateExt;
 use rover_core::psi::element::{AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsQualifiedNamedElement, PsiElementFileIdExt,
+    AnyRsQualifiedNamedElement, PsiElementFileIdExt, RsDocAndAttributeOwnerExt,
     RsDocAndAttributeOwnerRsOuterAttributeOwnerExt, RsElementExt, RsMod, RsQualifiedNamedElement,
-    RsReferenceElement,
+    RsReferenceElement, RsReferenceElementBase,
 };
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
@@ -187,6 +187,10 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         let target = source_element.containing_cargo_target(db)?;
         let path = config_path(source_element.crate_relative_path(db).as_deref())?;
         let is_ignored = self.is_ignored_test(db, &source_element.psi());
+        let exact = source_element
+            .psi()
+            .cast::<RsFunction>()
+            .is_some_and(|function| !is_parameterized_test(db, &function));
         Some(Box::new(SingleItemTestConfig {
             command_name: self.command_name().to_owned(),
             path,
@@ -194,6 +198,7 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
             source_element: AnyRsElement::from_psi_node(source_element.psi())?,
             original_element: AnyRsElement::from_psi_node(original_element.psi())?,
             is_ignored,
+            exact,
         }))
     }
 
@@ -264,6 +269,21 @@ pub(crate) fn is_suitable_base(db: &RoverDb, element: &PsiNode<RsNode>) -> bool 
         .containing_crate(db)
         .as_not_fake()
         .is_some_and(|crate_| crate_.origin() == PackageOrigin::Workspace)
+}
+
+/// Test attribute macros turning a function into a module of tests named after it, one per
+/// case: `#[rstest]` with `#[case]`s or `#[values]`, `#[test_case(..)]`, `#[test_matrix(..)]`.
+/// Matching such a function exactly would run none of its tests.
+const PARAMETERIZED_TEST_ATTRIBUTES: [&str; 3] = ["rstest", "test_case", "test_matrix"];
+
+/// Whether `function` is expanded into several tests by a parameterized test attribute.
+pub fn is_parameterized_test(db: &RoverDb, function: &PsiNode<RsFunction>) -> bool {
+    function
+        .query_attributes(db)
+        .meta_items
+        .iter()
+        .filter_map(|meta_item| meta_item.path(db)?.reference_name(db))
+        .any(|name| PARAMETERIZED_TEST_ATTRIBUTES.contains(&name.as_str()))
 }
 
 /// The Rust files of the crate roots of the workspace targets located under `dir`.
@@ -346,23 +366,42 @@ pub trait TestConfig: fmt::Debug {
         false
     }
 
+    /// The test name filters passed to the test harness.
+    fn filters(&self) -> Vec<String> {
+        let path = self.path();
+        if path.is_empty() {
+            Vec::new()
+        } else {
+            vec![path]
+        }
+    }
+
+    /// The command running the tests. Test name filters always follow `--`: before it, Cargo
+    /// takes a single `TESTNAME` only and may mistake a filter for an option value.
     fn cargo_command_line(&self) -> CargoCommandLine {
-        let mut command_line = CargoCommandLine::for_targets(
+        let filters = self.filters();
+        let mut test_arguments = Vec::new();
+        if self.exact() && !filters.is_empty() {
+            test_arguments.push("--exact".to_owned());
+        }
+        if self.is_ignored() {
+            test_arguments.push("--ignored".to_owned());
+        }
+        let mut additional_arguments = Vec::new();
+        if !filters.is_empty() || !test_arguments.is_empty() {
+            additional_arguments.push("--".to_owned());
+            additional_arguments.extend(filters);
+            additional_arguments.extend(test_arguments);
+        }
+        CargoCommandLine::for_targets(
             &self.targets(),
             self.command_name(),
-            vec![self.path()],
+            additional_arguments,
             RustChannel::Default,
             EnvironmentVariablesData::default(),
             true,
             self.is_doctest(),
-        );
-        if self.exact() {
-            command_line = command_line.with_positional_argument("--exact");
-        }
-        if self.is_ignored() {
-            command_line = command_line.with_positional_argument("--ignored");
-        }
-        command_line
+        )
     }
 }
 
@@ -451,6 +490,9 @@ pub struct SingleItemTestConfig {
     pub source_element: AnyRsElement,
     pub original_element: AnyRsElement,
     pub is_ignored: bool,
+    /// Whether the path names a single test rather than a module or a function expanded into
+    /// several tests.
+    pub exact: bool,
 }
 
 impl TestConfig for SingleItemTestConfig {
@@ -463,7 +505,7 @@ impl TestConfig for SingleItemTestConfig {
     }
 
     fn exact(&self) -> bool {
-        matches!(self.source_element, AnyRsElement::Function(_))
+        self.exact
     }
 
     fn targets(&self) -> Vec<Target> {
