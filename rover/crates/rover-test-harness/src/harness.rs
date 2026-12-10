@@ -42,8 +42,9 @@ use crate::descriptors::ProjectDescriptor;
 use crate::file_tree::{FileTree, TestProject, file_tree, file_tree_from_text};
 use crate::fixture::{RsTestBase, TestConfig, TestFixture};
 use crate::golden::{
-    GoldenCase, GoldenDir, check_escapes_lexer_golden, check_lexer_golden, check_parsing_golden,
-    dirs, parse_test_file, print_rust_tokens, psi_class_name, psi_to_string,
+    GoldenCase, GoldenDir, check_escapes_lexer_golden, check_highlighting_lexer_golden,
+    check_lexer_golden, check_parsing_golden, dirs, parse_test_file, print_rust_tokens,
+    psi_class_name, psi_to_string,
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
@@ -255,6 +256,12 @@ impl RsLexerTestBase {
     #[track_caller]
     pub fn do_escapes_test(&self, test_name: &str, lexer: RsEscapesLexer) {
         check_escapes_lexer_golden(&GoldenDir::new(&self.data_path).case(test_name), lexer);
+    }
+
+    /// `doTest()` of the test `test_name` with the highlighting lexer.
+    #[track_caller]
+    pub fn do_highlighting_test(&self, test_name: &str) {
+        check_highlighting_lexer_golden(&GoldenDir::new(&self.data_path).case(test_name));
     }
 
     /// Compares the token dump of `text` with `expected`.

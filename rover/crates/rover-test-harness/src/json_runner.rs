@@ -2777,6 +2777,10 @@ fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         RsLexerTestBase::default().do_test(name);
         return Ok(());
     }
+    if ctx.file.class == "RsHighlightingLexingTestCase" {
+        RsLexerTestBase::new(dirs::LEXER_HIGHLIGHTING).do_highlighting_test(name);
+        return Ok(());
+    }
     if ctx.file.class == "RsEscapesLexerTestCase" {
         let lexer = match ctx.call.positional().first() {
             None => RsEscapesLexer::of(SyntaxKind::STRING_LITERAL),
@@ -3357,6 +3361,7 @@ impl CorpusRunner {
         }
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
+        runner.register("RsHighlightingLexingTestCase", "doTest", golden_driver);
         runner.register("RsEscapesLexerTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);
         for class in ["MaybeUninitializedPlacesTest", "BorrowsTest"] {
