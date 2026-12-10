@@ -23,12 +23,13 @@ use rover_syntax::generated::nodes::{
     RsBlock, RsConstant, RsFunction, RsImplItem, RsTraitItem, RsTypeAlias, RsTypeReference, RsVis,
 };
 use rover_syntax::ptr::SyntaxNodePtr;
-use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
+use crate::formatter::impl_::utils::UtilsPsiElementExt;
 use crate::framework::refactoring::RefactoringContext;
 use crate::utils::extract_utils::GenericConstraints;
 use crate::utils::import::ImportUtilsImportCandidateExt;
@@ -99,6 +100,7 @@ struct Edits {
     editors: Vec<SyntaxEditor>,
     after: Vec<(SyntaxNode, Vec<SyntaxElement>)>,
     deleted_first_items: Vec<SyntaxNode>,
+    deleted_items: Vec<SyntaxNode>,
 }
 
 impl Edits {
@@ -137,6 +139,7 @@ impl Edits {
         if item.prev_sibling_or_token().is_none() {
             self.deleted_first_items.push(item.clone());
         }
+        self.deleted_items.push(item.clone());
         self.delete_with_previous_whitespace(item);
     }
 
@@ -174,10 +177,37 @@ impl Edits {
             if self.deleted_first_items.contains(&anchor) && !elements.is_empty() {
                 elements.remove(0);
             }
+            if let Some((whitespace, separator)) = self.separator_after(&anchor) {
+                self.editor(&anchor)
+                    .replace(whitespace, RsPsiFactory::new().create_whitespace(&separator));
+            }
             self.editor(&anchor)
                 .insert_all_after(anchor.clone(), elements);
         }
         self.editors
+    }
+
+    /// The whitespace after `anchor`, before which new items are inserted, and its replacement
+    /// separating the new items from the next top-level item by a blank line, if it lacks one.
+    fn separator_after(&self, anchor: &SyntaxNode) -> Option<(SyntaxToken, String)> {
+        let whitespace = anchor
+            .next_sibling_or_token()?
+            .into_token()
+            .filter(|token| token.kind() == SyntaxKind::WHITE_SPACE.raw())?;
+        let next = whitespace.next_sibling_or_token()?;
+        let is_deleted = next
+            .as_node()
+            .is_some_and(|node| self.deleted_items.contains(node));
+        if is_deleted || !next.is_top_level_item() {
+            return None;
+        }
+        let text = whitespace.text();
+        if text.matches('\n').count() >= 2 {
+            return None;
+        }
+        let indent = text.rsplit_once('\n').map_or(text, |(_, indent)| indent);
+        let separator = format!("\n\n{indent}");
+        Some((whitespace, separator))
     }
 
     /// The text edits of all edited files, or `None` if an edit is invalid.
