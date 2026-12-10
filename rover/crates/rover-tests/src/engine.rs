@@ -18,6 +18,7 @@ mod move_element;
 mod navigation;
 mod paste;
 mod postfix;
+mod postfix_storage;
 mod presentation;
 mod project;
 mod rename;
@@ -58,8 +59,8 @@ use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
     DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs,
     LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference,
-    ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
-    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
+    ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext, RefactoringRequest,
+    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
     SuggestedSignatureChange, TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
@@ -477,6 +478,13 @@ impl TestEngineHooks for RoverEngine {
         template_name: Option<&str>,
     ) -> HookResult<bool> {
         postfix::is_template_applicable(db, editor, template_class, template_name)
+    }
+
+    fn reload_postfix_template(
+        &self,
+        template: &PostfixTemplateData,
+    ) -> HookResult<PostfixTemplateData> {
+        postfix_storage::reload_template(template)
     }
 
     fn surrounders(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {

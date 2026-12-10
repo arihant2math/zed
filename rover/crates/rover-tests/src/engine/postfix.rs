@@ -22,7 +22,7 @@ fn failed(message: impl std::fmt::Display) -> HookError {
 }
 
 /// The postfix template providers of Rust, `LanguagePostfixTemplate.LANG_EP.allForLanguage`.
-fn providers() -> Vec<Arc<dyn PostfixTemplateProvider>> {
+pub(super) fn providers() -> Vec<Arc<dyn PostfixTemplateProvider>> {
     vec![Arc::new(RsPostfixTemplateProvider::new())]
 }
 
