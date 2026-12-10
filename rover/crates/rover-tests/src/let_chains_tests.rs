@@ -244,8 +244,11 @@ fn diverging_scrutinee_of_if_let_has_no_errors() {
 
 #[test]
 fn let_chain_mir() {
-    MirBuildTestBase::new().hooks(engine()).check(
-        r#"
+    MirBuildTestBase::new()
+        .hooks(engine())
+        .edition(Edition::Edition2024)
+        .check(
+            r#"
         fn main() {
             let x: Option<String> = None;
             loop {
@@ -256,8 +259,8 @@ fn let_chain_mir() {
             }
         }
     "#,
-        LET_CHAIN_MIR,
-    );
+            LET_CHAIN_MIR,
+        );
 }
 
 const LET_CHAIN_MIR: &str = r#"fn main() -> () {
