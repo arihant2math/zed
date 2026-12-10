@@ -10,6 +10,9 @@ use rover_db::{AppliedChange, ChangeError, RoverDb};
 use rover_syntax::text_edit::{Indel, TextEdit, TextEditError};
 use smol_str::SmolStr;
 
+use crate::completion::ALL_COMPLETION_PROVIDERS;
+use crate::framework::completion::{REPLACE_SELECT_CHAR, complete_basic, insert_lookup_element};
+
 /// A handle to a [`RangeMarker`] owned by an [`Editor`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RangeMarkerId(u32);
@@ -143,6 +146,9 @@ pub enum TemplateExpression {
     Constant(String),
     /// Mirrors the text of another variable, IntelliJ's `VariableNode`.
     Variable(SmolStr),
+    /// Starts empty and shows the lookup of a basic completion whenever the segment gets the
+    /// focus, IntelliJ's `MacroCallNode(CompleteMacro())`.
+    Complete,
 }
 
 /// One placeholder of an [`InlineTemplate`].
@@ -185,6 +191,19 @@ struct ActiveSegment {
     variable: SmolStr,
     mirror_of: Option<SmolStr>,
     is_stop: bool,
+    completes: bool,
+}
+
+/// The completion lookup shown for the variable being edited, as `CompleteMacro` shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TemplateLookup {
+    Hidden,
+    /// Completion runs on the next commit.
+    Requested,
+    /// The lookup shows the items matching the typed prefix; it is refreshed on every commit.
+    Shown,
+    /// Tab chose the selected item, which is inserted on the next commit.
+    ItemChosen,
 }
 
 /// The state of a running inline template, IntelliJ's `TemplateState`.
@@ -194,6 +213,7 @@ pub struct TemplateState {
     current_stop: usize,
     end: RangeMarkerId,
     move_caret_to_end: bool,
+    lookup: TemplateLookup,
     listeners: Vec<TemplateListener>,
     finish_actions: Vec<TemplateFinishAction>,
 }
@@ -542,8 +562,41 @@ impl Editor {
         }
         let applied = db.commit_document(&self.document)?;
         self.take_pending_edit();
+        self.update_template_lookup(db);
         self.run_pending_finish_actions(db);
         Ok(applied)
+    }
+
+    /// Shows or refreshes the completion lookup of the running template, hiding it when no item
+    /// matches, or inserts the item chosen in it with Tab (`Lookup.REPLACE_SELECT_CHAR`).
+    fn update_template_lookup(&mut self, db: &RoverDb) {
+        let Some(state) = &mut self.template else {
+            return;
+        };
+        let lookup = std::mem::replace(&mut state.lookup, TemplateLookup::Hidden);
+        if lookup == TemplateLookup::Hidden {
+            return;
+        }
+        let Some(completion) = complete_basic(db, self, &ALL_COMPLETION_PROVIDERS, 1)
+            .filter(|completion| !completion.results.is_empty())
+        else {
+            return;
+        };
+        if lookup != TemplateLookup::ItemChosen {
+            if let Some(state) = &mut self.template {
+                state.lookup = TemplateLookup::Shown;
+            }
+            return;
+        }
+        let item = &completion.results[0].element;
+        if let Err(err) =
+            insert_lookup_element(db, self, item, completion.prefix_start, REPLACE_SELECT_CHAR)
+        {
+            tracing::warn!("cannot insert the lookup item `{}`: {err}", item.lookup_string());
+        }
+        if let Err(err) = self.commit(db) {
+            tracing::warn!("cannot commit the inserted lookup item: {err}");
+        }
     }
 
     /// Runs the [`TemplateFinishAction`]s of the templates finished since the last commit.
@@ -623,10 +676,13 @@ impl Editor {
         }
         let mut builder = TextEdit::builder();
         for segment in &template.segments {
-            if let TemplateExpression::Constant(text) = &segment.expression
-                && &self.text()[segment.range] != text
-            {
-                builder.replace(segment.range, text.clone());
+            let text = match &segment.expression {
+                TemplateExpression::Constant(text) => text.as_str(),
+                TemplateExpression::Complete => "",
+                TemplateExpression::Original | TemplateExpression::Variable(_) => continue,
+            };
+            if self.text()[segment.range] != *text {
+                builder.replace(segment.range, text.to_owned());
             }
         }
         let initial = builder.finish()?;
@@ -645,6 +701,7 @@ impl Editor {
                 variable: segment.variable.clone(),
                 is_stop: segment.always_stop_at && mirror_of.is_none(),
                 mirror_of,
+                completes: segment.expression == TemplateExpression::Complete,
             });
         }
         let stops = (0..segments.len())
@@ -656,6 +713,7 @@ impl Editor {
             current_stop: 0,
             end,
             move_caret_to_end,
+            lookup: TemplateLookup::Hidden,
             listeners,
             finish_actions,
         });
@@ -678,12 +736,17 @@ impl Editor {
         Ok(())
     }
 
-    /// Moves to the next stop of the running template, finishing it after the last one.
+    /// Moves to the next stop of the running template, finishing it after the last one. While
+    /// the lookup of a completed variable is shown, Tab chooses its selected item instead; like
+    /// `TemplateState.considerNextTabOnLookupItemSelected`, which runs later, that leaves the
+    /// next Tab to move on.
     pub fn template_next_tab(&mut self) {
         let Some(state) = &mut self.template else {
             return;
         };
-        if state.is_last_stop() {
+        if state.lookup == TemplateLookup::Shown {
+            state.lookup = TemplateLookup::ItemChosen;
+        } else if state.is_last_stop() {
             self.finish_template(TemplateResult::Finished);
         } else {
             state.current_stop += 1;
@@ -756,10 +819,16 @@ impl Editor {
     }
 
     fn select_current_stop(&mut self) {
-        let Some(state) = &self.template else {
+        let Some(state) = &mut self.template else {
             return;
         };
-        let marker = state.segments[state.stops[state.current_stop]].marker;
+        let segment = &state.segments[state.stops[state.current_stop]];
+        let marker = segment.marker;
+        state.lookup = if segment.completes {
+            TemplateLookup::Requested
+        } else {
+            TemplateLookup::Hidden
+        };
         if let Some(range) = self.marker_range(marker) {
             self.set_selection(range.start(), range.end());
             self.move_caret_to_offset(range.end());

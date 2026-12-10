@@ -589,13 +589,25 @@ fn create_extra_whitespaces_around_function(
 }
 
 /// Normalizes the whitespace around the new elements of `layout` the way the formatter would:
-/// every member is on its own line, indented by `member_indent`.
+/// every member is on its own line, indented by `member_indent`. Like the
+/// `parentDependentLFSpacing` after `{` and before `}` of members, a block that stays on one line
+/// (a single member without line breaks) only gets spaces inside its braces.
 fn format_layout(
     factory: &RsPsiFactory,
     layout: Vec<Slot>,
     closing_indent: &str,
     member_indent: &str,
 ) -> Vec<Change> {
+    let member_count = layout
+        .iter()
+        .filter(|slot| {
+            !is_whitespace(&slot.element)
+                && slot.element.kind() != SyntaxKind::LBRACE.raw()
+                && slot.element.kind() != SyntaxKind::RBRACE.raw()
+        })
+        .count();
+    let is_one_line =
+        member_count <= 1 && layout.iter().all(|slot| !slot.element.text().contains('\n'));
     let mut changes = Vec::new();
     let mut run: Vec<Slot> = Vec::new();
     let mut prev_is_new = false;
@@ -607,7 +619,9 @@ fn format_layout(
         }
         let is_closing = slot.element.kind() == SyntaxKind::RBRACE.raw();
         let touches_new = prev_is_new || slot.is_new || run.iter().any(|it| it.is_new);
-        if touches_new {
+        if touches_new && is_one_line {
+            changes.extend(format_gap(factory, run.drain(..), " "));
+        } else if touches_new {
             let line_feeds = if is_closing || prev_is_opening {
                 1
             } else {

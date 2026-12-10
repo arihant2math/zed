@@ -581,7 +581,7 @@ fn variable_value(template: &TemplateImpl, name: &str) -> String {
         };
         match &variable.default_value {
             TemplateExpression::Constant(value) => return value.clone(),
-            TemplateExpression::Original => return String::new(),
+            TemplateExpression::Original | TemplateExpression::Complete => return String::new(),
             TemplateExpression::Variable(other) => name = other,
         }
     }

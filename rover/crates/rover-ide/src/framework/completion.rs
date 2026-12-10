@@ -11,17 +11,19 @@ use std::sync::Arc;
 use rover_base::icons::RsIcon;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_db::edit::Document;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::pattern::{ProcessingContext, PsiPattern};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
-use rover_syntax::text_edit::TextEditError;
+use rover_syntax::text_edit::{TextEdit, TextEditError};
 use rover_syntax::toml_syntax::TomlSyntaxKind;
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
+use crate::framework::action::find_element_at;
 use crate::framework::editor::{Editor, RangeMarker, RangeMarkerId};
 use crate::framework::prefix_matcher::CamelHumpMatcher;
 
@@ -996,6 +998,64 @@ impl CompletionProviders {
             }
         }
     }
+}
+
+/// The items of a basic completion at the caret of an editor and where their prefix starts.
+pub struct BasicCompletion {
+    pub results: Vec<CompletionResult>,
+    pub prefix_start: TextSize,
+}
+
+/// Runs basic completion at the caret of `editor` (a Rust file with a committed document) the
+/// way `CodeCompletionHandlerBase` does: `contributors` run on a copy of the file with the dummy
+/// identifier inserted at the caret, in place of the selection.
+pub fn complete_basic(
+    db: &RoverDb,
+    editor: &Editor,
+    contributors: &[Arc<dyn CompletionContributor>],
+    invocation_count: u32,
+) -> Option<BasicCompletion> {
+    let file = RsFile::from_file_id(db, editor.file_id())?;
+    let original = db.rust_syntax(editor.file_id())?;
+    let text = editor.text();
+    let caret = editor.caret_offset();
+    let mut context = CompletionInitializationContext::new(
+        original.clone(),
+        text,
+        caret,
+        CompletionType::Basic,
+        invocation_count,
+    );
+    if let Some(selection) = editor.selection_range() {
+        context.start_offset = selection.start();
+        context.selection_end_offset = selection.end();
+    }
+    for contributor in contributors {
+        contributor.before_completion(&mut context);
+    }
+    let edit = TextEdit::replace(
+        TextRange::new(context.start_offset, context.selection_end_offset),
+        context.dummy_identifier.clone(),
+    );
+    let copy = file.copy_with_edit(db, edit)?.psi_node().syntax(db);
+    let offset = context.start_offset;
+    let position = find_element_at(&copy, offset)?;
+    let prefix = find_prefix(&position, offset);
+    let parameters = CompletionParameters {
+        position,
+        original_file: original,
+        offset,
+        completion_type: CompletionType::Basic,
+        invocation_count,
+        out_of_scope_items_limit: None,
+    };
+    let contributors: Vec<&dyn CompletionContributor> =
+        contributors.iter().map(|it| &**it).collect();
+    let results = collect_completions(db, &contributors, &parameters, &prefix);
+    Some(BasicCompletion {
+        results,
+        prefix_start: offset - TextSize::of(prefix.as_str()),
+    })
 }
 
 /// Runs `contributors` in order until one of them stops, collecting their items for `prefix`.

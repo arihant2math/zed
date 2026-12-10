@@ -17,7 +17,7 @@ use rover_syntax::red::SyntaxToken;
 
 use crate::fixes::insert_generic_arguments_if_needed;
 use crate::framework::action::ActionContext;
-use crate::framework::editor::Editor;
+use crate::framework::editor::{Editor, TemplateExpression};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::intentions::add_impl_intention::insert_impl;
 use crate::refactoring::implement_members::generate_missing_trait_members;
@@ -95,12 +95,26 @@ impl RsElementBaseIntentionAction for AddImplTraitIntention {
         let Some(editor) = ctx.editor() else {
             return;
         };
+        let impl_marker = editor.create_range_marker(inserted_impl.text_range());
         let Some(mut template) = editor.new_template_builder(db, &inserted_impl) else {
+            editor.dispose_range_marker(impl_marker);
             return;
         };
         template
-            .replace_element(db, &trait_name, None)
-            .with_disabled_daemon_highlighting();
+            .replace_element_expression(db, &trait_name, TemplateExpression::Complete)
+            .with_disabled_daemon_highlighting()
+            .with_finish_action(move |db, editor| {
+                let impl_range = editor.marker_range(impl_marker);
+                editor.dispose_range_marker(impl_marker);
+                let Some((impl_, _)) =
+                    impl_range.and_then(|range| find_impl(db, editor.file_id(), range.start()))
+                else {
+                    return;
+                };
+                let mut ctx = ActionContext::new(db).with_editor(editor);
+                Self::after_trait_name_entered(&mut ctx, &impl_);
+                commit_pending(&mut ctx);
+            });
         template.run_inline(db);
     }
 }
@@ -108,8 +122,8 @@ impl RsElementBaseIntentionAction for AddImplTraitIntention {
 impl AddImplTraitIntention {
     /// Completes the impl once the user has chosen its trait: adds the missing generic
     /// arguments of the trait, generates the missing members and lets the user name the
-    /// generic arguments. Called when the template over the trait name finishes.
-    pub fn after_trait_name_entered(ctx: &mut ActionContext<'_>, impl_: &PsiNode<RsImplItem>) {
+    /// generic arguments. Runs when the template over the trait name finishes.
+    fn after_trait_name_entered(ctx: &mut ActionContext<'_>, impl_: &PsiNode<RsImplItem>) {
         let db = ctx.db;
         let Some(file_id) = impl_.file_id() else {
             return;
