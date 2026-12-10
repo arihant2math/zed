@@ -301,6 +301,7 @@ impl<'a> RsTemplateBuilder<'a> {
             });
         }
         let common_range = common_range?;
+        elements.sort_by_key(|element| element.range.start());
 
         let host_file = RsFileBase::from_file_id(db, host.file_id())
             .unwrap_or_else(|| self.host_psi_file.clone());
