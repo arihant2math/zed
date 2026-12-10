@@ -7,6 +7,7 @@
 //! Small helpers shared by the whole harness: Kotlin string functions the fixtures rely on,
 //! test data locations, assertions and Cargo project accessors.
 
+use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,7 +17,8 @@ use rover_cargo::project::workspace::{
     CargoWorkspace, FeatureName, FeatureState, Package, PackageFeature,
 };
 use rustc_hash::FxHashSet;
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::ser::Formatter;
 
 /// `TestCase.testResourcesPath`, relative to the intellij-rust checkout.
 pub const TEST_RESOURCES_PATH: &str = "src/test/resources";
@@ -238,45 +240,81 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     }
 }
 
-/// Formats JSON like `RsTestJsonPrettyPrinter`: Jackson's default pretty printer with `": "`
-/// separators and two-space object indentation, arrays on a single line.
-pub fn to_test_pretty_json(value: &Value) -> String {
-    let mut out = String::new();
-    write_pretty_json(value, 0, &mut out);
-    out
+/// Serializes `value` like `RsTestJsonPrettyPrinter`: Jackson's default pretty printer with
+/// `": "` separators and two-space object indentation, arrays on a single line.
+pub fn to_test_pretty_json<T: Serialize + ?Sized>(value: &T) -> String {
+    let mut out = Vec::new();
+    let mut serializer =
+        serde_json::Serializer::with_formatter(&mut out, TestJsonFormatter::default());
+    value
+        .serialize(&mut serializer)
+        .unwrap_or_else(|error| panic!("cannot serialize to JSON: {error}"));
+    String::from_utf8(out).expect("serde_json writes UTF-8")
 }
 
-fn write_pretty_json(value: &Value, depth: usize, out: &mut String) {
-    match value {
-        Value::Object(map) if map.is_empty() => out.push_str("{ }"),
-        Value::Object(map) => {
-            out.push('{');
-            for (index, (key, value)) in map.iter().enumerate() {
-                if index > 0 {
-                    out.push(',');
-                }
-                out.push('\n');
-                out.push_str(&"  ".repeat(depth + 1));
-                out.push_str(&Value::String(key.clone()).to_string());
-                out.push_str(": ");
-                write_pretty_json(value, depth + 1, out);
-            }
-            out.push('\n');
-            out.push_str(&"  ".repeat(depth));
-            out.push('}');
+#[derive(Default)]
+struct TestJsonFormatter {
+    /// Whether each open object has an entry yet.
+    objects: Vec<bool>,
+}
+
+impl TestJsonFormatter {
+    fn write_indent<W: ?Sized + io::Write>(&self, writer: &mut W) -> io::Result<()> {
+        writer.write_all(b"\n")?;
+        for _ in 0..self.objects.len() {
+            writer.write_all(b"  ")?;
         }
-        Value::Array(items) if items.is_empty() => out.push_str("[ ]"),
-        Value::Array(items) => {
-            out.push_str("[ ");
-            for (index, item) in items.iter().enumerate() {
-                if index > 0 {
-                    out.push_str(", ");
-                }
-                write_pretty_json(item, depth, out);
-            }
-            out.push_str(" ]");
+        Ok(())
+    }
+}
+
+impl Formatter for TestJsonFormatter {
+    fn begin_array<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        writer.write_all(b"[")
+    }
+
+    fn end_array<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        writer.write_all(b" ]")
+    }
+
+    fn begin_array_value<W: ?Sized + io::Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        writer.write_all(if first { b" " } else { b", " })
+    }
+
+    fn begin_object<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        self.objects.push(false);
+        writer.write_all(b"{")
+    }
+
+    fn end_object<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        if self.objects.pop() == Some(true) {
+            self.write_indent(writer)?;
+            writer.write_all(b"}")
+        } else {
+            writer.write_all(b" }")
         }
-        scalar => out.push_str(&scalar.to_string()),
+    }
+
+    fn begin_object_key<W: ?Sized + io::Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        if let Some(has_entries) = self.objects.last_mut() {
+            *has_entries = true;
+        }
+        if !first {
+            writer.write_all(b",")?;
+        }
+        self.write_indent(writer)
+    }
+
+    fn begin_object_value<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        writer.write_all(b": ")
     }
 }
 
@@ -403,11 +441,17 @@ mod tests {
 
     #[test]
     fn pretty_json() {
-        let value: Value =
+        let value: serde_json::Value =
             serde_json::from_str(r#"{"a": 1, "b": [1, "x"], "c": {}, "d": {"e": []}}"#).unwrap();
         assert_eq!(
             to_test_pretty_json(&value),
             "{\n  \"a\": 1,\n  \"b\": [ 1, \"x\" ],\n  \"c\": { },\n  \"d\": {\n    \"e\": [ ]\n  }\n}"
+        );
+        let value: serde_json::Value =
+            serde_json::from_str(r#"[[], [{}], {"z": 1, "a": 2}]"#).unwrap();
+        assert_eq!(
+            to_test_pretty_json(&value),
+            "[ [ ], [ { } ], {\n  \"a\": 2,\n  \"z\": 1\n} ]"
         );
     }
 
