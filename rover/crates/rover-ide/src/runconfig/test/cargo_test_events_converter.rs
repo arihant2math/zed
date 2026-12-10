@@ -417,11 +417,12 @@ impl CargoTestEventsConverter {
         match suite_message.event.as_str() {
             "started" => {
                 visitor.on_tests_reporter_attached();
-                if suite_message.test_count.parse::<i32>().ok()? == 0 {
+                let test_count = suite_message.test_count.as_deref()?;
+                if test_count.parse::<i32>().ok()? == 0 {
                     return Some(Vec::new());
                 }
                 messages.push(Self::create_test_suite_started_message(self.target()));
-                messages.push(Self::create_test_count_message(&suite_message.test_count));
+                messages.push(Self::create_test_count_message(test_count));
             }
             "ok" | "failed" => {
                 messages.extend(
@@ -883,8 +884,8 @@ struct LibtestSuiteMessage {
     type_: String,
     #[serde(deserialize_with = "lenient_string")]
     event: String,
-    #[serde(deserialize_with = "lenient_string")]
-    test_count: String,
+    #[serde(default, deserialize_with = "lenient_optional_string")]
+    test_count: Option<String>,
 }
 
 impl LibtestSuiteMessage {
@@ -1051,8 +1052,19 @@ mod tests {
             unreachable!()
         };
         assert_eq!(
-            LibtestSuiteMessage::from_json(&json).map(|it| it.test_count),
+            LibtestSuiteMessage::from_json(&json).and_then(|it| it.test_count),
             Some("3".to_owned())
+        );
+        let json = serde_json::from_str::<Value>(
+            r#"{ "type": "suite", "event": "ok", "passed": 1, "failed": 0, "exec_time": 0.1 }"#,
+        )
+        .unwrap();
+        let Value::Object(json) = json else {
+            unreachable!()
+        };
+        assert_eq!(
+            LibtestSuiteMessage::from_json(&json).map(|it| it.event),
+            Some("ok".to_owned())
         );
         assert!(LibtestTestMessage::from_json(&json).is_none());
     }
