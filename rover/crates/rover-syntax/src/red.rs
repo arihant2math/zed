@@ -9,6 +9,7 @@ use rover_base::user_data::UserDataMap;
 use rustc_hash::FxHashMap;
 use triomphe::Arc;
 
+use crate::doc_syntax::RsDocCommentElementType;
 use crate::green::{GreenElement, GreenNode, GreenToken, RawSyntaxKind};
 use crate::ptr::{NodeKey, SyntaxNodePtr};
 
@@ -407,6 +408,7 @@ impl SyntaxNode {
         PreorderWithTokens {
             start: self.clone(),
             next: Some(WalkEvent::Enter(self.clone().into())),
+            expand_lazy_leaves: false,
         }
     }
 
@@ -418,8 +420,15 @@ impl SyntaxNode {
         })
     }
 
+    /// This node and all its descendant nodes and tokens in preorder, like IntelliJ's PSI
+    /// traversal: lazily parseable leaves (doc comments) are replaced by their parsed contents,
+    /// which are traversed as well.
     pub fn descendants_with_tokens(&self) -> impl Iterator<Item = SyntaxElement> + use<> {
-        self.preorder_with_tokens().filter_map(|event| match event {
+        PreorderWithTokens {
+            expand_lazy_leaves: true,
+            ..self.preorder_with_tokens()
+        }
+        .filter_map(|event| match event {
             WalkEvent::Enter(element) => Some(element),
             WalkEvent::Leave(_) => None,
         })
@@ -996,13 +1005,20 @@ impl Iterator for Preorder {
 pub struct PreorderWithTokens {
     start: SyntaxNode,
     next: Option<WalkEvent<SyntaxElement>>,
+    expand_lazy_leaves: bool,
 }
 
 impl Iterator for PreorderWithTokens {
     type Item = WalkEvent<SyntaxElement>;
 
     fn next(&mut self) -> Option<WalkEvent<SyntaxElement>> {
-        let event = self.next.take()?;
+        let mut event = self.next.take()?;
+        if self.expand_lazy_leaves
+            && let WalkEvent::Enter(SyntaxElement::Token(token)) = &event
+            && let Some(contents) = RsDocCommentElementType::contents(token)
+        {
+            event = WalkEvent::Enter(contents.into());
+        }
         self.next = match &event {
             WalkEvent::Enter(element) => Some(match element {
                 SyntaxElement::Node(node) => match node.first_child_or_token() {

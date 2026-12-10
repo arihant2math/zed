@@ -10,7 +10,7 @@ use pulldown_cmark::{
 use regex::{Captures, Regex};
 use rover_cargo::util::AutoInjectedCrates;
 use rover_db::RoverDb;
-use rover_syntax::doc_syntax::RsDocKind;
+use rover_syntax::doc_syntax::{RsDocCommentElementType, RsDocKind};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsPath;
 use rover_syntax::lexer::{Lexer, RsLexer};
@@ -112,7 +112,10 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocPipelineRsDocAndAttributeOwnerExt 
         let owner = self.syntax(db);
         doc_syntax_elements(&owner, with_inner)
             .into_iter()
-            .filter_map(SyntaxElement::into_node)
+            .filter_map(|element| match element {
+                SyntaxElement::Node(node) => Some(node),
+                SyntaxElement::Token(token) => RsDocCommentElementType::contents(&token),
+            })
             .map(|node| PsiNode::new(RsNode::from(node)))
             .collect::<Vec<_>>()
             .into_iter()

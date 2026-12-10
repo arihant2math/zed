@@ -4,13 +4,12 @@ use std::fmt;
 
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstNode, AstToken};
-use rover_syntax::doc_syntax::{RsDocCommentElementType, RsDocKind};
+use rover_syntax::doc_syntax::RsDocKind;
 use rover_syntax::escapes::SimpleMultiLineTextEscaper;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::green::RawSyntaxKind;
-use rover_syntax::parser::{parse_doc_link_path, parse_file_with_origin};
+use rover_syntax::parser::parse_file_with_origin;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
-use rover_syntax::token_type::RS_DOC_COMMENTS;
 
 use crate::doc::psi::impl_::rs_doc_comment_impl::RsDocCommentImpl;
 use crate::psi::element::{PsiElement, PsiNode, RsElement, RsNode};
@@ -285,19 +284,8 @@ impl RsDocCodeFenceImpl {
 
         let root = parse_file_with_origin(&new_text, TreeOrigin::synthetic()).syntax_node();
         root.descendants_with_tokens()
-            .filter_map(SyntaxElement::into_token)
-            .filter(|token| RS_DOC_COMMENTS.contains(token.kind()))
-            .find_map(|token| {
-                let kind = SyntaxKind::from_raw(token.kind())?;
-                let contents = RsDocCommentElementType::do_parse_contents(
-                    kind,
-                    token.text(),
-                    &parse_doc_link_path,
-                )?;
-                SyntaxNode::new_detached(contents)
-                    .descendants()
-                    .find_map(RsDocCodeFenceImpl::cast)
-            })
+            .filter_map(SyntaxElement::into_node)
+            .find_map(RsDocCodeFenceImpl::cast)
             .unwrap_or_else(|| panic!("{new_text}"))
     }
 
