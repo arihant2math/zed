@@ -148,6 +148,10 @@ impl RsExtractStructFieldsProcessor {
         if !commit_editors(rcx, vec![(file_id, editor)]) {
             return;
         }
+        let inserted_range = db.file_text(file_id).map(|text| {
+            let start = TextSize::of(text[..usize::from(struct_range.start())].trim_end());
+            TextRange::new(start, shift.at + shift.delta)
+        });
 
         let inserted_ptr = SyntaxNodePtr {
             raw_kind: new_struct_node.kind(),
@@ -238,10 +242,22 @@ impl RsExtractStructFieldsProcessor {
         }
 
         let edits = finish_editors(editors);
-        let formatting_ranges: Vec<(FileId, Vec<TextRange>)> = edits
+        let mut formatting_ranges: Vec<(FileId, Vec<TextRange>)> = edits
             .iter()
-            .map(|(file_id, edit)| (*file_id, changed_ranges(edit)))
+            .map(|(file_id, edit)| {
+                let mut ranges = changed_ranges(edit);
+                if let (true, Some(range)) = (*file_id == shift.file_id, inserted_range) {
+                    ranges.push(map_range(edit, range));
+                }
+                (*file_id, ranges)
+            })
             .collect();
+        if let (Some(range), false) = (
+            inserted_range,
+            formatting_ranges.iter().any(|(id, _)| *id == file_id),
+        ) {
+            formatting_ranges.push((file_id, vec![range]));
+        }
         if !commit_edits(rcx, edits) {
             return;
         }
@@ -340,6 +356,19 @@ fn changed_ranges(edit: &TextEdit) -> Vec<TextRange> {
         shift += len - i64::from(u32::from(indel.delete.len()));
     }
     ranges
+}
+
+/// The range `range` of the text before `edit` as a range of the text after it.
+fn map_range(edit: &TextEdit, range: TextRange) -> TextRange {
+    let map = |offset: TextSize| {
+        let shift: i64 = edit
+            .iter()
+            .filter(|indel| indel.delete.end() <= offset)
+            .map(|indel| indel.insert.len() as i64 - i64::from(u32::from(indel.delete.len())))
+            .sum();
+        TextSize::new(u32::try_from(i64::from(u32::from(offset)) + shift).unwrap_or(0))
+    };
+    TextRange::new(map(range.start()), map(range.end()))
 }
 
 /// Reformats the changed ranges of the files, IntelliJ's reformatting of modified PSI.
