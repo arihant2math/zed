@@ -7,7 +7,7 @@ use rover_test_harness::json_runner::{CorpusRunner, DriverContext, MethodContext
 use rover_test_harness::register_ported;
 
 /// `RsDefMapUpdateTestBase.doTest(action, shouldChange)`.
-fn check_def_map_update(
+pub(super) fn check_def_map_update(
     fixture: &mut TestFixture,
     action: impl FnOnce(&mut TestFixture),
     should_change: bool,
