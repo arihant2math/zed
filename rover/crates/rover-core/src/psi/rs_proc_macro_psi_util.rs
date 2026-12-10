@@ -19,6 +19,7 @@ use crate::resolve::KNOWN_DERIVABLE_TRAITS;
 use crate::stubs::common::RsPathPsiOrStub;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsMetaItemPsiOrStub};
 use crate::stubs::stub_implementations::RsStubPayload;
+use crate::stubs::stub_interfaces::{has_shadowed_std_derive, traversed_raw_attributes};
 
 pub struct RsProcMacroPsiUtil;
 
@@ -72,9 +73,48 @@ impl RsProcMacroPsiUtil {
     /// ```
     ///
     /// The function is syntax-based, i.e. it doesn't perform name resolution or index lookup.
+    ///
+    /// A derive named like a std one (e.g. `Clone`) is custom if it may be shadowed by an
+    /// imported derive macro of the same name.
     pub fn can_be_custom_derive(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
         is_derived_trait_meta_item(db, meta_item)
-            && RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, meta_item)
+            && (RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, meta_item)
+                || RsProcMacroPsiUtil::may_have_shadowed_std_derive(db, meta_item))
+    }
+
+    /// Whether the item owning the derive `meta_item` derives a std trait whose name is also
+    /// imported as a derive macro, see the `MAY_HAVE_SHADOWED_STD_DERIVE` stub flag.
+    pub fn may_have_shadowed_std_derive(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
+        if meta_item
+            .name(db)
+            .is_none_or(|name| !KNOWN_DERIVABLE_TRAITS.contains_key(name.as_str()))
+        {
+            return false;
+        }
+        let Some(owner) = meta_item
+            .parent(db)
+            .and_then(|parent| parent.parent(db))
+            .and_then(|derive| derive.cast::<RsMetaItem>())
+            .and_then(|derive| root_meta_item_attr(db, &derive))
+            .and_then(|attr| attr.owner(db))
+            .and_then(|owner| owner.cast::<AnyRsAttrProcMacroOwner>())
+        else {
+            return false;
+        };
+        let stub = owner.attribute_stub(db);
+        match stub
+            .as_ref()
+            .and_then(|stub| stub.payload::<RsStubPayload>())
+            .and_then(RsStubPayload::as_attribute_owner)
+        {
+            Some(stub) => stub.may_have_shadowed_std_derive(),
+            None => RsProcMacroPsiUtil::may_have_shadowed_std_derive_in_syntax(&owner.syntax(db)),
+        }
+    }
+
+    /// The `MAY_HAVE_SHADOWED_STD_DERIVE` stub flag computed from the syntax of `owner`.
+    pub fn may_have_shadowed_std_derive_in_syntax(owner: &SyntaxNode) -> bool {
+        has_shadowed_std_derive(owner, &traversed_raw_attributes(owner, true))
     }
 
     pub fn can_be_custom_derive_without_context_check(

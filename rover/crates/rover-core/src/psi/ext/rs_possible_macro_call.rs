@@ -8,7 +8,8 @@ use rover_db::cache::{CacheKey, CacheNs, Deps};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsMacroCall, RsMetaItem, RsOuterAttr, RsPath};
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::green::RawSyntaxKind;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::token_type::{RS_COMMENTS, RS_DOC_COMMENTS, RS_REGULAR_COMMENTS};
 
 use crate::crate_::CrateRef;
@@ -37,7 +38,7 @@ use crate::resolve2::facade_resolve::{FacadeResolveRsMacroCallExt, FacadeResolve
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub};
 use crate::stubs::stub_implementations::RsStubPayload;
 use crate::stubs::stub_interfaces::{RsAttrProcMacroOwnerStub, RsAttributeOwnerStub};
-use crate::utils::evaluation::CfgEvaluator;
+use crate::utils::evaluation::{CfgEvaluator, ThreeValuedLogic};
 
 /// An element that can be a declarative or (function-like, derive or attribute) procedural
 /// macro call: a macro call or a meta item. It is a real macro call if
@@ -771,7 +772,9 @@ pub fn do_prepare_custom_derive_macro_call_body(
         }
     }
 
-    let rest = text.get(usize::from(end_of_attrs_offset)..)?;
+    if !text.is_char_boundary(end_of_attrs_offset.into()) {
+        return None;
+    }
     let mut sb = MutableMappedText::new(text.len());
     for doc in &docs {
         append_attr_or_doc_comment(db, &mut sb, doc);
@@ -779,10 +782,117 @@ pub fn do_prepare_custom_derive_macro_call_body(
     for meta in &attrs {
         append_attr(db, &mut sb, meta);
     }
-    sb.append_mapped(rest, end_of_attrs_offset.raw());
+    append_cfg_evaluated_item_rest(db, &evaluator, &mut sb, text, end_of_attrs_offset);
     Some(MacroCallBody::Derive {
         item: sb.into_mapped_text(),
     })
+}
+
+/// Appends the part of the item `text` after its attributes, configured like rustc does before
+/// passing an item to derive macros: fields, variants and generic parameters disabled by
+/// `#[cfg]` are removed, and `#[cfg_attr]` attributes on them are expanded.
+fn append_cfg_evaluated_item_rest(
+    db: &RoverDb,
+    evaluator: &CfgEvaluator,
+    sb: &mut MutableMappedText,
+    text: &str,
+    end_of_attrs_offset: TextSize,
+) {
+    let rest = &text[end_of_attrs_offset.into()..];
+    if !rest.contains("cfg") {
+        sb.append_mapped(rest, end_of_attrs_offset.raw());
+        return;
+    }
+    let file = RsPsiFactory::new().create_file(text);
+    let mut edits = Vec::new();
+    if let Some(item) = file.psi_node().syntax(db).first_child() {
+        collect_cfg_edits(db, evaluator, &item, &mut edits);
+    }
+    let mut offset = end_of_attrs_offset;
+    for edit in edits {
+        if edit.range.start() < offset {
+            continue;
+        }
+        sb.append_mapped(
+            &text[offset.into()..edit.range.start().into()],
+            offset.raw(),
+        );
+        for meta in &edit.replacement {
+            append_attr(db, sb, meta);
+        }
+        offset = edit.range.end();
+    }
+    sb.append_mapped(&text[offset.into()..], offset.raw());
+}
+
+/// A replacement of a configured-out element or of a `cfg_attr` attribute.
+struct CfgEdit {
+    range: TextRange,
+    replacement: Vec<PsiNode<RsMetaItem>>,
+}
+
+/// Collects, in text order, the edits configuring the descendants of `node` that can be
+/// disabled by `#[cfg]`.
+fn collect_cfg_edits(
+    db: &RoverDb,
+    evaluator: &CfgEvaluator,
+    node: &SyntaxNode,
+    edits: &mut Vec<CfgEdit>,
+) {
+    for child in node.children() {
+        if CFG_CONFIGURABLE_KINDS.contains(&child.kind()) {
+            let attrs: Vec<(TextRange, PsiNode<RsMetaItem>)> = child
+                .children()
+                .filter_map(RsOuterAttr::cast)
+                .filter_map(|attr| {
+                    Some((attr.syntax().text_range(), PsiNode::new(attr.meta_item()?)))
+                })
+                .collect();
+            let metas = evaluator
+                .expand_cfg_attrs(db, attrs.iter().map(|(_, meta)| meta.clone()).collect());
+            let cfgs = metas
+                .into_iter()
+                .filter(|meta| meta.name(db).as_deref() == Some("cfg"));
+            if evaluator.evaluate(db, cfgs) == ThreeValuedLogic::False {
+                edits.push(CfgEdit {
+                    range: range_with_trailing_comma(&child),
+                    replacement: Vec::new(),
+                });
+                continue;
+            }
+            for (range, meta) in attrs {
+                if meta.name(db).as_deref() == Some("cfg_attr") {
+                    edits.push(CfgEdit {
+                        range,
+                        replacement: evaluator.expand_cfg_attrs(db, vec![meta]),
+                    });
+                }
+            }
+        }
+        collect_cfg_edits(db, evaluator, &child, edits);
+    }
+}
+
+const CFG_CONFIGURABLE_KINDS: [RawSyntaxKind; 6] = [
+    SyntaxKind::NAMED_FIELD_DECL.raw(),
+    SyntaxKind::TUPLE_FIELD_DECL.raw(),
+    SyntaxKind::ENUM_VARIANT.raw(),
+    SyntaxKind::LIFETIME_PARAMETER.raw(),
+    SyntaxKind::TYPE_PARAMETER.raw(),
+    SyntaxKind::CONST_PARAMETER.raw(),
+];
+
+/// The range of `node` extended over the comma separating it from the next element.
+fn range_with_trailing_comma(node: &SyntaxNode) -> TextRange {
+    let comma = std::iter::successors(node.next_sibling_or_token(), |it| {
+        it.next_sibling_or_token()
+    })
+    .find(|it| !RS_COMMENTS.contains(it.kind()) && it.kind() != SyntaxKind::WHITE_SPACE.raw())
+    .filter(|it| it.kind() == SyntaxKind::COMMA.raw());
+    match comma {
+        Some(comma) => TextRange::new(node.text_range().start(), comma.text_range().end()),
+        None => node.text_range(),
+    }
 }
 
 /// Does what rustc does before passing a body to an **attribute** procedural macro: removes

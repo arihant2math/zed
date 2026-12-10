@@ -2,11 +2,12 @@
 
 use rover_base::text::TextRange;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsPath, RsTraitItem};
+use rover_syntax::generated::nodes::{RsMetaItem, RsPath, RsTraitItem};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
 use crate::psi::ext::{RsReferenceElementBase, RsTraitItemExt};
+use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
 use crate::resolve::name_resolution::{
     process_derive_trait_resolve_variants, process_proc_macro_resolve_variants,
 };
@@ -19,8 +20,8 @@ use crate::resolve::ref_::rs_reference_cached::RsReferenceCached;
 /// A reference of a path in `#[derive(...)]`.
 ///
 /// Standard derive macros (like `Debug` or `Clone`) resolve to their traits rather than to the
-/// (empty) macros, which would make little sense to users; other paths resolve to procedural
-/// derive macros.
+/// (empty) macros, which would make little sense to users, unless a derive macro of the same name
+/// is imported; other paths resolve to procedural derive macros.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsDeriveTraitReferenceImpl {
     base: RsReferenceBase<RsPath>,
@@ -65,6 +66,18 @@ impl RsReference for RsDeriveTraitReferenceImpl {
 
 impl RsReferenceCached for RsDeriveTraitReferenceImpl {
     fn resolve_inner(&self, db: &RoverDb) -> Vec<AnyRsElement> {
+        // A derive macro imported under the name of a std derive takes priority over the latter
+        let element = &self.base.element;
+        if element
+            .parent(db)
+            .and_then(|parent| parent.cast::<RsMetaItem>())
+            .is_some_and(|meta| RsProcMacroPsiUtil::may_have_shadowed_std_derive(db, &meta))
+        {
+            let proc_macros = resolve_to_proc_macro(db, element);
+            if !proc_macros.is_empty() {
+                return proc_macros;
+            }
+        }
         let derived_traits: Vec<_> = resolve_to_derived_trait(db, &self.base.element)
             .into_iter()
             .filter(|it| it.is_known_derivable(db))

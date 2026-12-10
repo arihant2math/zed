@@ -58,6 +58,27 @@ impl CargoMetadataProject {
     pub fn replace_paths(&self, replacer: impl Fn(&str) -> String) -> CargoMetadataProject {
         self.convert_paths(replacer)
     }
+
+    /// The `member/feature` arguments of `--features` that turn on every optional dependency
+    /// of the workspace members.
+    pub fn optional_dependency_features(&self) -> Vec<String> {
+        let mut result: Vec<String> = Vec::new();
+        for package in &self.packages {
+            if !self.workspace_members.contains(&package.id) {
+                continue;
+            }
+            for dependency in package.dependencies.iter().filter(|it| it.optional) {
+                let Some(feature) = package.feature_enabling_dependency(dependency) else {
+                    continue;
+                };
+                let argument = format!("{}/{feature}", package.name);
+                if !result.contains(&argument) {
+                    result.push(argument);
+                }
+            }
+        }
+        result
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -95,6 +116,28 @@ pub struct CargoMetadataPackage {
 }
 
 impl CargoMetadataPackage {
+    /// The smallest feature that enables the optional `dependency`. Without namespaced
+    /// `dep:` references the dependency has an implicit feature of its own name.
+    fn feature_enabling_dependency<'a>(
+        &'a self,
+        dependency: &'a CargoMetadataRawDependency,
+    ) -> Option<&'a str> {
+        let name = dependency.rename.as_deref().unwrap_or(&dependency.name);
+        let namespaced = format!("dep:{name}");
+        let is_namespaced = self
+            .features
+            .values()
+            .any(|deps| deps.contains(&namespaced));
+        if !is_namespaced {
+            return Some(name);
+        }
+        self.features
+            .iter()
+            .filter(|(_, deps)| deps.contains(&namespaced))
+            .min_by_key(|(feature, deps)| (feature.as_str() != name, deps.len()))
+            .map(|(feature, _)| feature.as_str())
+    }
+
     pub fn convert_paths(&self, converter: impl Fn(&str) -> String) -> CargoMetadataPackage {
         CargoMetadataPackage {
             manifest_path: converter(&self.manifest_path),
@@ -1004,6 +1047,50 @@ mod tests {
         assert_eq!(
             to_lib_kinds(&target(&["lib"]).clean_crate_types()),
             LibKinds::of(&[LibKind::Rlib, LibKind::Unknown])
+        );
+    }
+
+    #[test]
+    fn optional_dependency_features() {
+        let fixture = fixture();
+        let mut project = metadata(&fixture);
+        assert_eq!(project.optional_dependency_features(), ["ws/my-dep"]);
+
+        let dependency = |name: &str, optional: bool| CargoMetadataRawDependency {
+            name: name.to_owned(),
+            rename: None,
+            kind: None,
+            target: None,
+            optional,
+            uses_default_features: true,
+            features: Vec::new(),
+        };
+        let ws = &mut project.packages[0];
+        ws.dependencies.extend([
+            dependency("serde", true),
+            dependency("derive_more", true),
+            dependency("tokio", false),
+        ]);
+        ws.features.extend([
+            (
+                "full".to_owned(),
+                vec!["dep:serde".to_owned(), "x".to_owned()],
+            ),
+            ("serde".to_owned(), vec!["dep:serde".to_owned()]),
+            (
+                "more".to_owned(),
+                vec!["dep:derive_more".to_owned(), "x".to_owned()],
+            ),
+            ("derive".to_owned(), vec!["dep:derive_more".to_owned()]),
+            ("my-dep".to_owned(), vec!["dep:my-dep".to_owned()]),
+        ]);
+        // Dependencies are not workspace members, so their optional dependencies are skipped
+        project.packages[1]
+            .dependencies
+            .push(dependency("log", true));
+        assert_eq!(
+            project.optional_dependency_features(),
+            ["ws/my-dep", "ws/serde", "ws/derive"]
         );
     }
 

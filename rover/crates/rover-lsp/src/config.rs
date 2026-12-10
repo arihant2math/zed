@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use camino::Utf8PathBuf;
+use rover_base::experiments::RsExperiments;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::settings::DEFAULT_AUTO_UPDATE_DELAY_MS;
 use rover_ide::refactoring::DEFAULT_LARGE_FILE_THRESHOLD;
@@ -100,9 +101,9 @@ impl Default for ExternalLinterOptions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ProcMacrosOptions {
-    /// Expands function-like and derive procedural macros.
+    /// Expands procedural macros: function-like, derive and attribute ones.
     pub enable: bool,
-    /// Expands attribute procedural macros as well.
+    /// Expands attribute procedural macros if `enable` is set.
     pub attributes: bool,
 }
 
@@ -231,6 +232,21 @@ impl InitializationOptions {
                     .ok()
             })
             .unwrap_or_default()
+    }
+
+    /// The states of the experimental features of the engine set by the options: the proc macro
+    /// switches followed by the explicit `experiments`, which take priority.
+    pub fn experimental_features(&self) -> Vec<(&str, bool)> {
+        let mut features = vec![
+            (RsExperiments::PROC_MACROS, self.proc_macros.enable),
+            (RsExperiments::ATTR_PROC_MACROS, self.proc_macros.attributes),
+        ];
+        features.extend(
+            self.experiments
+                .iter()
+                .map(|(id, enabled)| (id.as_str(), *enabled)),
+        );
+        features
     }
 }
 
@@ -375,11 +391,17 @@ pub fn schema() -> Value {
                     vec![
                         (
                             "enable",
-                            boolean(true, "Expands function-like and derive procedural macros."),
+                            boolean(
+                                true,
+                                "Expands function-like, derive and attribute procedural macros.",
+                            ),
                         ),
                         (
                             "attributes",
-                            boolean(true, "Expands attribute procedural macros."),
+                            boolean(
+                                true,
+                                "Expands attribute procedural macros if `enable` is set.",
+                            ),
                         ),
                     ],
                     "Procedural macro expansion.",

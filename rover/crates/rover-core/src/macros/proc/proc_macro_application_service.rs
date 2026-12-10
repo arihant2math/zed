@@ -95,34 +95,36 @@ impl ProcMacroApplicationService {
     }
 
     pub fn is_fully_enabled() -> bool {
-        enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-            && (enabled(RsExperiments::PROC_MACROS)
-                || enabled(RsExperiments::FN_LIKE_PROC_MACROS)
-                    && enabled(RsExperiments::DERIVE_PROC_MACROS)
-                    && enabled(RsExperiments::ATTR_PROC_MACROS))
+        ProcMacroApplicationService::is_function_like_enabled()
+            && ProcMacroApplicationService::is_derive_enabled()
+            && ProcMacroApplicationService::is_attr_enabled()
     }
 
     pub fn is_any_enabled() -> bool {
-        enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-            && (enabled(RsExperiments::PROC_MACROS)
-                || enabled(RsExperiments::FN_LIKE_PROC_MACROS)
-                || enabled(RsExperiments::DERIVE_PROC_MACROS)
-                || enabled(RsExperiments::ATTR_PROC_MACROS))
+        ProcMacroApplicationService::is_function_like_enabled()
+            || ProcMacroApplicationService::is_derive_enabled()
+            || ProcMacroApplicationService::is_attr_enabled()
     }
 
     pub fn is_function_like_enabled() -> bool {
-        enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-            && (enabled(RsExperiments::PROC_MACROS) || enabled(RsExperiments::FN_LIKE_PROC_MACROS))
+        ProcMacroApplicationService::is_kind_enabled(RsExperiments::FN_LIKE_PROC_MACROS)
     }
 
     pub fn is_derive_enabled() -> bool {
-        enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-            && (enabled(RsExperiments::PROC_MACROS) || enabled(RsExperiments::DERIVE_PROC_MACROS))
+        ProcMacroApplicationService::is_kind_enabled(RsExperiments::DERIVE_PROC_MACROS)
     }
 
     pub fn is_attr_enabled() -> bool {
+        ProcMacroApplicationService::is_kind_enabled(RsExperiments::ATTR_PROC_MACROS)
+    }
+
+    /// Whether the proc macros of the kind toggled by `kind_feature_id` are expanded: proc
+    /// macro artifacts are only built together with build scripts, and every kind is on unless
+    /// proc macros are switched off as a whole or just that kind is.
+    pub fn is_kind_enabled(kind_feature_id: &str) -> bool {
         enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-            && (enabled(RsExperiments::PROC_MACROS) || enabled(RsExperiments::ATTR_PROC_MACROS))
+            && enabled(RsExperiments::PROC_MACROS)
+            && enabled(kind_feature_id)
     }
 }
 

@@ -14,6 +14,9 @@ impl RsExperiments {
     pub const BUILD_TOOL_WINDOW: &str = "org.rust.cargo.build.tool.window";
     pub const EVALUATE_BUILD_SCRIPTS: &str = "org.rust.cargo.evaluate.build.scripts";
     pub const CARGO_FEATURES_SETTINGS_GUTTER: &str = "org.rust.cargo.features.settings.gutter";
+    /// The master switch of procedural macro expansion; each kind of proc macro can be turned off
+    /// separately with [`Self::FN_LIKE_PROC_MACROS`], [`Self::DERIVE_PROC_MACROS`] and
+    /// [`Self::ATTR_PROC_MACROS`].
     pub const PROC_MACROS: &str = "org.rust.macros.proc";
     pub const FN_LIKE_PROC_MACROS: &str = "org.rust.macros.proc.function-like";
     pub const DERIVE_PROC_MACROS: &str = "org.rust.macros.proc.derive";
@@ -34,10 +37,10 @@ impl RsExperiments {
         ExperimentalFeature::new(RsExperiments::BUILD_TOOL_WINDOW, true, 100),
         ExperimentalFeature::new(RsExperiments::EVALUATE_BUILD_SCRIPTS, true, 100),
         ExperimentalFeature::new(RsExperiments::CARGO_FEATURES_SETTINGS_GUTTER, false, 0),
-        ExperimentalFeature::new(RsExperiments::PROC_MACROS, false, 0),
+        ExperimentalFeature::new(RsExperiments::PROC_MACROS, true, 100),
         ExperimentalFeature::new(RsExperiments::FN_LIKE_PROC_MACROS, true, 100),
         ExperimentalFeature::new(RsExperiments::DERIVE_PROC_MACROS, true, 100),
-        ExperimentalFeature::new(RsExperiments::ATTR_PROC_MACROS, false, 100),
+        ExperimentalFeature::new(RsExperiments::ATTR_PROC_MACROS, true, 100),
         ExperimentalFeature::new(RsExperiments::FETCH_ACTUAL_STDLIB_METADATA, true, 100),
         ExperimentalFeature::new(RsExperiments::CRATES_LOCAL_INDEX, true, 100),
         ExperimentalFeature::new(RsExperiments::WSL_TOOLCHAIN, true, 100),
@@ -180,6 +183,10 @@ mod tests {
 
     #[test]
     fn defaults_follow_rollout() {
+        assert!(Experiments::is_feature_enabled(RsExperiments::PROC_MACROS));
+        assert!(Experiments::is_feature_enabled(
+            RsExperiments::FN_LIKE_PROC_MACROS
+        ));
         assert!(Experiments::is_feature_enabled(
             RsExperiments::DERIVE_PROC_MACROS
         ));

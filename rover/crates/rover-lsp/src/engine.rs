@@ -27,6 +27,7 @@ use std::sync::Arc;
 use lsp_types as lsp;
 use parking_lot::RwLock;
 use rover_base::cancel::{CancellationToken, Cancelled};
+use rover_base::experiments::Experiments;
 use rustc_hash::FxHashMap;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
@@ -120,6 +121,9 @@ impl EngineHooks for RoverEngine {
                 .modify(|settings| settings.explicit_path_to_stdlib = Some(path.clone()));
         }
         model.configure_cargo(&options.cargo);
+        for (feature_id, enabled) in options.experimental_features() {
+            Experiments::set_feature_enabled(feature_id, enabled);
+        }
         *self.options.write() = options.clone();
         flycheck::configure(db, &options.external_linter);
         let reporter = notifier.clone();

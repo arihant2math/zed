@@ -250,6 +250,11 @@ trait ProcMacroAttributeOwner<T: RsMetaItemPsiOrStub> {
     fn containing_crate(&self, db: &RoverDb) -> CrateRef;
 
     fn raw_meta_items(&self, db: &RoverDb, outer_attrs_only: bool) -> Vec<T>;
+
+    /// The `MAY_HAVE_SHADOWED_STD_DERIVE` stub flag of an owner without a stub.
+    fn may_have_shadowed_std_derive_without_stub(&self, _db: &RoverDb) -> bool {
+        false
+    }
 }
 
 struct PsiOrStubOwner<'a, O>(&'a O);
@@ -279,6 +284,10 @@ where
 struct PsiOwner<'a, O>(&'a O);
 
 impl<O: RsAttrProcMacroOwner> ProcMacroAttributeOwner<PsiNode<RsMetaItem>> for PsiOwner<'_, O> {
+    fn may_have_shadowed_std_derive_without_stub(&self, db: &RoverDb) -> bool {
+        RsProcMacroPsiUtil::may_have_shadowed_std_derive_in_syntax(&self.0.syntax(db))
+    }
+
     fn can_own_derive_attrs(&self) -> bool {
         matches!(
             PsiElement::kind(self.0),
@@ -322,7 +331,7 @@ fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
         }
         let derives = if with_derives {
             let query_attributes = query_attributes(db, owner, Some(stub), explicit_crate, true);
-            custom_derive_meta_items(db, &query_attributes)
+            custom_derive_meta_items(db, &query_attributes, stub.may_have_shadowed_std_derive())
         } else {
             Vec::new()
         };
@@ -360,6 +369,10 @@ fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
         }
     };
 
+    let std_derives_shadowed = match stub {
+        Some(stub) => stub.may_have_shadowed_std_derive(),
+        None => owner.may_have_shadowed_std_derive_without_stub(db),
+    };
     let mut meta_items = query_attributes(db, owner, stub, Some(crate_), true);
     let mut result = Vec::new();
     let mut derive = None;
@@ -371,7 +384,7 @@ fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
             && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_derive_enabled())
         {
             let derives = if with_derives {
-                custom_derive_meta_items(db, &meta_items)
+                custom_derive_meta_items(db, &meta_items, std_derives_shadowed)
             } else {
                 Vec::new()
             };
@@ -424,12 +437,20 @@ fn query_attributes<T: RsMetaItemPsiOrStub>(
     CfgEvaluator::for_crate(db, crate_).expand_cfg_attrs(db, raw_meta_items)
 }
 
-/// The meta items inside `#[derive(...)]` attributes that can be custom derive macros.
-fn custom_derive_meta_items<T: RsMetaItemPsiOrStub>(db: &RoverDb, meta_items: &[T]) -> Vec<T> {
+/// The derives of `meta_items` that may be custom. If some std derive of the owner may be
+/// shadowed by an imported derive macro, all its std derives may be custom.
+fn custom_derive_meta_items<T: RsMetaItemPsiOrStub>(
+    db: &RoverDb,
+    meta_items: &[T],
+    std_derives_shadowed: bool,
+) -> Vec<T> {
     meta_items
         .iter()
         .filter(|meta| meta.name(db).as_deref() == Some("derive"))
         .flat_map(|meta| meta.meta_item_args_list(db))
-        .filter(|derive| RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, derive))
+        .filter(|derive| {
+            std_derives_shadowed
+                || RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, derive)
+        })
         .collect()
 }

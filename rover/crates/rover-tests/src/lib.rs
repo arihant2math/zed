@@ -40,6 +40,8 @@ mod optimize_imports_tests;
 mod performance_tests;
 #[cfg(test)]
 mod precise_capturing_tests;
+#[cfg(test)]
+mod proc_macro_tests;
 mod psi_util;
 #[cfg(test)]
 mod raw_borrow_and_const_tests;

@@ -172,8 +172,8 @@ fn find_build_script_file(vfs: &Vfs, pkg: &Package) -> Option<VfsPath> {
 
 fn is_any_proc_macro_expansion_enabled() -> bool {
     is_feature_enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
+        && is_feature_enabled(RsExperiments::PROC_MACROS)
         && [
-            RsExperiments::PROC_MACROS,
             RsExperiments::FN_LIKE_PROC_MACROS,
             RsExperiments::DERIVE_PROC_MACROS,
             RsExperiments::ATTR_PROC_MACROS,

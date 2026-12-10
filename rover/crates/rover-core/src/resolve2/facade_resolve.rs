@@ -467,7 +467,10 @@ impl FacadeResolveRsMetaItemExt for PsiNode<RsMetaItem> {
         if !RsProcMacroPsiUtil::can_be_proc_macro_call(db, self) {
             return None;
         }
-        let info = get_mod_info(db, &owner.containing_mod(db)?.into())?;
+        // The nearest items owner rather than the containing module, so that macros imported
+        // in a function body resolve
+        let scope = owner.context_strict::<AnyRsItemsOwner>(db)?;
+        let info = get_nearest_ancestor_mod_info(db, &scope)?;
 
         if check_is_macro_attr && !self.is_macro_call(db) {
             return None;

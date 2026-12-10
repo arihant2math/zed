@@ -583,6 +583,14 @@ fn config_schema_describes_the_initialization_options() {
     assert_eq!(options.external_linter.max_duration_ms, 3000);
     assert_eq!(options.external_linter.envs["RUSTFLAGS"], "-Dwarnings");
     assert!(!options.proc_macros.enable && options.proc_macros.attributes);
+    assert_eq!(
+        options.experimental_features(),
+        [
+            ("org.rust.macros.proc", false),
+            ("org.rust.macros.proc.attr", true),
+            ("org.rust.cargo.features.settings.gutter", true),
+        ]
+    );
     assert_eq!(options.cfg_options, ["feature=\"x\""]);
     assert_eq!(options.organize_imports.large_file_threshold, 800);
     assert_eq!(

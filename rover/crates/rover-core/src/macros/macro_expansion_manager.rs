@@ -16,9 +16,7 @@ use rover_base::constants::RUST_FILE_SIZE_LIMIT_FOR_INTELLISENSE;
 use rover_base::experiments::RsExperiments;
 use rover_base::ids::{CratePersistentId, FileId, TreeId};
 use rover_base::mod_tracker::AtomicModificationCounter;
-use rover_base::openapiext::{
-    RsPathManager, Testmark, is_feature_enabled, is_unit_test_mode, test_assert,
-};
+use rover_base::openapiext::{RsPathManager, Testmark, is_unit_test_mode, test_assert};
 use rover_base::stdext::HashCode;
 use rover_base::task_queue::{RsProjectTaskQueueService, RsTask, TaskType};
 use rover_base::user_data::Key;
@@ -58,6 +56,7 @@ use crate::macros::macro_expansion_file_system::{
 use crate::macros::macro_expansion_task::MacroExpansionTask;
 use crate::macros::macro_expansion_task_listener::MacroExpansionTaskFinished;
 use crate::macros::memory_expansion_files::{MemoryExpansionFiles, is_memory_expansion_file};
+use crate::macros::proc::proc_macro_application_service::ProcMacroApplicationService;
 use crate::macros::range_map::RangeMap;
 use crate::macros::rs_expanded_element::{
     AnyRsExpandedElement, RsExpandedElement, RsExpandedElementRsFileExt,
@@ -1288,9 +1287,7 @@ impl MacroExpansionServiceImplInner {
         };
 
         let proc_macro_expansion_is_disabled = is_proc_macro
-            && (!is_feature_enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS)
-                || !is_feature_enabled(RsExperiments::PROC_MACROS)
-                    && !is_feature_enabled(proc_macro_experimental_feature));
+            && !ProcMacroApplicationService::is_kind_enabled(proc_macro_experimental_feature);
         if proc_macro_expansion_is_disabled {
             return GetMacroExpansionError::ExpansionError(MacroExpansionError::Proc(
                 ProcMacroExpansionError::ProcMacroExpansionIsDisabled,

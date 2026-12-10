@@ -16,6 +16,7 @@ use rover_base::experiments::RsExperiments;
 use rover_base::notifications::{Notification, NotificationSeverity, NotificationSink};
 use rover_base::openapiext::{
     CommandLineExt, ProcessListener, ProcessOutput, RsDeserializationException, RsPathManager,
+    RsProcessExecutionException, RsProcessExecutionExceptionKind,
     RsProcessExecutionOrDeserializationException, RsProcessResult, RsProcessResultExt,
     is_feature_enabled,
 };
@@ -310,6 +311,7 @@ impl Cargo {
                 owner,
                 project_directory,
                 rustc_version,
+                &raw_data.optional_dependency_features(),
                 listener.as_deref(),
             )
         } else {
@@ -474,12 +476,16 @@ impl Cargo {
             .then(|| expected.semver.to_string())
     }
 
+    /// Compiles build scripts and proc macros of the workspace. `features` (`member/feature`)
+    /// turn on the optional dependencies of workspace members, so that their proc macros and
+    /// build scripts are available for analysis too.
     fn fetch_build_scripts_info(
         &self,
         context: &dyn CargoProjectContext,
         owner: &CancellationToken,
         project_directory: &Utf8Path,
         rustc_version: Option<&RustcVersion>,
+        features: &[String],
         listener: Option<&dyn ProcessListener>,
     ) -> BuildMessages {
         // `--all-targets` is needed here to compile:
@@ -527,15 +533,42 @@ impl Cargo {
             ..CargoCommandLine::with_arguments("check", project_directory, additional_args)
         };
 
+        // Cargo rejects the whole invocation, before compiling anything, if it cannot apply the
+        // features (e.g. `member/feature` with the resolver of version 1 from a member directory).
+        let rejected = |result: &RsProcessResult<ProcessOutput>| {
+            matches!(
+                result,
+                Err(RsProcessExecutionException {
+                    kind: RsProcessExecutionExceptionKind::ProcessAborted { output },
+                    ..
+                }) if !output.stdout.contains('{')
+            )
+        };
+        if !features.is_empty() {
+            command_line
+                .additional_arguments
+                .extend(["--features".to_owned(), features.join(",")]);
+        }
+        let mut features = features;
         // Artifacts of dependencies may disappear while Cargo runs, e.g. when another Cargo
         // process cleans or rebuilds the same target directory. rustc then fails with
         // `extern location for <crate> does not exist`; a second run rebuilds the artifacts.
         let mut attempts_left = 2;
         let process_output = loop {
             attempts_left -= 1;
-            let mut process_result = self
-                .execute(context, &command_line, owner, None, listener)
-                .ignore_exit_code();
+            let mut process_result = self.execute(context, &command_line, owner, None, listener);
+            if !features.is_empty() && !owner.is_cancelled() && rejected(&process_result) {
+                features = &[];
+                if let Some(index) = command_line
+                    .additional_arguments
+                    .iter()
+                    .position(|it| it == "--features")
+                {
+                    command_line.additional_arguments.drain(index..index + 2);
+                }
+                process_result = self.execute(context, &command_line, owner, None, listener);
+            }
+            let mut process_result = process_result.ignore_exit_code();
             // Older Cargo versions only build the standard library from source (`build-std` in
             // `.cargo/config.toml`) for an explicit `--target`
             if let Ok(output) = &process_result

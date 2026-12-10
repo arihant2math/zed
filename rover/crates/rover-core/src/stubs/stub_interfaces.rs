@@ -47,6 +47,11 @@ pub trait RsAttributeOwnerStub {
     fn may_have_custom_attrs(&self) -> bool {
         self.attr_flags() & CommonStubAttrFlags::MAY_HAVE_CUSTOM_ATTRS != 0
     }
+
+    /// `#[derive(Clone)]` with an imported `Clone` derive macro.
+    fn may_have_shadowed_std_derive(&self) -> bool {
+        self.attr_flags() & CommonStubAttrFlags::MAY_HAVE_SHADOWED_STD_DERIVE != 0
+    }
 }
 
 /// The stub of an element that can hold attribute or derive procedural macro attributes.
@@ -141,8 +146,11 @@ impl CommonStubAttrFlags {
     pub const HAS_CFG_ATTR: u32 = 1 << 2;
     pub const MAY_HAVE_CUSTOM_DERIVE: u32 = 1 << 3;
     pub const MAY_HAVE_CUSTOM_ATTRS: u32 = 1 << 4;
+    /// `#[derive(Clone)]` where `Clone` may be a custom derive macro imported in the scope of
+    /// the item, which shadows the std one.
+    pub const MAY_HAVE_SHADOWED_STD_DERIVE: u32 = 1 << 5;
     /// The first bit available to flag sets extending this one.
-    pub(crate) const NEXT_BIT: u32 = 5;
+    pub(crate) const NEXT_BIT: u32 = 6;
 }
 
 pub struct ModStubAttrFlags;
@@ -211,7 +219,87 @@ pub enum StubAttrFlagsKind {
 /// The attribute flags of `owner`, computed from its attributes with `cfg_attr` attributes
 /// flattened, `RsAttributeOwnerStub.extractFlags(element, bitflagsKind)`.
 pub fn extract_flags_of(owner: &SyntaxNode, kind: StubAttrFlagsKind) -> u32 {
-    extract_flags(traversed_raw_attributes(owner, true), kind)
+    let meta_items = traversed_raw_attributes(owner, true);
+    let mut flags = extract_flags(meta_items.iter().cloned(), kind);
+    if has_shadowed_std_derive(owner, &meta_items) {
+        flags |= CommonStubAttrFlags::MAY_HAVE_CUSTOM_DERIVE
+            | CommonStubAttrFlags::MAY_HAVE_SHADOWED_STD_DERIVE;
+    }
+    flags
+}
+
+/// Whether `owner` derives a std trait whose name is imported in the scope of `owner` from
+/// somewhere else than the standard library, like `Clone` in
+///
+/// ```ignore
+/// use my_derives::Clone;
+///
+/// #[derive(Clone)]
+/// struct S;
+/// ```
+///
+/// The imported derive macro takes priority over the std one from the prelude. Glob imports
+/// are not taken into account.
+pub(crate) fn has_shadowed_std_derive(owner: &SyntaxNode, meta_items: &[SyntaxNode]) -> bool {
+    if !matches!(
+        SyntaxKind::from_raw(owner.kind()),
+        Some(STRUCT_ITEM | ENUM_ITEM)
+    ) {
+        return false;
+    }
+    let derived: Vec<SmolStr> = meta_items
+        .iter()
+        .filter(|meta| meta_item_name(meta).as_deref() == Some("derive"))
+        .flat_map(|meta| meta_item_args_list(meta))
+        .filter_map(|derive| meta_item_name(&derive))
+        .filter(|name| is_std_derivable_trait(name))
+        .collect();
+    if derived.is_empty() {
+        return false;
+    }
+    for scope in owner.ancestors().skip(1) {
+        let kind = SyntaxKind::from_raw(scope.kind());
+        if !matches!(kind, Some(FILE | MOD_ITEM | BLOCK)) {
+            continue;
+        }
+        let shadowed = children_of_kind(&scope, USE_ITEM).any(|use_item| {
+            child_of_kind(&use_item, USE_SPECK)
+                .is_some_and(|speck| use_speck_imports_non_std(&speck, None, &derived))
+        });
+        if shadowed {
+            return true;
+        }
+        if kind != Some(BLOCK) {
+            return false;
+        }
+    }
+    false
+}
+
+/// Whether the use speck imports one of `names` from outside of the standard library. `root` is
+/// the first path segment of the enclosing use group, if any.
+fn use_speck_imports_non_std(
+    speck: &SyntaxNode,
+    root: Option<&SmolStr>,
+    names: &[SmolStr],
+) -> bool {
+    let path = child_of_kind(speck, PATH);
+    let own_root = path
+        .as_ref()
+        .and_then(|path| path_reference_name(&base_path(path)));
+    let Some(root) = root.or(own_root.as_ref()) else {
+        return false;
+    };
+    if let Some(group) = child_of_kind(speck, USE_GROUP) {
+        return children_of_kind(&group, USE_SPECK)
+            .any(|nested| use_speck_imports_non_std(&nested, Some(root), names));
+    }
+    let imported = match child_of_kind(speck, ALIAS) {
+        Some(alias) => identifier_name(&alias),
+        None => path.as_ref().and_then(path_reference_name),
+    };
+    imported.is_some_and(|name| names.contains(&name))
+        && !matches!(root.as_str(), "std" | "core" | "alloc")
 }
 
 /// The attribute flags described by `meta_items`, `RsAttributeOwnerStub.extractFlags(attrs,
@@ -567,4 +655,46 @@ pub(crate) fn flatten_cfg_attrs(
         }
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::ids::FileId;
+    use rover_syntax::parser::parse_file;
+
+    use super::*;
+
+    fn shadowed_std_derives(text: &str) -> Vec<SmolStr> {
+        let root = parse_file(text, FileId(0)).syntax_node();
+        root.descendants()
+            .filter(|node| matches!(SyntaxKind::from_raw(node.kind()), Some(STRUCT_ITEM)))
+            .filter(|node| has_shadowed_std_derive(node, &traversed_raw_attributes(node, true)))
+            .filter_map(|node| identifier_name(&node))
+            .collect()
+    }
+
+    #[test]
+    fn std_derives_shadowed_by_imports_in_scope() {
+        let text = r#"
+            use derives::Clone;
+            use std::fmt::Debug;
+            use other::{nested::Hash as Hash, Default as D};
+
+            #[derive(Clone)] struct A;
+            #[derive(Debug)] struct B;
+            #[derive(Hash)] struct C;
+            #[derive(Default)] struct D;
+            #[cfg_attr(unix, derive(Clone))] struct E;
+            #[derive(Serialize)] struct F;
+
+            mod inner {
+                #[derive(Clone)] struct G;
+                fn f() {
+                    use super::Eq;
+                    { #[derive(Eq)] struct H; }
+                }
+            }
+        "#;
+        assert_eq!(shadowed_std_derives(text), ["A", "C", "E", "H"]);
+    }
 }
