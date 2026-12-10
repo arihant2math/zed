@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/utils/StructFieldsExpander.kt
 
 use rover_base::ids::FileId;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{PsiNode, RsElement};
 use rover_core::psi::ext::{
     AnyRsFieldDecl, AnyRsFieldsOwner, PsiElementSyntaxElementExt, RsElementExt, RsFieldsOwnerExt,
@@ -24,7 +24,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::annotator::rs_expression_annotator::calculate_missing_fields;
-use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
+use crate::fixes::add_remaining_arms_fix::{apply_and_reformat, commit_syntax_edit, reformat_ranges};
 use crate::framework::action::ActionContext;
 use crate::utils::rs_default_value_builder::RsDefaultValueBuilder;
 use crate::utils::template::EditorExtExt;
@@ -281,7 +281,20 @@ fn expand_tuple_struct_fields_with(
         return;
     };
     let start = pat.syntax().text_range().start();
-    if let Err(error) = apply_and_reformat(ctx, editor) {
+    let reformatted = commit_syntax_edit(ctx, editor).and_then(|committed| {
+        let mut ranges = committed.inserted;
+        let first_field_start = node_at::<RsPatTupleStruct>(db, file_id, start)
+            .and_then(|pat| pat.pat_list().next())
+            .map(|field| field.syntax().text_range().start());
+        let inserted_end = ranges.iter().map(|range| range.end()).max();
+        if let Some((start, end)) = first_field_start.zip(inserted_end)
+            && start < end
+        {
+            ranges.push(TextRange::new(start, end));
+        }
+        reformat_ranges(ctx, file_id, &ranges)
+    });
+    if let Err(error) = reformatted {
         tracing::error!("cannot expand the fields of the pattern: {error}");
         return;
     }
@@ -566,7 +579,7 @@ mod tests {
         );
         assert_eq!(
             expand_tuple("fn f() { let Foo(a,b,..) = foo; }", 3),
-            "fn f() { let Foo(a,b, _0) = foo; }"
+            "fn f() { let Foo(a, b, _0) = foo; }"
         );
         assert_eq!(
             expand_tuple("fn f() { let Foo(..) = foo; }", 2),
