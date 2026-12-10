@@ -4400,6 +4400,21 @@ impl RsTypingTestBase {
         });
     }
 
+    /// `RsBraceMatcherTest.noMatch(source)`: the brace at the caret of `source`, configured
+    /// verbatim, has no matching brace forward.
+    #[track_caller]
+    pub fn do_no_match(&self, source: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", source);
+            let actual = expect_hook(fixture.hooks().matched_brace_offset(
+                fixture.db(),
+                fixture.editor(),
+                true,
+            ));
+            assert_eq!(actual, None, "unexpected brace match in\n{source}");
+        });
+    }
+
     /// `RsEnterInStringLiteralHandlerTest.doTest(before, after)`: types a newline into an
     /// inline `main.rs` that must have a caret marker.
     #[track_caller]
