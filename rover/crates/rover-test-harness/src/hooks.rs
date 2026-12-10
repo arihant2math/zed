@@ -1176,6 +1176,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("line_markers"))
     }
 
+    /// The anchor ranges of the line separators `RsMethodLineSeparatorProvider` contributes to
+    /// the markers of [`TestEngineHooks::line_markers`] with `SHOW_METHOD_SEPARATORS` set to
+    /// `show_method_separators`; such markers have no tooltip.
+    fn method_line_separators(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _show_method_separators: bool,
+    ) -> HookResult<Vec<TextRange>> {
+        Err(HookError::Unwired("method_line_separators"))
+    }
+
     /// For each marker of [`TestEngineHooks::line_markers`], in the same order, the URL that
     /// invoking its navigation handler opens in the browser, `None` if it opens none.
     fn line_marker_browser_urls(

@@ -2023,6 +2023,21 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_from_file(call.string(0)?, call.string(1)?)
         }
+        "doTest" if class_is("RsMethodLineSeparatorProviderTest") => {
+            let show_method_separator = match call
+                .named("showMethodSeparator")
+                .or_else(|| call.positional().get(1).copied())
+            {
+                Some(arg) => arg.as_bool().ok_or_else(|| {
+                    Unsupported::new("`doTest` has a non-literal `showMethodSeparator`")
+                })?,
+                None => true,
+            };
+            RsLineMarkerProviderTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_method_separator_test(call.string(0)?, show_method_separator)
+        }
         "doTestByText" if class_is("RsLineMarkerProviderTestBase") => {
             RsLineMarkerProviderTestBase::new()
                 .with_config(config)
@@ -2989,6 +3004,11 @@ impl CorpusRunner {
         );
         runner.register(
             "CargoExecutableRunLineMarkerContributorTest",
+            "doTest",
+            editing_driver,
+        );
+        runner.register(
+            "RsMethodLineSeparatorProviderTest",
             "doTest",
             editing_driver,
         );

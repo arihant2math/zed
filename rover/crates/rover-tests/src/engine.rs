@@ -552,6 +552,15 @@ impl TestEngineHooks for RoverEngine {
         presentation::line_markers(db, file)
     }
 
+    fn method_line_separators(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        show_method_separators: bool,
+    ) -> HookResult<Vec<TextRange>> {
+        presentation::method_line_separators(db, file, show_method_separators)
+    }
+
     fn line_marker_browser_urls(
         &self,
         db: &RoverDb,

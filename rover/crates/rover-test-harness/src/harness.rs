@@ -4492,10 +4492,20 @@ impl RsLineMarkerProviderTestBase {
 
     #[track_caller]
     fn check(fixture: &mut TestFixture) {
+        Self::check_with_method_separators(fixture, None);
+    }
+
+    #[track_caller]
+    fn check_with_method_separators(
+        fixture: &mut TestFixture,
+        show_method_separators: Option<bool>,
+    ) {
         fixture.update_macro_expansions();
         let text = fixture.file_text();
         let expected = expected_line_markers(&text, fixture.comment_prefix());
         let line_index = rover_base::text::LineIndex::new(&text);
+        let line_of =
+            |offset: TextSize| line_index.line_col(offset).map_or(0, |it| it.line as usize);
         let markers = expect_hook(
             fixture
                 .hooks()
@@ -4504,15 +4514,24 @@ impl RsLineMarkerProviderTestBase {
         let mut actual: Vec<(usize, String)> = markers
             .iter()
             .map(|it| {
-                let line = line_index
-                    .line_col(it.range.start())
-                    .map_or(0, |it| it.line as usize);
                 (
-                    line,
+                    line_of(it.range.start()),
                     it.tooltip.clone().unwrap_or_else(|| "null".to_owned()),
                 )
             })
             .collect();
+        if let Some(show_method_separators) = show_method_separators {
+            let separators = expect_hook(fixture.hooks().method_line_separators(
+                fixture.db(),
+                fixture.file_id(),
+                show_method_separators,
+            ));
+            actual.extend(
+                separators
+                    .iter()
+                    .map(|it| (line_of(it.start()), "null".to_owned())),
+            );
+        }
         actual.sort();
         assert_eq!(join_markers(&expected), join_markers(&actual));
     }
@@ -4523,6 +4542,16 @@ impl RsLineMarkerProviderTestBase {
         self.base.run(|fixture| {
             fixture.configure_by_text_named("lib.rs", source);
             Self::check(fixture);
+        });
+    }
+
+    /// `RsMethodLineSeparatorProviderTest.doTest(source, showMethodSeparator)`: `doTestByText`
+    /// with `DaemonCodeAnalyzerSettings.SHOW_METHOD_SEPARATORS` set to `show_method_separators`.
+    #[track_caller]
+    pub fn do_method_separator_test(&self, source: &str, show_method_separators: bool) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("lib.rs", source);
+            Self::check_with_method_separators(fixture, Some(show_method_separators));
         });
     }
 

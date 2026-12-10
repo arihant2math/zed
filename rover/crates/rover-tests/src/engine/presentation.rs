@@ -38,7 +38,8 @@ use rover_ide::hints::value::rs_inlay_value_hints_provider::RsInlayValueHintsPro
 use rover_ide::line_markers::{
     CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
     GutterIconNavigationHandler, RsCrateDocLineMarkerProvider, RsImplsLineMarkerProvider,
-    RsRecursiveCallLineMarkerProvider, RsTraitItemImplLineMarkerProvider,
+    RsMethodLineSeparatorProvider, RsRecursiveCallLineMarkerProvider,
+    RsTraitItemImplLineMarkerProvider,
 };
 use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
 use rover_syntax::ast_traits::AstNode;
@@ -71,6 +72,22 @@ pub fn line_markers(db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo
     Ok(line_markers_with_handlers(db, file)?
         .into_iter()
         .map(|(marker, _)| marker)
+        .collect())
+}
+
+/// The anchors of the separators `RsMethodLineSeparatorProvider` draws in `file`.
+pub fn method_line_separators(
+    db: &RoverDb,
+    file: FileId,
+    show_method_separators: bool,
+) -> HookResult<Vec<TextRange>> {
+    let provider = RsMethodLineSeparatorProvider {
+        show_method_separators,
+    };
+    Ok(root(db, file)?
+        .descendants_with_tokens()
+        .filter_map(|element| provider.get_line_marker_info(db, &element))
+        .map(|it| it.range)
         .collect())
 }
 
