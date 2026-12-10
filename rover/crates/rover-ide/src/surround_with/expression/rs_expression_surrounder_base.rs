@@ -7,6 +7,7 @@ use rover_core::psi::element::{PsiNode, RsNode};
 use rover_db::RoverDb;
 use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsExpr;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
@@ -69,11 +70,30 @@ impl<T: RsExpressionSurrounderBase> Surrounder for T {
         }
 
         let new_expression = restore_node::<T::Expr>(db, file_id, start)?;
+        let range = with_adjacent_whitespace(&new_expression);
+        if let Err(error) = reformat(ctx, file_id, range) {
+            tracing::error!("cannot reformat the surrounded expression: {error}");
+        }
+        let new_expression = restore_node::<T::Expr>(db, file_id, start)?;
         self.do_postprocess_and_get_selection_range(
             ctx,
             &PsiNode::new(RsNode::from(new_expression)),
         )
     }
+}
+
+/// The range of `node` together with the whitespace around it, which the platform reformats after
+/// a PSI replacement.
+fn with_adjacent_whitespace(node: &SyntaxNode) -> TextRange {
+    let range = node.text_range();
+    let whitespace = |token: Option<rover_syntax::red::SyntaxToken>| {
+        token.filter(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
+    };
+    let start = whitespace(node.first_token().and_then(|it| it.prev_token()))
+        .map_or(range.start(), |it| it.text_range().start());
+    let end = whitespace(node.last_token().and_then(|it| it.next_token()))
+        .map_or(range.end(), |it| it.text_range().end());
+    TextRange::new(start, end)
 }
 
 /// The node of type `N` that starts at `offset` in the current version of the file.
