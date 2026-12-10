@@ -133,8 +133,14 @@ pub(crate) fn flush_and_commit(
     let edit = if editor.document().is_modified() {
         transaction.add_file_edit(editor.file_id(), editor.take_pending_edit())?;
         None
-    } else {
+    } else if db
+        .file_text(editor.file_id())
+        .is_none_or(|text| *text == *editor.text())
+    {
         transaction.pending_text_edit(editor.file_id()).cloned()
+    } else {
+        // Edits were committed to the file since the editor was last synchronized.
+        transaction.text_edit(editor.file_id())
     };
     let moved_to = db
         .vfs()

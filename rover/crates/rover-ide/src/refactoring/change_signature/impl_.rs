@@ -3,7 +3,7 @@
 use std::iter;
 use std::mem;
 
-use rover_core::import::RsImportHelper;
+use rover_core::import::{ImportCandidate, RsImportHelper};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsElement};
 use rover_core::psi::ext::{
     PsiElementSyntaxElementExt, RsElementExt, RsFunctionExt, RsReferenceElementBase,
@@ -23,7 +23,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use crate::intentions::visibility::find_insertion_anchor;
 use crate::refactoring::change_signature::{Parameter, RsChangeFunctionSignatureConfig};
 use crate::refactoring::extraxt_expression_utils::ExtraxtExpressionUtilsExt;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 
 /// A usage of the function whose signature is changed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -151,10 +151,11 @@ pub fn process_function(
     if config.name_changed() {
         rename(db, editor, &factory, function, config);
     }
+    let mut imports = Vec::new();
     change_visibility(db, editor, function, config);
-    change_return_type(db, editor, &factory, function, config);
+    change_return_type(db, editor, &factory, function, config, &mut imports);
 
-    change_parameters(db, editor, &factory, function, config);
+    change_parameters(db, editor, &factory, function, config, &mut imports);
     change_async(db, editor, &factory, function, config);
     change_unsafe(db, editor, &factory, function, config);
 
@@ -165,9 +166,10 @@ pub fn process_function(
             ty,
             true,
             true,
-            &mut |candidate| candidate.import(db, editor, function),
+            &mut |candidate| imports.push(candidate.clone()),
         );
     }
+    import_candidates(db, editor, &imports, function);
 }
 
 fn rename(
@@ -247,6 +249,7 @@ fn change_return_type(
     factory: &RsPsiFactory,
     function: &PsiNode<RsFunction>,
     config: &RsChangeFunctionSignatureConfig,
+    imports: &mut Vec<ImportCandidate>,
 ) {
     let old_ret = function.ret_type(db);
     let old_type = old_ret.as_ref().and_then(|ret| ret.type_reference(db));
@@ -273,7 +276,7 @@ fn change_return_type(
         }
     }
     if !is_unit && let Some(element) = AnyRsElement::from_psi_node(new_type.upcast()) {
-        import_type_references(db, editor, function, &element);
+        import_type_references(db, function, &element, imports);
     }
 }
 
@@ -298,14 +301,16 @@ fn change_arguments(
     };
 
     let context = PsiNode::new(arguments.clone());
+    let mut imports = Vec::new();
     for parameter in &config.parameters {
         let Some(default_value) = parameter.default_value.item() else {
             continue;
         };
         if let Some(element) = AnyRsElement::from_psi_node(default_value.upcast()) {
-            import_type_references(db, editor, &context, &element);
+            import_type_references(db, &context, &element, &mut imports);
         }
     }
+    import_candidates(db, editor, &imports, &context);
 
     let arguments_copy = detached_copy(arguments.syntax());
     let Some(arguments_list) = RsValueArgumentList::cast(arguments_copy.clone()) else {
@@ -343,12 +348,13 @@ fn change_parameters(
     factory: &RsPsiFactory,
     function: &PsiNode<RsFunction>,
     config: &RsChangeFunctionSignatureConfig,
+    imports: &mut Vec<ImportCandidate>,
 ) {
     let Some(parameters) = function.value_parameter_list(db) else {
         return;
     };
 
-    import_parameter_types(db, editor, &config.parameters, function);
+    import_parameter_types(db, &config.parameters, function, imports);
     change_parameters_name_and_type(
         db,
         editor,
@@ -603,13 +609,13 @@ fn collect_surrounding_white_space_and_comments(element: &SyntaxNode) -> Vec<Syn
 
 fn import_parameter_types(
     db: &RoverDb,
-    editor: &mut SyntaxEditor,
     descriptors: &[Parameter],
     context: &PsiNode<RsFunction>,
+    imports: &mut Vec<ImportCandidate>,
 ) {
     for descriptor in descriptors {
         if let Some(element) = AnyRsElement::from_psi_node(descriptor.type_reference().upcast()) {
-            import_type_references(db, editor, context, &element);
+            import_type_references(db, context, &element, imports);
         }
     }
 }
@@ -652,14 +658,16 @@ fn change_unsafe(
     }
 }
 
+/// Collects the candidates importing the items `element` refers to in `context`. They are
+/// imported together with [`import_candidates`], so that each import sees the previous ones.
 fn import_type_references(
     db: &RoverDb,
-    editor: &mut SyntaxEditor,
     context: &impl RsElement,
     element: &AnyRsElement,
+    imports: &mut Vec<ImportCandidate>,
 ) {
     RsImportHelper::import_type_references_from_element(db, context, element, &mut |candidate| {
-        candidate.import(db, editor, context)
+        imports.push(candidate.clone())
     });
 }
 

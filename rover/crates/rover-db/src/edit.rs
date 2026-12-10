@@ -465,6 +465,21 @@ impl PsiTransaction {
         self.pending.text_edit(file_id)
     }
 
+    /// The edit of `file_id` made by the whole transaction, committed or not, relative to its
+    /// text before the transaction.
+    pub fn text_edit(&self, file_id: FileId) -> Option<TextEdit> {
+        let pending = self.pending.text_edit(file_id);
+        match (self.committed.get(&file_id), pending) {
+            (Some(committed), Some(pending)) => Some(compose_text_edits(
+                committed.original_len,
+                &committed.edit,
+                pending,
+            )),
+            (Some(committed), None) => Some(committed.edit.clone()),
+            (None, pending) => pending.cloned(),
+        }
+    }
+
     /// Applies the pending edits to `db` atomically.
     pub fn commit_to_db(&mut self, db: &RoverDb) -> Result<AppliedChange, PsiTransactionError> {
         let change = self.pending.to_change(db)?;

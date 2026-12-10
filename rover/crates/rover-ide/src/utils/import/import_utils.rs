@@ -128,12 +128,15 @@ pub fn import_candidates(
     context: &impl RsElement,
 ) {
     let mut groups: Vec<(Option<&str>, Vec<&ImportCandidate>)> = Vec::new();
-    for candidate in candidates {
-        let parent = candidate
-            .info
-            .use_path()
-            .rsplit_once("::")
-            .map(|(parent, _)| parent);
+    for (index, candidate) in candidates.iter().enumerate() {
+        let use_path = candidate.info.use_path();
+        if candidates[..index]
+            .iter()
+            .any(|it| it.info.use_path() == use_path)
+        {
+            continue;
+        }
+        let parent = use_path.rsplit_once("::").map(|(parent, _)| parent);
         match groups
             .iter_mut()
             .find(|(it, _)| parent.is_some() && *it == parent)
@@ -301,6 +304,14 @@ fn insert_use_item(
 ) {
     if try_group_with_other_use_items(db, editor, owner, psi_factory, use_item, grouped) {
         return;
+    }
+    // Grouping the names one by one into a new use item keeps them sorted.
+    if grouped
+        && let Some(use_group) = use_item
+            .use_speck(db)
+            .and_then(|use_speck| use_speck.use_group(db))
+    {
+        RsImportOptimizer::sort_use_specks(db, editor, &use_group);
     }
     if try_insert_use_item_at_correct_location(db, editor, owner, use_item) {
         return;
