@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/CrateModificationTracker.kt
 
+use indexmap::IndexMap;
 use rover_base::cancel::check_canceled_current;
 use rover_cargo::cargo::CfgOptions;
 use rover_cargo::project::workspace::{Edition, FeatureState, ProcMacroArtifact};
@@ -9,6 +10,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::crate_::{CratePersistentId, CrateRef};
 use crate::macros::proc::proc_macro_application_service::ProcMacroApplicationService;
+use crate::macros::rs_macro_call_data::RsMacroCallData;
 use crate::psi::rs_file::RsFile;
 use crate::resolve2::crate_def_map::{CrateDefMap, FileId};
 use crate::resolve2::def_map_service::DefMapHolder;
@@ -124,7 +126,8 @@ pub struct CrateMetaData {
     pub edition: Edition,
     features: FxHashMap<String, FeatureState>,
     cfg_options: Option<CfgOptions>,
-    pub env: FxHashMap<String, String>,
+    /// The compile-time environment of proc macros, see [`RsMacroCallData::package_env`].
+    pub env: IndexMap<String, String>,
     dependencies: FxHashSet<CratePersistentId>,
     dependencies_names: FxHashSet<String>,
     pub proc_macro_artifact: Option<ProcMacroArtifact>,
@@ -140,7 +143,18 @@ impl CrateMetaData {
             edition: crate_.edition(),
             features: crate_.features().clone(),
             cfg_options: Some(crate_.cfg_options().clone()),
-            env: crate_.env().clone(),
+            env: match crate_.cargo_target() {
+                Some(target) => RsMacroCallData::package_env(target.pkg()),
+                None => {
+                    let mut env: IndexMap<String, String> = crate_
+                        .env()
+                        .iter()
+                        .map(|(key, value)| (key.clone(), value.clone()))
+                        .collect();
+                    env.sort_keys();
+                    env
+                }
+            },
             dependencies: crate_
                 .flat_dependencies()
                 .iter()

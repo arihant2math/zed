@@ -13,7 +13,9 @@ use camino::Utf8PathBuf;
 use crossbeam_channel::{Receiver, RecvTimeoutError, SendTimeoutError, Sender};
 use indexmap::IndexMap;
 use parking_lot::{Condvar, Mutex};
+use rover_base::bundle::RsBundle;
 use rover_base::cancel::check_canceled_current;
+use rover_base::notifications::{Notification, NotificationSeverity, NotificationSink};
 use rover_base::openapiext::rs_path_manager::RsPathManager;
 use rover_base::openapiext::utils::is_unit_test_mode;
 use rover_base::stdext::{CancellableOnceLock, await_with_check_cancelled};
@@ -26,7 +28,7 @@ use serde::Deserialize;
 use super::pro_macro_expander_version::ProMacroExpanderVersion;
 use super::process_aborted_exception::ProcessAbortedException;
 use super::process_creation_exception::ProcessCreationException;
-use super::request::Request;
+use super::request::{Request, ServerConfig, SpanMode};
 use super::response::Response;
 
 const POOL_SIZE: usize = 4;
@@ -45,6 +47,7 @@ pub struct ProcMacroServerPool {
     needs_version_check: bool,
     pool: Arc<Pool>,
     expander_version: CancellableOnceLock<Result<ProMacroExpanderVersion, RequestSendError>>,
+    unsupported_version_notified: AtomicBool,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -79,6 +82,7 @@ impl ProcMacroServerPool {
             needs_version_check,
             pool: Pool::new(POOL_SIZE, Box::new(command)),
             expander_version: CancellableOnceLock::new(),
+            unsupported_version_notified: AtomicBool::new(false),
         }
     }
 
@@ -100,9 +104,29 @@ impl ProcMacroServerPool {
             .clone()
     }
 
+    /// Sends `request` to a process configured for the span mode of the expander version
+    /// (see [`ProMacroExpanderVersion::span_mode`]).
     pub fn send(&self, request: Request, timeout: Duration) -> Result<Response, RequestSendError> {
-        self.request_expander_version()?;
-        self.send_inner(request, timeout)
+        let span_mode = self.request_expander_version()?.span_mode();
+        let mut io = self.alloc()?;
+        let process = io.process();
+        if process.span_mode != span_mode {
+            let config = ServerConfig { span_mode };
+            match process
+                .send(Request::SetConfig(config), timeout)
+                .map_err(RequestSendError::from)?
+            {
+                Response::SetConfig(actual) if actual == config => process.span_mode = span_mode,
+                response => {
+                    tracing::warn!("Unexpected response to a `SetConfig` request: {response:?}");
+                    process.shared.dispose();
+                    return Err(unexpected_response());
+                }
+            }
+        }
+        process
+            .send(request, timeout)
+            .map_err(RequestSendError::from)
     }
 
     fn send_inner(
@@ -110,14 +134,38 @@ impl ProcMacroServerPool {
         request: Request,
         timeout: Duration,
     ) -> Result<Response, RequestSendError> {
-        let mut io = self
-            .pool
+        self.alloc()?
+            .process()
+            .send(request, timeout)
+            .map_err(RequestSendError::from)
+    }
+
+    fn alloc(&self) -> Result<PooledProcess<'_>, RequestSendError> {
+        self.pool
             .alloc()
-            .map_err(|e| RequestSendError::ProcessCreation(Arc::new(e)))?;
-        io.process().send(request, timeout).map_err(|e| match e {
-            ProcessSendError::Io(e) => RequestSendError::Io(Arc::new(e)),
-            ProcessSendError::Timeout => RequestSendError::Timeout,
-        })
+            .map_err(|e| RequestSendError::ProcessCreation(Arc::new(e)))
+    }
+
+    /// Tells the user that the proc macro server speaks an unsupported protocol `version`, once
+    /// per pool.
+    pub fn notify_unsupported_version(&self, notifications: &dyn NotificationSink, version: i32) {
+        if self
+            .unsupported_version_notified
+            .swap(true, Ordering::Relaxed)
+        {
+            return;
+        }
+        notifications.notify(Notification::new(
+            RsBundle::message(
+                "notification.title.unsupported.proc.macro.expander.version",
+                &[],
+            ),
+            RsBundle::message(
+                "notification.content.unsupported.proc.macro.expander.version",
+                &[&version, &ProMacroExpanderVersion::LATEST.number()],
+            ),
+            NotificationSeverity::Warning,
+        ));
     }
 
     pub fn find_expander_executable_path(
@@ -330,6 +378,15 @@ enum ProcessSendError {
     Timeout,
 }
 
+impl From<ProcessSendError> for RequestSendError {
+    fn from(error: ProcessSendError) -> RequestSendError {
+        match error {
+            ProcessSendError::Io(e) => RequestSendError::Io(Arc::new(e)),
+            ProcessSendError::Timeout => RequestSendError::Timeout,
+        }
+    }
+}
+
 type Responder = Sender<io::Result<Response>>;
 
 struct ProcessShared {
@@ -361,6 +418,8 @@ struct ProcMacroServerProcess {
     shared: Arc<ProcessShared>,
     requests: Sender<(Request, Responder)>,
     last_used: Instant,
+    /// Every process starts in the token id span mode.
+    span_mode: SpanMode,
 }
 
 impl ProcMacroServerProcess {
@@ -405,6 +464,7 @@ impl ProcMacroServerProcess {
             shared,
             requests,
             last_used: Instant::now(),
+            span_mode: SpanMode::Id,
         })
     }
 

@@ -1,7 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpander.kt
 
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 
+use rover_base::notifications::{LoggingNotificationSink, NotificationSink};
+use rover_cargo::project::model::impl_::cargo_project_impl::CargoProjectsServiceImpl;
 use rover_cargo::project::settings::{RustProjectSettingsService, toolchain};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -23,9 +25,7 @@ use crate::macros::range_map::{MappedText, MutableMappedText, RangeMap};
 use crate::macros::rs_macro_call_data::RsMacroCallData;
 use crate::macros::rs_macro_data::RsMacroData;
 use crate::psi::element::PsiNode;
-use crate::psi::ext::{
-    AnyRsDocAndAttributeOwner, PsiElementSyntaxElementExt, RsStmtRsExprStmtExt,
-};
+use crate::psi::ext::{AnyRsDocAndAttributeOwner, PsiElementSyntaxElementExt, RsStmtRsExprStmtExt};
 
 /// Expands calls of macros defined by `T`, failing with `E`.
 pub trait MacroExpander<T, E> {
@@ -82,10 +82,21 @@ impl FunctionLikeMacroExpander {
                 toolchain,
                 rustc_version,
                 proc_macro_expander_path,
-            ),
+            )
+            .with_notifications(notification_sink(db)),
             BuiltinMacroExpander::new(Weak::new()).with_crate(crate_.clone()),
         )
     }
+}
+
+/// Where notifications about the project are shown to the user.
+fn notification_sink(db: &RoverDb) -> Arc<dyn NotificationSink> {
+    db.try_service::<dyn NotificationSink>()
+        .or_else(|| {
+            db.try_service::<CargoProjectsServiceImpl>()
+                .map(|it| it.notifications().clone())
+        })
+        .unwrap_or_else(|| Arc::new(LoggingNotificationSink))
 }
 
 impl MacroExpander<RsMacroData, MacroExpansionError> for FunctionLikeMacroExpander {

@@ -11,7 +11,9 @@ use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
-use super::token_tree::{Delimiter, Ident, Leaf, Literal, Punct, Spacing, Subtree, TokenTree};
+use super::token_tree::{
+    Delimiter, Ident, Leaf, Literal, Punct, Spacing, Subtree, TokenId, TokenTree,
+};
 use crate::macros::proc::ProMacroExpanderVersion;
 
 /// The flat representation of a [`Subtree`] used by the proc macro server protocol.
@@ -53,9 +55,51 @@ pub enum InvalidFlatTree {
     NoRoot,
 }
 
+/// Converts the [`TokenId`]s of a [`Subtree`] to the spans of a [`FlatTree`].
+pub trait SpanWriter {
+    /// The span of a leaf or of the open delimiter of a subtree.
+    fn write_span(&mut self, id: TokenId) -> u32;
+
+    /// The span of the close delimiter of a subtree whose open delimiter has the id `id`.
+    fn write_close_span(&mut self, id: TokenId) -> u32;
+}
+
+/// Converts the spans of a [`FlatTree`] back to [`TokenId`]s.
+pub trait SpanReader {
+    fn read_span(&self, span: u32) -> TokenId;
+}
+
+/// The token id span mode of the proc macro server: the spans are the token ids themselves.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TokenIdSpans;
+
+impl SpanWriter for TokenIdSpans {
+    fn write_span(&mut self, id: TokenId) -> u32 {
+        id as u32
+    }
+
+    fn write_close_span(&mut self, _id: TokenId) -> u32 {
+        u32::MAX
+    }
+}
+
+impl SpanReader for TokenIdSpans {
+    fn read_span(&self, span: u32) -> TokenId {
+        span as TokenId
+    }
+}
+
 impl FlatTree {
     pub fn from_subtree(root: &Subtree, version: ProMacroExpanderVersion) -> FlatTree {
-        let mut builder = FlatTreeBuilder::new(version);
+        FlatTree::from_subtree_with_spans(root, version, &mut TokenIdSpans)
+    }
+
+    pub fn from_subtree_with_spans(
+        root: &Subtree,
+        version: ProMacroExpanderVersion,
+        spans: &mut dyn SpanWriter,
+    ) -> FlatTree {
+        let mut builder = FlatTreeBuilder::new(version, spans);
         builder.write(root);
         builder.into_flat_tree()
     }
@@ -63,6 +107,14 @@ impl FlatTree {
     pub fn to_token_tree(
         &self,
         version: ProMacroExpanderVersion,
+    ) -> Result<Subtree, InvalidFlatTree> {
+        self.to_token_tree_with_spans(version, &TokenIdSpans)
+    }
+
+    pub fn to_token_tree_with_spans(
+        &self,
+        version: ProMacroExpanderVersion,
+        spans: &dyn SpanReader,
     ) -> Result<Subtree, InvalidFlatTree> {
         let encode_close_span = version >= ProMacroExpanderVersion::EncodeCloseSpanVersion;
         let extended_leaf_data = version >= ProMacroExpanderVersion::ExtendedLeafData;
@@ -89,7 +141,7 @@ impl FlatTree {
 
         for subtree_index in (0..subtree_count).rev() {
             let i = subtree_index * step_size;
-            let delimiter_id = self.subtree[i] as i32;
+            let delimiter_id = spans.read_span(self.subtree[i]);
             let kind = self.subtree[i + offset + 1];
             let lo = self.subtree[i + offset + 2] as usize;
             let len = self.subtree[i + offset + 3] as usize;
@@ -110,7 +162,7 @@ impl FlatTree {
                     }
                     0b01 => {
                         let index = idx * literal_step_size;
-                        let id = get(&self.literal, index)? as i32;
+                        let id = spans.read_span(get(&self.literal, index)?);
                         let symbol = text(get(&self.literal, index + 1)?)?;
                         let text = if extended_leaf_data {
                             let kind = get(&self.literal, index + 2)?;
@@ -126,7 +178,7 @@ impl FlatTree {
                     }
                     0b10 => {
                         let index = idx * 3;
-                        let id = get(&self.punct, index)? as i32;
+                        let id = spans.read_span(get(&self.punct, index)?);
                         let code = get(&self.punct, index + 1)?;
                         let char =
                             char::from_u32(code).ok_or(InvalidFlatTree::InvalidChar(code))?;
@@ -139,7 +191,7 @@ impl FlatTree {
                     }
                     _ => {
                         let index = idx * ident_step_size;
-                        let id = get(&self.ident, index)? as i32;
+                        let id = spans.read_span(get(&self.ident, index)?);
                         let name = text(get(&self.ident, index + 1)?)?;
                         let is_raw = extended_leaf_data && get(&self.ident, index + 2)? == 1;
                         let text = if is_raw {
@@ -267,7 +319,8 @@ fn literal_text(symbol: &str, kind: u32, suffix: &str) -> SmolStr {
     SmolStr::from(text + suffix)
 }
 
-struct FlatTreeBuilder<'a> {
+struct FlatTreeBuilder<'a, 's> {
+    spans: &'s mut dyn SpanWriter,
     encode_close_span: bool,
     extended_leaf_data: bool,
     work: VecDeque<(usize, &'a Subtree)>,
@@ -283,9 +336,10 @@ struct FlatTreeBuilder<'a> {
     text: Vec<String>,
 }
 
-impl<'a> FlatTreeBuilder<'a> {
-    fn new(version: ProMacroExpanderVersion) -> FlatTreeBuilder<'a> {
+impl<'a, 's> FlatTreeBuilder<'a, 's> {
+    fn new(version: ProMacroExpanderVersion, spans: &'s mut dyn SpanWriter) -> Self {
         FlatTreeBuilder {
+            spans,
             encode_close_span: version >= ProMacroExpanderVersion::EncodeCloseSpanVersion,
             extended_leaf_data: version >= ProMacroExpanderVersion::ExtendedLeafData,
             work: VecDeque::new(),
@@ -342,7 +396,7 @@ impl<'a> FlatTreeBuilder<'a> {
                 TokenTree::Leaf(Leaf::Literal(child)) => {
                     let idx = self.literal_count as u32;
                     self.literal_count += 1;
-                    self.literal.push(child.id as u32);
+                    self.literal.push(self.spans.write_span(child.id));
                     if self.extended_leaf_data {
                         let (symbol, kind, suffix) = split_literal(&child.text);
                         let symbol = self.intern(symbol);
@@ -356,7 +410,7 @@ impl<'a> FlatTreeBuilder<'a> {
                 }
                 TokenTree::Leaf(Leaf::Punct(child)) => {
                     let idx = (self.punct.len() / 3) as u32;
-                    self.punct.push(child.id as u32);
+                    self.punct.push(self.spans.write_span(child.id));
                     self.punct.push(u32::from(child.char));
                     self.punct.push(match child.spacing {
                         Spacing::Alone => 0,
@@ -367,7 +421,7 @@ impl<'a> FlatTreeBuilder<'a> {
                 TokenTree::Leaf(Leaf::Ident(child)) => {
                     let idx = self.ident_count as u32;
                     self.ident_count += 1;
-                    self.ident.push(child.id as u32);
+                    self.ident.push(self.spans.write_span(child.id));
                     if self.extended_leaf_data {
                         let (name, is_raw) = match child.text.strip_prefix("r#") {
                             Some(name) => (name, true),
@@ -389,10 +443,10 @@ impl<'a> FlatTreeBuilder<'a> {
     fn enqueue(&mut self, subtree: &'a Subtree) -> u32 {
         let idx = self.subtree.len() / self.step_size();
         let delimiter_id = subtree.delimiter.map_or(-1, |it| it.id);
-        self.subtree.push(delimiter_id as u32);
+        self.subtree.push(self.spans.write_span(delimiter_id));
         if self.encode_close_span {
-            // The close span id
-            self.subtree.push(u32::MAX);
+            let close_span = self.spans.write_close_span(delimiter_id);
+            self.subtree.push(close_span);
         }
         self.subtree
             .push(match subtree.delimiter.map(|it| it.kind) {

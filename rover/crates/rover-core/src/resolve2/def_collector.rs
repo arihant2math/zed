@@ -595,13 +595,7 @@ impl<'a> DefCollector<'a> {
 
     fn expand_macro(&self, call: MacroCallInfo, def: MacroDefInfo) -> Option<ExpansionOutput> {
         let def_data = RsMacroDataWithHash::from_def_info(&def, false).ok()?;
-        let env = self
-            .def_map
-            .meta_data
-            .env
-            .iter()
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect();
+        let env = self.def_map.meta_data.env.clone();
         let call_data = RsMacroCallDataWithHash::new(
             RsMacroCallData::new(call.body.clone(), env),
             call.body_hash,

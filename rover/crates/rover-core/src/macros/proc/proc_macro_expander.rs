@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use indexmap::IndexMap;
+use rover_base::notifications::{LoggingNotificationSink, NotificationSink};
 use rover_base::openapiext::utils::is_unit_test_mode;
 use rover_cargo::project::workspace::ProcMacroArtifact;
 use rover_cargo::toolchain::rs_toolchain_base::RsToolchainBase;
@@ -17,10 +18,13 @@ use super::pro_macro_expander_version::ProMacroExpanderVersion;
 use super::proc_macro_application_service::ProcMacroApplicationService;
 use super::proc_macro_server_pool::{ProcMacroServerPool, RequestSendError};
 use super::process_aborted_exception::ProcessAbortedException;
-use super::request::{ExpnGlobals, Request};
-use super::response::Response;
+use super::request::{ExpnGlobals, Request, SpanMode};
+use super::response::{ExpandMacroExtended, Response};
+use super::span_data_table::SpanDataTable;
 use crate::macros::range_map::{MappedText, RangeMap};
-use crate::macros::tt::{FlatTree, MappedSubtree, Subtree, TokenTreeParserExt};
+use crate::macros::tt::{
+    FlatTree, InvalidFlatTree, MappedSubtree, Subtree, TokenMap, TokenTreeParserExt,
+};
 
 /// A procedural macro definition: the macro name and the compiled proc macro library.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -64,16 +68,28 @@ static MIN_RUSTC_VERSION_WITH_EXPANDER_VERSION_CHECK: LazyLock<Version> =
     LazyLock::new(|| Version::new(1, 70, 0));
 
 /// Expands procedural macros out of process via a [`ProcMacroServerPool`].
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ProcMacroExpander {
     toolchain: Option<Arc<dyn RsToolchainBase>>,
     server: Option<Arc<ProcMacroServerPool>>,
     timeout: Duration,
     is_enabled: bool,
+    notifications: Option<Arc<dyn NotificationSink>>,
+}
+
+impl std::fmt::Debug for ProcMacroExpander {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProcMacroExpander")
+            .field("toolchain", &self.toolchain)
+            .field("server", &self.server)
+            .field("timeout", &self.timeout)
+            .field("is_enabled", &self.is_enabled)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ProcMacroExpander {
-    pub const EXPANDER_VERSION: i32 = 11;
+    pub const EXPANDER_VERSION: i32 = 12;
 
     /// The default of the `org.rust.macros.proc.timeout` registry key.
     pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(20_000);
@@ -89,7 +105,17 @@ impl ProcMacroExpander {
             server,
             timeout,
             is_enabled,
+            notifications: None,
         }
+    }
+
+    /// Where to tell the user that the proc macro server is too new (logged by default).
+    pub fn with_notifications(
+        mut self,
+        notifications: Arc<dyn NotificationSink>,
+    ) -> ProcMacroExpander {
+        self.notifications = Some(notifications);
+        self
     }
 
     /// The expander for a crate of a Cargo project with the given toolchain, real rustc
@@ -175,6 +201,7 @@ impl ProcMacroExpander {
             server,
             &macro_call_body_tt,
             attr_subtree.as_ref(),
+            Some(&merged_token_map),
             &def.name,
             &lib,
             env,
@@ -196,17 +223,22 @@ impl ProcMacroExpander {
             server,
             macro_call_body,
             attributes,
+            None,
             macro_name,
             lib,
             env,
         )
     }
 
+    /// Expands the macro; `token_map` holds the source positions of the tokens of the body and
+    /// the attribute, if known.
+    #[allow(clippy::too_many_arguments)]
     fn expand_macro_as_tt_with_err_internal(
         &self,
         server: &ProcMacroServerPool,
         macro_call_body: &Subtree,
         attributes: Option<&Subtree>,
+        token_map: Option<&TokenMap>,
         macro_name: &str,
         lib: &str,
         env: &IndexMap<String, String>,
@@ -223,33 +255,75 @@ impl ProcMacroExpander {
         let version = server
             .request_expander_version()
             .map_err(|e| self.to_proc_macro_expansion_error(e))?;
+
+        let mut span_table = match version.span_mode() {
+            SpanMode::RustAnalyzer => Some(SpanDataTable::new(token_map)),
+            SpanMode::Id => None,
+        };
+        let (macro_body, attributes, has_global_spans, span_data_table) = match &mut span_table {
+            Some(table) => {
+                let macro_body = FlatTree::from_subtree_with_spans(macro_call_body, version, table);
+                let attributes =
+                    attributes.map(|it| FlatTree::from_subtree_with_spans(it, version, table));
+                let call_site = table.call_site();
+                let globals = ExpnGlobals {
+                    def_site: call_site,
+                    call_site,
+                    mixed_site: call_site,
+                };
+                (macro_body, attributes, Some(globals), table.serialize())
+            }
+            None => (
+                FlatTree::from_subtree(macro_call_body, version),
+                attributes.map(|it| FlatTree::from_subtree(it, version)),
+                (version >= ProMacroExpanderVersion::HasGlobalSpans)
+                    .then_some(ExpnGlobals::UNSPECIFIED),
+                Vec::new(),
+            ),
+        };
         let request = Request::ExpandMacro {
-            macro_body: FlatTree::from_subtree(macro_call_body, version),
+            macro_body,
             macro_name: macro_name.to_owned(),
-            attributes: attributes.map(|it| FlatTree::from_subtree(it, version)),
+            attributes,
             lib: remote_lib,
             env: env_mapped
                 .iter()
                 .map(|(k, v)| vec![(*k).to_owned(), v.clone()])
                 .collect(),
             current_dir: env_mapped.get("CARGO_MANIFEST_DIR").cloned(),
-            has_global_spans: (version >= ProMacroExpanderVersion::HasGlobalSpans)
-                .then_some(ExpnGlobals::UNSPECIFIED),
+            has_global_spans,
+            span_data_table,
         };
         let response = server
             .send(request, self.timeout)
             .map_err(|e| self.to_proc_macro_expansion_error(e))?;
-        let Response::ExpandMacro(expansion) = response else {
-            tracing::error!("Unexpected response to an `ExpandMacro` request: {response:?}");
-            return Err(ProcMacroExpansionError::IoExceptionThrown);
+        let expansion = match (response, &span_table) {
+            (Response::ExpandMacro(Ok(flat_tree)), None) => flat_tree.to_token_tree(version),
+            // Servers that predate `ExpandMacroExtended` only use the spans of the request
+            (Response::ExpandMacro(Ok(flat_tree)), Some(table)) => {
+                flat_tree.to_token_tree_with_spans(version, table)
+            }
+            (
+                Response::ExpandMacroExtended(Ok(ExpandMacroExtended {
+                    tree,
+                    span_data_table,
+                })),
+                Some(table),
+            ) => {
+                tree.to_token_tree_with_spans(version, &table.with_response_spans(&span_data_table))
+            }
+            (Response::ExpandMacro(Err(panic)) | Response::ExpandMacroExtended(Err(panic)), _) => {
+                return Err(ProcMacroExpansionError::ServerSideError(panic.message));
+            }
+            (response, _) => {
+                tracing::error!("Unexpected response to an `ExpandMacro` request: {response:?}");
+                return Err(ProcMacroExpansionError::IoExceptionThrown);
+            }
         };
-        match expansion {
-            Ok(flat_tree) => flat_tree.to_token_tree(version).map_err(|e| {
-                tracing::error!("Malformed token tree from `{INTELLIJ_RUST_NATIVE_HELPER}`: {e}");
-                ProcMacroExpansionError::IoExceptionThrown
-            }),
-            Err(panic) => Err(ProcMacroExpansionError::ServerSideError(panic.message)),
-        }
+        expansion.map_err(|e: InvalidFlatTree| {
+            tracing::error!("Malformed token tree from `{INTELLIJ_RUST_NATIVE_HELPER}`: {e}");
+            ProcMacroExpansionError::IoExceptionThrown
+        })
     }
 
     fn to_proc_macro_expansion_error(&self, error: RequestSendError) -> ProcMacroExpansionError {
@@ -273,6 +347,16 @@ impl ProcMacroExpander {
                 }
             },
             RequestSendError::UnknownVersion(version) => {
+                if let Some(server) = &self.server {
+                    match &self.notifications {
+                        Some(notifications) => {
+                            server.notify_unsupported_version(&**notifications, version)
+                        }
+                        None => {
+                            server.notify_unsupported_version(&LoggingNotificationSink, version)
+                        }
+                    }
+                }
                 ProcMacroExpansionError::UnsupportedExpanderVersion(version)
             }
         }
