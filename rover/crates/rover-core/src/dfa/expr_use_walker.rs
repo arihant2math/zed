@@ -12,6 +12,7 @@ use rover_syntax::generated::nodes::{
 use crate::dfa::memory_categorization::{
     Categorization, Cmt, Interior, InteriorKind, MemoryCategorizationContext, MutabilityCategory,
 };
+use crate::macros::builtin::format_parser::{format_macro_captures, resolve_format_capture};
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode};
 use crate::psi::ext::{
     RsBindingModeKind, RsBlockExt, RsElementExt, RsExprRsBinaryOpExt, RsFieldsOwnerExt,
@@ -233,6 +234,34 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
             type_,
         );
         self.delegate.use_element(&ident.clone().into(), &cmt);
+    }
+
+    /// Uses the local variables captured by the format string of `macro_call`, which is not
+    /// expanded.
+    fn use_format_captures(&mut self, macro_call: &PsiNode<RsMacroCall>) {
+        let db = self.db();
+        let Some((literal, captures)) = format_macro_captures(db, macro_call) else {
+            return;
+        };
+        let element: AnyRsElement = literal.clone().into();
+        for capture in captures {
+            let Some(declaration) = resolve_format_capture(db, &literal, &capture.name)
+                .and_then(|it| it.cast::<PsiNode<RsPatBinding>>())
+            else {
+                continue;
+            };
+            let mutability = declaration.mutability(db);
+            let type_ = declaration.type_(db);
+            let cmt = Cmt::new(
+                element.clone(),
+                Some(Categorization::Local {
+                    declaration: declaration.into(),
+                }),
+                MutabilityCategory::from_mutability(mutability),
+                type_,
+            );
+            self.delegate.use_element(&element, &cmt);
+        }
     }
 
     fn use_all_macro_body_idents(&mut self, element: &AnyRsElement) {
@@ -525,6 +554,7 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
                     for expr in args.iter().filter_map(|it| it.expr()) {
                         self.walk_expr(&PsiNode::new(expr));
                     }
+                    self.use_format_captures(macro_call);
                 }
             }
             AnyRsElement::AssertMacroArgument(argument) => {
@@ -536,6 +566,7 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
                 for expr in args.iter().filter_map(|it| it.expr()) {
                     self.walk_expr(&PsiNode::new(expr));
                 }
+                self.use_format_captures(macro_call);
             }
             // Type inference is not implemented for `asm!` macro calls, so they are skipped
             AnyRsElement::AsmMacroArgument(_) => {}
@@ -549,6 +580,7 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
                     let element = AnyRsElement::from(macro_call.clone());
                     self.use_all_paths(&element);
                     self.use_all_macro_body_idents(&element);
+                    self.use_format_captures(macro_call);
                 }
             }
 

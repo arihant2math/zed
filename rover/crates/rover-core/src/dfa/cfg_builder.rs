@@ -14,6 +14,7 @@ use rover_syntax::generated::nodes::{
 };
 
 use crate::dfa::control_flow_graph::{CFGEdgeData, CFGGraph, CFGNode, CFGNodeData};
+use crate::macros::builtin::format_parser::format_macro_captures;
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
     AnyRsLooplikeExpr, AnyRsOuterAttributeOwner, RsBinaryOpExt, RsBlockExprExt, RsBlockExt,
@@ -560,12 +561,16 @@ impl<'a> CFGBuilder<'a> {
         let sub_elements_exit = match sub_exprs_exit {
             Some(exit) => exit,
             None => {
+                let format_string =
+                    format_macro_captures(db, macro_call).map(|(literal, _)| literal.syntax(db));
                 let sub_paths_idents: Vec<_> = macro_call
                     .syntax(db)
                     .descendants()
                     .skip(1)
                     .filter(|node| {
-                        RsPathExpr::can_cast(node.kind()) || RsMacroBodyIdent::can_cast(node.kind())
+                        RsPathExpr::can_cast(node.kind())
+                            || RsMacroBodyIdent::can_cast(node.kind())
+                            || Some(node) == format_string.as_ref()
                     })
                     .map(|node| PsiNode::new(RsNode::from(node)))
                     .collect();

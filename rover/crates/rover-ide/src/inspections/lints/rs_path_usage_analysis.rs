@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use rover_core::crate_::CrateRef;
+use rover_core::macros::builtin::format_parser::{format_macro_captures, resolve_format_capture};
 use rover_core::macros::decl::MACRO_DOLLAR_CRATE_IDENTIFIER;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
@@ -15,7 +16,7 @@ use rover_core::types::infer::{RsInferenceData as _, type_inference::ResolvedPat
 use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsMethodCall, RsPatIdent, RsPath, RsPathExpr, RsTraitItem, RsUseSpeck,
+    RsMacroCall, RsMethodCall, RsPatIdent, RsPath, RsPathExpr, RsTraitItem, RsUseSpeck,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
@@ -141,6 +142,20 @@ fn handle_element(db: &RoverDb, element: &PsiNode<RsNode>, usage: &mut PathUsage
                         .unwrap_or_default();
                     usage.record_path(name, targets);
                 }
+            }
+        }
+        SyntaxKind::MACRO_CALL => {
+            let Some(call) = element.cast::<RsMacroCall>() else {
+                return;
+            };
+            let Some((literal, captures)) = format_macro_captures(db, &call) else {
+                return;
+            };
+            for capture in captures {
+                let targets = resolve_format_capture(db, &literal, &capture.name)
+                    .into_iter()
+                    .collect();
+                usage.record_path(capture.name, targets);
             }
         }
         SyntaxKind::METHOD_CALL => {

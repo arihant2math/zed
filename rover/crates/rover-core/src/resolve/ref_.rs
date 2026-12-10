@@ -6,6 +6,8 @@ pub mod rs_derive_trait_reference_impl;
 pub use self::rs_derive_trait_reference_impl::*;
 pub mod rs_extern_crate_reference_impl;
 pub use self::rs_extern_crate_reference_impl::*;
+pub mod rs_format_capture_reference_impl;
+pub use self::rs_format_capture_reference_impl::*;
 pub mod rs_index_expr_reference_impl;
 pub use self::rs_index_expr_reference_impl::*;
 pub mod rs_label_reference_impl;

@@ -15,7 +15,9 @@ use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
 use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
-use rover_core::resolve::ref_::{RsLitExprReference, RsLitExprReferenceContributor};
+use rover_core::resolve::ref_::{
+    RsFormatCaptureReference, RsLitExprReference, RsLitExprReferenceContributor, RsReference,
+};
 use rover_db::files::FileKind;
 use rover_db::index::SourceRootKind;
 use rover_db::{GlobalSearchScope, RoverDb};
@@ -321,6 +323,14 @@ pub fn resolve_at(
         it.is_reference_element()
     })?;
     if let Some(token) = find_element_at(&rust_root(db, file)?, offset) {
+        if let Some(capture) = RsFormatCaptureReference::at_offset(db, &token, offset) {
+            let variants = capture
+                .multi_resolve(db)
+                .iter()
+                .map(|it| resolved_element(db, it))
+                .collect();
+            return Ok(outcome_of(variants));
+        }
         let limit = element.as_ref().map(|it| it.syntax(db));
         if let Some(outcome) = resolve_contributed_reference(db, &token, offset, limit.as_ref()) {
             return Ok(outcome);
@@ -439,6 +449,9 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
     let root = db.rust_syntax(editor.file_id())?;
     let offset = adjust_offset(editor.text(), editor.caret_offset());
     let token = find_element_at(&root, offset)?;
+    if let Some(capture) = RsFormatCaptureReference::at_offset(db, &token, offset) {
+        return capture.resolve(db);
+    }
     for node in token.parent_ancestors() {
         let element = PsiNode::new(RsNode::from(node.clone()));
         if !element.is_reference_element() {
@@ -481,6 +494,9 @@ pub fn element_at_caret(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement> {
     let root = db.rust_syntax(editor.file_id())?;
     let offset = adjust_offset(editor.text(), editor.caret_offset());
     let token = find_element_at(&root, offset)?;
+    if let Some(capture) = RsFormatCaptureReference::at_offset(db, &token, offset) {
+        return capture.resolve(db);
+    }
     let evaluator = RsTargetElementEvaluator;
     let reference = token.parent_ancestors().find_map(|node| {
         let element = PsiNode::new(RsNode::from(node.clone()));

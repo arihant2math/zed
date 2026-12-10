@@ -28,6 +28,8 @@ mod let_chains_tests;
 pub mod engine;
 #[cfg(test)]
 mod find_usages_scope_tests;
+#[cfg(test)]
+mod format_macro_tests;
 mod ide;
 #[cfg(test)]
 mod false_positive_regression_tests;

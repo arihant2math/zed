@@ -41,7 +41,8 @@ use crate::psi::rs_psi_impl_util::{LocalSearchScope, RsPsiImplUtil, SearchScope}
 use crate::resolve::name_resolution::{process_local_variables, process_nested_scopes_upwards};
 use crate::resolve::processors::{collect_names, pick_first_resolve_variant};
 use crate::resolve::ref_::{
-    RsMacroBodyReferenceDelegateImpl, RsReference, RsReferencesSearchExtensionImpl,
+    RsFormatCaptureReference, RsMacroBodyReferenceDelegateImpl, RsReference,
+    RsReferencesSearchExtensionImpl,
 };
 use crate::resolve::scope_entry::Namespaces;
 use crate::resolve2::{DefMapService, FileInclusionPoint, find_file_inclusion_points_for};
@@ -767,6 +768,7 @@ fn references_search_all(
     let mut search = ReferencesSearch {
         db,
         seen: FxHashSet::default(),
+        searched_format_strings: FxHashSet::default(),
         references: Vec::new(),
     };
     for (word, group) in &by_word {
@@ -865,6 +867,9 @@ fn outermost_roots(roots: impl IntoIterator<Item = SyntaxNode>) -> Vec<SyntaxNod
 struct ReferencesSearch<'a> {
     db: &'a RoverDb,
     seen: FxHashSet<(NodeKey, TextRange)>,
+    /// The string literals whose captured identifiers named like the searched word were
+    /// collected.
+    searched_format_strings: FxHashSet<(NodeKey, SmolStr)>,
     references: Vec<Box<dyn RsReference>>,
 }
 
@@ -890,6 +895,14 @@ impl ReferencesSearch<'_> {
                     && let Some(doc_token) = doc.token_at_offset(offset).right_biased()
                 {
                     token = doc_token;
+                }
+                if is_string_literal(&token) {
+                    candidates.clear();
+                    candidates.extend(targets.iter().filter(|it| it.contains(db, &token)));
+                    if !candidates.is_empty() {
+                        self.search_format_string(&token, word, &candidates);
+                    }
+                    continue;
                 }
                 let token_text = token.text();
                 let (prefix_len, bare_text) = match token_text.strip_prefix("r#") {
@@ -928,6 +941,43 @@ impl ReferencesSearch<'_> {
             }
         }
     }
+}
+
+impl ReferencesSearch<'_> {
+    /// Collects the references to `targets` from the identifiers named `word` captured by the
+    /// string literal `token` if it is a format string.
+    fn search_format_string(&mut self, token: &SyntaxToken, word: &str, targets: &[&SearchTarget]) {
+        let Some(literal) = token.parent().and_then(nodes::RsLitExpr::cast) else {
+            return;
+        };
+        let literal = PsiNode::new(literal);
+        if !self
+            .searched_format_strings
+            .insert((literal.node_key(), SmolStr::new(word)))
+        {
+            return;
+        }
+        for reference in RsFormatCaptureReference::of_literal(self.db, &literal) {
+            if reference.name() != word {
+                continue;
+            }
+            let range = reference.range_in_element(self.db);
+            if targets
+                .iter()
+                .any(|it| reference.is_reference_to(self.db, &it.element))
+                && self.seen.insert((literal.node_key(), range))
+            {
+                self.references.push(Box::new(reference));
+            }
+        }
+    }
+}
+
+fn is_string_literal(token: &SyntaxToken) -> bool {
+    matches!(
+        SyntaxKind::from_raw(token.kind()),
+        Some(SyntaxKind::STRING_LITERAL | SyntaxKind::RAW_STRING_LITERAL)
+    )
 }
 
 /// The reference of `element`, if it is an element that has one.

@@ -870,6 +870,63 @@ fn renames_across_files_and_refuses_library_items() {
 }
 
 #[test]
+fn resolves_renames_and_uses_identifiers_captured_by_format_strings() {
+    let mut session = session();
+    let text = "use std::fmt::Write;\n\nconst LIMIT: usize = 3;\n\nfn check(count: usize, out: &mut String) {\n    if count == LIMIT { panic!(\"count: {count:?} of {LIMIT}\"); }\n    let _ = write!(out, \"{count:>5}\");\n}\n";
+    let (uri, version) = session.open_text(PLAYGROUND, text);
+    let messages = messages(&session.client.diagnostics(&uri, version));
+    assert!(
+        !messages
+            .iter()
+            .any(|it| it.contains("never used") || it.contains("Unused")),
+        "{messages:?}"
+    );
+
+    let definition = session.result("textDocument/definition", at(&uri, text, "{count:?}", 1));
+    assert_eq!(
+        definition[0]["targetSelectionRange"]["start"],
+        position_of(text, "count: usize", 0)
+    );
+    let definition = session.result("textDocument/definition", at(&uri, text, "{LIMIT}", 2));
+    assert_eq!(
+        definition[0]["targetSelectionRange"]["start"],
+        position_of(text, "LIMIT: usize", 0)
+    );
+
+    let mut params = at(&uri, text, "count: usize", 0);
+    params["context"] = json!({ "includeDeclaration": false });
+    let references: Vec<Value> = session
+        .result("textDocument/references", params)
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| it["range"]["start"].clone())
+        .collect();
+    assert_eq!(
+        references,
+        [
+            position_of(text, "count ==", 0),
+            position_of(text, "{count:?}", 1),
+            position_of(text, "{count:>5}", 1),
+        ]
+    );
+
+    let prepared = session.result("textDocument/prepareRename", at(&uri, text, "{count:?}", 3));
+    assert_eq!(text_at(text, &prepared), "count");
+    let mut params = at(&uri, text, "{count:?}", 3);
+    params["newName"] = json!("total");
+    let edit = session.result("textDocument/rename", params);
+    let edits = &edit["documentChanges"][0]["edits"];
+    assert_eq!(
+        apply_edits(text, edits),
+        text.replace("count: usize", "total: usize")
+            .replace("count ==", "total ==")
+            .replace("{count", "{total")
+    );
+    session.close(&uri);
+}
+
+#[test]
 fn formats_documents_with_rustfmt() {
     let mut session = session();
     let text = "fn  check( )->i32{\n1+  2}\n";

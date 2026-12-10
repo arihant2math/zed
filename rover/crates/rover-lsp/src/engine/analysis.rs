@@ -9,7 +9,7 @@ use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
 use rover_core::psi::ext::RsNamedElement;
-use rover_core::resolve::ref_::{RsReference, reference_of};
+use rover_core::resolve::ref_::{RsFormatCaptureReference, RsReference, reference_of};
 use rover_db::RoverDb;
 use rover_ide::framework::{FilePosition, NavigationTarget};
 use rover_ide::navigation::goto::RsTargetElementEvaluator;
@@ -100,6 +100,9 @@ pub fn target_elements(db: &RoverDb, position: FilePosition) -> Vec<AnyRsElement
     let Some(token) = token_at_position(db, position) else {
         return Vec::new();
     };
+    if let Some(capture) = RsFormatCaptureReference::at_offset(db, &token, position.offset) {
+        return capture.multi_resolve(db);
+    }
     if let Some(reference) = reference_at(db, &token) {
         let flags = RsTargetElementEvaluator::ELEMENT_NAME_ACCEPTED;
         if let Some(element) =

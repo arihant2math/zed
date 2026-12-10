@@ -10,6 +10,7 @@ use rover_cargo::project::workspace::Edition;
 use rover_cargo::toolchain::tools::{Rustfmt, RustfmtArgs, RustfmtProject};
 use rover_core::psi::element::{AnyRsElement, PsiElement};
 use rover_core::psi::rs_psi_impl_util::SearchScope;
+use rover_core::resolve::ref_::RsFormatCaptureReference;
 use rover_db::edit::{PsiTransaction, WorkspaceEdit};
 use rover_db::index::SourceRootKind;
 use rover_db::{GlobalSearchScope, RoverDb};
@@ -426,11 +427,12 @@ fn rename_target(
     position: FilePosition,
 ) -> Result<(AnyRsElement, TextRange), String> {
     let token = token_at_position(db, position).ok_or("Nothing to rename here")?;
+    let capture = RsFormatCaptureReference::at_offset(db, &token, position.offset);
     let is_name = matches!(
         SyntaxKind::from_raw(token.kind()),
         Some(SyntaxKind::IDENTIFIER | SyntaxKind::QUOTE_IDENTIFIER)
     );
-    if !is_name {
+    if !is_name && capture.is_none() {
         return Err("Nothing to rename here".to_owned());
     }
     let element = target_elements(db, position)
@@ -446,6 +448,9 @@ fn rename_target(
         .ok_or("Elements of macro expansions cannot be renamed")?;
     if db.source_root(file_id) != SourceRootKind::Workspace {
         return Err("Elements of libraries cannot be renamed".to_owned());
+    }
+    if let Some(capture) = capture {
+        return Ok((element, capture.absolute_range()));
     }
     let range = reference_at(db, &token)
         .and_then(|reference| reference_range(db, reference.as_ref()))

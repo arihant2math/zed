@@ -25,7 +25,7 @@ use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::psi::rs_psi_impl_util::SearchScope;
 use rover_core::resolve::name_resolution::process_local_variables;
-use rover_core::resolve::ref_::{RsReference, RsReferenceBase};
+use rover_core::resolve::ref_::{RsFormatCaptureReference, RsReference, RsReferenceBase};
 use rover_core::stubs::index::rs_modules_index::RsModulesIndex;
 use rover_db::RoverDb;
 use rover_db::edit::{FileSystemEdit, PsiTransaction, PsiTransactionError};
@@ -36,8 +36,10 @@ use rover_syntax::generated::nodes::{
     RsStructLiteralField, RsValueParameter,
 };
 use rover_syntax::literal::escape_identifier_if_needed;
+use rover_syntax::names_validator::is_valid_rust_variable_identifier;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 use rover_syntax::token_set::TokenSet;
 use smol_str::SmolStr;
 
@@ -93,6 +95,27 @@ impl fmt::Debug for UsageInfo {
             .field("is_non_code_usage", &self.is_non_code_usage)
             .finish()
     }
+}
+
+/// Renames the identifier captured by a format string in place, so that the other parts of the
+/// string literal can be renamed as text occurrences too. Format strings can't capture raw
+/// identifiers, so the capture is not renamed to a keyword.
+fn rename_format_capture(
+    transaction: &mut PsiTransaction,
+    capture: &RsFormatCaptureReference,
+    new_name: &str,
+) -> Result<(), PsiTransactionError> {
+    if !is_valid_rust_variable_identifier(new_name) {
+        return Ok(());
+    }
+    let Some(file_id) = capture.literal().file_id() else {
+        return Ok(());
+    };
+    transaction.add_file_edit(
+        file_id,
+        TextEdit::replace(capture.absolute_range(), new_name),
+    )?;
+    Ok(())
 }
 
 /// Renames Rust named elements: keeps struct literal shorthands and field patterns valid,
@@ -287,6 +310,10 @@ impl RsRenameProcessor {
             let Some(reference) = &usage.reference else {
                 continue;
             };
+            if let Some(capture) = reference.downcast_ref::<RsFormatCaptureReference>() {
+                rename_format_capture(transaction, capture, new_name)?;
+                continue;
+            }
             let Some(syntax) = reference.element().psi().try_syntax(db) else {
                 continue;
             };
