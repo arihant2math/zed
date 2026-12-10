@@ -12,6 +12,7 @@ mod crate_def_map_impls_tests;
 mod diagnostic_attribute_tests;
 #[cfg(test)]
 mod edition_2024_tests;
+mod let_chains_tests;
 pub mod engine;
 mod ide;
 #[cfg(test)]

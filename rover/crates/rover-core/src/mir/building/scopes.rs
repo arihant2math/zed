@@ -54,6 +54,21 @@ impl Scopes {
         self.breakable_scopes.pop()
     }
 
+    /// The index of the innermost breakable scope of `scope`.
+    pub fn breakable_scope_index(&self, scope: &Scope) -> Option<usize> {
+        self.breakable_scopes
+            .iter()
+            .rposition(|it| it.scope == *scope)
+    }
+
+    pub fn breakable_scope(&self, index: usize) -> Option<&BreakableScope> {
+        self.breakable_scopes.get(index)
+    }
+
+    pub fn breakable_scope_mut(&mut self, index: usize) -> Option<&mut BreakableScope> {
+        self.breakable_scopes.get_mut(index)
+    }
+
     pub fn reversed_breakable_scopes(&self) -> impl Iterator<Item = &BreakableScope> {
         self.breakable_scopes.iter().rev()
     }

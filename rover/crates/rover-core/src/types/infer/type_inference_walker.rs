@@ -2635,6 +2635,15 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         let db = self.db();
         let expr_ty = let_expr.expr(db).map(|it| {
             let ty = self.infer_type(&it);
+            // A diverging scrutinee (`if let Some(x) = return`) is coerced to the type of the
+            // pattern, which is then inferred from the pattern itself.
+            let ty = if ty.is_never() {
+                let pat_ty = TyInfer::ty_var(None);
+                self.coerce(&any_element(&it), ty, pat_ty.clone());
+                pat_ty
+            } else {
+                ty
+            };
             self.resolve_type_vars_with_obligations(&ty)
         });
         if let Some(pat) = let_expr.syntax_node(db).pat() {

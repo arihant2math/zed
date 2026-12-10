@@ -8,16 +8,19 @@ use smol_str::SmolStr;
 
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
 use crate::psi::ext::{
-    AnyRsFieldsOwner, RsBindingModeKind, RsFieldsOwnerExt, RsLitExprExt, RsNamedElement,
-    RsPatBindingExt, RsPatFieldExt, RsPatFieldKind, RsReferenceElement,
+    AnyRsFieldsOwner, AnyRsGenericDeclaration, RsBindingModeKind, RsEnumVariantExt,
+    RsFieldsOwnerExt, RsLitExprExt, RsNamedElement, RsPatBindingExt, RsPatFieldExt, RsPatFieldKind,
+    RsReferenceElement, RsTypeDeclarationElement,
 };
 use crate::stubs::stub_implementations::RsStubLiteralKind;
 use crate::types::consts::const_::{Const, ConstExpr, ConstExprValue};
 use crate::types::extensions::ExtensionsRsTypeReferenceExt;
 use crate::types::infer::fold::FoldExt;
 use crate::types::infer::type_inference_walker::RsTypeInferenceWalker;
+use crate::types::substitution::Substitution;
 use crate::types::ty::{
-    AnyRsStructOrEnumItemElement, Mutability, Ty, TyArray, TyInteger, TyKind, TyReference, TySlice,
+    AnyRsStructOrEnumItemElement, Mutability, Ty, TyArray, TyInfer, TyInteger, TyKind, TyReference,
+    TySlice,
 };
 
 pub trait PatternMatchingExt {
@@ -145,11 +148,13 @@ impl PatternMatchingExt for PsiNode<RsPat> {
             }
             RsPat::PatTupleStruct(pat) => {
                 let (expected, bm) = strip_references(&type_, def_bm);
-                fcx.write_pat_ty(self, expected.clone());
                 let path = pat.path().map(PsiNode::new);
                 let Some(item) = resolve_fields_owner(db, path.as_ref(), &expected) else {
+                    fcx.write_pat_ty(self, expected);
                     return;
                 };
+                let expected = instantiate_unknown_adt(fcx, &item, expected);
+                fcx.write_pat_ty(self, expected.clone());
                 let tuple_fields = item.positional_fields(db);
                 let subst = expected.type_parameter_values(db);
                 let pat_list = pat_list(pat.pat_list());
@@ -167,8 +172,17 @@ impl PatternMatchingExt for PsiNode<RsPat> {
             }
             RsPat::PatStruct(pat) => {
                 let (expected, mut_) = strip_references(&type_, def_bm);
+                let pat = PsiNode::new(pat);
+                let path = pat.syntax_node(db).path().map(PsiNode::new);
+                let item = resolve_fields_owner(db, path.as_ref(), &expected);
+                let expected = match &item {
+                    Some(item) => instantiate_unknown_adt(fcx, item, expected),
+                    None => expected,
+                };
                 fcx.write_pat_ty(self, expected.clone());
-                extract_struct_pat_bindings(fcx, &PsiNode::new(pat), &expected, mut_);
+                if let Some(item) = item {
+                    extract_struct_pat_bindings(fcx, &pat, &item, &expected, mut_);
+                }
             }
             RsPat::PatSlice(pat) => {
                 let (expected, bm) = strip_references(&type_, def_bm);
@@ -225,9 +239,48 @@ fn resolve_fields_owner(
     })
 }
 
+/// The type of a struct or enum variant pattern matched against a value whose type is not known
+/// yet, like a diverging scrutinee in `if let Some(x) = return`: the ADT of `item` with fresh type
+/// variables, unified with `expected`.
+fn instantiate_unknown_adt(
+    fcx: &RsTypeInferenceWalker<'_, '_>,
+    item: &AnyRsFieldsOwner,
+    expected: Ty,
+) -> Ty {
+    if !matches!(expected.kind(), TyKind::Infer(TyInfer::TyVar(_))) {
+        return expected;
+    }
+    let db = fcx.ctx.db;
+    let (declaration, declared_ty) = match item {
+        AnyRsFieldsOwner::StructItem(item) => (
+            AnyRsGenericDeclaration::from(item.clone()),
+            item.declared_type(db),
+        ),
+        AnyRsFieldsOwner::EnumVariant(variant) => {
+            let item = variant.parent_enum(db);
+            (
+                AnyRsGenericDeclaration::from(item.clone()),
+                item.declared_type(db),
+            )
+        }
+    };
+    let subst = fcx.ctx.instantiate_bounds_rs_generic_declaration(
+        fcx.lookup,
+        &declaration,
+        None,
+        &Substitution::empty(),
+    );
+    let ty = declared_ty.substitute(&subst);
+    if fcx.ctx.combine_types(&expected, &ty).is_err() {
+        return expected;
+    }
+    ty
+}
+
 fn extract_struct_pat_bindings(
     fcx: &mut RsTypeInferenceWalker<'_, '_>,
     pat: &PsiNode<RsPatStruct>,
+    item: &AnyRsFieldsOwner,
     expected: &Ty,
     mut_: RsBindingModeKind,
 ) {
@@ -235,10 +288,6 @@ fn extract_struct_pat_bindings(
     let lookup = fcx.lookup;
     let db = ctx.db;
     let ast = pat.syntax_node(db);
-    let path = ast.path().map(PsiNode::new);
-    let Some(item) = resolve_fields_owner(db, path.as_ref(), expected) else {
-        return;
-    };
 
     let mut struct_fields = FxHashMap::default();
     for field in item.named_fields(db) {

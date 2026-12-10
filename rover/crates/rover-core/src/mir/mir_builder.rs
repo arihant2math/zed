@@ -570,9 +570,9 @@ impl<'db> MirBuilder<'db> {
                 block.terminate_with_unreachable(Some(source));
                 Ok(self.basic_blocks.new(false).and_unit())
             }
-            ThirExprKind::Continue | ThirExprKind::Break { .. } | ThirExprKind::Return => {
-                self.statement_expr(block, expr, None)
-            }
+            ThirExprKind::Continue { .. }
+            | ThirExprKind::Break { .. }
+            | ThirExprKind::Return { .. } => self.statement_expr(block, expr, None),
             ThirExprKind::VarRef { .. }
             | ThirExprKind::UpvarRef
             | ThirExprKind::PlaceTypeAscription
@@ -828,8 +828,8 @@ impl<'db> MirBuilder<'db> {
             | ThirExprKind::Assign { .. }
             | ThirExprKind::AssignOp { .. }
             | ThirExprKind::Break { .. }
-            | ThirExprKind::Continue
-            | ThirExprKind::Return
+            | ThirExprKind::Continue { .. }
+            | ThirExprKind::Return { .. }
             | ThirExprKind::Literal { .. }
             | ThirExprKind::NamedConst { .. }
             | ThirExprKind::NonHirLiteral
@@ -1058,6 +1058,28 @@ impl<'db> MirBuilder<'db> {
                         variable_source,
                     )
                 })
+            }
+            ThirExprKind::Logical {
+                op: LogicOp::And,
+                left,
+                right,
+            } => {
+                let left_then_block = self
+                    .then_else_break(
+                        block,
+                        left,
+                        temp_scope_override,
+                        break_scope,
+                        variable_source,
+                    )?
+                    .block;
+                self.then_else_break(
+                    left_then_block,
+                    right,
+                    temp_scope_override,
+                    break_scope,
+                    variable_source,
+                )
             }
             ThirExprKind::Let { pat, expr } => self.lower_let_expr(
                 block,
@@ -2255,8 +2277,8 @@ impl<'db> MirBuilder<'db> {
             | ThirExprKind::VarRef { .. }
             | ThirExprKind::UpvarRef
             | ThirExprKind::Break { .. }
-            | ThirExprKind::Continue
-            | ThirExprKind::Return
+            | ThirExprKind::Continue { .. }
+            | ThirExprKind::Return { .. }
             | ThirExprKind::InlineAsm
             | ThirExprKind::PlaceTypeAscription
             | ThirExprKind::ValueTypeAscription => Ok(self
@@ -2347,7 +2369,14 @@ impl<'db> MirBuilder<'db> {
             } => self.in_scope(Some(region_scope), |this| {
                 this.statement_expr(block, inner, statement_scope)
             }),
-            ThirExprKind::Continue => Err(MirBuildError::NotImplemented("continue expressions")),
+            ThirExprKind::Continue { label } => self.break_scope(
+                block,
+                None,
+                &BreakableTarget::Continue {
+                    scope: label.clone(),
+                },
+                &source,
+            ),
             ThirExprKind::Break { label, expr: value } => self.break_scope(
                 block,
                 value.as_deref(),
@@ -2356,7 +2385,9 @@ impl<'db> MirBuilder<'db> {
                 },
                 &source,
             ),
-            ThirExprKind::Return => Err(MirBuildError::NotImplemented("return expressions")),
+            ThirExprKind::Return { value } => {
+                self.break_scope(block, value.as_deref(), &BreakableTarget::Return, &source)
+            }
             ThirExprKind::Assign { left, right } => {
                 if left.ty.needs_drop() {
                     return Err(MirBuildError::NotImplemented(
@@ -2401,6 +2432,7 @@ impl<'db> MirBuilder<'db> {
         }
     }
 
+    // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_build/src/build/scope.rs#L610
     fn break_scope(
         &mut self,
         block: MirBasicBlockImpl,
@@ -2408,37 +2440,62 @@ impl<'db> MirBuilder<'db> {
         target: &BreakableTarget,
         source: &MirSourceInfo,
     ) -> MirBuildResult<BlockAnd<()>> {
-        let BreakableTarget::Break {
-            scope: target_scope,
-        } = target;
+        let break_index = match target {
+            BreakableTarget::Return => {
+                let return_place = self.local_decls.return_place();
+                match self.scopes.breakable_scope(0) {
+                    Some(scope) if scope.break_destination == return_place => 0,
+                    _ => return Err(illegal_state("`return` in item with no return scope")),
+                }
+            }
+            BreakableTarget::Break { scope } | BreakableTarget::Continue { scope } => self
+                .scopes
+                .breakable_scope_index(scope)
+                .ok_or_else(|| illegal_state("No enclosing breakable scope found"))?,
+        };
         let breakable_scope = self
             .scopes
-            .reversed_breakable_scopes()
-            .find(|it| it.scope == *target_scope)
+            .breakable_scope(break_index)
             .ok_or_else(|| illegal_state("No enclosing breakable scope found"))?;
         let breakable_region_scope = breakable_scope.scope.clone();
-        let destination = breakable_scope.break_destination.clone();
-
-        let block = match value {
-            Some(value) => self.expr_into_place(block, value, &destination)?.block,
-            None => {
-                self.push_assign_unit(&block, &destination, source);
-                block
+        let destination = match target {
+            BreakableTarget::Continue { .. } => None,
+            BreakableTarget::Break { .. } | BreakableTarget::Return => {
+                Some(breakable_scope.break_destination.clone())
             }
         };
 
-        let drops = self.drops_after(&breakable_region_scope);
+        let block = match (&destination, value) {
+            (Some(destination), Some(value)) => {
+                self.expr_into_place(block, value, destination)?.block
+            }
+            (Some(destination), None) => {
+                self.push_assign_unit(&block, destination, source);
+                block
+            }
+            (None, None) => block,
+            (None, Some(_)) => {
+                return Err(illegal_state("`continue` can't have a value"));
+            }
+        };
+
+        let drops_to_schedule = self.drops_after(&breakable_region_scope);
         let breakable_scope = self
             .scopes
-            .reversed_breakable_scopes_mut()
-            .find(|it| it.scope == breakable_region_scope)
+            .breakable_scope_mut(break_index)
             .ok_or_else(|| illegal_state("No enclosing breakable scope found"))?;
-        let break_drops = &mut breakable_scope.break_drops;
-        let mut drop_node = break_drops.root;
-        for drop in drops {
-            drop_node = break_drops.add_drop(drop, drop_node);
+        let drops = match destination {
+            Some(_) => &mut breakable_scope.break_drops,
+            None => breakable_scope
+                .continue_drops
+                .as_mut()
+                .ok_or_else(|| illegal_state("`continue` outside of a loop"))?,
+        };
+        let mut drop_node = drops.root;
+        for drop in drops_to_schedule {
+            drop_node = drops.add_drop(drop, drop_node);
         }
-        break_drops.add_entry(block.clone(), drop_node);
+        drops.add_entry(block.clone(), drop_node);
         block.set_terminator_source(source.clone());
         Ok(self.basic_blocks.new(false).and_unit())
     }
@@ -2947,7 +3004,9 @@ impl<'db> MirBuilder<'db> {
         let local = local_place.local.clone();
         let source = self.source_info(&expr.span);
         match &expr.kind {
-            ThirExprKind::Break { .. } | ThirExprKind::Continue | ThirExprKind::Return => {}
+            ThirExprKind::Break { .. }
+            | ThirExprKind::Continue { .. }
+            | ThirExprKind::Return { .. } => {}
             ThirExprKind::Block { block: ast_block }
                 if ast_block.expr.is_none() && expr.ty.is_never() => {}
             _ => {

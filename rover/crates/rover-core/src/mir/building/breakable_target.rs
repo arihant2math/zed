@@ -4,5 +4,7 @@ use crate::types::regions::Scope;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum BreakableTarget {
+    Continue { scope: Scope },
     Break { scope: Scope },
+    Return,
 }

@@ -637,17 +637,7 @@ impl<'db> MirrorContext<'db> {
 
             RsExpr::BreakExpr(break_expr) => {
                 let break_expr = PsiNode::new(break_expr);
-                let target = match break_expr.label(db) {
-                    Some(label) => label
-                        .reference(db)
-                        .and_then(|it| it.resolve(db))
-                        .ok_or_else(|| malformed("Cannot resolve break target"))?,
-                    None => break_expr
-                        .contexts(db)
-                        .find(|it| AnyRsLooplikeExpr::can_cast(it.raw_kind()))
-                        .and_then(AnyRsElement::from_psi_node)
-                        .ok_or_else(|| malformed("Could not find break's loop"))?,
-                };
+                let target = loop_target(db, &break_expr)?;
                 let value = match break_expr.expr(db) {
                     Some(value) => Some(Box::new(self.mirror_expr(&value, value.as_span())?)),
                     None => None,
@@ -660,6 +650,28 @@ impl<'db> MirrorContext<'db> {
                     ty,
                     span,
                 )
+            }
+
+            RsExpr::ContExpr(cont_expr) => {
+                let target = loop_target(db, &PsiNode::new(cont_expr))?;
+                ThirExpr::new(
+                    ThirExprKind::Continue {
+                        label: Scope::Node(target),
+                    },
+                    ty,
+                    span,
+                )
+            }
+
+            RsExpr::RetExpr(ret_expr) => {
+                let value = match PsiNode::new(ret_expr).syntax_node(db).expr() {
+                    Some(value) => {
+                        let value = PsiNode::new(value);
+                        Some(Box::new(self.mirror_expr(&value, value.as_span())?))
+                    }
+                    None => None,
+                };
+                ThirExpr::new(ThirExprKind::Return { value }, ty, span)
             }
 
             RsExpr::PathExpr(path) => self.convert_rs_path_expr(&PsiNode::new(path), ty, span)?,
@@ -893,19 +905,19 @@ impl<'db> MirrorContext<'db> {
                 .right(db)
                 .ok_or_else(|| malformed("Binary expression without right operand"))?;
             let right = self.convert_cond(&right)?;
-            let op = binary
+            let left = Box::new(left);
+            let right = Box::new(right);
+            let kind = match binary
                 .binary_op(db)
                 .ok_or_else(|| malformed("Binary expression without operator"))?
-                .operator_type(db);
-            return Ok(ThirExpr::new(
-                ThirExprKind::Binary {
-                    op,
-                    left: Box::new(left),
-                    right: Box::new(right),
-                },
-                cond.type_(db),
-                cond.as_span(),
-            ));
+                .operator_type(db)
+            {
+                BinaryOperator::Bool(BoolOp::Logic(op)) => {
+                    ThirExprKind::Logical { op, left, right }
+                }
+                op => ThirExprKind::Binary { op, left, right },
+            };
+            return Ok(ThirExpr::new(kind, cond.type_(db), cond.as_span()));
         }
         if cond.cast::<RsLetExpr>().is_some() {
             return self.mirror_expr(cond, cond.as_span());
@@ -1291,6 +1303,23 @@ fn value_arguments(
 ) -> Result<Vec<PsiNode<RsExpr>>, ThirError> {
     let list = list.ok_or_else(|| malformed(message))?;
     Ok(list.expr_list().map(PsiNode::new).collect())
+}
+
+/// The loop (or labeled block) a `break` or `continue` expression jumps out of.
+fn loop_target(db: &RoverDb, expr: &impl RsLabelReferenceOwner) -> Result<AnyRsElement, ThirError> {
+    match expr.label(db) {
+        Some(label) => label
+            .reference(db)
+            .and_then(|it| it.resolve(db))
+            .and_then(|label_decl| label_decl.parent(db))
+            .and_then(AnyRsElement::from_psi_node)
+            .ok_or_else(|| malformed("Cannot resolve the target of a labeled jump")),
+        None => expr
+            .contexts(db)
+            .find(|it| AnyRsLooplikeExpr::can_cast(it.raw_kind()))
+            .and_then(AnyRsElement::from_psi_node)
+            .ok_or_else(|| malformed("Could not find the loop of a jump")),
+    }
 }
 
 fn has_let_expr(db: &RoverDb, expr: &PsiNode<RsExpr>) -> bool {

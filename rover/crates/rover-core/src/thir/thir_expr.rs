@@ -111,8 +111,12 @@ pub enum ThirExprKind {
         label: Scope,
         expr: Option<Box<ThirExpr>>,
     },
-    Continue,
-    Return,
+    Continue {
+        label: Scope,
+    },
+    Return {
+        value: Option<Box<ThirExpr>>,
+    },
     VarRef {
         local: LocalVar,
     },
