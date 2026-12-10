@@ -23,6 +23,7 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsImplItem;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{HookError, HookResult};
+use rover_toml::toml::CargoTomlGotoSuperHandler;
 
 use super::resolve::adjust_offset;
 
@@ -60,23 +61,29 @@ pub fn goto_declaration(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     navigate_to_single_target(db, editor, &targets)
 }
 
-/// `CodeInsightActions.GOTO_SUPER` for Rust: moves the caret to the super item when there is
-/// exactly one. Several targets show a popup, which leaves the caret where it is.
+/// `CodeInsightActions.GOTO_SUPER`: moves the caret to the super item when there is exactly one,
+/// using the handler of the language of the open file. A target in another file is opened in
+/// the editor, which becomes the selected one. Several targets show a popup, which leaves the
+/// caret where it is.
 pub fn goto_super(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     editor
         .commit(db)
         .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
-    let handler = RsGotoSuperHandler;
-    if !handler.is_valid_for(db, editor.file_id()) {
-        return Ok(());
-    }
-    let GotoSuperAction::Navigate(target) = handler.invoke(db, editor) else {
+    let file_id = editor.file_id();
+    let action = if RsGotoSuperHandler.is_valid_for(db, file_id) {
+        RsGotoSuperHandler.invoke(db, editor)
+    } else if CargoTomlGotoSuperHandler.is_valid_for(db, file_id) {
+        CargoTomlGotoSuperHandler.invoke(db, editor)
+    } else {
         return Ok(());
     };
-    if target.file_id != editor.file_id() {
-        return Err(HookError::Unsupported(
-            "navigation to another file than the one in the editor".to_owned(),
-        ));
+    let GotoSuperAction::Navigate(target) = action else {
+        return Ok(());
+    };
+    if target.file_id != file_id {
+        *editor = Editor::for_file(db, target.file_id).ok_or_else(|| {
+            HookError::Failed(format!("cannot open {:?} in an editor", target.file_id))
+        })?;
     }
     let range = target.focus_range.unwrap_or(target.full_range);
     editor.move_caret_to_offset(range.start());
