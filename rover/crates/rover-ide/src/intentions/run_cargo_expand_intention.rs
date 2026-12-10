@@ -74,7 +74,7 @@ impl RsElementBaseIntentionAction for RunCargoExpandIntention {
         let mod_ = match parent.ancestor_or_self::<AnyRsItemsOwner>(db)? {
             AnyRsItemsOwner::File(file) => AnyRsMod::File(file),
             AnyRsItemsOwner::ModItem(mod_item) => AnyRsMod::ModItem(mod_item),
-            AnyRsItemsOwner::Block(_) => return None,
+            AnyRsItemsOwner::Block(_) | AnyRsItemsOwner::ReplCodeFragment(_) => return None,
         };
         let cargo_project = mod_.cargo_project(db)?;
         let cargo_target = mod_.containing_cargo_target(db)?;

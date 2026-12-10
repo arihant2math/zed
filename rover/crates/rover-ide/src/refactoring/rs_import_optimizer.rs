@@ -138,6 +138,7 @@ impl RsImportOptimizer {
                 AnyRsItemsOwner::Block(_) => {
                     Self::optimize_use_items_of_scope(db, editor, &uses, path_usage);
                 }
+                AnyRsItemsOwner::ReplCodeFragment(_) => {}
             }
         });
     }

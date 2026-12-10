@@ -818,8 +818,11 @@ fn file_of_items_owner(node: &PsiNode<RsFileNode>) -> Option<RsFile> {
 
 /// The stub tree and the stub of `owner`, building them if `owner` has no attached stub.
 fn get_or_build_stub(db: &RoverDb, owner: &AnyRsItemsOwner) -> Option<(Arc<StubTree>, StubId)> {
-    if let AnyRsItemsOwner::File(file) = owner {
-        let file = RsFileBase::from_psi_node(file.upcast())?;
+    if matches!(
+        owner,
+        AnyRsItemsOwner::File(_) | AnyRsItemsOwner::ReplCodeFragment(_)
+    ) {
+        let file = RsFileBase::from_psi_node(owner.psi())?;
         return file
             .get_or_build_file_stub(db)
             .map(|tree| (tree, StubTree::ROOT));
@@ -845,7 +848,7 @@ fn get_or_build_stub(db: &RoverDb, owner: &AnyRsItemsOwner) -> Option<(Arc<StubT
             let stub_id = tree.find(SyntaxNodePtr::new(&syntax))?;
             Some((Arc::new(tree), stub_id))
         }
-        AnyRsItemsOwner::File(_) => None,
+        AnyRsItemsOwner::File(_) | AnyRsItemsOwner::ReplCodeFragment(_) => None,
     }
 }
 

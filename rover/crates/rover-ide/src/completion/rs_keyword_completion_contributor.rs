@@ -71,6 +71,9 @@ impl RsKeywordCompletionContributor {
         let extend = |pattern: PsiPattern, provider: Arc<dyn CompletionProvider>| {
             providers.borrow_mut().extend(basic, pattern, provider);
         };
+        let extend_db = |pattern: DbPsiPattern, provider: Arc<dyn CompletionProvider>| {
+            extend_with_db_pattern(&mut providers.borrow_mut(), basic, pattern, provider);
+        };
         let keywords = |keywords: &[&str]| Arc::new(RsKeywordCompletionProvider::new(keywords));
 
         extend(
@@ -92,9 +95,9 @@ impl RsKeywordCompletionContributor {
             Self::unsafe_declaration_pattern(),
             keywords(&["fn", "impl", "trait", "extern"]),
         );
-        extend(Self::new_code_statement_pattern(), keywords(&["return", "let"]));
-        extend(Self::let_pattern(), keywords(&["mut"]));
-        extend(Self::loop_flow_command_pattern(), keywords(&["break", "continue"]));
+        extend_db(Self::new_code_statement_pattern(), keywords(&["return", "let"]));
+        extend_db(Self::let_pattern(), keywords(&["mut"]));
+        extend_db(Self::loop_flow_command_pattern(), keywords(&["break", "continue"]));
         extend(Self::where_pattern(), keywords(&["where"]));
         extend(Self::const_parameter_beginning_pattern(), keywords(&["const"]));
         extend(Self::inherent_impl_declaration_pattern(), keywords(&["async"]));
@@ -109,20 +112,15 @@ impl RsKeywordCompletionContributor {
             Self::after_vis_inherent_impl_declaration_pattern(),
             keywords(&["const", "fn", "type", "unsafe"]),
         );
-        extend_with_db_pattern(
-            &mut providers.borrow_mut(),
-            basic,
-            Self::as_pattern(),
-            keywords(&["as"]),
-        );
+        extend_db(Self::as_pattern(), keywords(&["as"]));
 
         extend(Self::if_else_pattern(), Arc::new(ElseCompletionProvider));
         extend(Self::after_let_decl(), Arc::new(LetElseCompletionProvider));
-        extend(
+        extend_db(
             Self::path_expression_pattern(),
             Arc::new(ConditionKeywordsCompletionProvider),
         );
-        extend(
+        extend_db(
             Self::path_expression_pattern(),
             Arc::new(AsyncBlockCompletionProvider),
         );
@@ -130,12 +128,7 @@ impl RsKeywordCompletionContributor {
         extend(Self::path_type_pattern(), Arc::new(FnTypeCompletionProvider));
 
         extend(Self::after_if_or_while_pattern(), keywords(&["let"]));
-        extend_with_db_pattern(
-            &mut providers.borrow_mut(),
-            basic,
-            Self::after_impl_trait_pattern(),
-            keywords(&["for"]),
-        );
+        extend_db(Self::after_impl_trait_pattern(), keywords(&["for"]));
 
         RsKeywordCompletionContributor {
             providers: providers.into_inner(),
@@ -297,25 +290,42 @@ impl RsKeywordCompletionContributor {
         RsPsiPattern::base_declaration_pattern().and(Self::statement_beginning_pattern(&["unsafe"]))
     }
 
-    fn new_code_statement_pattern() -> PsiPattern {
-        Self::base_code_statement_pattern().and(Self::statement_beginning_pattern(&[]))
+    fn new_code_statement_pattern() -> DbPsiPattern {
+        Self::base_code_statement_pattern(Self::statement_beginning_pattern(&[]))
     }
 
-    fn let_pattern() -> PsiPattern {
-        Self::base_code_statement_pattern().and(Self::statement_beginning_pattern(&["let"]))
+    fn let_pattern() -> DbPsiPattern {
+        Self::base_code_statement_pattern(Self::statement_beginning_pattern(&["let"]))
     }
 
-    fn loop_flow_command_pattern() -> PsiPattern {
-        RsPsiPattern::in_any_loop()
-            .and(Self::new_code_statement_pattern().or(Self::path_expression_pattern()))
+    fn loop_flow_command_pattern() -> DbPsiPattern {
+        let syntactic = RsPsiPattern::in_any_loop().and(
+            Self::new_code_statement_pattern()
+                .pattern()
+                .clone()
+                .or(Self::path_expression_pattern().pattern().clone()),
+        );
+        Self::inside_function(syntactic)
     }
 
-    fn base_code_statement_pattern() -> PsiPattern {
-        psi_element()
-            .inside(psi_element_of::<RsFunction>())
-            .and_not(psi_element().with_parent(psi_element_of::<RsModItem>()))
-            .and_not(psi_element().with_super_parent(2, psi_element_of::<RsStructLiteralBody>()))
-            .and_not(psi_element().with_super_parent(3, psi_element_of::<RsPatStruct>()))
+    fn base_code_statement_pattern(pattern: PsiPattern) -> DbPsiPattern {
+        Self::inside_function(
+            pattern
+                .and_not(psi_element().with_parent(psi_element_of::<RsModItem>()))
+                .and_not(
+                    psi_element().with_super_parent(2, psi_element_of::<RsStructLiteralBody>()),
+                )
+                .and_not(psi_element().with_super_parent(3, psi_element_of::<RsPatStruct>())),
+        )
+    }
+
+    /// `pattern.inside(psiElement<RsFunction>())`, where the function is searched among the
+    /// contexts of the element (see [`is_inside_function`]), so that a code fragment created in
+    /// a function, such as the input of the Rust console, is inside it.
+    fn inside_function(pattern: PsiPattern) -> DbPsiPattern {
+        DbPsiPattern::new(pattern, "inside", |db, element, _| {
+            is_inside_function(db, element)
+        })
     }
 
     fn statement_beginning_pattern(start_words: &[&str]) -> PsiPattern {
@@ -415,7 +425,7 @@ impl RsKeywordCompletionContributor {
         )
     }
 
-    fn path_expression_pattern() -> PsiPattern {
+    fn path_expression_pattern() -> DbPsiPattern {
         let parent = psi_element_of::<RsPath>().with("RsPath", |element| {
             element
                 .as_node()
@@ -424,10 +434,11 @@ impl RsKeywordCompletionContributor {
                 .is_some_and(|path| path.path().is_none() && path.type_qual().is_none())
         });
 
-        psi_element_of_kind(SyntaxKind::IDENTIFIER.raw())
-            .with_parent(parent)
-            .with_super_parent(2, psi_element_of::<RsPathExpr>())
-            .inside(psi_element_of::<RsFunction>())
+        Self::inside_function(
+            psi_element_of_kind(SyntaxKind::IDENTIFIER.raw())
+                .with_parent(parent)
+                .with_super_parent(2, psi_element_of::<RsPathExpr>()),
+        )
     }
 
     fn path_type_pattern() -> PsiPattern {
@@ -742,6 +753,23 @@ fn find_element_at(root: &SyntaxNode, start: TextSize, kind: RawSyntaxKind) -> O
         .right_biased()?
         .parent_ancestors()
         .find(|node| node.kind() == kind && node.text_range().start() == start)
+}
+
+/// Whether `element` is inside a function: one of its contexts, including the contexts of code
+/// fragments, is a function. Items of a module do not belong to the function the module is
+/// declared in.
+fn is_inside_function(db: &RoverDb, element: &SyntaxElement) -> bool {
+    let node = match element {
+        SyntaxElement::Node(node) => Some(node.clone()),
+        SyntaxElement::Token(token) => token.parent(),
+    };
+    let Some(node) = node else {
+        return false;
+    };
+    iter::successors(Some(PsiNode::new(RsNode::from(node))), |it| it.context(db))
+        .map(|context| context.kind())
+        .find(|&kind| kind == SyntaxKind::FUNCTION || kind == SyntaxKind::MOD_ITEM)
+        == Some(SyntaxKind::FUNCTION)
 }
 
 /// Whether the element is a part of a macro call or of a macro expansion.

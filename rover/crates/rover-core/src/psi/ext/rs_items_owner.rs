@@ -4,7 +4,9 @@ use std::sync::{Arc, OnceLock};
 
 use rover_db::RoverDb;
 use rover_db::cache::{CacheKey, CacheNs};
-use rover_syntax::generated::nodes::{RsBlock, RsMacro, RsMetaItem, RsModItem, RsUseItem};
+use rover_syntax::generated::nodes::{
+    RsBlock, RsMacro, RsMetaItem, RsModItem, RsReplCodeFragmentElement, RsUseItem,
+};
 use smol_str::SmolStr;
 
 use crate::psi::element::{
@@ -23,7 +25,7 @@ use crate::utils::evaluation::ThreeValuedLogic;
 
 const EXPANDED_ITEMS_KEY: CacheNs = CacheNs::new("EXPANDED_ITEMS_KEY");
 
-/// An element that directly contains items: a module or a block.
+/// An element that directly contains items: a module, a block or a REPL code fragment.
 pub trait RsItemsOwner: RsElement {}
 
 any_rs_enum! {
@@ -32,6 +34,7 @@ any_rs_enum! {
         File(RsFileNode) = FILE,
         ModItem(RsModItem) = MOD_ITEM,
         Block(RsBlock) = BLOCK,
+        ReplCodeFragment(RsReplCodeFragmentElement) = REPL_CODE_FRAGMENT_ELEMENT,
     }
 }
 
@@ -40,6 +43,8 @@ impl RsItemsOwner for PsiNode<RsFileNode> {}
 impl RsItemsOwner for PsiNode<RsModItem> {}
 
 impl RsItemsOwner for PsiNode<RsBlock> {}
+
+impl RsItemsOwner for PsiNode<RsReplCodeFragmentElement> {}
 
 impl RsItemsOwner for AnyRsMod {}
 

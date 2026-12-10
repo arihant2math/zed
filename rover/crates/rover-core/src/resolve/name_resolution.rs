@@ -1929,7 +1929,7 @@ impl<'a, 'p> MacroResolver<'a, 'p> {
         // Only top-level elements are interesting.
         let scope = AnyRsItemsOwner::from_psi_node(element.context(self.db)?)?;
         let result = process_macros(self.db, &scope, &mut *self.processor, &self.path);
-        if matches!(scope, AnyRsItemsOwner::Block(_)) && !result {
+        if !AnyRsMod::can_cast(scope.raw_kind()) && !result {
             // The parent scopes have to be searched.
             return None;
         }
@@ -2812,13 +2812,13 @@ fn process_lexical_declarations(
                 }
             }
 
-            let Some(block) = block else {
+            let Some(items_owner) = scope.cast::<AnyRsItemsOwner>() else {
                 return false;
             };
             return process_with_shadowing(&prev_scope, ns, processor, |it| {
                 process_item_declarations(
                     db,
-                    &AnyRsItemsOwner::from(block),
+                    &items_owner,
                     ns,
                     it,
                     ItemProcessingMode::WithPrivateImports,

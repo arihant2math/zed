@@ -240,7 +240,9 @@ fn get_context_mod_info(db: &RoverDb, element: &AnyRsElement) -> Option<RsModInf
         AnyRsItemsOwner::Block(_) if should_create_hanging_mod_info(db, &context) => {
             get_hanging_mod_info(db, &context)
         }
-        AnyRsItemsOwner::Block(_) => get_context_mod_info(db, &scope_to_element(&context)?),
+        AnyRsItemsOwner::Block(_) | AnyRsItemsOwner::ReplCodeFragment(_) => {
+            get_context_mod_info(db, &scope_to_element(&context)?)
+        }
     }
 }
 
