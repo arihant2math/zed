@@ -580,6 +580,9 @@ fn find_cargo_feature_usages(
                                 CargoTomlReference::DependencyFeature(it) => {
                                     resolves_to_target(it.multi_resolve(db))
                                 }
+                                CargoTomlReference::Workspace(it) => {
+                                    resolves_to_target(it.resolve(db).into_iter().collect())
+                                }
                                 CargoTomlReference::Dependency(_) | CargoTomlReference::File(_) => {
                                     false
                                 }
