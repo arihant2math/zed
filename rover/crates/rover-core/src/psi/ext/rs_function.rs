@@ -256,7 +256,7 @@ pub trait RsFunctionExt {
 
 impl RsFunctionExt for PsiNode<RsFunction> {
     fn block(&self, db: &RoverDb) -> Option<PsiNode<RsBlock>> {
-        self.stub_child(db, |node| support::child(node.syntax()))
+        support::child(self.syntax_node(db).syntax()).map(PsiNode::new)
     }
 
     fn is_assoc_fn(&self, db: &RoverDb) -> bool {
