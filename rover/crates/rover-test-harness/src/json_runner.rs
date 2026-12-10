@@ -51,7 +51,7 @@ use crate::rainbow::RsRainbowVisitorTestBase;
 use crate::stdlib_cache::test_toolchain;
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
-use crate::util::{intellij_testdata_dir, panic_message, trim_indent};
+use crate::util::{intellij_testdata_dir, panic_message, prepend_indent, trim_indent};
 
 /// An argument of a call or annotation, as extracted from Kotlin.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -1095,6 +1095,39 @@ fn weak_warnings_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             check_weak_warn: true,
             ..HighlightFlags::default()
         },
+    );
+    Ok(())
+}
+
+/// `DoctestFixTest.doTest(fixName, before, after)`: the fix applies to code in a doctest of
+/// `lib.rs`.
+fn doctest_fix_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    const TEMPLATE: &str = "\
+//- lib.rs
+/// Lorem ipsum documentali Rust epmaxle tragi. Funebar
+/// illi _qutiden_ nekto __ulimami_.
+///
+/// ```
+%s
+/// ```
+///
+/// Nor amibal queto [tidi] oureteba.
+///
+/// [tidi]: https://www.example.com
+struct Foo;";
+    let call = ctx.call;
+    let template = |text: &str| TEMPLATE.replace("%s", &prepend_indent(&trim_indent(text), "/// "));
+    annotation_base(ctx).check_fix_by_file_tree(
+        call.string(0)?,
+        &template(call.string(1)?),
+        &template(call.string(2)?),
+        HighlightFlags {
+            check_warn: false,
+            check_info: false,
+            check_weak_warn: false,
+            ..HighlightFlags::default()
+        },
+        true,
     );
     Ok(())
 }
@@ -2882,6 +2915,7 @@ impl CorpusRunner {
             runner.register("RemoveDbgFixesTest", callee, remove_dbg_fixes_driver);
         }
         runner.register("RsSSRTestBase", "doTest", ssr_driver);
+        runner.register("DoctestFixTest", "doTest", doctest_fix_driver);
         runner.register(
             "RsDocHighlightingAnnotatorTest",
             "checkHighlightingStrict",

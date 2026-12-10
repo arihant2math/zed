@@ -128,6 +128,24 @@ pub fn trim_indent(text: &str) -> String {
     kept.join("\n")
 }
 
+/// Kotlin's `String.prependIndent(indent)`: prefixes every line with `indent`, replacing blank
+/// lines shorter than `indent` with it.
+pub fn prepend_indent(text: &str, indent: &str) -> String {
+    kotlin_lines(text)
+        .iter()
+        .map(|line| {
+            if !is_blank(line) {
+                format!("{indent}{line}")
+            } else if line.chars().count() < indent.chars().count() {
+                indent.to_owned()
+            } else {
+                (*line).to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// `StringUtil.equalsIgnoreWhitespaces`.
 pub fn equals_ignore_whitespaces(a: &str, b: &str) -> bool {
     a.chars()
@@ -419,6 +437,13 @@ pub fn check_feature_disabled(pkg: &Package, feature_name: &FeatureName) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prepend_indent_matches_kotlin() {
+        assert_eq!(prepend_indent("a\n\n  b", "/// "), "/// a\n/// \n///   b");
+        assert_eq!(prepend_indent("a\n      ", "/// "), "/// a\n      ");
+        assert_eq!(prepend_indent("", "/// "), "/// ");
+    }
 
     #[test]
     fn trim_indent_matches_kotlin() {
