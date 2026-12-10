@@ -3858,6 +3858,20 @@ impl RsTypingTestBase {
         });
     }
 
+    /// `RsBraceMatcherTest.doTest(before, type, after)`: types `c` into `before`, configured
+    /// verbatim, and checks the result against `after`.
+    #[track_caller]
+    pub fn do_test_type_verbatim(&self, before: &str, c: char, after: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", before);
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| {
+                expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+            });
+            fixture.check_result(after);
+        });
+    }
+
     /// `RsEnterInStringLiteralHandlerTest.doTest(before, after)`: types a newline into an
     /// inline `main.rs` that must have a caret marker.
     #[track_caller]

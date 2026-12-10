@@ -1957,6 +1957,17 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             &RsTypingTestBase::new().with_config(config).named(name),
             call.string(0)?,
         ),
+        "doTest" if class_is("RsBraceMatcherTest") => {
+            let c = call
+                .positional()
+                .get(1)
+                .and_then(|it| it.as_char())
+                .ok_or_else(|| Unsupported::new("`doTest` has a non-literal typed char"))?;
+            RsTypingTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_type_verbatim(call.string(0)?, c, call.string(2)?)
+        }
         "doTest" if class_is("RsEnterInStringLiteralHandlerTest") => RsTypingTestBase::new()
             .with_config(config)
             .named(name)
@@ -2898,6 +2909,7 @@ impl CorpusRunner {
             "doTest",
             editing_driver,
         );
+        runner.register("RsBraceMatcherTest", "doTest", editing_driver);
         runner.register(
             "RsLineMarkerProviderTestBase",
             "doTestByText",
