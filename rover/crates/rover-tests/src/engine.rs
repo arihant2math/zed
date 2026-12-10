@@ -668,6 +668,15 @@ impl TestEngineHooks for RoverEngine {
         presentation::invoke_line_marker_navigation_handler(db, file, index)
     }
 
+    fn line_marker_rendered_impls(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        index: usize,
+    ) -> HookResult<Vec<String>> {
+        presentation::line_marker_rendered_impls(db, file, index)
+    }
+
     fn inlay_hints(
         &self,
         db: &RoverDb,

@@ -2540,6 +2540,25 @@ fn cargo_crate_doc_line_marker_driver(ctx: &DriverContext<'_>) -> Result<(), Uns
     Ok(())
 }
 
+/// `RsImplsLineMarkerProviderTest.doPopupTest(code, vararg expectedItems)`.
+fn impls_line_marker_popup_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let expected_items = call
+        .positional()
+        .into_iter()
+        .skip(1)
+        .map(|it| {
+            it.as_str()
+                .ok_or_else(|| Unsupported::new("`doPopupTest` needs string arguments"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    RsLineMarkerProviderTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_popup_test(call.string(0)?, &expected_items);
+    Ok(())
+}
+
 fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let config = ctx.config.clone();
@@ -3355,6 +3374,11 @@ impl CorpusRunner {
             "RsLineMarkerProviderTestBase",
             "doTestByText",
             editing_driver,
+        );
+        runner.register(
+            "RsImplsLineMarkerProviderTest",
+            "doPopupTest",
+            impls_line_marker_popup_driver,
         );
         runner.register(
             "CargoExecutableRunLineMarkerContributorTest",

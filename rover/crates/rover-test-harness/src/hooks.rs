@@ -1278,6 +1278,19 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("invoke_line_marker_navigation_handler"))
     }
 
+    /// Invokes the navigation handler of the implementations marker at `index` of
+    /// [`TestEngineHooks::line_markers`] in unit test mode,
+    /// `LineMarkerInfo.invokeNavigationHandler(element, RsImplsLineMarkerProvider.RENDERED_IMPLS)`:
+    /// the texts of the implementations the popup lists, in its order.
+    fn line_marker_rendered_impls(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _index: usize,
+    ) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("line_marker_rendered_impls"))
+    }
+
     /// The inlay hints of a file rendered like IntelliJ's `LinearOrderInlayRenderer.toString()`,
     /// e.g. `[:  i32]`.
     fn inlay_hints(

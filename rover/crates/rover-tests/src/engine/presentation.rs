@@ -7,11 +7,15 @@ use rover_base::vfs::VfsPath;
 use rover_core::doc::RsDocPipelineRsDocAndAttributeOwnerExt as _;
 use rover_core::doc::psi::RsDocComment;
 use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt as _;
+use rover_core::presentation::utils::get_presentation;
 use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode as _, PsiElement, PsiNode, RsNode,
 };
-use rover_core::psi::ext::{AnyRsDocAndAttributeOwner, RsReferenceElement};
+use rover_core::psi::ext::{
+    AnyRsAbstractable, AnyRsDocAndAttributeOwner, RsAbstractableExt as _, RsAbstractableOwner,
+    RsNamedElement as _, RsReferenceElement,
+};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
@@ -130,6 +134,59 @@ pub fn invoke_line_marker_navigation_handler(
         }
     }
     Ok(())
+}
+
+/// The implementations the navigation handler of the marker at `index` of [`line_markers`] lists
+/// in its popup: `ImplsNavigationGutterIconRenderer.navigateToItems` in unit test mode, rendered
+/// by `RsGoToImplRenderer` and sorted by `PsiElementListCellRenderer.getComparingObject`.
+pub fn line_marker_rendered_impls(
+    db: &RoverDb,
+    file: FileId,
+    index: usize,
+) -> HookResult<Vec<String>> {
+    let markers = line_markers_with_handlers(db, file)?;
+    let Some((marker, _)) = markers.into_iter().nth(index) else {
+        return Err(HookError::Failed(format!("no line marker #{index}")));
+    };
+    let element = root(db, file)?.covering_element(marker.range);
+    let impls = RsImplsLineMarkerProvider::impls_query(db, &element).ok_or_else(|| {
+        HookError::Failed("the line marker does not list implementations".to_owned())
+    })?;
+    let mut items: Vec<(String, String)> = impls
+        .iter()
+        .map(|it| {
+            let target = impl_renderer_target(db, it);
+            let presentation = get_presentation(db, &target);
+            let text = presentation.presentable_text.unwrap_or_else(|| {
+                AnyRsNamedElement::from_psi_node(target.psi())
+                    .and_then(|named| named.name(db))
+                    .map_or_else(
+                        || target.psi().text(db).to_string(),
+                        |name| name.to_string(),
+                    )
+            });
+            let comparing = match presentation.location_string {
+                Some(container) => format!("{text} {container}"),
+                None => text.clone(),
+            };
+            (comparing, text)
+        })
+        .collect();
+    items.sort_by(|(a, _), (b, _)| a.cmp(b));
+    Ok(items.into_iter().map(|(_, text)| text).collect())
+}
+
+/// `RsGoToImplRenderer.getTarget`: members of impls and traits are shown as their owner.
+fn impl_renderer_target(db: &RoverDb, element: &AnyRsElement) -> AnyRsElement {
+    let Some(abstractable) = AnyRsAbstractable::from_psi_node(element.psi()) else {
+        return element.clone();
+    };
+    let owner = match abstractable.owner(db) {
+        RsAbstractableOwner::Impl { impl_, .. } => AnyRsElement::from_psi_node(impl_.psi()),
+        RsAbstractableOwner::Trait(trait_) => AnyRsElement::from_psi_node(trait_.psi()),
+        RsAbstractableOwner::Free | RsAbstractableOwner::Foreign => None,
+    };
+    owner.unwrap_or_else(|| element.clone())
 }
 
 /// The click handler of a line marker.

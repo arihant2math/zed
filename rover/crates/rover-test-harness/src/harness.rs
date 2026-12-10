@@ -4868,6 +4868,31 @@ impl RsLineMarkerProviderTestBase {
         });
     }
 
+    /// `RsImplsLineMarkerProviderTest.doPopupTest(code, expectedItems)`: `InlineFile(code)`, then
+    /// the navigation handler of the first gutter at the caret must render `expected_items`.
+    #[track_caller]
+    pub fn do_popup_test(&self, code: &str, expected_items: &[&str]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let caret = fixture.caret_offset();
+            let markers = expect_hook(
+                fixture
+                    .hooks()
+                    .line_markers(fixture.db(), fixture.file_id()),
+            );
+            let index = markers
+                .iter()
+                .position(|it| it.range.start() <= caret && caret <= it.range.end())
+                .expect("no gutter at the caret");
+            let rendered_impls = expect_hook(fixture.hooks().line_marker_rendered_impls(
+                fixture.db(),
+                fixture.file_id(),
+                index,
+            ));
+            assert_eq!(expected_items, rendered_impls);
+        });
+    }
+
     /// `doTestByFileTree(filePath, builder)`.
     #[track_caller]
     pub fn do_test_by_file_tree(
