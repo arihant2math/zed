@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::text::TextSize;
 use rover_core::lang_core::DbPsiPattern;
 use rover_core::psi::completion_utils::safe_get_original_or_self;
@@ -28,7 +29,7 @@ use crate::completion::rs_lookup_element::KeywordKind;
 use crate::framework::completion::{
     CompletionParameters, CompletionProvider, CompletionResultSet, InsertionContext, LookupElement,
 };
-use crate::framework::editor::RangeMarkerId;
+use crate::framework::editor::{RangeMarkerId, TemplateResult};
 use crate::refactoring::rs_name_suggestions::RsNameSuggestionsTyExt;
 use crate::utils::template::EditorExtExt;
 
@@ -117,6 +118,10 @@ fn handle_insert(context: &mut InsertionContext<'_>) {
         }
         let finished = finished.clone();
         template.run_inline_with_on_finish(db, move || finished.store(true, Ordering::Release));
+    }
+
+    if is_unit_test_mode() && pats.len() < 2 {
+        context.editor.finish_template(TemplateResult::Finished);
     }
 
     if finished.load(Ordering::Acquire) && context.commit_document().is_ok() {
