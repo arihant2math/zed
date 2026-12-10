@@ -528,16 +528,23 @@ fn insert_before_first_item(
     // The whitespace the platform adds between an inserted element and its anchor is missing
     // in injected files.
     let syntax = owner.syntax(db);
+    let first_item = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty()
+    {
+        None
+    } else {
+        owner.first_item(db).map(|first_item| first_item.syntax(db))
+    };
+    let indent = first_item.as_ref().map(line_indent).unwrap_or_default();
     let mut new = vec![item.into(), newline.clone().into()];
     if !is_doctest_injection_tree(&syntax) {
-        new.push(newline.into());
+        new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+    } else if !indent.is_empty() {
+        new[1] = RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into();
     }
-    let anchor = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty() {
+    let anchor = if first_item.is_none() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
     } else {
-        owner
-            .first_item(db)
-            .map(|first_item| SyntaxElement::from(first_item.syntax(db)))
+        first_item.map(SyntaxElement::from)
     };
     // `RsItemsOwner` without items: a block or a mod with only attributes
     let anchor = anchor
@@ -549,6 +556,17 @@ fn insert_before_first_item(
                 editor.append_child(&syntax, element);
             }
         }
+    }
+}
+
+/// The indentation of the line `node` starts on, empty if it isn't the first thing on the line.
+fn line_indent(node: &SyntaxNode) -> String {
+    match node.prev_sibling_or_token() {
+        Some(SyntaxElement::Token(token)) if token.kind() == SyntaxKind::WHITE_SPACE.raw() => token
+            .text()
+            .rsplit_once('\n')
+            .map_or(String::new(), |(_, indent)| indent.to_owned()),
+        _ => String::new(),
     }
 }
 
