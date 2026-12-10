@@ -17,6 +17,7 @@ use rover_core::resolve::rs_cached_impl_item::RsCachedImplItem;
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstNode, support};
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsBlock, RsBreakExpr, RsExpr, RsExprStmt, RsFunction, RsImplItem, RsMembers, RsPat,
     RsPatBinding, RsRetExpr, RsStmt, RsTryExpr,
@@ -37,7 +38,7 @@ use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::rs_rename_processor::{RenameTarget, RsRenameProcessor, UsageInfo};
 use crate::surround_with::utils::UtilsExt;
 use crate::utils::extract_utils::GenericConstraints;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 
 /// Extracts the selected statements or expression into a new function.
 #[derive(Debug, Clone, Copy, Default)]
@@ -130,15 +131,17 @@ impl RsExtractFunctionHandler {
         let Some(function) = function_at(db, file_id, function_offset) else {
             return;
         };
-        let mut import_editor = SyntaxEditor::new(function.syntax(db).root());
+        let mut candidates = Vec::new();
         RsImportHelper::import_type_references_from_tys(
             db,
             &function,
             &config.parameters_and_return_types(),
             true,
             true,
-            &mut |candidate: &ImportCandidate| candidate.import(db, &mut import_editor, &function),
+            &mut |candidate: &ImportCandidate| candidates.push(candidate.clone()),
         );
+        let mut import_editor = SyntaxEditor::new(function.syntax(db).root());
+        import_candidates(db, &mut import_editor, &candidates, &function);
         if ctx.transaction.add_syntax_edit(import_editor).is_err() {
             return;
         }
@@ -480,10 +483,10 @@ impl RsExtractFunctionHandler {
         let Some((last, rest)) = config.elements.split_last() else {
             return;
         };
-        for element in rest {
-            editor.delete(element.syntax(db));
-        }
-        let last = last.syntax(db);
+        delete_with_whitespace(editor, rest);
+        let SyntaxElement::Node(last) = last.clone() else {
+            return;
+        };
         if RsExpr::can_cast(last.kind()) {
             let call = call.strip_suffix(';').unwrap_or(&call);
             editor.replace(last, factory.create_expression(call).syntax().clone());
@@ -550,6 +553,34 @@ impl RsExtractFunctionHandler {
             config.name,
             config.arguments_text()
         )
+    }
+}
+
+/// Deletes the consecutive siblings `elements` like successive `PsiElement.delete` calls do:
+/// whenever a deletion brings two whitespaces together, the one with fewer line breaks goes,
+/// the right one on a tie.
+fn delete_with_whitespace(editor: &mut SyntaxEditor, elements: &[SyntaxElement]) {
+    let is_whitespace = |token: &SyntaxToken| token.kind() == SyntaxKind::WHITE_SPACE.raw();
+    let line_breaks = |token: &SyntaxToken| token.text().matches('\n').count();
+    let mut left = elements
+        .first()
+        .and_then(SyntaxElement::prev_token)
+        .filter(is_whitespace);
+    for element in elements {
+        editor.delete(element.clone());
+        let right = element.next_token().filter(is_whitespace);
+        left = match (left, right) {
+            (Some(left), Some(right)) if line_breaks(&left) < line_breaks(&right) => {
+                editor.delete(left);
+                Some(right)
+            }
+            (Some(left), Some(right)) => {
+                editor.delete(right);
+                Some(left)
+            }
+            (left, None) => left,
+            (None, right) => right,
+        };
     }
 }
 

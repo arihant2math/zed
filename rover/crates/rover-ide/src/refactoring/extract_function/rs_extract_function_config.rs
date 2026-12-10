@@ -23,6 +23,7 @@ use rover_core::types::{
     ExtensionsRsExprExt, ExtensionsRsPatBindingExt, ExtensionsRsTypeReferenceExt,
 };
 use rover_db::{GlobalSearchScope, RoverDb};
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsBlockExpr, RsExpr, RsExprStmt, RsFieldLookup, RsFunction, RsLambdaExpr, RsPatBinding,
@@ -320,7 +321,8 @@ impl Parameter {
 #[derive(Debug, Clone)]
 pub struct RsExtractFunctionConfig {
     pub function: PsiNode<RsFunction>,
-    pub elements: Vec<PsiNode<RsNode>>,
+    /// The extracted statements, comments and the optional tail expression.
+    pub elements: Vec<SyntaxElement>,
     pub output_variables: OutputVariables,
     pub control_flow: Option<ControlFlow>,
     pub return_kind: ReturnKind,
@@ -335,7 +337,7 @@ impl RsExtractFunctionConfig {
     #[allow(clippy::too_many_arguments)]
     fn new(
         function: PsiNode<RsFunction>,
-        elements: Vec<PsiNode<RsNode>>,
+        elements: Vec<SyntaxElement>,
         output_variables: OutputVariables,
         control_flow: Option<ControlFlow>,
         return_kind: ReturnKind,
@@ -491,7 +493,8 @@ impl RsExtractFunctionConfig {
     pub fn function_text(&self, db: &RoverDb) -> String {
         let mut text = self.signature_impl(db, true);
         let block = match self.elements.as_slice() {
-            [single] => single.cast::<RsBlockExpr>().and_then(|it| it.block(db)),
+            [SyntaxElement::Node(single)] => RsBlockExpr::cast(single.clone())
+                .and_then(|it| PsiNode::<RsBlockExpr>::new(it).block(db)),
             _ => None,
         };
         let body = match block {
@@ -515,7 +518,7 @@ impl RsExtractFunctionConfig {
                 format!("let {}: {} ;\n", it.name, type_text)
             })
             .collect();
-        body_content.push(self.elements_text(db));
+        body_content.push(self.elements_text());
         if let Some(output_variables_text) = &self.output_variables.expr_text
             && !output_variables_text.is_empty()
         {
@@ -526,15 +529,13 @@ impl RsExtractFunctionConfig {
 
     /// The text from the first to the last extracted element, including what lies between
     /// them.
-    fn elements_text(&self, db: &RoverDb) -> String {
+    fn elements_text(&self) -> String {
         let (Some(first), Some(last)) = (self.elements.first(), self.elements.last()) else {
             return String::new();
         };
-        let last = last.syntax(db);
-        let last_element = SyntaxElement::from(last.clone());
         let mut text = String::new();
-        for sibling in first.syntax(db).siblings_with_tokens(Direction::Next) {
-            if sibling == last_element {
+        for sibling in first.siblings_with_tokens(Direction::Next) {
+            if sibling == *last {
                 break;
             }
             text.push_str(&sibling.text());
@@ -573,19 +574,20 @@ impl RsExtractFunctionConfig {
         start: TextSize,
         end: TextSize,
     ) -> Option<RsExtractFunctionConfig> {
-        let elements: Vec<PsiNode<RsNode>> =
-            find_statements_or_expr_in_range(db, file.as_file()?, start, end)
-                .into_iter()
-                .filter_map(SyntaxElement::into_node)
-                .map(|it| PsiNode::new(RsNode::from(it)))
-                .collect();
+        let elements = find_statements_or_expr_in_range(db, file.as_file()?, start, end);
         let (first, last) = (elements.first()?, elements.last()?);
 
         // The elements must be a part of one function.
-        let function = first.ancestor_strict::<PsiNode<RsFunction>>(db)?;
-        if last.ancestor_strict::<PsiNode<RsFunction>>(db).as_ref() != Some(&function) {
+        let function = enclosing_function(first)?;
+        if enclosing_function(last).as_ref() != Some(&function) {
             return None;
         }
+        let element_nodes: Vec<PsiNode<RsNode>> = elements
+            .iter()
+            .filter_map(|it| it.as_node())
+            .map(|it| PsiNode::new(RsNode::from(it.clone())))
+            .collect();
+        let last = last.as_node().map(|it| PsiNode::new(RsNode::from(it.clone())));
 
         let let_bindings: Vec<PsiNode<RsPatBinding>> = function
             .descendants_of_type::<PsiNode<RsPatBinding>>(db)
@@ -626,10 +628,12 @@ impl RsExtractFunctionConfig {
 
         let output_variables = match inner_bindings.as_slice() {
             [] => {
-                let tail_expr = last.cast::<RsExpr>().or_else(|| {
-                    last.cast::<RsExprStmt>()
+                let tail_expr = last.as_ref().and_then(|last| {
+                    last.cast::<RsExpr>().or_else(|| {
+                        last.cast::<RsExprStmt>()
                         .filter(|it| it.is_tail_stmt(db))
-                        .and_then(|it| it.expr(db))
+                            .and_then(|it| it.expr(db))
+                    })
                 });
                 match tail_expr {
                     Some(expr) => OutputVariables::direct(db, &expr),
@@ -652,9 +656,9 @@ impl RsExtractFunctionConfig {
         }
 
         let is_async =
-            function.is_async(db) && elements.iter().any(|it| contains_await(db, &it.syntax(db)));
+            function.is_async(db) && element_nodes.iter().any(|it| contains_await(db, &it.syntax(db)));
 
-        let control_flow = RsExtractFunctionConfig::extract_control_flow(db, &elements);
+        let control_flow = RsExtractFunctionConfig::extract_control_flow(db, &element_nodes);
         let return_kind = RsExtractFunctionConfig::determine_return_kind(
             Some(&output_variables),
             control_flow.as_ref(),
@@ -897,6 +901,14 @@ fn local_references(
             element.tree_id() == tree_id && range.contains_range(element.text_range())
         })
         .collect()
+}
+
+fn enclosing_function(element: &SyntaxElement) -> Option<PsiNode<RsFunction>> {
+    element
+        .parent()?
+        .ancestors()
+        .find_map(RsFunction::cast)
+        .map(PsiNode::new)
 }
 
 /// Whether `node` contains an `.await` outside of async blocks and async closures.
