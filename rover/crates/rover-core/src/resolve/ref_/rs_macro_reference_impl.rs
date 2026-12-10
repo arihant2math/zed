@@ -2,6 +2,7 @@
 
 use rover_base::text::TextRange;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsMacroReference;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
@@ -40,8 +41,19 @@ impl RsReference for RsMacroReferenceImpl {
         self.cached_multi_resolve(db)
     }
 
+    /// The range of the meta variable identifier, the `referenceNameElement` of the element.
     fn range_in_element(&self, db: &RoverDb) -> TextRange {
-        self.base.range_in_element(db)
+        let element = &self.base.element;
+        element
+            .syntax_node(db)
+            .meta_var_identifier()
+            .and_then(|identifier| {
+                identifier
+                    .syntax()
+                    .text_range()
+                    .relative_to(element.text_range())
+            })
+            .unwrap_or(TextRange::EMPTY_RANGE)
     }
 
     fn is_reference_to(&self, db: &RoverDb, element: &AnyRsElement) -> bool {

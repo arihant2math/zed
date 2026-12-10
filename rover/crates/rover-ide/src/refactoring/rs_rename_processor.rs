@@ -571,19 +571,24 @@ impl FileEditors {
 
 /// Turns `S { foo: foo }` into `S { foo }`.
 fn delete_field_initializer(editor: &mut SyntaxEditor, field: &SyntaxNode) {
-    let mut after_name = false;
+    let mut previous: Option<SyntaxElement> = None;
     for child in field.children_with_tokens() {
         let kind = child.kind();
-        if kind == SyntaxKind::IDENTIFIER.raw() || kind == SyntaxKind::INTEGER_LITERAL.raw() {
-            after_name = true;
-        } else if kind == SyntaxKind::COLON.raw()
-            || child
-                .as_node()
-                .is_some_and(|node| RsExpr::can_cast(node.kind()))
-            || (after_name && kind == SyntaxKind::WHITE_SPACE.raw())
+        if child
+            .as_node()
+            .is_some_and(|node| RsExpr::can_cast(node.kind()))
         {
-            editor.delete(child);
+            if let Some(whitespace) = previous
+                .take()
+                .filter(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
+            {
+                editor.delete(whitespace);
+            }
+            editor.delete(child.clone());
+        } else if kind == SyntaxKind::COLON.raw() {
+            editor.delete(child.clone());
         }
+        previous = Some(child);
     }
 }
 

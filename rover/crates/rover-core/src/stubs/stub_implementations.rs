@@ -22,15 +22,16 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::token_type::RS_BINARY_OPS;
 use smol_str::SmolStr;
 
+use crate::psi::builtin_attributes::{RS_BUILTIN_ATTRIBUTES, RS_BUILTIN_TOOL_ATTRIBUTES};
 use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub, RsPathPsiOrStub};
 use crate::stubs::stub_interfaces::{
     CommonStubAttrFlags, FileStubAttrFlags, FunctionStubAttrFlags, ImplStubAttrFlags,
     Macro2StubAttrFlags, MacroStubAttrFlags, ModStubAttrFlags, RsAttrProcMacroOwnerStub,
     RsAttributeOwnerStub, RsNamedStub, RsProcMacroStubInfo, StubAttrFlagsKind,
-    UseItemStubAttrFlags, child_of_kind, children_of_kind, extract_flags, extract_flags_of,
-    flatten_cfg_attrs, has_token, identifier_name, meta_item_name, node_path_kind_token,
-    path_reference_name, raw_outer_meta_items, set, token_text, traversed_raw_attributes,
-    unescape_identifier,
+    UseItemStubAttrFlags, base_path, child_of_kind, children_of_kind, extract_flags,
+    extract_flags_of, flatten_cfg_attrs, has_token, identifier_name, meta_item_args_list,
+    meta_item_name, node_path_kind_token, path_reference_name, raw_outer_meta_items, set,
+    token_text, traversed_raw_attributes, unescape_identifier,
 };
 use rover_db::RoverDb;
 
@@ -844,7 +845,7 @@ impl RsFunctionStub {
                 .as_ref()
                 .is_some_and(|list| child_of_kind(list, SELF_PARAMETER).is_some()),
         );
-        let name = identifier_name(node);
+        let name = derive_proc_macro_name(node).or_else(|| identifier_name(node));
         let preferred_braces = if flags & FunctionStubAttrFlags::MAY_BE_PROC_MACRO_DEF != 0 {
             guess_preferred_braces(node, name.as_deref())
         } else {
@@ -1420,6 +1421,37 @@ fn pat_presentable_text(pat: &SyntaxNode) -> String {
             .map(String::from)
             .unwrap_or_default(),
         _ => pat.text(),
+    }
+}
+
+/// The name of a custom derive, `Foo` in `#[proc_macro_derive(Foo)]`, which is the name of the
+/// function (`RsFunctionImplMixin.getDeriveProcMacroNameIdentifier`). `None` if it cannot be
+/// determined without resolve whether the function is a proc macro.
+fn derive_proc_macro_name(function: &SyntaxNode) -> Option<SmolStr> {
+    let mut derive = None;
+    for meta_item in raw_outer_meta_items(function) {
+        if can_be_attr_proc_macro(&meta_item) {
+            return None;
+        }
+        if meta_item_name(&meta_item).as_deref() == Some("proc_macro_derive") {
+            if derive.is_some() {
+                return None;
+            }
+            derive = Some(meta_item);
+        }
+    }
+    let first_arg = meta_item_args_list(&derive?).into_iter().next()?;
+    identifier_name(&child_of_kind(&first_arg, PATH)?)
+}
+
+/// Whether `meta_item` is `cfg_attr` or can be an attribute proc macro call, judging by its
+/// syntax only (`RsProcMacroPsiUtil.canBeProcMacroAttributeCallWithoutContextCheck`).
+fn can_be_attr_proc_macro(meta_item: &SyntaxNode) -> bool {
+    match meta_item_name(meta_item) {
+        Some(name) => name == "cfg_attr" || !RS_BUILTIN_ATTRIBUTES.contains_key(&name),
+        None => child_of_kind(meta_item, PATH)
+            .and_then(|path| path_reference_name(&base_path(&path)))
+            .is_some_and(|base| !RS_BUILTIN_TOOL_ATTRIBUTES.contains(&base.as_str())),
     }
 }
 

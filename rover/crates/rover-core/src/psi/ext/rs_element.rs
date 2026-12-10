@@ -11,6 +11,7 @@ use rover_db::files::FileKind;
 use rover_db::index::SourceRootKind;
 use rover_db::{CacheKey, CacheNs, Deps, GlobalSearchScope, RoverDb};
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::doc_syntax::RsDocCommentElementType;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{self, RsBlockExpr, RsPatBinding, RsPath};
 use rover_syntax::ptr::NodeKey;
@@ -695,9 +696,14 @@ impl ReferencesSearch<'_> {
             let root_start = root.text_range().start();
             for (index, _) in text.match_indices(word) {
                 let offset = root_start + TextSize::new(index as u32);
-                let Some(token) = root.token_at_offset(offset).right_biased() else {
+                let Some(mut token) = root.token_at_offset(offset).right_biased() else {
                     continue;
                 };
+                if let Some(doc) = RsDocCommentElementType::contents(&token)
+                    && let Some(doc_token) = doc.token_at_offset(offset).right_biased()
+                {
+                    token = doc_token;
+                }
                 let token_text = token.text();
                 let (prefix_len, bare_text) = match token_text.strip_prefix("r#") {
                     Some(bare) => (2, bare),

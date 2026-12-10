@@ -5,7 +5,8 @@ use std::ops::RangeInclusive;
 use rover_base::text::{TextRange, TextSize};
 use rustc_hash::FxHashMap;
 
-use crate::green::{GreenElement, GreenNode};
+use crate::doc_syntax::RsDocCommentElementType;
+use crate::green::{GreenElement, GreenNode, GreenToken};
 use crate::red::{Direction, SyntaxElement, SyntaxNode, TreeOrigin};
 use crate::text_edit::{Indel, TextEdit};
 
@@ -272,6 +273,19 @@ impl Rewriter<'_> {
         original: bool,
         output: &mut Vec<GreenElement>,
     ) -> Result<(), SyntaxEditorError> {
+        if let SyntaxElement::Token(token) = element
+            && let Some(contents) = RsDocCommentElementType::contents(token)
+            && self.has_changes_inside(&contents)
+        {
+            let mut rebuilt = Vec::new();
+            self.emit_content(&contents.into(), original, &mut rebuilt)?;
+            let mut text = String::new();
+            for green in &rebuilt {
+                green.write_text(&mut text);
+            }
+            output.push(GreenToken::new(token.kind(), text).into());
+            return Ok(());
+        }
         let node = match element {
             SyntaxElement::Node(node) if self.has_changes_inside(node) => node,
             _ => {
