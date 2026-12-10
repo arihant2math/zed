@@ -12,6 +12,7 @@ mod rs_introduce_constant_test;
 mod rs_introduce_parameter_test;
 mod rs_introduce_variable_handler_test;
 mod rs_move_file_test;
+mod rs_name_suggestions_kt_test;
 mod rs_promote_module_to_directory_action_test;
 
 use rover_base::vfs::VfsPath;
@@ -58,6 +59,7 @@ pub fn register(runner: &mut CorpusRunner) {
     implement_members_handler_test::register(runner);
     rename_test::register(runner);
     rs_move_file_test::register(runner);
+    rs_name_suggestions_kt_test::register(runner);
     rs_change_signature_suggested_refactoring_test::register(runner);
     rs_change_signature_test::register(runner);
     rs_downgrade_module_to_file_test::register(runner);
