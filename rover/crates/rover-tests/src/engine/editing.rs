@@ -230,6 +230,7 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "GotoDeclaration" => super::navigation::goto_declaration(db, editor),
         "GotoTypeDeclaration" => super::navigation::goto_type_declaration(db, editor),
         "GotoSuperMethod" => super::navigation::goto_super(db, editor),
+        "GotoImplementation" => super::navigation::goto_implementation(db, editor),
         "Cargo.RustfmtFile" => rustfmt_file(db, editor),
         "Cargo.RustfmtCargoProject" => rustfmt_cargo_project(db, editor),
         "EditorDelete" => delete_at_caret(db, editor),

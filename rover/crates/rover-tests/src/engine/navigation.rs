@@ -12,8 +12,8 @@ use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::{
-    GotoSuperAction, RsGoToDeclarationRunningService, RsGotoSuperHandler, RsTargetElementEvaluator,
-    RsTypeDeclarationProvider,
+    GotoSuperAction, RsGoToDeclarationRunningService, RsGotoSuperHandler, RsImplsSearch,
+    RsTargetElementEvaluator, RsTypeDeclarationProvider,
 };
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
@@ -78,6 +78,44 @@ pub fn goto_super(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     let range = target.focus_range.unwrap_or(target.full_range);
     editor.move_caret_to_offset(range.start());
     Ok(())
+}
+
+/// `GotoImplementationAction`: moves the caret to the implementation of the element at the
+/// caret when `GotoImplementationHandler` finds a single target. The handler only searches for
+/// the first implementation; on a reference, the referenced element itself is a target too.
+pub fn goto_implementation(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    editor
+        .commit(db)
+        .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
+    let Some(root) = db.rust_syntax(editor.file_id()) else {
+        return Ok(());
+    };
+    let text = editor.text();
+    let offset = editor.caret_offset();
+    let flags = REFERENCED_ELEMENT_ACCEPTED | RsTargetElementEvaluator::ELEMENT_NAME_ACCEPTED;
+    let Some(source) = find_target_element(db, &root, text, offset, flags) else {
+        return Ok(());
+    };
+    let on_reference = find_target_element(
+        db,
+        &root,
+        text,
+        offset,
+        RsTargetElementEvaluator::ELEMENT_NAME_ACCEPTED,
+    )
+    .is_none();
+    let mut first = None;
+    RsImplsSearch.process_query(db, &source, &mut |implementation| {
+        first = Some(implementation);
+        false
+    });
+    let targets = match first {
+        Some(implementation) if on_reference => vec![source, implementation],
+        Some(implementation) => vec![implementation],
+        None if on_reference => vec![source],
+        None => Vec::new(),
+    };
+    navigate_to_single_target(db, editor, &targets)
 }
 
 /// Moves the caret to the navigation offset of the only element of `targets`, if any.
