@@ -26,7 +26,7 @@ use rustc_hash::FxBuildHasher;
 use smol_str::SmolStr;
 
 use super::ui::show_enclosing_functions_chooser;
-use crate::framework::editor::{InlineTemplate, TemplateExpression, TemplateSegment};
+use crate::framework::editor::{InlineTemplate, RangeMarker, TemplateExpression, TemplateSegment};
 use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::{
     ExtraxtExpressionUtilsExt, RsNameSuggestionsRsExprExt, find_occurrences_with_parent,
@@ -291,7 +291,21 @@ impl<'a, 'db> ParamIntroducer<'a, 'db> {
             always_stop_at: false,
         }));
         let template = InlineTemplate { range, segments };
-        if let Err(error) = self.ctx.editor.run_template(template, Vec::new()) {
+        let editor = &mut *self.ctx.editor;
+        let selection = editor.selection_range();
+        let caret = editor.add_range_marker(
+            RangeMarker::new(TextRange::empty(editor.caret_offset())).greedy(true, true),
+        );
+        let result = editor.run_template(template, Vec::new());
+        if let Some(caret_range) = editor.marker_range(caret) {
+            editor.move_caret_to_offset(caret_range.end());
+        }
+        editor.dispose_range_marker(caret);
+        match selection {
+            Some(selection) => editor.set_selection(selection.start(), selection.end()),
+            None => editor.remove_selection(),
+        }
+        if let Err(error) = result {
             tracing::error!("cannot rename the introduced parameter: {error}");
         }
     }
