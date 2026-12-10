@@ -373,6 +373,14 @@ impl<'db> MirrorContext<'db> {
                 }
             }
 
+            RsExpr::BlockExpr(block_expr) if block_expr.const_().is_some() => ThirExpr::new(
+                ThirExprKind::ConstBlock {
+                    block: PsiNode::new(block_expr),
+                },
+                ty,
+                span,
+            ),
+
             RsExpr::BlockExpr(block_expr) => {
                 let block = PsiNode::new(block_expr)
                     .block(db)

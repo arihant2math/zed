@@ -13,6 +13,8 @@ mod edition_2024_tests;
 pub mod engine;
 mod ide;
 #[cfg(test)]
+mod inline_const_tests;
+#[cfg(test)]
 mod lint_expect_tests;
 mod performance_tests;
 mod psi_util;

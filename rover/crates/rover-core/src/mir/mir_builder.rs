@@ -407,7 +407,7 @@ impl<'db> MirBuilder<'db> {
             | ThirExprKind::Array { .. }
             | ThirExprKind::Tuple { .. }
             | ThirExprKind::Closure
-            | ThirExprKind::ConstBlock
+            | ThirExprKind::ConstBlock { .. }
             | ThirExprKind::Literal { .. }
             | ThirExprKind::NamedConst { .. }
             | ThirExprKind::NonHirLiteral
@@ -835,7 +835,7 @@ impl<'db> MirBuilder<'db> {
             | ThirExprKind::NonHirLiteral
             | ThirExprKind::ZstLiteral
             | ThirExprKind::ConstParam
-            | ThirExprKind::ConstBlock
+            | ThirExprKind::ConstBlock { .. }
             | ThirExprKind::StaticRef
             | ThirExprKind::InlineAsm
             | ThirExprKind::OffsetOf
@@ -2166,7 +2166,7 @@ impl<'db> MirBuilder<'db> {
             | ThirExprKind::NonHirLiteral
             | ThirExprKind::ZstLiteral
             | ThirExprKind::ConstParam
-            | ThirExprKind::ConstBlock
+            | ThirExprKind::ConstBlock { .. }
             | ThirExprKind::StaticRef => {
                 let constant = self.to_constant_thir_expr(expr)?;
                 Ok(block.and(MirRvalue::Use(MirOperand::Constant(constant))))
@@ -2298,7 +2298,7 @@ impl<'db> MirBuilder<'db> {
     ) -> MirBuildResult<BlockAnd<MirRvalue>> {
         let mut block = block;
         match &value.kind {
-            ThirExprKind::ConstBlock
+            ThirExprKind::ConstBlock { .. }
             | ThirExprKind::Literal { .. }
             | ThirExprKind::NonHirLiteral
             | ThirExprKind::ZstLiteral
@@ -3033,7 +3033,11 @@ impl<'db> MirBuilder<'db> {
             ThirExprKind::ConstParam => {
                 Err(MirBuildError::NotImplemented("const parameter constants"))
             }
-            ThirExprKind::ConstBlock => Err(MirBuildError::NotImplemented("const blocks")),
+            ThirExprKind::ConstBlock { block } => Ok(MirConstant::inline_const(
+                block.clone(),
+                expr.ty.clone(),
+                expr.span.clone(),
+            )),
             ThirExprKind::StaticRef => Err(MirBuildError::NotImplemented("static references")),
             _ => Err(illegal_state(format!(
                 "expression is not a valid constant: {expr:?}"

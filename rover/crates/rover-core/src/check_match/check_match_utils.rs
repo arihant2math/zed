@@ -13,8 +13,9 @@ use crate::check_match::pattern_kind::PatternKind;
 use crate::check_match::usefulness::{Usefulness, is_useful};
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode};
 use crate::psi::ext::{
-    AnyRsFieldsOwner, RsElementExt, RsEnumVariantExt, RsFieldDecl, RsFieldsOwnerExt, RsMatchArmExt,
-    RsMatchExprExt, RsNamedElement, RsPatFieldExt, RsPatRangeExt, RsReferenceElement,
+    AnyRsFieldsOwner, RsBlockExt, RsElementExt, RsEnumVariantExt, RsFieldDecl, RsFieldsOwnerExt,
+    RsMatchArmExt, RsMatchExprExt, RsNamedElement, RsPatFieldExt, RsPatRangeExt,
+    RsReferenceElement,
 };
 use crate::types::consts::const_::{ConstExprValue, ConstKind};
 use crate::types::extensions::{
@@ -184,9 +185,15 @@ fn expr_value(db: &RoverDb, expr: &PsiNode<RsExpr>) -> Option<ConstExprValue> {
     }
 }
 
+/// The expression of a constant pattern. An inline `const { ... }` pattern stands for the
+/// value of its block, so it is replaced by the tail expression of the block.
 fn pat_const_expr(db: &RoverDb, pat_const: &RsPatConst) -> Option<PsiNode<RsExpr>> {
-    let _ = db;
-    pat_const.expr().map(PsiNode::new)
+    match pat_const.expr()? {
+        RsExpr::BlockExpr(block_expr) if block_expr.const_().is_some() => {
+            PsiNode::new(block_expr).block(db)?.expanded_tail_expr(db)
+        }
+        expr => Some(PsiNode::new(expr)),
+    }
 }
 
 /// `lower_pattern_unadjusted` in rustc.

@@ -8,7 +8,8 @@ use crate::mir::schemas::MirSpan;
 use crate::mir::utils::{RsBindingModeWrapper, UtilsPsiElementExt};
 use crate::psi::element::{AnyRsElement, PsiNode};
 use crate::psi::ext::{
-    RsEnumVariantExt, RsFieldDeclExt, RsFieldsOwnerExt, RsNamedElement, RsReferenceElement,
+    RsBlockExt, RsEnumVariantExt, RsFieldDeclExt, RsFieldsOwnerExt, RsNamedElement,
+    RsReferenceElement,
 };
 use crate::thir::{
     LocalVar, MirFieldIndex, MirVariantIndex, MirrorRsEnumItemExt, MirrorRsFieldsOwnerExt,
@@ -115,7 +116,16 @@ impl ThirPat {
                 let AnyRsStructOrEnumItemElement::EnumItem(item) = &adt.item else {
                     return Err(malformed("Unresolved constant"));
                 };
-                let path = match pat_const.expr() {
+                let expr = match pat_const.expr() {
+                    Some(RsExpr::BlockExpr(block_expr)) if block_expr.const_().is_some() => {
+                        PsiNode::new(block_expr)
+                            .block(db)
+                            .and_then(|block| block.expanded_tail_expr(db))
+                            .map(|tail| tail.syntax_node(db))
+                    }
+                    expr => expr,
+                };
+                let path = match expr {
                     Some(RsExpr::PathExpr(path_expr)) => PsiNode::new(path_expr).path(db),
                     _ => return Err(malformed("Constant pattern is not a path expression")),
                 };

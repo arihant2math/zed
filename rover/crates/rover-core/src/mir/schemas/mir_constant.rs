@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/schemas/MirConstant.kt
 
-use rover_syntax::generated::nodes::RsConstant;
+use rover_syntax::generated::nodes::{RsBlockExpr, RsConstant};
 
 use crate::mir::schemas::{MirConstValue, MirSpan};
 use crate::psi::element::PsiNode;
@@ -15,7 +15,16 @@ pub struct MirConstant {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MirConstantKind {
     Value { const_value: MirConstValue, ty: Ty },
-    Unevaluated { def: PsiNode<RsConstant>, ty: Ty },
+    Unevaluated { def: MirUnevaluatedConst, ty: Ty },
+}
+
+/// The body of a constant that is evaluated lazily.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum MirUnevaluatedConst {
+    /// A named (possibly associated) constant item.
+    Item(PsiNode<RsConstant>),
+    /// An inline `const { ... }` block.
+    InlineConst(PsiNode<RsBlockExpr>),
 }
 
 impl MirConstant {
@@ -29,7 +38,20 @@ impl MirConstant {
     pub fn unevaluated(def: PsiNode<RsConstant>, ty: Ty, span: MirSpan) -> MirConstant {
         MirConstant {
             span,
-            kind: MirConstantKind::Unevaluated { def, ty },
+            kind: MirConstantKind::Unevaluated {
+                def: MirUnevaluatedConst::Item(def),
+                ty,
+            },
+        }
+    }
+
+    pub fn inline_const(block: PsiNode<RsBlockExpr>, ty: Ty, span: MirSpan) -> MirConstant {
+        MirConstant {
+            span,
+            kind: MirConstantKind::Unevaluated {
+                def: MirUnevaluatedConst::InlineConst(block),
+                ty,
+            },
         }
     }
 

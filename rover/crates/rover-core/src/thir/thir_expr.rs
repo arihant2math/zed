@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/thir/ThirExpr.kt
 
-use rover_syntax::generated::nodes::{RsConstant, RsLitExpr};
+use rover_syntax::generated::nodes::{RsBlockExpr, RsConstant, RsLitExpr};
 
 use crate::mir::schemas::{MirArm, MirBorrowKind, MirSpan};
 use crate::psi::element::PsiNode;
@@ -177,7 +177,9 @@ pub enum ThirExprKind {
         index: Box<ThirExpr>,
     },
     /// An inline `const` block, e.g. `const {}`.
-    ConstBlock,
+    ConstBlock {
+        block: PsiNode<RsBlockExpr>,
+    },
     /// A type ascription on a place.
     PlaceTypeAscription,
     /// A type ascription on a value, e.g. `42: i32`.
