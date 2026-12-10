@@ -74,6 +74,9 @@ pub enum ProjectDescriptor {
     /// `WithRandDependencyRustProjectDescriptor` of `RsThreadRngGenInspectionTest`: the test
     /// package depending on a `rand` package below the content root.
     WithRandDependency,
+    /// `WithChronoDependencyRustProjectDescriptor` of `RsChronoFormatCompletionTest`: the test
+    /// package named `chrono`.
+    WithChronoDependency,
 }
 
 /// The structure of a descriptor: a base project, possibly with stdlib or proc macros added.
@@ -101,6 +104,7 @@ enum BaseProject {
     Workspace,
     EmptyTargets,
     RandDependency,
+    Chrono,
 }
 
 /// The stdlib a descriptor puts into the project.
@@ -150,6 +154,7 @@ impl ProjectDescriptor {
             "WithWorkspaceAndStdLibProjectDescriptor" => ProjectDescriptor::WithWorkspaceAndStdLib,
             "EmptyTargetsDescriptor" => ProjectDescriptor::EmptyTargets,
             "WithRandDependencyRustProjectDescriptor" => ProjectDescriptor::WithRandDependency,
+            "WithChronoDependencyRustProjectDescriptor" => ProjectDescriptor::WithChronoDependency,
             _ => return None,
         })
     }
@@ -203,6 +208,7 @@ impl ProjectDescriptor {
             ProjectDescriptor::WithWorkspaceAndStdLib => rustup(ProjectDescriptor::WithWorkspace),
             ProjectDescriptor::EmptyTargets => Layer::Base(BaseProject::EmptyTargets),
             ProjectDescriptor::WithRandDependency => Layer::Base(BaseProject::RandDependency),
+            ProjectDescriptor::WithChronoDependency => Layer::Base(BaseProject::Chrono),
         }
     }
 
@@ -369,6 +375,7 @@ impl BaseProject {
         let packages = match self {
             BaseProject::Empty => return None,
             BaseProject::Default => vec![test_cargo_package(content_root, "test-package")],
+            BaseProject::Chrono => vec![test_cargo_package(content_root, "chrono")],
             BaseProject::StdlibLike => vec![CargoWorkspaceDataPackage {
                 origin: PackageOrigin::Stdlib,
                 ..test_cargo_package(content_root, "test-package")
@@ -846,6 +853,22 @@ mod tests {
             .collect();
         assert_eq!(deps, ["rand"]);
         assert!(ws.is_crate_root(&VfsPath::new_memory("/src/rand/lib.rs")));
+    }
+
+    #[test]
+    fn chrono_workspace() {
+        assert_eq!(
+            ProjectDescriptor::from_kotlin_name("WithChronoDependencyRustProjectDescriptor::class"),
+            Some(ProjectDescriptor::WithChronoDependency)
+        );
+        let ws = ProjectDescriptor::WithChronoDependency
+            .create_test_cargo_workspace(ROOT)
+            .unwrap();
+        assert_eq!(ws.manifest_path(), "/src/workspace/Cargo.toml");
+        assert_eq!(ws.packages().len(), 1);
+        let package = ws.find_package_by_name("chrono", None).unwrap();
+        assert_eq!(package.dependencies().count(), 0);
+        assert!(ws.is_crate_root(&VfsPath::new_memory("/src/main.rs")));
     }
 
     #[test]
