@@ -37,8 +37,8 @@ use crate::harness::{
     RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
     RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
     RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
+    RsSurrounderTestBase, RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase,
+    StructMemberSelection, TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind, TestEngineHooks,
@@ -1317,6 +1317,14 @@ fn needs_drop_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .do_test(call.string(0)?, before_code);
+    Ok(())
+}
+
+fn ty_trait_object_region_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsTyTraitObjectRegionTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_test(ctx.call.string(0)?);
     Ok(())
 }
 
@@ -2641,6 +2649,11 @@ impl CorpusRunner {
             add_import_on_copy_paste_driver,
         );
         runner.register("RsNeedsDropTest", "doTest", needs_drop_driver);
+        runner.register(
+            "RsTyTraitObjectRegionTest",
+            "doTest",
+            ty_trait_object_region_driver,
+        );
         runner.register(
             "RsCompletionSortingTest",
             "doTest",

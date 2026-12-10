@@ -198,6 +198,15 @@ impl TestEngineHooks for RoverEngine {
         types::type_reference_needs_drop_at(db, file, offset)
     }
 
+    fn type_reference_trait_object_region_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<Option<String>>> {
+        types::type_reference_trait_object_region_at(db, file, offset)
+    }
+
     fn adjustments_at(
         &self,
         db: &RoverDb,

@@ -707,6 +707,48 @@ impl RsNeedsDropTestBase {
 }
 
 test_base!(
+    /// `RsTyTraitObjectRegionTest`.
+    RsTyTraitObjectRegionTestBase {}
+);
+
+impl Default for RsTyTraitObjectRegionTestBase {
+    fn default() -> Self {
+        RsTyTraitObjectRegionTestBase::new()
+    }
+}
+
+impl RsTyTraitObjectRegionTestBase {
+    pub fn new() -> RsTyTraitObjectRegionTestBase {
+        RsTyTraitObjectRegionTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code)`: the region of the first trait object in the raw type of the type
+    /// reference at `//^ region` is `region`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let marker = fixture.find_marker("^");
+            let hooks = fixture.hooks();
+            let actual_region = expect_hook(hooks.type_reference_trait_object_region_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+            ))
+            .unwrap_or_else(|| panic!("No RsTypeReference at the `//^` marker"))
+            .unwrap_or_else(|| panic!("No TyTraitObject in the type at the `//^` marker"));
+            let expected_region = marker.data.as_str();
+            assert!(
+                actual_region == expected_region,
+                "{actual_region} != {expected_region}"
+            );
+        });
+    }
+}
+
+test_base!(
     /// `RsCompletionSortingTest`.
     RsCompletionSortingTestBase {}
 );

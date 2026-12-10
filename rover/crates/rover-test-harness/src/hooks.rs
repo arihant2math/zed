@@ -699,6 +699,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("type_reference_needs_drop_at"))
     }
 
+    /// The region of the first trait object (in `walk` order) in the `rawType` of the innermost
+    /// type reference containing `offset`, rendered like `Region.toString()`. `None` if there is
+    /// no type reference; `Some(None)` if its type contains no trait object.
+    fn type_reference_trait_object_region_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<Option<String>>> {
+        Err(HookError::Unwired("type_reference_trait_object_region_at"))
+    }
+
     /// The adjustments of the innermost `element` containing `offset`; `None` if there is no
     /// such element.
     fn adjustments_at(
