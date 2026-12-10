@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/toolchain/RsLocalToolchain.kt
 
+use std::path::Path;
 use std::process::Command;
 
 use camino::{Utf8Path, Utf8PathBuf};
@@ -24,6 +25,15 @@ impl RsLocalToolchain {
     }
 }
 
+/// Whether `directory` or one of its ancestors has a `rust-toolchain` file.
+fn pins_toolchain(directory: &Path) -> bool {
+    directory.ancestors().any(|dir| {
+        ["rust-toolchain", "rust-toolchain.toml"]
+            .iter()
+            .any(|file| dir.join(file).is_file())
+    })
+}
+
 impl RsToolchainBase for RsLocalToolchain {
     fn location(&self) -> &Utf8Path {
         &self.location
@@ -37,13 +47,13 @@ impl RsToolchainBase for RsLocalToolchain {
         1000
     }
 
-    /// Rustup proxies must pick the toolchain from the directory overrides of the project, not
-    /// from the `RUSTUP_TOOLCHAIN` that a rustup proxy (e.g. `cargo run`) set for this process.
+    /// A toolchain pinned by a `rust-toolchain` file of the working directory must win over the
+    /// `RUSTUP_TOOLCHAIN` that a rustup proxy (e.g. `cargo run`) set for this process.
     fn patch_command_line(&self, mut command_line: Command, _with_sudo: bool) -> Command {
         let explicit = command_line
             .get_envs()
             .any(|(name, _)| name == RUSTUP_TOOLCHAIN);
-        if !explicit {
+        if !explicit && command_line.get_current_dir().is_some_and(pins_toolchain) {
             command_line.env_remove(RUSTUP_TOOLCHAIN);
         }
         command_line
