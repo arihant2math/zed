@@ -21,6 +21,7 @@ use crate::completion::local_cargo_toml_dependency_completion_providers::{
     CargoTomlDependencyKeysCompletionProvider, LocalCargoTomlInlineTableVersionCompletionProvider,
 };
 use crate::completion::rs_toml_keys_completion_provider::CargoTomlKeysCompletionProvider;
+use crate::inspections::cargo_toml_invalid_value_inspection::{CARGO_EDITIONS, CARGO_RESOLVERS};
 use crate::resolve::cargo_toml_reference_contributor::{CargoTomlReference, CargoTomlReferenceContributor};
 use crate::toml::cargo_toml_psi_pattern::CargoTomlPsiPattern;
 use crate::toml::util::toml_plugin_is_abi_compatible;
@@ -46,7 +47,13 @@ impl CargoTomlCompletionContributor {
                 &mut providers,
                 basic,
                 CargoTomlPsiPattern::in_value_with_key("edition"),
-                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(&["2015", "2018", "2021", "2024"]))),
+                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(CARGO_EDITIONS))),
+            );
+            extend_with_db_pattern(
+                &mut providers,
+                basic,
+                CargoTomlPsiPattern::in_value_with_key("resolver"),
+                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(CARGO_RESOLVERS))),
             );
             extend_with_db_pattern(
                 &mut providers,

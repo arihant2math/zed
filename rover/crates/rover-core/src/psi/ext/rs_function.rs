@@ -28,9 +28,10 @@ use crate::psi::element::{
 use crate::psi::ext::{
     PsiElementExt, PsiElementPsiNodeExt, QueryAttributes, RsAbstractable, RsAbstractableExt,
     RsAbstractableOwner, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsElementExt,
-    RsForeignModItemExt, RsLitExprExt, RsMacroDefinitionBaseRsDocAndAttributeOwnerExt,
-    RsMetaItemRsMetaItemPsiOrStubExt, RsMod, RsModificationTrackerOwner, RsNamedElement,
-    RsUnsafetyOwner, RsVisibilityRsVisibilityOwnerExt, StubbedAttributeProperty,
+    RsElementPsiElementExt, RsForeignModItemExt, RsLitExprExt,
+    RsMacroDefinitionBaseRsDocAndAttributeOwnerExt, RsMetaItemRsMetaItemPsiOrStubExt, RsMod,
+    RsModificationTrackerOwner, RsNamedElement, RsUnsafetyOwner, RsVisibilityRsVisibilityOwnerExt,
+    StubbedAttributeProperty,
 };
 use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
 use crate::stubs::common::{RsMetaItemPsiOrStub, RsPathPsiOrStub};
@@ -198,6 +199,14 @@ pub trait RsFunctionExt {
 
     /// Whether the function is unsafe or is an unsafe function of an `extern` block.
     fn is_actually_unsafe(&self, db: &RoverDb) -> bool;
+
+    /// `#[rustc_deprecated_safe_2024]`: an unsafe function that was safe before edition 2024,
+    /// like `std::env::set_var`.
+    fn is_deprecated_safe_2024(&self, db: &RoverDb) -> bool;
+
+    /// Whether calling the function from `call_site` requires an unsafe context: the function is
+    /// actually unsafe, unless it is deprecated safe and called from a crate before edition 2024.
+    fn is_unsafe_to_call_from<E: PsiElement + ?Sized>(&self, db: &RoverDb, call_site: &E) -> bool;
 
     /// Whether the function is declared in an `extern "rust-intrinsic"` block or marked `#[rustc_intrinsic]`.
     fn is_intrinsic(&self, db: &RoverDb) -> bool;
@@ -467,6 +476,16 @@ impl RsFunctionExt for PsiNode<RsFunction> {
                 .is_none_or(|name| !SAFE_INTRINSICS.contains(&name.as_str()));
         }
         foreign_mod.is_some()
+    }
+
+    fn is_deprecated_safe_2024(&self, db: &RoverDb) -> bool {
+        self.query_attributes(db)
+            .has_attribute(db, "rustc_deprecated_safe_2024")
+    }
+
+    fn is_unsafe_to_call_from<E: PsiElement + ?Sized>(&self, db: &RoverDb, call_site: &E) -> bool {
+        self.is_actually_unsafe(db)
+            && (call_site.is_at_least_edition_2024(db) || !self.is_deprecated_safe_2024(db))
     }
 
     fn is_intrinsic(&self, db: &RoverDb) -> bool {

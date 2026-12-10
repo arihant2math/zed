@@ -68,11 +68,11 @@ use rover_syntax::generated::nodes::{
     RsExpr, RsExternAbi, RsExternCrateItem, RsFieldLookup, RsFunction, RsImplItem, RsInferType,
     RsLabel, RsLabelDecl, RsLambdaExpr, RsLetDecl, RsLetElseBranch, RsLetExpr, RsLifetime,
     RsLifetimeParameter, RsLitExpr, RsMacro2, RsMatchArmGuard, RsMetaItem, RsMethodCall,
-    RsModDeclItem, RsModItem, RsNamedFieldDecl, RsOrPat, RsPat, RsPatBinding, RsPatBox, RsPatField,
-    RsPatRange, RsPatRest, RsPatStruct, RsPatTup, RsPatTupleStruct, RsPath, RsPathExpr,
-    RsPolybound, RsRangeExpr, RsRetExpr, RsStructItem, RsStructLiteralField, RsTildeConst,
-    RsTraitItem, RsTraitRef, RsTraitType, RsTypeAlias, RsTypeArgumentList, RsTypeParameter,
-    RsTypeQual, RsTypeReference, RsUnaryExpr, RsUseGroup, RsUseItem, RsUseSpeck,
+    RsModDeclItem, RsModItem, RsNamedFieldDecl, RsOrPat, RsParenExpr, RsPat, RsPatBinding,
+    RsPatBox, RsPatField, RsPatRange, RsPatRest, RsPatStruct, RsPatTup, RsPatTupleStruct, RsPath,
+    RsPathExpr, RsPolybound, RsRangeExpr, RsRetExpr, RsStructItem, RsStructLiteralField,
+    RsTildeConst, RsTraitItem, RsTraitRef, RsTraitType, RsTypeAlias, RsTypeArgumentList,
+    RsTypeParameter, RsTypeQual, RsTypeReference, RsUnaryExpr, RsUseGroup, RsUseItem, RsUseSpeck,
     RsValueArgumentList, RsValueParameterList, RsVis, RsVisRestriction, RsYieldExpr,
 };
 use rover_syntax::literal::{RsLiteralKind, RsLiteralKindKind};
@@ -112,6 +112,7 @@ use crate::fixes::replace_box_syntax_fix::ReplaceBoxSyntaxFix;
 use crate::fixes::replace_with_inclusive_range_fix::ReplaceWithInclusiveRangeFix;
 use crate::fixes::replace_with_std_mem_drop_fix::ReplaceWithStdMemDropFix;
 use crate::fixes::rs_convert_block_to_loop_fix::RsConvertBlockToLoopFix;
+use crate::fixes::substitute_text_fix::SubstituteTextFix;
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::{
     AnnotationBuilder, AnnotationHolder, HighlightSeverity, ProblemHighlightType,
@@ -3130,6 +3131,65 @@ impl Checker<'_, '_> {
                 &RsBundle::message("raw.address.of.syntax", &[]),
             );
         }
+
+        self.check_reference_to_static_mut(o);
+    }
+
+    /// `&STATIC_MUT` and `&mut STATIC_MUT` are denied since edition 2024 (`static_mut_refs`);
+    /// `&raw const STATIC_MUT` and `&raw mut STATIC_MUT` are the way to go.
+    fn check_reference_to_static_mut(&mut self, o: &PsiNode<RsUnaryExpr>) {
+        let db = self.db;
+        let (message, replacement) = match o.operator_type(db) {
+            UnaryOperator::Ref => (
+                "inspection.message.shared.reference.to.mutable.static",
+                "&raw const ",
+            ),
+            UnaryOperator::RefMut => (
+                "inspection.message.mutable.reference.to.mutable.static",
+                "&raw mut ",
+            ),
+            _ => return,
+        };
+        let Some(mut operand) = o.expr(db) else {
+            return;
+        };
+        while let Some(inner) = operand.cast::<RsParenExpr>().and_then(|it| it.expr(db)) {
+            operand = inner;
+        }
+        let is_static_mut = operand
+            .cast::<RsPathExpr>()
+            .and_then(|it| it.path(db))
+            .and_then(|path| path.reference(db))
+            .and_then(|it| it.resolve(db))
+            .and_then(|it| it.cast::<PsiNode<RsConstant>>())
+            .is_some_and(|constant| constant.constant_kind(db) == RsConstantKind::MutStatic);
+        if !is_static_mut || !o.is_at_least_edition_2024(db) {
+            return;
+        }
+
+        let mut fixes: Vec<Box<dyn LocalQuickFix>> = Vec::new();
+        let operator_range = TextRange::new(o.text_range().start(), operand.text_range().start());
+        if self
+            .holder
+            .current_annotation_session()
+            .is_in_annotated_tree(o)
+            && let Some(fix) = o.containing_file(db).and_then(|file| {
+                SubstituteTextFix::replace(
+                    db,
+                    RsBundle::message("intention.name.replace.with2", &[&replacement.trim_end()]),
+                    &file,
+                    operator_range,
+                    replacement.to_owned(),
+                )
+            })
+        {
+            fixes.push(boxed(fix));
+        }
+        self.create_error_annotation(
+            &SyntaxElement::Node(o.syntax(db)),
+            RsBundle::message(message, &[]),
+            fixes,
+        );
     }
 
     fn check_binary(&mut self, o: &PsiNode<RsBinaryExpr>) {

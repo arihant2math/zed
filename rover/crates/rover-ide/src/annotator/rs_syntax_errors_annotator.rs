@@ -5,6 +5,7 @@ use std::sync::Arc;
 use rover_base::bundle::RsBundle;
 use rover_base::stdext::UtilsStrExt;
 use rover_base::text::TextRange;
+use rover_cargo::project::workspace::Edition;
 use rover_core::lang_core::compiler_feature::CompilerFeature;
 use rover_core::macros::MacroExpansionKind;
 use rover_core::psi::element::{
@@ -13,11 +14,11 @@ use rover_core::psi::element::{
 use rover_core::psi::ext::{
     AnyRsAbstractable, AnyRsLabelReferenceOwner, AnyRsLooplikeExpr, AnyRsNamedElement,
     AnyRsTraitOrImpl, RsAbstractableExt, RsAbstractableOwner, RsBindingModeKind, RsConstantExt,
-    RsElementExt, RsExprRsBinaryOpExt, RsFunctionExt, RsGenericDeclarationExt, RsItemElementExt,
-    RsLabelReferenceOwner, RsLambdaExprExt, RsMacroExt, RsNameIdentifierOwner, RsPatBindingExt,
-    RsPatRangeExt, RsPolyboundExt, RsPossibleMacroCallExt, RsReferenceElement, RsStructItemExt,
-    RsStructKind, RsTypeAliasExt, RsTypeParamBoundsExt, RsTypeParameterExt, RsUnsafetyOwner,
-    RsVisibilityOwner,
+    RsElementExt, RsElementPsiElementExt, RsExprRsBinaryOpExt, RsFunctionExt,
+    RsGenericDeclarationExt, RsItemElementExt, RsLabelReferenceOwner, RsLambdaExprExt, RsMacroExt,
+    RsNameIdentifierOwner, RsPatBindingExt, RsPatRangeExt, RsPolyboundExt, RsPossibleMacroCallExt,
+    RsReferenceElement, RsStructItemExt, RsStructKind, RsTypeAliasExt, RsTypeParamBoundsExt,
+    RsTypeParameterExt, RsUnsafetyOwner, RsVisibilityOwner,
 };
 use rover_core::types::consts::const_::BinaryOperator;
 use rover_core::types::extensions::ExtensionsRsExprExt;
@@ -76,6 +77,7 @@ impl AnnotatorBase for RsSyntaxErrorsAnnotator {
             SyntaxElement::Node(node) => node,
             SyntaxElement::Token(token) => {
                 check_reserved_keyword(db, holder, token);
+                check_reserved_syntax(db, holder, token);
                 return;
             }
         };
@@ -1474,6 +1476,109 @@ fn check_reserved_keyword(db: &RoverDb, holder: &mut AnnotationHolder, item: &Sy
             RsDiagnosticKind::ReservedIdentifierIsUsed { fixes },
         ),
     );
+}
+
+/// Reports token sequences that the lexer of rustc rejects depending on the edition: identifiers
+/// directly followed by `#` or a string literal (reserved prefixes, since edition 2021),
+/// `#"..."#` (guarded string literals) and `##` (multi-hash tokens), since edition 2024.
+fn check_reserved_syntax(db: &RoverDb, holder: &mut AnnotationHolder, token: &SyntaxToken) {
+    let kind = token.kind();
+    if kind != SyntaxKind::IDENTIFIER.raw() && kind != SyntaxKind::SHA.raw() {
+        return;
+    }
+    let Some(edition) = token
+        .parent()
+        .and_then(|parent| PsiNode::new(RsNode::from(parent)).edition(db))
+    else {
+        return;
+    };
+
+    if kind == SyntaxKind::IDENTIFIER.raw() {
+        if edition < Edition::Edition2021 || token.text().starts_with("r#") {
+            return;
+        }
+        let is_reserved_prefix = adjacent_next_token(token)
+            .is_some_and(|next| next.kind() == SyntaxKind::SHA.raw() || is_plain_string(&next));
+        if is_reserved_prefix {
+            holder
+                .new_annotation(
+                    HighlightSeverity::Error,
+                    RsBundle::message("inspection.message.prefix.is.unknown", &[&token.text()]),
+                )
+                .range(token.text_range())
+                .create();
+        }
+        return;
+    }
+
+    if edition < Edition::Edition2024 {
+        return;
+    }
+    if let Some(prev) = adjacent_prev_token(token) {
+        let prev_kind = prev.kind();
+        let is_closing_guard = is_plain_string(&prev)
+            && adjacent_prev_token(&prev).is_some_and(|it| it.kind() == SyntaxKind::SHA.raw());
+        if prev_kind == SyntaxKind::SHA.raw()
+            || (prev_kind == SyntaxKind::IDENTIFIER.raw() && !prev.text().starts_with("r#"))
+            || is_closing_guard
+        {
+            return;
+        }
+    }
+
+    let mut hashes = 1;
+    let mut last = token.clone();
+    while let Some(next) = adjacent_next_token(&last) {
+        if next.kind() != SyntaxKind::SHA.raw() {
+            break;
+        }
+        hashes += 1;
+        last = next;
+    }
+    let start = token.text_range().start();
+    let (message, end) = match adjacent_next_token(&last).filter(is_plain_string) {
+        Some(string) => {
+            let mut end = string.text_range().end();
+            let mut closing = string;
+            for _ in 0..hashes {
+                match adjacent_next_token(&closing).filter(|it| it.kind() == SyntaxKind::SHA.raw())
+                {
+                    Some(hash) => {
+                        end = hash.text_range().end();
+                        closing = hash;
+                    }
+                    None => break,
+                }
+            }
+            ("inspection.message.reserved.guarded.string.literal", end)
+        }
+        None if hashes > 1 => (
+            "inspection.message.reserved.multi.hash.token",
+            last.text_range().end(),
+        ),
+        None => return,
+    };
+    holder
+        .new_annotation(HighlightSeverity::Error, RsBundle::message(message, &[]))
+        .range(TextRange::new(start, end))
+        .create();
+}
+
+fn adjacent_next_token(token: &SyntaxToken) -> Option<SyntaxToken> {
+    token
+        .next_token()
+        .filter(|next| next.text_range().start() == token.text_range().end())
+}
+
+fn adjacent_prev_token(token: &SyntaxToken) -> Option<SyntaxToken> {
+    token
+        .prev_token()
+        .filter(|prev| prev.text_range().end() == token.text_range().start())
+}
+
+/// A string literal without prefix, like `"foo"`.
+fn is_plain_string(token: &SyntaxToken) -> bool {
+    token.kind() == SyntaxKind::STRING_LITERAL.raw() && token.text().starts_with('"')
 }
 
 /// The name identifier of `element` if it is an `RsNameIdentifierOwner`.

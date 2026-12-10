@@ -94,6 +94,7 @@
   {"name":"rustc_def_path","type":"Normal","template":{"word":true,"list":null,"nameValueStr":null},"duplicates":"WarnFollowing","gated":true},
   {"name":"rustc_default_body_unstable","type":"Normal","template":{"word":false,"list":"feature = \"name\", reason = \"...\", issue = \"N\"","nameValueStr":null},"duplicates":"DuplicatesOk","gated":false},
   {"name":"rustc_deny_explicit_impl","type":"Normal","template":{"word":true,"list":null,"nameValueStr":null},"duplicates":"ErrorFollowing","gated":true},
+  {"name":"rustc_deprecated_safe_2024","type":"Normal","template":{"word":false,"list":"audit_that = \"...\"","nameValueStr":null},"duplicates":"ErrorFollowing","gated":true},
   {"name":"rustc_diagnostic_item","type":"Normal","template":{"word":false,"list":null,"nameValueStr":"name"},"duplicates":"ErrorFollowing","gated":true},
   {"name":"rustc_do_not_const_check","type":"Normal","template":{"word":true,"list":null,"nameValueStr":null},"duplicates":"WarnFollowing","gated":true},
   {"name":"rustc_doc_primitive","type":"Normal","template":{"word":false,"list":null,"nameValueStr":"primitive name"},"duplicates":"ErrorFollowing","gated":true},

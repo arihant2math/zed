@@ -159,7 +159,7 @@ impl RsUnsafeExpressionAnnotator {
                 return;
             };
 
-            if function.is_actually_unsafe(db) {
+            if function.is_unsafe_to_call_from(db, o) {
                 self.annotate_unsafe_call(db, &rs_expr, holder);
             }
         }
@@ -220,7 +220,7 @@ impl RsUnsafeExpressionAnnotator {
             return;
         };
 
-        if function.is_actually_unsafe(db) {
+        if function.is_unsafe_to_call_from(db, element) {
             if let Some(rs_expr) = element.cast::<RsExpr>() {
                 self.annotate_unsafe_call(db, &rs_expr, holder);
             }
