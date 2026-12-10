@@ -4770,6 +4770,89 @@ impl RsHighlightUsagesTestBase {
     }
 }
 
+test_base!(
+    /// `TodoItemsTestCase`: the TODO items highlighted in a file, marked with `[` and `]`.
+    TodoItemsTestCase {}
+);
+
+impl Default for TodoItemsTestCase {
+    fn default() -> Self {
+        TodoItemsTestCase::new()
+    }
+}
+
+impl TodoItemsTestCase {
+    pub fn new() -> TodoItemsTestCase {
+        TodoItemsTestCase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testTodos(text)`: the highlighted TODO ranges of `Foo.<extension>` with the text of
+    /// `markup` are the ranges between `[` and `]`, main and continuation lines alike.
+    #[track_caller]
+    pub fn test_todos(&self, markup: &str, extension: &str) {
+        let (text, expected) = extract_todo_ranges(markup);
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named(&format!("Foo.{extension}"), &text);
+            let items = expect_hook(fixture.hooks().todo_items(fixture.db(), fixture.file_id()));
+            let mut actual: Vec<TextRange> = items
+                .into_iter()
+                .flat_map(|item| std::iter::once(item.range).chain(item.additional_ranges))
+                .collect();
+            actual.sort();
+            let text = fixture.file_text();
+            assert_same_lines(
+                &render_todo_ranges(&text, &expected),
+                &render_todo_ranges(&text, &actual),
+            );
+            assert_eq!(expected, actual, "unexpected TODO ranges");
+        });
+    }
+}
+
+/// The text of `markup` without the `[` and `]` markers and the sorted ranges they enclose.
+#[track_caller]
+fn extract_todo_ranges(markup: &str) -> (String, Vec<TextRange>) {
+    let mut text = String::with_capacity(markup.len());
+    let mut ranges = Vec::new();
+    let mut start = None;
+    for c in markup.chars() {
+        match c {
+            '[' => start = Some(TextSize::of(&text)),
+            ']' => {
+                let start = start.take().expect("a `]` without a `[`");
+                ranges.push(TextRange::new(start, TextSize::of(&text)));
+            }
+            _ => text.push(c),
+        }
+    }
+    assert!(start.is_none(), "a `[` without a `]`");
+    ranges.sort();
+    (text, ranges)
+}
+
+/// `text` with every range of `ranges` enclosed in `[` and `]`.
+fn render_todo_ranges(text: &str, ranges: &[TextRange]) -> String {
+    let mut marks: Vec<(TextSize, u8, char)> = Vec::with_capacity(ranges.len() * 2);
+    for range in ranges {
+        let close_order = if range.is_empty() { 2 } else { 0 };
+        marks.push((range.start(), 1, '['));
+        marks.push((range.end(), close_order, ']'));
+    }
+    marks.sort();
+    let mut result = String::with_capacity(text.len() + marks.len());
+    let mut last = 0;
+    for (offset, _, mark) in marks {
+        let offset = usize::from(offset).min(text.len());
+        result.push_str(&text[last..offset]);
+        result.push(mark);
+        last = offset;
+    }
+    result.push_str(&text[last..]);
+    result
+}
+
 /// `RsDocumentationProviderTest.hideSpecificStyles`.
 fn hide_specific_styles(text: &str) -> String {
     static STYLE: LazyLock<regex::Regex> =

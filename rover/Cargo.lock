@@ -837,6 +837,7 @@ dependencies = [
  "camino",
  "indexmap",
  "parking_lot",
+ "regex",
  "rover-base",
  "rover-cargo",
  "rover-core",

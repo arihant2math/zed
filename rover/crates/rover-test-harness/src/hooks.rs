@@ -517,6 +517,14 @@ pub struct PostfixTemplateData {
     pub is_builtin: bool,
 }
 
+/// A TODO item of a file, IntelliJ's `TodoItem`: the range matched by its index pattern and the
+/// ranges of the continuation lines of a multi-line TODO.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TodoItem {
+    pub range: TextRange,
+    pub additional_ranges: Vec<TextRange>,
+}
+
 /// The parts of the engine the harness drives. All hooks default to
 /// [`HookError::Unwired`].
 pub trait TestEngineHooks: Send + Sync {
@@ -1222,6 +1230,13 @@ pub trait TestEngineHooks: Send + Sync {
     /// `editor`, one per highlighter of the markup model.
     fn highlight_usages(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<TextRange>> {
         Err(HookError::Unwired("highlight_usages"))
+    }
+
+    /// The TODO items the highlighting pass shows for a file,
+    /// `PsiTodoSearchHelper.findTodoItemsLight` over the whole file with the TODO patterns of
+    /// the project and multi-line TODOs enabled.
+    fn todo_items(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<TodoItem>> {
+        Err(HookError::Unwired("todo_items"))
     }
 
     /// The quick documentation of the element at the caret, as HTML.

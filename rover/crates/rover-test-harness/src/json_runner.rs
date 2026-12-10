@@ -39,7 +39,7 @@ use crate::harness::{
     RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
     RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase, RsSurrounderTestBase,
     RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
+    TestProcMacroAttribute, TodoItemsTestCase, check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
@@ -2253,6 +2253,15 @@ fn code_vision_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsTodoTest.doTest(text)`: `testTodos(text)` of a `.rs` file.
+fn todo_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    TodoItemsTestCase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_todos(ctx.call.string(0)?, "rs");
+    Ok(())
+}
+
 /// `RsParameterInfoHandlerTestBase.checkByText` in its `(code, hint, index)` and
 /// `(code, *hintWithIndex)` forms, and `RsGenericParameterInfoHandlerTest.checkByText(code,
 /// hint, where, index)`.
@@ -2884,6 +2893,7 @@ impl CorpusRunner {
         ] {
             runner.register(class, "doTest", code_vision_driver);
         }
+        runner.register("RsTodoTest", "doTest", todo_driver);
         for callee in ["doTest", "checkSingleMacro", "checkSingleMacroByTree"] {
             runner.register("RsMacroExpansionTestBase", callee, macro_expansion_driver);
         }

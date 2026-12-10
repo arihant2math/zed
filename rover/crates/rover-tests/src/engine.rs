@@ -26,6 +26,7 @@ mod run_configurations;
 mod runconfig;
 mod select_word;
 mod suggested_refactoring;
+mod todo;
 mod toml_unresolved_reference;
 pub(crate) mod types;
 mod typing;
@@ -58,7 +59,7 @@ use rover_test_harness::hooks::{
     LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference,
     ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
     ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
-    SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    SuggestedSignatureChange, TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -581,6 +582,10 @@ impl TestEngineHooks for RoverEngine {
 
     fn structure_view(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<StructureViewElement>> {
         presentation::structure_view(db, file)
+    }
+
+    fn todo_items(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TodoItem>> {
+        todo::todo_items(db, file)
     }
 
     fn highlight_usages(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<TextRange>> {
