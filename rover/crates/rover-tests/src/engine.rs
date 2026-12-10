@@ -112,6 +112,10 @@ impl TestEngineHooks for RoverEngine {
         project::update_macro_expansions(db)
     }
 
+    fn exclude_from_index(&self, db: &RoverDb, path: &VfsPath) -> HookResult<()> {
+        project::exclude_from_index(db, path)
+    }
+
     fn expand_macro_at(&self, db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<String> {
         project::expand_macro_at(db, file, offset)
     }

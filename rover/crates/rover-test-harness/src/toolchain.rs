@@ -389,6 +389,7 @@ impl ToolchainFixture {
     pub fn exclude_directory_from_index(&self, relative: &str) {
         let path = self.cargo_project_directory().join(relative);
         expect_hook(self.fixture.hooks().exclude_from_index(self.db(), &path));
+        self.fixture.update_macro_expansions();
     }
 
     /// `myFixture.openFileInEditor(file)`: opens a project file, moving its caret markers into

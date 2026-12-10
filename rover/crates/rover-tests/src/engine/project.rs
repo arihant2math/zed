@@ -29,7 +29,8 @@ use rover_core::psi::ext::{
     AnyRsElement, AnyRsMacroDefinitionBase, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt,
     RsMacroDefinitionBaseExt, RsPossibleMacroCall, RsPossibleMacroCallExt,
 };
-use rover_db::RoverDb;
+use rover_base::vfs::VfsPath;
+use rover_db::{Change, RoverDb};
 use rover_ide::folding::RsCodeFoldingSettings;
 use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
 use rover_ide::framework::find_element_at;
@@ -107,6 +108,21 @@ pub fn set_macro_expansion_scope(
 
 pub fn set_macro_expansion_enabled(db: &RoverDb, enabled: bool) -> HookResult<()> {
     macro_expansion_manager(db).set_macro_expansion_enabled(enabled);
+    Ok(())
+}
+
+/// Adds `path` to the exclude folders of the project: its files leave the indices, and the
+/// roots change drops the caches computed from them.
+pub fn exclude_from_index(db: &RoverDb, path: &VfsPath) -> HookResult<()> {
+    for file_id in db.index().indexed_files() {
+        if db.file_path(file_id).is_some_and(|it| it.starts_with(path)) {
+            db.index().remove_file(file_id);
+        }
+    }
+    let mut change = Change::new();
+    change.bump_rust_structure().drop_caches();
+    db.apply_change(change)
+        .map_err(|error| HookError::Failed(error.to_string()))?;
     Ok(())
 }
 
