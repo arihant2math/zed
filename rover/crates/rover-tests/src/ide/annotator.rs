@@ -8,6 +8,7 @@ mod fix_vis_restriction_test;
 mod rs_doctest_annotator_test;
 mod rs_highlighting_annotator_test;
 mod rs_macro_expansion_highlighting_pass_test;
+mod rs_syntax_errors_annotator_test;
 
 use rover_test_harness::json_runner::CorpusRunner;
 
@@ -22,4 +23,5 @@ pub fn register(runner: &mut CorpusRunner) {
     rs_doctest_annotator_test::register(runner);
     rs_highlighting_annotator_test::register(runner);
     rs_macro_expansion_highlighting_pass_test::register(runner);
+    rs_syntax_errors_annotator_test::register(runner);
 }

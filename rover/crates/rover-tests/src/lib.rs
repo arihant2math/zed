@@ -23,6 +23,8 @@ mod slow_tests;
 mod toml;
 #[cfg(test)]
 mod unsafe_attributes_tests;
+#[cfg(test)]
+mod unsafe_extern_blocks_tests;
 
 use std::sync::Arc;
 

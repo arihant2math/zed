@@ -1094,9 +1094,57 @@ fn deeply_nested_input_terminates() {
 }
 
 #[test]
+fn unsafe_extern_block_with_qualified_items() {
+    check_dump(
+        "unsafe extern { safe static S: u8; unsafe static U: u8; }",
+        r#"
+FILE
+  RsForeignModItemImpl(FOREIGN_MOD_ITEM)
+    PsiElement(unsafe)('unsafe')
+    PsiWhiteSpace(' ')
+    RsExternAbiImpl(EXTERN_ABI)
+      PsiElement(extern)('extern')
+    PsiWhiteSpace(' ')
+    PsiElement({)('{')
+    PsiWhiteSpace(' ')
+    RsConstantImpl(CONSTANT)
+      PsiElement(safe_kw)('safe')
+      PsiWhiteSpace(' ')
+      PsiElement(static)('static')
+      PsiWhiteSpace(' ')
+      PsiElement(identifier)('S')
+      PsiElement(:)(':')
+      PsiWhiteSpace(' ')
+      RsPathTypeImpl(PATH_TYPE)
+        RsPathImpl(PATH)
+          PsiElement(identifier)('u8')
+      PsiElement(;)(';')
+    PsiWhiteSpace(' ')
+    RsConstantImpl(CONSTANT)
+      PsiElement(unsafe)('unsafe')
+      PsiWhiteSpace(' ')
+      PsiElement(static)('static')
+      PsiWhiteSpace(' ')
+      PsiElement(identifier)('U')
+      PsiElement(:)(':')
+      PsiWhiteSpace(' ')
+      RsPathTypeImpl(PATH_TYPE)
+        RsPathImpl(PATH)
+          PsiElement(identifier)('u8')
+      PsiElement(;)(';')
+    PsiWhiteSpace(' ')
+    PsiElement(})('}')
+"#,
+    );
+}
+
+#[test]
 fn modern_item_syntax() {
     let cases = [
         r#"unsafe extern "C" { pub safe fn f(x: u8) -> u8; safe static S: u8; unsafe fn g(); }"#,
+        r#"pub unsafe extern "C" { pub unsafe static mut M: u8; pub safe static mut N: u8; }"#,
+        "fn f() { unsafe extern { safe fn g(); } unsafe { g() } }",
+        "fn safe() { let safe = 1; safe; }",
         "trait T { final fn f(&self) {} #[attr] final async fn g(&self) {} }",
         "fn f<T>(x: T) -> impl Fn(T) + use<'_, T, Self> { move |y| x(y) }",
         "type A = impl Sized + use<>;",

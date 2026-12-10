@@ -78,6 +78,15 @@ pub trait RsConstantExt {
     /// The `default` keyword.
     fn default(&self, db: &RoverDb) -> Option<SyntaxToken>;
 
+    /// The contextual `safe` keyword of a static of an `unsafe extern` block.
+    fn safe(&self, db: &RoverDb) -> Option<SyntaxToken>;
+
+    /// The `unsafe` keyword of a static of an `unsafe extern` block.
+    fn unsafe_(&self, db: &RoverDb) -> Option<SyntaxToken>;
+
+    /// Whether the item is declared `safe static`.
+    fn is_safe(&self, db: &RoverDb) -> bool;
+
     fn mutability(&self, db: &RoverDb) -> Mutability {
         Mutability::value_of(self.is_mut(db))
     }
@@ -103,6 +112,21 @@ impl RsConstantExt for PsiNode<RsConstant> {
 
     fn default(&self, db: &RoverDb) -> Option<SyntaxToken> {
         support::token(&self.syntax(db), SyntaxKind::DEFAULT.raw())
+    }
+
+    fn safe(&self, db: &RoverDb) -> Option<SyntaxToken> {
+        support::token(&self.syntax(db), SyntaxKind::SAFE.raw())
+    }
+
+    fn unsafe_(&self, db: &RoverDb) -> Option<SyntaxToken> {
+        support::token(&self.syntax(db), SyntaxKind::UNSAFE.raw())
+    }
+
+    fn is_safe(&self, db: &RoverDb) -> bool {
+        match self.green_stub(db) {
+            Some(stub) => stub.is_safe(),
+            None => self.safe(db).is_some(),
+        }
     }
 
     fn name_like_element(&self, db: &RoverDb) -> SyntaxToken {

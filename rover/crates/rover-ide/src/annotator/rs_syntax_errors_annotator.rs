@@ -14,7 +14,7 @@ use rover_core::psi::element::{
 use rover_core::psi::ext::{
     AnyRsAbstractable, AnyRsLabelReferenceOwner, AnyRsLooplikeExpr, AnyRsNamedElement,
     AnyRsTraitOrImpl, RsAbstractableExt, RsAbstractableOwner, RsBindingModeKind, RsConstantExt,
-    RsElementExt, RsElementPsiElementExt, RsExprRsBinaryOpExt, RsFunctionExt,
+    RsElementExt, RsElementPsiElementExt, RsExprRsBinaryOpExt, RsForeignModItemExt, RsFunctionExt,
     RsGenericDeclarationExt, RsItemElementExt, RsLabelReferenceOwner, RsLambdaExprExt, RsMacroExt,
     RsNameIdentifierOwner, RsPatBindingExt, RsPatRangeExt, RsPolyboundExt, RsPossibleMacroCallExt,
     RsReferenceElement, RsStructItemExt, RsStructKind, RsTypeAliasExt, RsTypeParamBoundsExt,
@@ -106,9 +106,9 @@ impl AnnotatorBase for RsSyntaxErrorsAnnotator {
                         .map(|it: RsModItem| cx.check_invalid_unsafe(it.unsafe_(), "Module")),
                     SyntaxKind::MOD_DECL_ITEM => cast(node)
                         .map(|it: RsModDeclItem| cx.check_invalid_unsafe(it.unsafe_(), "Module")),
-                    SyntaxKind::FOREIGN_MOD_ITEM => cast(node).map(|it: RsForeignModItem| {
-                        cx.check_invalid_unsafe(it.unsafe_(), "Extern block")
-                    }),
+                    SyntaxKind::FOREIGN_MOD_ITEM => {
+                        cast(node).map(|it| cx.check_foreign_mod_item(it))
+                    }
                     _ => None,
                 }
             }
@@ -379,8 +379,20 @@ impl Cx<'_> {
         }
         let title = fn_.title(db);
         let last_child = self.node.last_child_or_token().map(|it| it.text_range());
+        let foreign_mod = foreign_mod_of(db, &fn_);
         let holder = &mut *self.holder;
-        match fn_.owner(db) {
+        let owner = fn_.owner(db);
+        if !matches!(owner, RsAbstractableOwner::Foreign) {
+            deny(
+                holder,
+                fn_.safe(db),
+                RsBundle::message(
+                    "inspection.message.items.outside.unsafe.extern.cannot.be.declared.safe",
+                    &[],
+                ),
+            );
+        }
+        match owner {
             RsAbstractableOwner::Free => {
                 require(
                     holder,
@@ -455,11 +467,25 @@ impl Cx<'_> {
                     function.const_(),
                     RsBundle::message("inspection.message.cannot.have.const.qualifier", &[&title]),
                 );
-                deny(
-                    holder,
-                    function.unsafe_(),
-                    RsBundle::message("inspection.message.cannot.have.unsafe.qualifier", &[&title]),
-                );
+                if let Some(foreign_mod) = foreign_mod.filter(|it| !it.is_unsafe(db)) {
+                    deny_with(
+                        holder,
+                        function.unsafe_(),
+                        RsBundle::message(
+                            "inspection.message.cannot.have.unsafe.qualifier",
+                            &[&title],
+                        ),
+                        None,
+                        HighlightSeverity::Error,
+                        add_unsafe_to_extern_block_fix(db, &foreign_mod),
+                    );
+                    deny_safety_qualifier_in_safe_extern_block(
+                        db,
+                        holder,
+                        fn_.safe(db),
+                        &foreign_mod,
+                    );
+                }
                 deny(
                     holder,
                     function.extern_abi().map(|it| it.syntax().clone()),
@@ -662,7 +688,26 @@ impl Cx<'_> {
         };
         let constant_range = Some(self.node.text_range());
         let expr = constant.expr().map(|it| it.syntax().clone());
-        match psi.owner(db) {
+        let owner = psi.owner(db);
+        if !matches!(owner, RsAbstractableOwner::Foreign) {
+            deny(
+                holder,
+                psi.safe(db),
+                RsBundle::message(
+                    "inspection.message.items.outside.unsafe.extern.cannot.be.declared.safe",
+                    &[],
+                ),
+            );
+            deny(
+                holder,
+                psi.unsafe_(db),
+                RsBundle::message(
+                    "inspection.message.static.items.cannot.be.declared.unsafe.outside.extern.block",
+                    &[],
+                ),
+            );
+        }
+        match owner {
             RsAbstractableOwner::Free => {
                 deny(
                     holder,
@@ -688,6 +733,16 @@ impl Cx<'_> {
                         &[&title],
                     ),
                 );
+                if let Some(foreign_mod) = foreign_mod_of(db, &psi).filter(|it| !it.is_unsafe(db)) {
+                    for qualifier in [psi.safe(db), psi.unsafe_(db)] {
+                        deny_safety_qualifier_in_safe_extern_block(
+                            db,
+                            holder,
+                            qualifier,
+                            &foreign_mod,
+                        );
+                    }
+                }
                 require(
                     holder,
                     constant.static_().is_some(),
@@ -1060,6 +1115,25 @@ impl Cx<'_> {
                 .range(lit_expr.syntax().text_range())
                 .create();
         }
+    }
+
+    fn check_foreign_mod_item(&mut self, item: RsForeignModItem) {
+        let db = self.db;
+        let foreign_mod = PsiNode::new(item.clone());
+        if foreign_mod.is_unsafe(db) || !foreign_mod.is_at_least_edition_2024(db) {
+            return;
+        }
+        let Some(abi) = item.extern_abi() else {
+            return;
+        };
+        deny_with(
+            self.holder,
+            Some(abi.syntax().clone()),
+            RsBundle::message("inspection.message.extern.blocks.must.be.unsafe", &[]),
+            None,
+            HighlightSeverity::Error,
+            add_unsafe_to_extern_block_fix(db, &foreign_mod),
+        );
     }
 
     fn check_invalid_unsafe(&mut self, unsafe_: Option<SyntaxToken>, item_name: &str) {
@@ -1654,6 +1728,55 @@ impl TypeKind {
             None
         }
     }
+}
+
+/// The `extern` block declaring `item`.
+fn foreign_mod_of<N: AstNode>(
+    db: &RoverDb,
+    item: &PsiNode<N>,
+) -> Option<PsiNode<RsForeignModItem>> {
+    item.context(db)?.cast::<RsForeignModItem>()
+}
+
+/// Inserts `unsafe` before the `extern` keyword of `foreign_mod`.
+fn add_unsafe_to_extern_block_fix(
+    db: &RoverDb,
+    foreign_mod: &PsiNode<RsForeignModItem>,
+) -> Option<Box<dyn LocalQuickFix>> {
+    let abi = foreign_mod.syntax_node(db).extern_abi()?;
+    let file = foreign_mod.containing_file(db)?;
+    let fix = SubstituteTextFix::insert(
+        db,
+        RsBundle::message("intention.name.add.unsafe.to", &[&"extern block"]),
+        &file,
+        abi.syntax().text_range().start(),
+        "unsafe ".to_owned(),
+    )?;
+    Some(Box::new(fix))
+}
+
+/// Reports the `safe` or `unsafe` `qualifier` of an item of `foreign_mod`, an `extern` block
+/// without `unsafe`.
+fn deny_safety_qualifier_in_safe_extern_block(
+    db: &RoverDb,
+    holder: &mut AnnotationHolder,
+    qualifier: Option<SyntaxToken>,
+    foreign_mod: &PsiNode<RsForeignModItem>,
+) {
+    if qualifier.is_none() {
+        return;
+    }
+    deny_with(
+        holder,
+        qualifier,
+        RsBundle::message(
+            "inspection.message.items.in.extern.blocks.without.unsafe.cannot.have.safety.qualifiers",
+            &[],
+        ),
+        None,
+        HighlightSeverity::Error,
+        add_unsafe_to_extern_block_fix(db, foreign_mod),
+    );
 }
 
 /// Reports `message` at `highlight` if `present` is false.

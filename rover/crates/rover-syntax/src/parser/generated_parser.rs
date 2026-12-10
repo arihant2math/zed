@@ -3874,12 +3874,12 @@ fn binding_mode_0_1(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// (safe? static mut? | const) (identifier | '_') TypeAscription? ('=' AnyExpr)? ';'
+// ((safe | unsafe)? static mut? | const) (identifier | '_') TypeAscription? ('=' AnyExpr)? ';'
 pub fn constant(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant") {
         return false;
     }
-    if !builder.next_token_is_any(None, &[CONST.raw(), STATIC.raw()]) && !rust_parser_util::is_safe_static(builder) {
+    if !builder.next_token_is_any(None, &[CONST.raw(), STATIC.raw()]) && !rust_parser_util::is_safety_qualified_static(builder) {
         return false;
     }
     let marker = builder.enter_section(level, Modifiers::UPPER, Some(CONSTANT.raw()), None);
@@ -3893,7 +3893,7 @@ pub fn constant(builder: &mut PsiBuilder, level: i32) -> bool {
     result || pinned
 }
 
-// safe? static mut? | const
+// (safe | unsafe)? static mut? | const
 fn constant_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant_0") {
         return false;
@@ -3905,14 +3905,14 @@ fn constant_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// safe? static mut?
+// (safe | unsafe)? static mut?
 fn constant_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "Constant_0_0") {
         return false;
     }
     let marker = builder.enter_section_simple();
-    if rust_parser_util::is_safe_static(builder) {
-        rust_parser_util::safe_keyword(builder, level + 1);
+    if rust_parser_util::is_safety_qualified_static(builder) {
+        let _ = builder.consume_token(UNSAFE.raw()) || rust_parser_util::safe_keyword(builder, level + 1);
     }
     let mut result = builder.consume_token(STATIC.raw());
     result = result && constant_0_0_1(builder, level + 1);

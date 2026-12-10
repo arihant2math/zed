@@ -786,13 +786,15 @@ pub fn safe_keyword(b: &mut PsiBuilder, _level: i32) -> bool {
     })
 }
 
-pub fn is_safe_static(b: &mut PsiBuilder) -> bool {
-    let is_safe = match token_type(b) {
-        Some(SAFE) => true,
+/// Whether the builder is at the `safe` or `unsafe` qualifier of a `static` item of an
+/// `extern` block.
+pub fn is_safety_qualified_static(b: &mut PsiBuilder) -> bool {
+    let is_qualifier = match token_type(b) {
+        Some(SAFE | UNSAFE) => true,
         Some(IDENTIFIER) => b.token_text() == Some("safe"),
         _ => false,
     };
-    is_safe && look_ahead(b, 1) == Some(STATIC)
+    is_qualifier && look_ahead(b, 1) == Some(STATIC)
 }
 
 pub fn is_named_variadic(b: &mut PsiBuilder) -> bool {

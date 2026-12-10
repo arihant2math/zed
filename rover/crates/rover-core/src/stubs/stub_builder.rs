@@ -672,6 +672,42 @@ mod tests {
     }
 
     #[test]
+    fn unsafe_extern_block_payloads() {
+        let (_, tree) = build(
+            r#"
+            unsafe extern "C" {
+                safe fn f();
+                safe static S: i32;
+                unsafe fn g();
+                fn h();
+                static T: i32;
+            }
+            extern "C" { fn i(); }
+            "#,
+        );
+        let foreign_mod = |nth| match payload(&tree, FOREIGN_MOD_ITEM, nth) {
+            RsStubPayload::ForeignMod(foreign_mod) => foreign_mod.clone(),
+            _ => panic!(),
+        };
+        assert!(foreign_mod(0).is_unsafe());
+        assert!(!foreign_mod(1).is_unsafe());
+        let function = |nth| match payload(&tree, FUNCTION, nth) {
+            RsStubPayload::Function(function) => (function.is_safe(), function.is_unsafe()),
+            _ => panic!(),
+        };
+        assert_eq!(function(0), (true, false));
+        assert_eq!(function(1), (false, true));
+        assert_eq!(function(2), (false, false));
+        assert_eq!(function(3), (false, false));
+        let constant = |nth| match payload(&tree, CONSTANT, nth) {
+            RsStubPayload::Constant(constant) => constant.is_safe(),
+            _ => panic!(),
+        };
+        assert!(constant(0));
+        assert!(!constant(1));
+    }
+
+    #[test]
     fn stub_payloads() {
         let (_, tree) = build(
             r#"

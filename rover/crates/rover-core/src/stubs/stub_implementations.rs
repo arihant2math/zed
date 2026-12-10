@@ -376,6 +376,11 @@ impl RsStubPayload {
                     RsConstantStub::IS_CONST_MASK,
                     has_token(node, CONST),
                 );
+                set(
+                    &mut flags,
+                    RsConstantStub::IS_SAFE_MASK,
+                    has_token(node, SAFE),
+                );
                 RsStubPayload::Constant(RsConstantStub {
                     name: identifier_name(node),
                     flags,
@@ -391,7 +396,12 @@ impl RsStubPayload {
                 })
             }
             FOREIGN_MOD_ITEM => {
-                let flags = extract_flags_of(node, StubAttrFlagsKind::Common);
+                let mut flags = extract_flags_of(node, StubAttrFlagsKind::Common);
+                set(
+                    &mut flags,
+                    RsForeignModStub::UNSAFE_MASK,
+                    has_token(node, UNSAFE),
+                );
                 RsStubPayload::ForeignMod(RsForeignModStub {
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
@@ -811,6 +821,7 @@ impl RsFunctionStub {
     const HAS_SELF_PARAMETER_MASK: u32 = 1 << (FunctionStubAttrFlags::NEXT_BIT + 6);
     /// The shift of the two bits holding the preferred braces.
     const PREFERRED_BRACES: u32 = FunctionStubAttrFlags::NEXT_BIT + 7;
+    const SAFE_MASK: u32 = 1 << (FunctionStubAttrFlags::NEXT_BIT + 9);
 
     fn create(node: &SyntaxNode, body_may_have_stubs: bool) -> RsFunctionStub {
         let block = child_of_kind(node, BLOCK);
@@ -827,6 +838,7 @@ impl RsFunctionStub {
         set(&mut flags, Self::ABSTRACT_MASK, block.is_none());
         set(&mut flags, Self::CONST_MASK, has_token(node, CONST));
         set(&mut flags, Self::UNSAFE_MASK, has_token(node, UNSAFE));
+        set(&mut flags, Self::SAFE_MASK, has_token(node, SAFE));
         set(
             &mut flags,
             Self::EXTERN_MASK,
@@ -879,6 +891,11 @@ impl RsFunctionStub {
         self.flags & Self::UNSAFE_MASK != 0
     }
 
+    /// Whether the function is a `safe fn` of an `unsafe extern` block.
+    pub fn is_safe(&self) -> bool {
+        self.flags & Self::SAFE_MASK != 0
+    }
+
     pub fn is_extern(&self) -> bool {
         self.flags & Self::EXTERN_MASK != 0
     }
@@ -920,6 +937,7 @@ pub struct RsConstantStub {
 impl RsConstantStub {
     const IS_MUT_MASK: u32 = 1 << CommonStubAttrFlags::NEXT_BIT;
     const IS_CONST_MASK: u32 = 1 << (CommonStubAttrFlags::NEXT_BIT + 1);
+    const IS_SAFE_MASK: u32 = 1 << (CommonStubAttrFlags::NEXT_BIT + 2);
 
     pub fn is_mut(&self) -> bool {
         self.flags & Self::IS_MUT_MASK != 0
@@ -927,6 +945,11 @@ impl RsConstantStub {
 
     pub fn is_const(&self) -> bool {
         self.flags & Self::IS_CONST_MASK != 0
+    }
+
+    /// Whether the item is a `safe static` of an `unsafe extern` block.
+    pub fn is_safe(&self) -> bool {
+        self.flags & Self::IS_SAFE_MASK != 0
     }
 }
 
@@ -942,6 +965,15 @@ pub struct RsForeignModStub {
     pub flags: u32,
     pub proc_macro_info: Option<Box<RsProcMacroStubInfo>>,
     pub abi: Option<SmolStr>,
+}
+
+impl RsForeignModStub {
+    const UNSAFE_MASK: u32 = 1 << CommonStubAttrFlags::NEXT_BIT;
+
+    /// Whether the block is an `unsafe extern` block.
+    pub fn is_unsafe(&self) -> bool {
+        self.flags & Self::UNSAFE_MASK != 0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

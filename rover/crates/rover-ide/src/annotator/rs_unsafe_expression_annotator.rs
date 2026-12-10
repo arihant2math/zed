@@ -106,9 +106,10 @@ impl RsUnsafeExpressionAnnotator {
         let constant_type = match element.constant_kind(db) {
             RsConstantKind::MutStatic => RsBundle::message("inspection.message.mutable", &[]),
             RsConstantKind::Static
-                if element
-                    .parent(db)
-                    .is_some_and(|it| it.cast::<RsForeignModItem>().is_some()) =>
+                if !element.is_safe(db)
+                    && element
+                        .parent(db)
+                        .is_some_and(|it| it.cast::<RsForeignModItem>().is_some()) =>
             {
                 RsBundle::message("inspection.message.extern", &[])
             }

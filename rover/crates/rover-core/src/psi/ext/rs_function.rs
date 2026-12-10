@@ -177,6 +177,12 @@ pub trait RsFunctionExt {
     /// The `default` keyword.
     fn default(&self, db: &RoverDb) -> Option<SyntaxToken>;
 
+    /// The contextual `safe` keyword of a function of an `unsafe extern` block.
+    fn safe(&self, db: &RoverDb) -> Option<SyntaxToken>;
+
+    /// Whether the function is declared `safe fn`.
+    fn is_safe(&self, db: &RoverDb) -> bool;
+
     fn is_async(&self, db: &RoverDb) -> bool;
 
     fn has_self_parameters(&self, db: &RoverDb) -> bool;
@@ -197,7 +203,8 @@ pub trait RsFunctionExt {
     /// return type.
     fn declaration(&self, db: &RoverDb) -> String;
 
-    /// Whether the function is unsafe or is an unsafe function of an `extern` block.
+    /// Whether the function is unsafe or is a function of an `extern` block not declared
+    /// `safe fn`.
     fn is_actually_unsafe(&self, db: &RoverDb) -> bool;
 
     /// `#[rustc_deprecated_safe_2024]`: an unsafe function that was safe before edition 2024,
@@ -378,6 +385,17 @@ impl RsFunctionExt for PsiNode<RsFunction> {
         support::token(&self.syntax(db), SyntaxKind::DEFAULT.raw())
     }
 
+    fn safe(&self, db: &RoverDb) -> Option<SyntaxToken> {
+        support::token(&self.syntax(db), SyntaxKind::SAFE.raw())
+    }
+
+    fn is_safe(&self, db: &RoverDb) -> bool {
+        match self.green_stub(db) {
+            Some(stub) => stub.is_safe(),
+            None => self.safe(db).is_some(),
+        }
+    }
+
     fn is_async(&self, db: &RoverDb) -> bool {
         match self.green_stub(db) {
             Some(stub) => stub.is_async(),
@@ -459,6 +477,9 @@ impl RsFunctionExt for PsiNode<RsFunction> {
     fn is_actually_unsafe(&self, db: &RoverDb) -> bool {
         if self.is_unsafe(db) {
             return true;
+        }
+        if self.is_safe(db) {
+            return false;
         }
         let foreign_mod = self
             .context(db)

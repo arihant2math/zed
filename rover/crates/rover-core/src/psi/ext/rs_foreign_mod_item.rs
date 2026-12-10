@@ -15,6 +15,9 @@ pub trait RsForeignModItemExt {
 
     /// The ABI string literal of the block, from the stub when available.
     fn abi(&self, db: &RoverDb) -> Option<SmolStr>;
+
+    /// Whether the block is an `unsafe extern` block, whose items may be declared `safe`.
+    fn is_unsafe(&self, db: &RoverDb) -> bool;
 }
 
 impl RsForeignModItemExt for PsiNode<RsForeignModItem> {
@@ -24,5 +27,12 @@ impl RsForeignModItemExt for PsiNode<RsForeignModItem> {
         }
         let lit = self.syntax_node(db).extern_abi()?.lit_expr()?;
         PsiNode::new(lit).string_value(db).map(SmolStr::from)
+    }
+
+    fn is_unsafe(&self, db: &RoverDb) -> bool {
+        match self.green_stub(db) {
+            Some(stub) => stub.is_unsafe(),
+            None => self.syntax_node(db).unsafe_().is_some(),
+        }
     }
 }
