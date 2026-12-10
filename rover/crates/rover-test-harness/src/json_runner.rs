@@ -2433,6 +2433,12 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_regex(call.string(0)?, call.string(1)?)
         }
+        ("RsCodeHighlightingInQuickDocumentationTest", "doTest") => {
+            RsDocumentationTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_highlighted_test(call.string(0)?, call.string(1)?)
+        }
         (_, "doUrlTestByText") => RsDocumentationTestBase::new()
             .with_config(config)
             .named(name)
@@ -3231,6 +3237,11 @@ impl CorpusRunner {
         runner.register(
             "RsQuickDocumentationTest",
             "doTestRegex",
+            presentation_driver,
+        );
+        runner.register(
+            "RsCodeHighlightingInQuickDocumentationTest",
+            "doTest",
             presentation_driver,
         );
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);

@@ -5409,6 +5409,24 @@ impl RsDocumentationTestBase {
         });
     }
 
+    /// `RsCodeHighlightingInQuickDocumentationTest.doTest(code, expected)`: the quick
+    /// documentation of the element at `//^` with inline styles hidden.
+    #[track_caller]
+    pub fn do_highlighted_test(&self, code: &str, expected: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text(code);
+            Self::move_caret_to_marker(fixture);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .documentation(fixture.db(), fixture.editor()),
+            )
+            .expect("Expected not null result");
+            let actual = hide_specific_styles(&actual);
+            assert_same_lines(&trim_indent(expected), actual.trim());
+        });
+    }
+
     /// `RsRenderedDocumentationTest.doTest(code, expected)`: the rendered doc comments of the
     /// element at `//^`, with inline styles hidden. `None` expects no rendered documentation.
     #[track_caller]
