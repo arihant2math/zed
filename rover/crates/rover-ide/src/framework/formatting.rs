@@ -1356,7 +1356,7 @@ impl<'b> FormattingModel<'b> {
                     ws.spaces = indent.spaces.max(0);
                 } else if leaf > 0 || !line_start_before_root {
                     if let Some(spacing) = &gap.spacing {
-                        arrange_spaces(&mut ws, spacing);
+                        arrange_spaces(&mut ws, spacing, gap.spaces > 0);
                     }
                     // Blocks not starting a line are only aligned by alignments allowing
                     // backward shift, and only to blocks on previous lines.
@@ -2080,7 +2080,12 @@ impl<'b> FormattingModel<'b> {
     }
 }
 
-fn arrange_spaces(ws: &mut WhiteSpace, spacing: &Spacing) {
+/// `WhiteSpace.arrangeSpaces`; spaces are only set in whitespace that initially had some if the
+/// spacing keeps the first column.
+fn arrange_spaces(ws: &mut WhiteSpace, spacing: &Spacing, had_spaces: bool) {
+    if spacing.keep_first_column && !had_spaces {
+        return;
+    }
     if ws.line_feeds == 0 {
         if spacing.min_spaces >= 0 && ws.total_spaces() < spacing.min_spaces {
             ws.indent_spaces = 0;
