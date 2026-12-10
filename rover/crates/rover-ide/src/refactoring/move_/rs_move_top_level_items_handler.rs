@@ -89,6 +89,23 @@ impl RsMoveTopLevelItemsHandler {
         false
     }
 
+    /// `tryToMove` invoked in editor context on `leaf`, the leaf at the caret, which is never a
+    /// file.
+    pub fn try_to_move_leaf(&self, ctx: &mut RefactoringContext<'_>, leaf: &SyntaxToken) -> bool {
+        let db = ctx.db;
+        let initial = self
+            .collect_initial_items(db, ctx.editor, &ctx.file)
+            .or_else(|| {
+                let containing_mod = leaf_ancestor_or_self::<AnyRsMod>(db, leaf)?;
+                Some((IndexSet::new(), containing_mod))
+            });
+        let Some((items_to_move, containing_mod)) = initial else {
+            return false;
+        };
+        self.move_items(ctx, items_to_move, &containing_mod);
+        true
+    }
+
     fn do_move(
         &self,
         ctx: &mut RefactoringContext<'_>,
@@ -116,8 +133,18 @@ impl RsMoveTopLevelItemsHandler {
                 (items, containing_mod)
             }
         };
+        self.move_items(ctx, items_to_move, &containing_mod);
+        true
+    }
 
-        let related_impl_items = collect_related_impl_items(db, &containing_mod, &items_to_move);
+    fn move_items(
+        &self,
+        ctx: &mut RefactoringContext<'_>,
+        items_to_move: IndexSet<AnyRsItemElement>,
+        containing_mod: &AnyRsMod,
+    ) {
+        let db = ctx.db;
+        let related_impl_items = collect_related_impl_items(db, containing_mod, &items_to_move);
         let mut items_to_move_all = items_to_move;
         items_to_move_all.extend(
             related_impl_items
@@ -125,11 +152,10 @@ impl RsMoveTopLevelItemsHandler {
                 .map(AnyRsItemElement::ImplItem),
         );
         if is_unit_test_mode() {
-            self.do_move_in_unit_test_mode(ctx, &items_to_move_all, &containing_mod);
+            self.do_move_in_unit_test_mode(ctx, &items_to_move_all, containing_mod);
         } else {
-            self.show_move_dialog(ctx, &items_to_move_all, &containing_mod);
+            self.show_move_dialog(ctx, &items_to_move_all, containing_mod);
         }
-        true
     }
 
     fn do_move_in_unit_test_mode(
@@ -337,9 +363,18 @@ impl RefactoringHandler for RsMoveTopLevelItemsHandler {
         self.collect_initial_items(db, editor, file).is_some()
     }
 
+    /// `MoveHandler.invoke`: the move is tried on the leaf at the caret.
     fn invoke(&self, ctx: &mut RefactoringContext<'_>) {
-        let element = ctx.file.psi();
-        self.try_to_move(ctx, &element);
+        let root = ctx.file.psi().syntax(ctx.db);
+        match find_element_at(&root, ctx.editor.caret_offset()) {
+            Some(leaf) => {
+                self.try_to_move_leaf(ctx, &leaf);
+            }
+            None => {
+                let element = ctx.file.psi();
+                self.try_to_move(ctx, &element);
+            }
+        }
     }
 }
 

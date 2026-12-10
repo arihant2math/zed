@@ -4,6 +4,7 @@ use indexmap::{IndexMap, IndexSet};
 use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
 use rover_base::stdext::MultiMap;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{
     AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement,
 };
@@ -16,9 +17,11 @@ use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 use rustc_hash::{FxBuildHasher, FxHashSet};
 use smol_str::SmolStr;
 
+use crate::fixes::add_remaining_arms_fix::add_reformat_edit;
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
 use crate::refactoring::move_::common::{
@@ -200,15 +203,47 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
             let editor = editor_for(&mut editors, &target_mod.syntax(db))?;
             RsMoveUtil::add_inner(db, editor, target_mod, psi_factory.create_newline().into());
         }
+        let mut file_ids = Vec::new();
         for editor in editors.into_values() {
-            transaction.add_syntax_edit(editor)?;
+            file_ids.push(transaction.add_syntax_edit(editor)?);
+        }
+
+        // Postponed reformatting: the whitespace where the items were removed and around the
+        // inserted items is reformatted.
+        let mut reformat_ranges: IndexMap<FileId, Vec<TextRange>, FxBuildHasher> =
+            IndexMap::default();
+        for file_id in file_ids {
+            let Some(edit) = transaction.pending_text_edit(file_id) else {
+                continue;
+            };
+            let ranges: Vec<TextRange> = deleted
+                .iter()
+                .filter(|element| element_file_id(element) == Some(file_id))
+                .filter_map(|element| map_offset_after_deletion(edit, element.text_range().end()))
+                .map(TextRange::empty)
+                .collect();
+            reformat_ranges.insert(file_id, ranges);
         }
         transaction.commit_to_db(db)?;
 
-        let moved = current_mod(db, target_mod)
-            .map(|target_mod| target_mod.children_of_type::<AnyRsItemElement>(db))
-            .filter(|children| children.len() >= items.len())
-            .map(|children| children[children.len() - items.len()..].to_vec());
+        let target_file_id = current_mod(db, target_mod).and_then(|it| it.psi().file_id());
+        if let Some(target_file_id) = target_file_id {
+            let ranges = reformat_ranges.entry(target_file_id).or_default();
+            for item in moved_items(db, target_mod, items.len())
+                .into_iter()
+                .flatten()
+            {
+                let range = item.text_range();
+                ranges.push(TextRange::empty(range.start()));
+                ranges.push(TextRange::empty(range.end()));
+            }
+        }
+        for (file_id, ranges) in &reformat_ranges {
+            add_reformat_edit(db, transaction, *file_id, ranges)?;
+        }
+        transaction.commit_to_db(db)?;
+
+        let moved = moved_items(db, target_mod, items.len());
         Ok(match moved {
             Some(moved) => moved.into_iter().map(ElementToMove::from_item).collect(),
             None => {
@@ -282,6 +317,41 @@ impl ItemMover<'_, '_> {
         editor.delete(item_element);
         Ok(())
     }
+}
+
+/// The last `count` items of the target module in the current version of its file, the moved
+/// items.
+fn moved_items(db: &RoverDb, target_mod: &AnyRsMod, count: usize) -> Option<Vec<AnyRsItemElement>> {
+    current_mod(db, target_mod)
+        .map(|target_mod| target_mod.children_of_type::<AnyRsItemElement>(db))
+        .filter(|children| children.len() >= count)
+        .map(|children| children[children.len() - count..].to_vec())
+}
+
+fn element_file_id(element: &SyntaxElement) -> Option<FileId> {
+    match element {
+        SyntaxElement::Node(node) => node.file_id(),
+        SyntaxElement::Token(token) => token.parent()?.file_id(),
+    }
+}
+
+/// Maps `offset`, the end of a range `edit` deletes, to the text after `edit`.
+fn map_offset_after_deletion(edit: &TextEdit, offset: TextSize) -> Option<TextSize> {
+    let mut delta = 0i64;
+    for indel in edit.iter() {
+        let delete = indel.delete;
+        if delete.start() >= offset && !(delete.start() == offset && delete.is_empty()) {
+            break;
+        }
+        if delete.end() >= offset {
+            let start = i64::from(u32::from(delete.start())) + delta;
+            return u32::try_from(start).ok().map(TextSize::new);
+        }
+        delta +=
+            i64::from(u32::from(TextSize::of(&indel.insert))) - i64::from(u32::from(delete.len()));
+    }
+    let offset = i64::from(u32::from(offset)) + delta;
+    u32::try_from(offset).ok().map(TextSize::new)
 }
 
 /// The module in the current version of its file.
