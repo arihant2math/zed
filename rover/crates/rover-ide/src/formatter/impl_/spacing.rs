@@ -241,8 +241,29 @@ impl<B: Block> SpacingExt for B {
         {
             return Some(spacing);
         }
-        ctx.spacing_builder.spacing(self, child1, child2)
+        ctx.spacing_builder.spacing_for_kinds(
+            self.text_range(),
+            self.node_kind()?,
+            spacing_kind(child1?)?,
+            spacing_kind(child2)?,
+        )
     }
+}
+
+/// The kind of `block` the spacing rules match. The recovery of the parser wraps an unexpected
+/// token into an error node, which still spaces like the token: IntelliJ's in-memory trees
+/// of edited code have no such nodes.
+fn spacing_kind(block: &dyn Block) -> Option<RawSyntaxKind> {
+    if let Some(SyntaxElement::Node(node)) = block.ast_node()
+        && node.kind() == ERROR.raw()
+        && let Some(SyntaxElement::Token(token)) = node.first_child_or_token()
+        && node
+            .last_child_or_token()
+            .is_some_and(|last| last.text_range() == token.text_range())
+    {
+        return Some(token.kind());
+    }
+    block.node_kind()
 }
 
 /// The syntax element of a block backed by one, IntelliJ's `(block as? ASTBlock)?.node`.

@@ -339,17 +339,30 @@ pub(crate) fn add_reformat_edit(
     file_id: FileId,
     ranges: &[TextRange],
 ) -> Result<(), PsiTransactionError> {
-    let Some(root) = db.rust_syntax(file_id) else {
-        return Ok(());
-    };
+    if let Some(edit) = reformat_edit(db, file_id, ranges) {
+        transaction.add_file_edit(file_id, edit)?;
+    }
+    Ok(())
+}
+
+/// The edit reformatting `ranges` of the file as committed to `db`.
+pub(crate) fn reformat_edit(
+    db: &RoverDb,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Option<TextEdit> {
+    let root = db.rust_syntax(file_id)?;
     let settings = CodeStyleSettings::new(
         CommonCodeStyleSettings::default(),
         RsCodeStyleSettings::default(),
     );
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_document_ranges(&*model, &root.text(), ranges, settings.common_settings());
-    transaction.add_file_edit(file_id, edit)?;
-    Ok(())
+    Some(format_document_ranges(
+        &*model,
+        &root.text(),
+        ranges,
+        settings.common_settings(),
+    ))
 }
 
 /// Commits the edit built by `editor` and reformats the code it inserted.

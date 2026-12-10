@@ -9,12 +9,12 @@ use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsCallExpr, RsFunction, RsMethodCall, RsPath};
 use rover_syntax::green::RawSyntaxKind;
-use rover_syntax::red::SyntaxNode;
+use rover_syntax::red::{SyntaxElement, SyntaxNode, TokenAtOffset};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEdit;
+use rover_syntax::text_edit::{Indel, TextEdit};
 use rustc_hash::FxBuildHasher;
 
-use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, inserted_ranges};
+use crate::fixes::add_remaining_arms_fix::{inserted_ranges, reformat_edit};
 use crate::framework::refactoring::RefactoringUi;
 use crate::refactoring::change_signature::{
     RsChangeFunctionSignatureConfig, RsChangeSignatureUsageProcessor, RsFunctionUsage,
@@ -257,9 +257,64 @@ impl InsertedRanges {
         }
         transaction.commit_to_db(db)?;
         for (file_id, ranges) in &self.ranges {
-            add_reformat_edit(db, transaction, *file_id, ranges)?;
+            let Some(edit) = reformat_edit(db, *file_id, ranges) else {
+                continue;
+            };
+            let Some(root) = db.rust_syntax(*file_id) else {
+                continue;
+            };
+            let indels = edit
+                .into_indels()
+                .into_iter()
+                .filter(|indel| is_reformatted_whitespace(&root, ranges, indel))
+                .collect();
+            if let Ok(edit) = TextEdit::from_indels(indels) {
+                transaction.add_file_edit(*file_id, edit)?;
+            }
         }
         Ok(())
+    }
+}
+
+/// Whether the whitespace changed by `indel` is formatted after inserting `ranges`. IntelliJ
+/// reformats the whitespace around the inserted elements, but not the whitespace inside of the
+/// elements moved from elsewhere, e.g. between the name and the colon of a parameter.
+fn is_reformatted_whitespace(root: &SyntaxNode, ranges: &[TextRange], indel: &Indel) -> bool {
+    let gap = indel.delete;
+    let Some(parent) = whitespace_parent(root, gap) else {
+        return true;
+    };
+    ranges.iter().any(|&range| {
+        if !range.intersects(gap) {
+            return false;
+        }
+        if gap.start() <= range.start() || range.end() <= gap.end() {
+            return true;
+        }
+        let covering = root.covering_element(range);
+        let container = match covering {
+            SyntaxElement::Node(node) => Some(node),
+            SyntaxElement::Token(token) => token.parent(),
+        };
+        container == Some(parent.clone())
+    })
+}
+
+/// The node `gap`, a range of whitespace or an empty range between two tokens, belongs to.
+fn whitespace_parent(root: &SyntaxNode, gap: TextRange) -> Option<SyntaxNode> {
+    if !gap.is_empty() {
+        return match root.covering_element(gap) {
+            SyntaxElement::Node(node) => Some(node),
+            SyntaxElement::Token(token) => token.parent(),
+        };
+    }
+    match root.token_at_offset(gap.start()) {
+        TokenAtOffset::Between(left, right) => left
+            .parent()?
+            .ancestors()
+            .find(|node| node.text_range().contains_range(right.text_range())),
+        TokenAtOffset::Single(token) => token.parent(),
+        TokenAtOffset::None => None,
     }
 }
 
