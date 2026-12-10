@@ -1086,6 +1086,18 @@ fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsDuplicatedTraitMethodBindingInspectionTest.doTest`: `checkByText(code, checkWeakWarn = true)`.
+fn weak_warnings_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    annotation_base(ctx).check_by_text_with(
+        ctx.call.string(0)?,
+        HighlightFlags {
+            check_weak_warn: true,
+            ..HighlightFlags::default()
+        },
+    );
+    Ok(())
+}
+
 /// `RsConvertJsonToStructCopyPasteTest.doCopyPasteTest(before, after, toPaste, hasSerde)` and
 /// `doCopyPasteTestWithLiveTemplate(before, after, toPaste, toType, hasSerde)`.
 fn copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2859,6 +2871,11 @@ impl CorpusRunner {
             "RsNeedlessLifetimesInspectionTest",
             "doTest",
             needless_lifetimes_driver,
+        );
+        runner.register(
+            "RsDuplicatedTraitMethodBindingInspectionTest",
+            "doTest",
+            weak_warnings_driver,
         );
         for callee in ["checkByText", "checkByFileTree"] {
             runner.register(
