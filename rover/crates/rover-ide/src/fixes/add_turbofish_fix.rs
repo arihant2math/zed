@@ -12,7 +12,7 @@ use rover_syntax::red::{SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
-use crate::framework::action::{ActionContext, RsElementBaseIntentionAction};
+use crate::framework::action::{ActionContext, LocalQuickFix, RsElementBaseIntentionAction};
 use crate::framework::editor::Editor;
 
 const TURBOFISH: &str = "::";
@@ -30,6 +30,21 @@ pub struct AddTurbofishFixContext {
 }
 
 impl AddTurbofishFix {
+    /// The fix offered on the chained comparison `binary`, if the comparison looks like a call
+    /// with type arguments missing the turbofish. The fix is resolved as if invoked from the
+    /// arguments of that call.
+    pub fn for_binary(
+        db: &RoverDb,
+        binary: &PsiNode<RsBinaryExpr>,
+    ) -> Option<AddTurbofishQuickFix> {
+        let fix = AddTurbofishFix;
+        let leafs = fix.bfs_leafs(Some(RsExpr::BinaryExpr(binary.syntax_node(db))));
+        let called = fix.right_boundary(&leafs)?;
+        let match_expr = fix.resolve_match_expression(db, called.syntax())?;
+        let context = fix.guess_context(db, &match_expr)?;
+        Some(AddTurbofishQuickFix { context })
+    }
+
     /// The outermost binary expression around `element` whose left operand is not a binary
     /// expression other than a `>>`.
     fn resolve_match_expression(
@@ -189,6 +204,26 @@ impl RsElementBaseIntentionAction for AddTurbofishFix {
         if let Err(error) = apply_and_reformat(ctx, editor) {
             tracing::error!("cannot add a turbofish operator: {error}");
         }
+    }
+}
+
+/// [`AddTurbofishFix`] attached to the chained comparison it applies to.
+#[derive(Debug, Clone)]
+pub struct AddTurbofishQuickFix {
+    context: AddTurbofishFixContext,
+}
+
+impl LocalQuickFix for AddTurbofishQuickFix {
+    fn name(&self) -> String {
+        RsElementBaseIntentionAction::text(&AddTurbofishFix)
+    }
+
+    fn family_name(&self) -> String {
+        AddTurbofishFix.family_name()
+    }
+
+    fn apply(&self, ctx: &mut ActionContext<'_>) {
+        AddTurbofishFix.invoke(ctx, self.context.clone());
     }
 }
 

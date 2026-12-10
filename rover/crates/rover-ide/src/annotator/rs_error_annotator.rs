@@ -92,6 +92,7 @@ use crate::fixes::add_pat_rest_fix::AddPatRestFix;
 use crate::fixes::add_self_fix::{AddSelfFix, SelfType};
 use crate::fixes::add_struct_fields_pat_fix::AddStructFieldsPatFix;
 use crate::fixes::add_tokio_main_fix::AddTokioMainFix;
+use crate::fixes::add_turbofish_fix::AddTurbofishFix;
 use crate::fixes::add_unsafe_fix::AddUnsafeFix;
 use crate::fixes::change_function_signature_fix::ChangeFunctionSignatureFix;
 use crate::fixes::convert_function_to_closure_fix::ConvertFunctionToClosureFix;
@@ -3140,14 +3141,17 @@ impl Checker<'_, '_> {
             && (is_comparison_binary_expr(db, o.left(db).as_ref())
                 || is_comparison_binary_expr(db, o.right(db).as_ref()))
         {
-            // `AddTurbofishFix` is an intention, which annotations can't carry
+            let fixes = AddTurbofishFix::for_binary(db, o)
+                .map(|fix| Box::new(fix) as Box<dyn LocalQuickFix>)
+                .into_iter()
+                .collect();
             self.create_error_annotation(
                 &node_element(o, db),
                 RsBundle::message(
                     "inspection.message.chained.comparison.operator.require.parentheses",
                     &[],
                 ),
-                Vec::new(),
+                fixes,
             );
         }
     }
