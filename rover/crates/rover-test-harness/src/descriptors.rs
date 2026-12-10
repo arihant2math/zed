@@ -71,6 +71,9 @@ pub enum ProjectDescriptor {
     /// `EmptyTargetsDescriptor` of `RsDetachedFileInspectionTest`: the test package without
     /// any target.
     EmptyTargets,
+    /// `WithRandDependencyRustProjectDescriptor` of `RsThreadRngGenInspectionTest`: the test
+    /// package depending on a `rand` package below the content root.
+    WithRandDependency,
 }
 
 /// The structure of a descriptor: a base project, possibly with stdlib or proc macros added.
@@ -97,6 +100,7 @@ enum BaseProject {
     StdlibLikeDependency,
     Workspace,
     EmptyTargets,
+    RandDependency,
 }
 
 /// The stdlib a descriptor puts into the project.
@@ -145,6 +149,7 @@ impl ProjectDescriptor {
             }
             "WithWorkspaceAndStdLibProjectDescriptor" => ProjectDescriptor::WithWorkspaceAndStdLib,
             "EmptyTargetsDescriptor" => ProjectDescriptor::EmptyTargets,
+            "WithRandDependencyRustProjectDescriptor" => ProjectDescriptor::WithRandDependency,
             _ => return None,
         })
     }
@@ -197,6 +202,7 @@ impl ProjectDescriptor {
             ProjectDescriptor::WithWorkspace => Layer::Base(BaseProject::Workspace),
             ProjectDescriptor::WithWorkspaceAndStdLib => rustup(ProjectDescriptor::WithWorkspace),
             ProjectDescriptor::EmptyTargets => Layer::Base(BaseProject::EmptyTargets),
+            ProjectDescriptor::WithRandDependency => Layer::Base(BaseProject::RandDependency),
         }
     }
 
@@ -374,6 +380,9 @@ impl BaseProject {
                 external_package(&format!("{content_root}/std"), Some("lib.rs"), "std"),
             ],
             BaseProject::WithDependency => return Some(with_dependency_workspace(content_root)),
+            BaseProject::RandDependency => {
+                return Some(with_rand_dependency_workspace(content_root));
+            }
             BaseProject::Workspace => vec![
                 test_cargo_package(&format!("{content_root}/crate-a"), "crate-a"),
                 test_cargo_package(&format!("{content_root}/crate-b"), "crate-b"),
@@ -697,6 +706,24 @@ fn with_dependency_workspace(content_root: &str) -> CargoWorkspace {
     )
 }
 
+/// `WithRandDependencyRustProjectDescriptor.createTestCargoWorkspace`.
+fn with_rand_dependency_workspace(content_root: &str) -> CargoWorkspace {
+    let rand = external_package(&format!("{content_root}/rand"), Some("lib.rs"), "rand");
+    let test_package = test_cargo_package(content_root, "test-package");
+    let mut dependencies: FxHashMap<PackageId, IndexSet<CargoWorkspaceDataDependency>> =
+        FxHashMap::default();
+    dependencies.insert(
+        test_package.id.clone(),
+        [dep(&rand.id, None, DepKind::Normal)].into_iter().collect(),
+    );
+    deserialize(
+        url_path(content_root).join("workspace/Cargo.toml"),
+        vec![test_package, rand],
+        dependencies,
+        content_root,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -798,6 +825,25 @@ mod tests {
             .find(|it| it.name() == "dep-lib" && it.version() == "0.0.2")
             .unwrap();
         assert_eq!(renamed_new.content_root_url(), "memory:///src/dep-lib-new");
+    }
+
+    #[test]
+    fn rand_dependency_workspace() {
+        assert_eq!(
+            ProjectDescriptor::from_kotlin_name("WithRandDependencyRustProjectDescriptor::class"),
+            Some(ProjectDescriptor::WithRandDependency)
+        );
+        let ws = ProjectDescriptor::WithRandDependency
+            .create_test_cargo_workspace(ROOT)
+            .unwrap();
+        assert_eq!(ws.manifest_path(), "/src/workspace/Cargo.toml");
+        let test_package = ws.find_package_by_name("test-package", None).unwrap();
+        let deps: Vec<String> = test_package
+            .dependencies()
+            .map(|it| it.name().to_owned())
+            .collect();
+        assert_eq!(deps, ["rand"]);
+        assert!(ws.is_crate_root(&VfsPath::new_memory("/src/rand/lib.rs")));
     }
 
     #[test]
