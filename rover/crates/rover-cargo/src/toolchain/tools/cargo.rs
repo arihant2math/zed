@@ -453,13 +453,10 @@ impl Cargo {
                 );
             }
         }
-        if let Some(native_helper) = RsPathManager::native_helper(false)
+        if let Some(wrapper) = RsPathManager::build_script_wrapper(false)
             && USE_BUILD_SCRIPT_WRAPPER.load(Ordering::Relaxed)
         {
-            env_map.insert(
-                RUSTC_WRAPPER.to_owned(),
-                native_helper.display().to_string(),
-            );
+            env_map.insert(RUSTC_WRAPPER.to_owned(), wrapper.display().to_string());
         }
 
         let command_line = CargoCommandLine {

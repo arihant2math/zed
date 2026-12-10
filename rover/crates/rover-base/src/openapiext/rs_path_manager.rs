@@ -2,6 +2,7 @@
 
 use std::env;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 const PLUGIN_DIR_NAME: &str = "rover";
 
@@ -50,6 +51,18 @@ impl RsPathManager {
         make_executable(&native_helper_path).then_some(native_helper_path)
     }
 
+    /// The `RUSTC_WRAPPER` of the build script evaluation: the native helper, or a script with
+    /// the same behavior where the helper is not installed.
+    pub fn build_script_wrapper(is_wsl_toolchain: bool) -> Option<PathBuf> {
+        RsPathManager::native_helper(is_wsl_toolchain).or_else(|| {
+            if is_wsl_toolchain {
+                return None;
+            }
+            static SCRIPT: OnceLock<Option<PathBuf>> = OnceLock::new();
+            SCRIPT.get_or_init(install_rustc_wrapper_script).clone()
+        })
+    }
+
     pub fn plugin_dir_in_system() -> Option<PathBuf> {
         Some(system_path()?.join(PLUGIN_DIR_NAME))
     }
@@ -77,6 +90,68 @@ fn system_path() -> Option<PathBuf> {
     } else {
         non_empty("XDG_CACHE_HOME").or_else(|| Some(non_empty("HOME")?.join(".cache")))
     }
+}
+
+/// Skips the compilation of `cargo check` and runs any other `rustc` call, like the rustc wrapper
+/// of the native helper. Calls of build scripts are not skipped, and `RUSTC_BOOTSTRAP`, which is
+/// only meant for `cargo`, is restored to the original value.
+#[cfg(unix)]
+const RUSTC_WRAPPER_SCRIPT: &str = r#"#!/bin/sh
+rustc=$1
+shift
+if [ -z "${CARGO_CFG_TARGET_ARCH+x}" ]; then
+    for arg in "$@"; do
+        case $arg in
+            --emit=*metadata*)
+                case $arg in
+                    *link*) ;;
+                    *) exit 0 ;;
+                esac
+                ;;
+        esac
+    done
+fi
+unset RUSTC_BOOTSTRAP
+if [ -n "${INTELLIJ_ORIGINAL_RUSTC_BOOTSTRAP+x}" ]; then
+    RUSTC_BOOTSTRAP=$INTELLIJ_ORIGINAL_RUSTC_BOOTSTRAP
+    export RUSTC_BOOTSTRAP
+fi
+exec "$rustc" "$@"
+"#;
+
+#[cfg(unix)]
+fn install_rustc_wrapper_script() -> Option<PathBuf> {
+    let dir = RsPathManager::temp_plugin_dir_in_system();
+    let path = dir.join("rustc-wrapper.sh");
+    if std::fs::read_to_string(&path).is_ok_and(|it| it == RUSTC_WRAPPER_SCRIPT)
+        && make_executable(&path)
+    {
+        return Some(path);
+    }
+    let install = || -> std::io::Result<()> {
+        std::fs::create_dir_all(&dir)?;
+        let staging = dir.join(format!("rustc-wrapper-{}.sh", std::process::id()));
+        std::fs::write(&staging, RUSTC_WRAPPER_SCRIPT)?;
+        if !make_executable(&staging) {
+            return Err(std::io::Error::other("cannot make the script executable"));
+        }
+        std::fs::rename(&staging, &path)
+    };
+    match install() {
+        Ok(()) => Some(path),
+        Err(error) => {
+            tracing::warn!(
+                "Failed to install the rustc wrapper {}: {error}",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn install_rustc_wrapper_script() -> Option<PathBuf> {
+    None
 }
 
 #[cfg(unix)]
@@ -116,5 +191,31 @@ mod tests {
             assert!(stdlib.ends_with("rover/stdlib"));
         }
         assert_eq!(RsPathManager::native_helper(false), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn wrapper_script_skips_cargo_check_only() {
+        use std::process::Command;
+
+        let wrapper = RsPathManager::build_script_wrapper(false).expect("no wrapper");
+        let run = |args: &[&str], envs: &[(&str, &str)]| {
+            Command::new(&wrapper)
+                .arg("echo")
+                .args(args)
+                .envs(envs.iter().copied())
+                .output()
+                .expect("cannot run the wrapper")
+                .stdout
+        };
+        assert!(run(&["--emit=dep-info,metadata"], &[]).is_empty());
+        assert_eq!(
+            run(&["--emit=metadata,link"], &[]),
+            b"--emit=metadata,link\n"
+        );
+        assert_eq!(
+            run(&["--emit=metadata"], &[("CARGO_CFG_TARGET_ARCH", "x86_64")]),
+            b"--emit=metadata\n"
+        );
     }
 }
