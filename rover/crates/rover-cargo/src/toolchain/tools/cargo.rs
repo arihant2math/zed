@@ -37,6 +37,8 @@ use crate::toolchain::impl_::{
 use crate::toolchain::rs_toolchain_base::{
     ORIGINAL_RUSTC_BOOTSTRAP, RUSTC_BOOTSTRAP, RUSTC_WRAPPER,
 };
+
+const RUSTUP_TOOLCHAIN: &str = "RUSTUP_TOOLCHAIN";
 use crate::toolchain::{
     CargoCommandLine, EnvironmentVariablesData, ExternalLinter, RsToolchainBase, RustChannel,
 };
@@ -467,6 +469,11 @@ impl Cargo {
                 );
             }
         }
+        if let Some(rustup_toolchain) =
+            self.rustup_toolchain_to_match(project_directory, rustc_version)
+        {
+            env_map.insert(RUSTUP_TOOLCHAIN.to_owned(), rustup_toolchain);
+        }
         if let Some(wrapper) = RsPathManager::build_script_wrapper(false)
             && USE_BUILD_SCRIPT_WRAPPER.load(Ordering::Relaxed)
         {
@@ -504,6 +511,29 @@ impl Cargo {
             }
         }
         BuildMessages::new(messages, process_output.exit_code == 0)
+    }
+
+    /// The rustup toolchain that makes the proxies run in `project_directory` use the compiler
+    /// described by `rustc_version`, if rustup would pick another one there. The artifacts of
+    /// proc macros must be built by the compiler whose sysroot provides the expander.
+    fn rustup_toolchain_to_match(
+        &self,
+        project_directory: &Utf8Path,
+        rustc_version: Option<&RustcVersion>,
+    ) -> Option<String> {
+        let expected = rustc_version?;
+        let actual = self.toolchain.rustc().query_version(Some(project_directory))?;
+        if actual.semver == expected.semver && actual.commit_hash == expected.commit_hash {
+            return None;
+        }
+        match expected.channel {
+            RustChannel::Stable => Some(expected.semver.to_string()),
+            RustChannel::Beta | RustChannel::Nightly => {
+                let date = expected.commit_date?;
+                Some(format!("{}-{date}", expected.channel))
+            }
+            RustChannel::Default | RustChannel::Dev => None,
+        }
     }
 
     /// Runs `cargo init` in `directory`, creating a binary or a library crate.
