@@ -268,7 +268,7 @@ impl RsMoveTopLevelItemsHandler {
     ) -> Option<(IndexSet<AnyRsItemElement>, AnyRsMod)> {
         match editor.selection_range() {
             Some(selection) => self.collect_items_inside_selection(db, file, selection),
-            None => self.collected_items_under_caret(db, file, editor.caret_offset()),
+            None => self.collected_items_under_caret(db, file, &editor.all_caret_offsets()),
         }
     }
 
@@ -302,24 +302,24 @@ impl RsMoveTopLevelItemsHandler {
         &self,
         db: &RoverDb,
         file: &RsFileBase,
-        caret_offset: TextSize,
+        caret_offsets: &[TextSize],
     ) -> Option<(IndexSet<AnyRsItemElement>, AnyRsMod)> {
         let root = file.psi().syntax(db);
-        let leaf_element = find_element_at(&root, caret_offset);
-        let element = match leaf_element {
-            // Workaround for situation when cursor is after item
-            Some(leaf)
-                if caret_offset > TextSize::ZERO
-                    && leaf.kind() == SyntaxKind::WHITE_SPACE.raw() =>
-            {
-                find_element_at(&root, caret_offset - TextSize::new(1))
-            }
-            leaf => leaf,
-        };
-        let elements: Vec<PsiNode<RsNode>> = element
-            .and_then(|it| leaf_ancestor_or_self::<AnyRsItemElement>(db, &it))
-            .map(|it| it.psi())
-            .into_iter()
+        let elements: Vec<PsiNode<RsNode>> = caret_offsets
+            .iter()
+            .filter_map(|&offset| {
+                let element = match find_element_at(&root, offset) {
+                    // Workaround for situation when cursor is after item
+                    Some(leaf)
+                        if offset > TextSize::ZERO
+                            && leaf.kind() == SyntaxKind::WHITE_SPACE.raw() =>
+                    {
+                        find_element_at(&root, offset - TextSize::new(1))
+                    }
+                    leaf => leaf,
+                };
+                leaf_ancestor_or_self::<AnyRsItemElement>(db, &element?).map(|it| it.psi())
+            })
             .collect();
         let containing_mod = find_common_ancestor_strict_of_type::<AnyRsMod>(db, &elements)?;
         let mod_syntax = containing_mod.syntax(db);
@@ -750,25 +750,33 @@ fn get_or_create_target_mod(
     })
 }
 
-/// Creates a new Rust file and attaches it to the parent module. Nothing is created if it can't
-/// be attached.
+/// Creates a new Rust file (along with its parent directories) and attaches it to the parent
+/// module. The created file and directories are deleted again if it can't be attached.
 fn create_new_rust_file(
     ctx: &mut RefactoringContext<'_>,
     file_path: &VfsPath,
     crate_root: Option<&AnyRsMod>,
 ) -> Result<TargetMod, Option<String>> {
     let db = ctx.db;
-    let parent_mod_and_name = parent_mod_and_name(db, file_path, crate_root);
-    if let Some(parent_mod_and_name) = &parent_mod_and_name
-        && parent_mod_and_name.is_none()
-    {
-        return Err(None);
-    }
+    let created_directories: Vec<VfsPath> =
+        std::iter::successors(file_path.parent(), VfsPath::parent)
+            .take_while(|directory| db.vfs().find_file(directory).is_none())
+            .collect();
     ctx.transaction
         .add_file_system_edit(FileSystemEdit::Create {
             path: file_path.clone(),
             text: String::new(),
         });
+    ctx.commit().map_err(|it| Some(it.to_string()))?;
+    let parent_mod_and_name = parent_mod_and_name(db, file_path, crate_root);
+    if let Some(None) = parent_mod_and_name {
+        for path in std::iter::once(file_path.clone()).chain(created_directories) {
+            ctx.transaction
+                .add_file_system_edit(FileSystemEdit::Delete { path });
+        }
+        ctx.commit().map_err(|it| Some(it.to_string()))?;
+        return Err(None);
+    }
     let mut edit = None;
     if let Some(Some((parent_mod, mod_name))) = parent_mod_and_name {
         let factory = RsPsiFactory::new();

@@ -408,6 +408,30 @@ impl Editor {
         self.move_caret_to_offset(TextSize::new(offset as u32));
     }
 
+    /// The offsets of all carets in document order, IntelliJ's `caretModel.allCarets`: the
+    /// primary caret and the secondary ones, which the owner of the editor keeps as empty range
+    /// markers of the editor.
+    pub fn all_caret_offsets(&self) -> Vec<TextSize> {
+        let is_own_marker = |id: RangeMarkerId| {
+            Some(id) == self.selection
+                || self.template.as_ref().is_some_and(|template| {
+                    template.end == id || template.segments.iter().any(|it| it.marker == id)
+                })
+        };
+        let mut offsets: Vec<TextSize> = self
+            .markers
+            .iter()
+            .enumerate()
+            .filter(|&(index, _)| !is_own_marker(RangeMarkerId(index as u32)))
+            .filter_map(|(_, marker)| marker.as_ref()?.range())
+            .filter(|range| range.is_empty())
+            .map(|range| range.start())
+            .collect();
+        offsets.sort_unstable();
+        offsets.dedup();
+        offsets
+    }
+
     pub fn selection_range(&self) -> Option<TextRange> {
         self.selection
             .and_then(|id| self.marker_range(id))

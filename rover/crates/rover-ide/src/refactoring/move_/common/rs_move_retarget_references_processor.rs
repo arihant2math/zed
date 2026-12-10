@@ -4,7 +4,7 @@ use indexmap::{IndexMap, IndexSet};
 use rover_base::ids::FileId;
 use rover_core::psi::element::{AnyRsElement, AnyRsMod, PsiElement, PsiNode, RsElement};
 use rover_core::psi::ext::{
-    AnyRsItemsOwner, AnyRsQualifiedNamedElement, RsItemsOwner, RsElementExt, RsPathExt, RsReferenceElement,
+    AnyRsItemsOwner, AnyRsQualifiedNamedElement, RsElementExt, RsPathExt, RsReferenceElement,
     RsReferenceElementBase, RsUseGroupExt,
 };
 use rover_core::psi::rs_code_fragment_factory::RsCodeFragmentFactory;
@@ -14,14 +14,14 @@ use rover_db::RoverDb;
 use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::{RsExternCrateItem, RsPatIdent, RsPath, RsUseGroup, RsUseItem, RsUseSpeck};
+use rover_syntax::generated::nodes::{RsPatIdent, RsPath, RsUseGroup, RsUseItem, RsUseSpeck};
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::{FxBuildHasher, FxHashSet};
 
-use super::{RsMoveReferenceInfo, RsMoveUtil, add_import, import_scope};
+use super::{RsMoveReferenceInfo, RsMoveUtil, import_scope};
 use crate::refactoring::RsImportOptimizer;
-use crate::utils::import::{ImportUtilsRsItemsOwnerExt, insert_use_items_into_empty_scope};
+use crate::utils::import::insert_use_items;
 
 struct PendingImports {
     scope: AnyRsItemsOwner,
@@ -38,8 +38,9 @@ pub struct RsMoveRetargetReferencesProcessor<'db> {
     files_to_optimize_imports: IndexSet<RsFile, FxBuildHasher>,
     /// The imports added by the pending edits, as the edits don't see each other.
     pending_imports: FxHashSet<(SyntaxNode, String, Option<String>)>,
-    /// The imports of the scopes without `use` items, to be inserted together.
-    pending_imports_into_empty_scopes: IndexMap<SyntaxNode, PendingImports, FxBuildHasher>,
+    /// The `use` items to insert by scope, inserted together since the insertions don't see
+    /// each other.
+    pending_use_items: IndexMap<SyntaxNode, PendingImports, FxBuildHasher>,
 }
 
 impl<'db> RsMoveRetargetReferencesProcessor<'db> {
@@ -60,7 +61,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             code_fragment_factory: RsCodeFragmentFactory::new(db),
             files_to_optimize_imports,
             pending_imports: FxHashSet::default(),
-            pending_imports_into_empty_scopes: IndexMap::default(),
+            pending_use_items: IndexMap::default(),
         }
     }
 
@@ -76,7 +77,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             });
 
         self.pending_imports.clear();
-        self.pending_imports_into_empty_scopes.clear();
+        self.pending_use_items.clear();
         let mut editors: IndexMap<FileId, SyntaxEditor, FxBuildHasher> = IndexMap::default();
         for reference in references_directly {
             let Some(editor) = editor_for(db, &mut editors, reference) else {
@@ -98,12 +99,14 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
                 self.retarget_reference_directly(editor, reference);
             }
         }
-        for (scope, imports) in std::mem::take(&mut self.pending_imports_into_empty_scopes) {
-            let Some(editor) = scope.file_id().and_then(|file_id| editors.get_mut(&file_id))
-            else {
+        for (scope, imports) in std::mem::take(&mut self.pending_use_items) {
+            let Some(file_id) = scope.file_id() else {
                 continue;
             };
-            insert_use_items_into_empty_scope(
+            let editor = editors
+                .entry(file_id)
+                .or_insert_with(|| SyntaxEditor::new(scope.clone()));
+            insert_use_items(
                 db,
                 editor,
                 &imports.scope,
@@ -210,12 +213,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
                 short_number_segments += 1;
                 continue;
             }
-            self.add_import(
-                editor,
-                &reference.path_old_original,
-                &use_path,
-                alias.as_deref(),
-            );
+            self.add_import(&reference.path_old_original, &use_path, alias.as_deref());
             self.replace_path_old(editor, reference, &path_new_short);
             return true;
         }
@@ -313,7 +311,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             .filter(|parent| parent.kind() == SyntaxKind::USE_ITEM)
             && !path_new.has_colon_colon(db)
         {
-            editor.delete(use_item.syntax(db));
+            delete_with_whitespace(editor, use_item.syntax(db));
             return;
         }
         editor.replace(path_old_original.syntax(db), path_new.syntax(db));
@@ -452,7 +450,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
         );
         use_speck.delete_with_surrounding_comma(db, editor);
         if use_speck_text.contains("::") {
-            self.insert_use_item_and_copy_attributes(editor, &use_speck_text, &use_item);
+            self.insert_use_item_and_copy_attributes(&use_speck_text, &use_item);
         }
 
         // consider pathOld == `foo1` in `use mod1::{foo1, foo2};`
@@ -473,7 +471,6 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
 
     fn insert_use_item_and_copy_attributes(
         &mut self,
-        editor: &mut SyntaxEditor,
         use_speck_text: &str,
         existing_use_item: &PsiNode<RsUseItem>,
     ) {
@@ -489,7 +486,7 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             );
             return;
         };
-        containing_mod.insert_use_item_rs_use_item(db, editor, &self.psi_factory, &use_item);
+        self.add_pending_use_item(AnyRsItemsOwner::from(containing_mod.clone()), use_item);
 
         if let Some(file) = containing_mod
             .containing_file(db)
@@ -499,37 +496,35 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
         }
     }
 
-    fn add_import(
-        &mut self,
-        editor: &mut SyntaxEditor,
-        context: &AnyRsElement,
-        use_path: &str,
-        alias: Option<&str>,
-    ) {
+    fn add_pending_use_item(&mut self, scope: AnyRsItemsOwner, use_item: PsiNode<RsUseItem>) {
+        self.pending_use_items
+            .entry(scope.syntax(self.db))
+            .or_insert_with(|| PendingImports {
+                scope,
+                use_items: Vec::new(),
+            })
+            .use_items
+            .push(use_item);
+    }
+
+    fn add_import(&mut self, context: &AnyRsElement, use_path: &str, alias: Option<&str>) {
         let db = self.db;
-        if let Some(scope) = import_scope(db, context) {
-            let key = (scope.syntax(db), use_path.to_owned(), alias.map(str::to_owned));
-            if !self.pending_imports.insert(key) {
-                return;
-            }
-            let is_empty = scope.children_of_type::<PsiNode<RsUseItem>>(db).is_empty()
-                && scope
-                    .children_of_type::<PsiNode<RsExternCrateItem>>(db)
-                    .is_empty();
-            if is_empty && use_path.contains("::") {
-                let use_item = PsiNode::new(self.psi_factory.create_use_item(use_path, "", alias));
-                self.pending_imports_into_empty_scopes
-                    .entry(scope.syntax(db))
-                    .or_insert_with(|| PendingImports {
-                        scope,
-                        use_items: Vec::new(),
-                    })
-                    .use_items
-                    .push(use_item);
-                return;
-            }
+        if !use_path.contains("::") {
+            return;
         }
-        add_import(db, editor, &self.psi_factory, context, use_path, alias);
+        let Some(scope) = import_scope(db, context) else {
+            return;
+        };
+        let key = (
+            scope.syntax(db),
+            use_path.to_owned(),
+            alias.map(str::to_owned),
+        );
+        if !self.pending_imports.insert(key) {
+            return;
+        }
+        let use_item = PsiNode::new(self.psi_factory.create_use_item(use_path, "", alias));
+        self.add_pending_use_item(scope, use_item);
         if let Some(file) = context
             .containing_file(self.db)
             .and_then(|file| file.as_file().cloned())
@@ -584,6 +579,26 @@ fn editor_for<'a>(
             .entry(file_id)
             .or_insert_with(|| SyntaxEditor::new(syntax)),
     )
+}
+
+/// Deletes `node` together with the whitespace before or after it, so that no empty line is
+/// left in its place.
+fn delete_with_whitespace(editor: &mut SyntaxEditor, node: SyntaxNode) {
+    let whitespace = |element: Option<SyntaxElement>| {
+        element.filter(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
+    };
+    let newlines = |element: &SyntaxElement| element.text().matches('\n').count();
+    let element = SyntaxElement::from(node);
+    let prev = whitespace(element.prev_sibling_or_token());
+    let next = whitespace(element.next_sibling_or_token());
+    match (prev, next) {
+        (Some(prev), Some(next)) if newlines(&prev) > newlines(&next) => {
+            editor.delete_all(element..=next);
+        }
+        (Some(prev), _) => editor.delete_all(prev..=element),
+        (None, Some(next)) => editor.delete_all(element..=next),
+        (None, None) => editor.delete(element),
+    }
 }
 
 /// A detached copy of `use_item` with its use speck replaced by `use_speck`.

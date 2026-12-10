@@ -9,7 +9,8 @@ use rover_core::import::{
 };
 use rover_core::injected::{RsDoctestLanguageInjectorRsElementExt, is_doctest_injection_tree};
 use rover_core::psi::element::{
-    AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode, set_tree_context,
+    AnyRsElement, AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
+    set_tree_context,
 };
 use rover_core::psi::ext::{
     AnyRsItemsOwner, PsiElementExt, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
@@ -327,33 +328,175 @@ fn insert_use_item(
     );
 }
 
-/// Inserts `use_items`, sorted, into `owner`, which must have no `use` and `extern crate` items.
-/// It is the result of inserting them one by one into `owner` with
-/// [`ImportUtilsRsItemsOwnerExt::insert_use_item_rs_use_item`], for imports of different names
-/// that can't be inserted one by one since the previous insertions are not visible to the next
-/// ones.
-pub fn insert_use_items_into_empty_scope(
+/// Inserts `use_items` into `owner` with the result of inserting them one by one with
+/// [`ImportUtilsRsItemsOwnerExt::insert_use_item_rs_use_item`], for imports that can't be
+/// inserted one by one since the previous insertions are not visible to the next ones.
+pub fn insert_use_items(
     db: &RoverDb,
     editor: &mut SyntaxEditor,
     owner: &(impl RsItemsOwner + ?Sized),
     psi_factory: &RsPsiFactory,
     use_items: Vec<PsiNode<RsUseItem>>,
 ) {
-    let mut wrappers: Vec<UseItemWrapper> = use_items
+    struct Use {
+        item: PsiNode<RsUseItem>,
+        /// The `use` item of `owner` the use stands for, `None` for an inserted one.
+        existing: Option<PsiNode<RsUseItem>>,
+        /// Whether names were grouped into `item`.
+        grouped: bool,
+    }
+
+    let mut uses: Vec<Use> = owner
+        .children_of_type::<PsiNode<RsUseItem>>(db)
         .into_iter()
-        .map(|use_item| UseItemWrapper::new(db, use_item))
+        .map(|item| Use {
+            item: item.clone(),
+            existing: Some(item),
+            grouped: false,
+        })
         .collect();
-    wrappers.sort();
-    insert_all_before_first_item(
-        db,
-        editor,
-        owner,
-        wrappers
+    for use_item in use_items {
+        let new_group = parent_path(db, &use_item)
+            .zip(importing_names(db, &use_item).filter(|names| names.len() == 1));
+        if let Some((new_parent_path, new_importing_names)) = new_group {
+            let grouping = uses.iter().enumerate().find_map(|(index, it)| {
+                match group_with(db, &it.item, &new_parent_path, &new_importing_names) {
+                    Grouping::NotGroupable => None,
+                    grouping => Some((index, grouping)),
+                }
+            });
+            match grouping {
+                Some((_, Grouping::AlreadyImported)) => continue,
+                Some((index, Grouping::Grouped { use_path, sort })) => {
+                    let use_path = if sort {
+                        sorted_use_group(db, psi_factory, &use_path)
+                    } else {
+                        use_path
+                    };
+                    uses[index].item =
+                        PsiNode::new(psi_factory.create_use_item(&use_path, "", None));
+                    uses[index].grouped = true;
+                    continue;
+                }
+                Some((_, Grouping::NotGroupable)) | None => {}
+            }
+        }
+        let wrapper = UseItemWrapper::new(db, use_item.clone());
+        let index = uses
             .iter()
-            .map(|wrapper| wrapper.use_item.syntax(db).into())
-            .collect(),
-        psi_factory.create_newline(),
-    );
+            .rposition(|it| UseItemWrapper::new(db, it.item.clone()) < wrapper)
+            .map_or(0, |it| it + 1);
+        uses.insert(
+            index,
+            Use {
+                item: use_item,
+                existing: None,
+                grouped: false,
+            },
+        );
+    }
+
+    let whitespace = |indent: &str| -> SyntaxElement {
+        psi_factory.create_whitespace(&format!("\n{indent}")).into()
+    };
+    let mut anchor: Option<SyntaxNode> = None;
+    let mut pending: Vec<SyntaxElement> = Vec::new();
+    for it in &uses {
+        let Some(existing) = &it.existing else {
+            pending.push(it.item.syntax(db).into());
+            continue;
+        };
+        if it.grouped
+            && let (Some(old), Some(new)) = (existing.use_speck(db), it.item.use_speck(db))
+        {
+            editor.replace(old.syntax(db), new.syntax(db));
+        }
+        let node = existing.syntax(db);
+        match &anchor {
+            Some(anchor) => insert_after(editor, anchor, &mut pending, &whitespace),
+            None if !pending.is_empty() => {
+                let indent = line_indent(&node);
+                let mut new = Vec::with_capacity(pending.len() * 2);
+                for item in pending.drain(..) {
+                    new.push(item);
+                    new.push(whitespace(&indent));
+                }
+                editor.insert_all_before(node.clone(), new);
+            }
+            None => {}
+        }
+        anchor = Some(node);
+    }
+    if pending.is_empty() {
+        return;
+    }
+    if let Some(anchor) = anchor {
+        // The formatter separates the uses from the following top level item by a blank line.
+        if matches!(owner.kind(), SyntaxKind::FILE | SyntaxKind::MOD_ITEM)
+            && let Some(SyntaxElement::Token(space)) = anchor.next_sibling_or_token()
+            && space.kind() == SyntaxKind::WHITE_SPACE.raw()
+            && space.text().matches('\n').count() == 1
+            && space
+                .next_sibling_or_token()
+                .and_then(SyntaxElement::into_node)
+                .is_some_and(|next| {
+                    next.kind() != SyntaxKind::USE_ITEM.raw()
+                        && AnyRsItemElement::from_psi_node(PsiNode::new(RsNode::from(next)))
+                            .is_some()
+                })
+        {
+            let indent = line_indent(&anchor);
+            editor.replace(
+                space,
+                psi_factory.create_whitespace(&format!("\n\n{indent}")),
+            );
+        }
+        insert_after(editor, &anchor, &mut pending, &whitespace);
+        return;
+    }
+    if let Some(anchor) = owner
+        .children_of_type::<PsiNode<RsExternCrateItem>>(db)
+        .last()
+        .map(|it| it.syntax(db))
+    {
+        insert_after(editor, &anchor, &mut pending, &whitespace);
+        return;
+    }
+    insert_all_before_first_item(db, editor, owner, pending, psi_factory.create_newline());
+}
+
+/// Inserts `items` after `anchor`, each on its own line with the indent of `anchor`.
+fn insert_after(
+    editor: &mut SyntaxEditor,
+    anchor: &SyntaxNode,
+    items: &mut Vec<SyntaxElement>,
+    whitespace: &impl Fn(&str) -> SyntaxElement,
+) {
+    if items.is_empty() {
+        return;
+    }
+    let indent = line_indent(anchor);
+    let mut new = Vec::with_capacity(items.len() * 2);
+    for item in items.drain(..) {
+        new.push(whitespace(&indent));
+        new.push(item);
+    }
+    editor.insert_all_after(anchor.clone(), new);
+}
+
+/// `use_path` of a use group with the specks of the group sorted.
+fn sorted_use_group(db: &RoverDb, psi_factory: &RsPsiFactory, use_path: &str) -> String {
+    let use_speck = PsiNode::new(psi_factory.create_use_speck(use_path));
+    let Some(use_group) = use_speck.use_group(db) else {
+        return use_path.to_owned();
+    };
+    let mut specks = use_group.use_speck_list(db);
+    specks.sort_by(|a, b| COMPARATOR_FOR_SPECKS_IN_USE_GROUP(db, a, b));
+    let specks: Vec<String> = specks.iter().map(|it| it.text(db)).collect();
+    match use_speck.path(db) {
+        Some(path) => format!("{}::{{{}}}", path.text(db), specks.join(", ")),
+        None => format!("{{{}}}", specks.join(", ")),
+    }
 }
 
 pub trait ImportUtilsRsItemsOwnerExt: RsItemsOwner {
@@ -580,17 +723,21 @@ fn insert_all_before_first_item(
     // The whitespace the platform adds between an inserted element and its anchor is missing
     // in injected files.
     let syntax = owner.syntax(db);
-    let first_item = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty()
-    {
-        None
-    } else {
-        owner.first_item(db).map(|first_item| first_item.syntax(db))
-    };
+    let first_item =
+        if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty() {
+            None
+        } else {
+            owner.first_item(db).map(|first_item| first_item.syntax(db))
+        };
     let indent = first_item.as_ref().map(line_indent).unwrap_or_default();
     let mut new = Vec::with_capacity(items.len() * 2 + 1);
     for (i, item) in items.into_iter().enumerate() {
         if i > 0 {
-            new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+            new.push(
+                RsPsiFactory::new()
+                    .create_whitespace(&format!("\n{indent}"))
+                    .into(),
+            );
         }
         new.push(item);
     }
@@ -609,7 +756,11 @@ fn insert_all_before_first_item(
                     .is_some_and(|parent| matches!(parent.kind(), k if k == SyntaxKind::FILE.raw() || k == SyntaxKind::MOD_ITEM.raw()))
         });
         if !is_top_level_macro_call {
-            new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+            new.push(
+                RsPsiFactory::new()
+                    .create_whitespace(&format!("\n{indent}"))
+                    .into(),
+            );
         }
     }
     let anchor = if first_item.is_none() {
@@ -718,6 +869,39 @@ fn try_group_with(
     new_parent_path: &[String],
     new_importing_names: &[String],
 ) -> bool {
+    let (use_path, sort) = match group_with(db, use_item, new_parent_path, new_importing_names) {
+        Grouping::NotGroupable => return false,
+        Grouping::AlreadyImported => return true,
+        Grouping::Grouped { use_path, sort } => (use_path, sort),
+    };
+    let Some(use_speck) = use_item.use_speck(db) else {
+        return true;
+    };
+    let new_use_speck = psi_factory.create_use_speck(&use_path);
+    editor.replace(use_speck.syntax(db), new_use_speck.syntax().clone());
+    if sort && let Some(use_group) = PsiNode::new(new_use_speck).use_group(db) {
+        RsImportOptimizer::sort_use_specks(db, editor, &use_group);
+    }
+    true
+}
+
+/// How a new import of `new_importing_names` of `new_parent_path` is grouped with `use_item`.
+enum Grouping {
+    NotGroupable,
+    AlreadyImported,
+    /// `use_item` gets the use path `use_path`, its specks are to be sorted if `sort`.
+    Grouped {
+        use_path: String,
+        sort: bool,
+    },
+}
+
+fn group_with(
+    db: &RoverDb,
+    use_item: &PsiNode<RsUseItem>,
+    new_parent_path: &[String],
+    new_importing_names: &[String],
+) -> Grouping {
     let use_speck = use_item.use_speck(db);
     if use_item.vis(db).is_some()
         || !use_item.outer_attr_list(db).is_empty()
@@ -725,16 +909,16 @@ fn try_group_with(
             .as_ref()
             .is_some_and(|use_speck| use_speck.is_star_import(db))
     {
-        return false;
+        return Grouping::NotGroupable;
     }
     let Some(parent_path) = parent_path(db, use_item) else {
-        return false;
+        return Grouping::NotGroupable;
     };
     if parent_path != new_parent_path {
-        return false;
+        return Grouping::NotGroupable;
     }
     let Some(mut importing_names) = importing_names(db, use_item) else {
-        return false;
+        return Grouping::NotGroupable;
     };
     let missing_names: Vec<String> = new_importing_names
         .iter()
@@ -742,32 +926,23 @@ fn try_group_with(
         .cloned()
         .collect();
     if missing_names.is_empty() {
-        return true;
+        return Grouping::AlreadyImported;
     }
     importing_names.extend(missing_names);
-    let new_use_path = format!(
+    let use_path = format!(
         "{}::{{{}}}",
         parent_path.join("::"),
         importing_names.join(", ")
     );
-    let new_use_speck = psi_factory.create_use_speck(&new_use_path);
-
-    let Some(use_speck) = use_speck else {
-        return true;
-    };
-    let is_use_speck_sorted = use_speck
-        .use_group(db)
+    let sort = use_speck
+        .and_then(|use_speck| use_speck.use_group(db))
         .map(|use_group| use_group.use_speck_list(db))
         .is_none_or(|specks| {
             specks
                 .windows(2)
                 .all(|pair| COMPARATOR_FOR_SPECKS_IN_USE_GROUP(db, &pair[0], &pair[1]).is_le())
         });
-    editor.replace(use_speck.syntax(db), new_use_speck.syntax().clone());
-    if is_use_speck_sorted && let Some(use_group) = PsiNode::new(new_use_speck).use_group(db) {
-        RsImportOptimizer::sort_use_specks(db, editor, &use_group);
-    }
-    true
+    Grouping::Grouped { use_path, sort }
 }
 
 fn try_insert_use_item_at_correct_location(

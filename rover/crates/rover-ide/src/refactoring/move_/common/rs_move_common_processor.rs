@@ -1201,6 +1201,9 @@ pub struct MovedElements {
 struct MoveRelocator {
     texts_before_move: FileTexts,
     copies: Vec<MovedElementCopy>,
+    /// The changes of the files the moved items were moved from or to, outside of the items:
+    /// the moved text is masked so that it does not hide the unchanged text around it.
+    outside_copies: FxHashMap<FileId, (Arc<str>, OffsetMap)>,
 }
 
 /// A moved element and its copy after the move.
@@ -1208,7 +1211,7 @@ struct MovedElementCopy {
     old_file: FileId,
     old_range: TextRange,
     new_file: FileId,
-    new_start: TextSize,
+    new_range: TextRange,
     offset_map: OffsetMap,
 }
 
@@ -1264,7 +1267,7 @@ impl MoveRelocator {
                     old_file,
                     old_range,
                     new_file,
-                    new_start: new.text_range().start(),
+                    new_range: new.text_range(),
                     offset_map: OffsetMap::new(old_text, &new.text(db)),
                 });
             }
@@ -1289,13 +1292,44 @@ impl MoveRelocator {
                 old_file,
                 old_range: TextRange::up_to(TextSize::of(old_text)),
                 new_file,
-                new_start: TextSize::ZERO,
+                new_range: TextRange::up_to(TextSize::of(&*new_text)),
                 offset_map: OffsetMap::new(old_text, &new_text),
             });
+        }
+        let item_copies: Vec<&MovedElementCopy> = copies
+            .iter()
+            .filter(|copy| !moved_files.iter().any(|&(old, _)| old == copy.old_file))
+            .collect();
+        let mut outside_copies = FxHashMap::default();
+        for &file_id in item_copies
+            .iter()
+            .flat_map(|copy| [&copy.old_file, &copy.new_file])
+        {
+            if outside_copies.contains_key(&file_id) {
+                continue;
+            }
+            let (Some(old_text), Some(new_text)) =
+                (texts_before_move.texts.get(&file_id), db.file_text(file_id))
+            else {
+                continue;
+            };
+            let old_ranges = item_copies
+                .iter()
+                .filter(|copy| copy.old_file == file_id)
+                .map(|copy| copy.old_range);
+            let new_ranges = item_copies
+                .iter()
+                .filter(|copy| copy.new_file == file_id)
+                .map(|copy| copy.new_range);
+            let old_masked = mask_ranges(old_text, old_ranges, '\u{1}');
+            let new_masked = mask_ranges(&new_text, new_ranges, '\u{2}');
+            let offset_map = OffsetMap::new(&old_masked, &new_masked);
+            outside_copies.insert(file_id, (new_text, offset_map));
         }
         MoveRelocator {
             texts_before_move,
             copies,
+            outside_copies,
         }
     }
 
@@ -1307,7 +1341,18 @@ impl MoveRelocator {
             .iter()
             .find(|copy| copy.old_file == file_id && copy.old_range.contains_range(range));
         let Some(copy) = copy else {
-            return self.texts_before_move.relocate(db, node);
+            return match self.outside_copies.get(&file_id) {
+                Some((text, offset_map))
+                    if node.kind() != SyntaxKind::FILE
+                        && db.file_text(file_id).is_some_and(|it| it == *text) =>
+                {
+                    offset_map
+                        .candidate_ranges(range)
+                        .into_iter()
+                        .find_map(|range| find_node(db, file_id, node.raw_kind(), range))
+                }
+                _ => self.texts_before_move.relocate(db, node),
+            };
         };
         if node.kind() == SyntaxKind::FILE {
             return find_file_node(db, copy.new_file);
@@ -1316,8 +1361,33 @@ impl MoveRelocator {
         copy.offset_map
             .candidate_ranges(relative_range)
             .into_iter()
-            .find_map(|range| find_node(db, copy.new_file, node.raw_kind(), range + copy.new_start))
+            .find_map(|range| {
+                find_node(
+                    db,
+                    copy.new_file,
+                    node.raw_kind(),
+                    range + copy.new_range.start(),
+                )
+            })
     }
+}
+
+/// `text` with the characters in `ranges` but line breaks replaced by `filler`, keeping their
+/// lengths.
+fn mask_ranges(text: &str, ranges: impl Iterator<Item = TextRange>, filler: char) -> String {
+    let mut masked = text.to_owned().into_bytes();
+    for range in ranges {
+        let Some(part) = text.get(std::ops::Range::<usize>::from(range)) else {
+            continue;
+        };
+        let start = usize::from(range.start());
+        for (index, byte) in part.bytes().enumerate() {
+            if byte != b'\n' {
+                masked[start + index] = filler as u8;
+            }
+        }
+    }
+    String::from_utf8(masked).unwrap_or_else(|_| text.to_owned())
 }
 
 /// The texts of files at some point of the refactoring, to find nodes of that version again
@@ -1394,7 +1464,9 @@ impl OffsetMap {
             if old_match > old_line || new_match > new_line {
                 let old_range = TextRange::new(old_starts[old_line], old_starts[old_match]);
                 let new_range = TextRange::new(new_starts[new_line], new_starts[new_match]);
-                hunks.extend(narrow_hunk(old, new, old_range, new_range));
+                if let Some((old_hunk, new_hunk)) = narrow_hunk(old, new, old_range, new_range) {
+                    refine_hunk(old, new, old_hunk, new_hunk, &mut hunks);
+                }
             }
             old_line = old_match + 1;
             new_line = new_match + 1;
@@ -1588,6 +1660,109 @@ fn narrow_hunk(
     (!old_hunk.is_empty() || !new_hunk.is_empty()).then_some((old_hunk, new_hunk))
 }
 
+/// The largest product of the token counts of a changed range that is diffed token by token.
+const MAX_REFINED_HUNK: usize = 1 << 20;
+
+/// Pushes to `hunks` the changed ranges of a hunk spanning several lines, split at the tokens
+/// the two sides have in common, so that a line inserted before an edited line does not hide
+/// the unchanged text between them.
+fn refine_hunk(
+    old: &str,
+    new: &str,
+    old_range: TextRange,
+    new_range: TextRange,
+    hunks: &mut Vec<(TextRange, TextRange)>,
+) {
+    let old_part = old_range.substring(old);
+    let new_part = new_range.substring(new);
+    if !old_part.contains('\n') && !new_part.contains('\n') {
+        hunks.push((old_range, new_range));
+        return;
+    }
+    let old_tokens = diff_tokens(old_part);
+    let new_tokens = diff_tokens(new_part);
+    let (n, m) = (old_tokens.len(), new_tokens.len());
+    if n.saturating_mul(m) > MAX_REFINED_HUNK {
+        hunks.push((old_range, new_range));
+        return;
+    }
+    // `lcs[i][j]`: the length of the longest common subsequence of the token suffixes.
+    let mut lcs = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            lcs[i][j] = if old_tokens[i].1 == new_tokens[j].1 {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+    let token_start = |tokens: &[(TextSize, &str)], index: usize, range: TextRange| {
+        tokens
+            .get(index)
+            .map_or(range.end(), |it| range.start() + it.0)
+    };
+    let (mut i, mut j) = (0, 0);
+    let (mut old_start, mut new_start) = (0, 0);
+    loop {
+        let matched = i < n && j < m && old_tokens[i].1 == new_tokens[j].1;
+        if matched || (i == n && j == m) {
+            if old_start < i || new_start < j {
+                hunks.push((
+                    TextRange::new(
+                        token_start(&old_tokens, old_start, old_range),
+                        token_start(&old_tokens, i, old_range),
+                    ),
+                    TextRange::new(
+                        token_start(&new_tokens, new_start, new_range),
+                        token_start(&new_tokens, j, new_range),
+                    ),
+                ));
+            }
+            if !matched {
+                break;
+            }
+            i += 1;
+            j += 1;
+            (old_start, new_start) = (i, j);
+        } else if j == m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1]) {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+}
+
+/// Splits `text` into identifiers, runs of whitespace and single other characters, with
+/// their offsets.
+fn diff_tokens(text: &str) -> Vec<(TextSize, &str)> {
+    let class = |c: char| {
+        if c.is_alphanumeric() || c == '_' {
+            0
+        } else if c.is_whitespace() {
+            1
+        } else {
+            2
+        }
+    };
+    let mut tokens = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((start, c)) = chars.next() {
+        let kind = class(c);
+        let mut end = start + c.len_utf8();
+        if kind != 2 {
+            while let Some(&(index, next)) = chars.peek()
+                && class(next) == kind
+            {
+                end = index + next.len_utf8();
+                chars.next();
+            }
+        }
+        tokens.push((TextSize::new(start as u32), &text[start..end]));
+    }
+    tokens
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1644,6 +1819,40 @@ mod tests {
         let new = "}\nfn a() {}\n}\n}\n";
         let start = old.find("fn").unwrap() as u32;
         assert_eq!(map_range(old, new, start, start + 9), ["fn a() {}"]);
+    }
+
+    #[test]
+    fn line_inserted_before_edited_line() {
+        let old = "mod a {\n    fn foo() { x::bar(); }\n}\n";
+        let new = "mod a {\n    use crate::y;\n\n    fn foo() { y::bar(); }\n}\n";
+        let start = old.find("fn").unwrap() as u32;
+        let end = old.find(" }\n}").unwrap() as u32 + 2;
+        assert_eq!(map_range(old, new, start, end)[0], "fn foo() { y::bar(); }");
+    }
+
+    #[test]
+    fn moved_text_is_masked() {
+        let old = "mod a {\n    fn foo() {\n        x();\n    }\n}\nmod b {\n    fn bar() {}\n}\n";
+        let new = "mod a {}\nmod b {\n    fn bar() {}\n\n    fn foo() {\n        x();\n    }\n}\n";
+        let moved_old = old.find("fn foo").unwrap() as u32;
+        let moved_new = new.find("fn foo").unwrap() as u32;
+        let moved_len = TextSize::of("fn foo() {\n        x();\n    }");
+        let old_masked = mask_ranges(
+            old,
+            std::iter::once(TextRange::at(TextSize::new(moved_old), moved_len)),
+            '\u{1}',
+        );
+        let new_masked = mask_ranges(
+            new,
+            std::iter::once(TextRange::at(TextSize::new(moved_new), moved_len)),
+            '\u{2}',
+        );
+        let start = old.find("fn bar").unwrap() as u32;
+        let candidates = OffsetMap::new(&old_masked, &new_masked).candidate_ranges(TextRange::new(
+            TextSize::new(start),
+            TextSize::new(start + 11),
+        ));
+        assert_eq!(candidates[0].substring(new), "fn bar() {}");
     }
 
     #[test]

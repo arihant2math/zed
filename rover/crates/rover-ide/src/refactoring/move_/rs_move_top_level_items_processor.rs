@@ -15,9 +15,9 @@ use rover_core::resolve::namespace::NamespaceRsNamedElementExt;
 use rover_db::RoverDb;
 use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEdit;
+use rover_syntax::text_edit::{Indel, TextEdit};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 use smol_str::SmolStr;
 
@@ -183,6 +183,10 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
         let psi_factory = RsPsiFactory::new();
         let mut items: Vec<&AnyRsItemElement> = items_to_move.iter().collect();
         items.sort_by_key(|item| item.text_range().start());
+        let old_indents: Vec<Option<usize>> = items
+            .iter()
+            .map(|item| line_indent_width(&item.syntax(db)))
+            .collect();
 
         let mut editors: IndexMap<FileId, SyntaxEditor, FxBuildHasher> = IndexMap::default();
         let mut deleted = FxHashSet::default();
@@ -242,6 +246,26 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
             add_reformat_edit(db, transaction, *file_id, ranges)?;
         }
         transaction.commit_to_db(db)?;
+
+        // The lines of the moved items keep their indentation relative to the first one.
+        if let Some(target_file_id) = target_file_id
+            && let Some(moved) = moved_items(db, target_mod, items.len())
+        {
+            let indels: Vec<Indel> = moved
+                .iter()
+                .zip(&old_indents)
+                .filter_map(|(item, old_indent)| {
+                    let syntax = item.syntax(db);
+                    let shift = line_indent_width(&syntax)? as isize - (*old_indent)? as isize;
+                    Some(shift_indent_inside(&syntax, shift))
+                })
+                .flatten()
+                .collect();
+            if !indels.is_empty() {
+                transaction.add_file_edit(target_file_id, TextEdit::from_indels(indels)?)?;
+                transaction.commit_to_db(db)?;
+            }
+        }
 
         let moved = moved_items(db, target_mod, items.len());
         Ok(match moved {
@@ -326,6 +350,57 @@ fn moved_items(db: &RoverDb, target_mod: &AnyRsMod, count: usize) -> Option<Vec<
         .map(|target_mod| target_mod.children_of_type::<AnyRsItemElement>(db))
         .filter(|children| children.len() >= count)
         .map(|children| children[children.len() - count..].to_vec())
+}
+
+/// The width of the indentation of the line `node` starts on, `None` if `node` isn't the first
+/// thing on the line.
+fn line_indent_width(node: &SyntaxNode) -> Option<usize> {
+    let whitespace = node.prev_sibling_or_token()?.into_token()?;
+    if whitespace.kind() != SyntaxKind::WHITE_SPACE.raw() {
+        return None;
+    }
+    let (_, indent) = whitespace.text().rsplit_once('\n')?;
+    Some(indent_width(indent))
+}
+
+fn indent_width(indent: &str) -> usize {
+    indent
+        .chars()
+        .map(|c| if c == '\t' { INDENT_SIZE } else { 1 })
+        .sum()
+}
+
+const INDENT_SIZE: usize = 4;
+
+/// The edits shifting the indentation of the lines of `node` but the first one by `shift`
+/// columns, IntelliJ's `shiftIndentInside`. Blank lines and lines starting inside other tokens
+/// than whitespace, e.g. string literals, are kept.
+fn shift_indent_inside(node: &SyntaxNode, shift: isize) -> Vec<Indel> {
+    if shift == 0 {
+        return Vec::new();
+    }
+    let mut indels = Vec::new();
+    for token in node
+        .descendants_with_tokens()
+        .filter_map(SyntaxElement::into_token)
+    {
+        if token.kind() != SyntaxKind::WHITE_SPACE.raw() {
+            continue;
+        }
+        let Some((before, indent)) = token.text().rsplit_once('\n') else {
+            continue;
+        };
+        let new_indent = " ".repeat((indent_width(indent) as isize + shift).max(0) as usize);
+        if new_indent == indent {
+            continue;
+        }
+        let range = TextRange::at(
+            token.text_range().start() + TextSize::of(before) + TextSize::new(1),
+            TextSize::of(indent),
+        );
+        indels.push(Indel::replace(range, new_indent));
+    }
+    indels
 }
 
 fn element_file_id(element: &SyntaxElement) -> Option<FileId> {
