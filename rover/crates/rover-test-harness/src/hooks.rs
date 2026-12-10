@@ -1100,6 +1100,17 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("documentation"))
     }
 
+    /// `RsDocumentationProvider.generateRenderedDoc` of every doc comment among the `docElements()`
+    /// of the documentation target at the caret, joined with newlines. `None` if the target is not
+    /// an `RsDocAndAttributeOwner`.
+    fn rendered_documentation(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("rendered_documentation"))
+    }
+
     /// `RsDocumentationProvider.getDocumentationElementForLink(link, context)` with the innermost
     /// `RsNamedElement` containing `offset` as the context: the named element the documentation
     /// link `link` refers to, if any. `follow_macro_expansions` is as in

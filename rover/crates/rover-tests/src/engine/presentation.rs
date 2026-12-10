@@ -3,8 +3,10 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
-use rover_core::psi::element::{AnyRsNamedElement, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::RsReferenceElement;
+use rover_core::doc::RsDocPipelineRsDocAndAttributeOwnerExt as _;
+use rover_core::doc::psi::RsDocComment;
+use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode as _, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{AnyRsDocAndAttributeOwner, RsReferenceElement};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
@@ -276,6 +278,24 @@ pub fn documentation(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>
             RsDocumentationProvider.generate_doc(db, &element, Some(&original))
         }),
     )
+}
+
+pub fn rendered_documentation(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+    let (element, _) = documentation_target(db, editor)?
+        .ok_or_else(|| HookError::Failed("no documentation target at the caret".to_owned()))?;
+    let SyntaxElement::Node(element) = element else {
+        return Ok(None);
+    };
+    let Some(owner) = AnyRsDocAndAttributeOwner::from_psi_node(PsiNode::new(RsNode::from(element)))
+    else {
+        return Ok(None);
+    };
+    let rendered: Vec<String> = owner
+        .doc_elements(db, true)
+        .filter_map(|it| it.cast::<RsDocComment>())
+        .filter_map(|comment| RsDocumentationProvider.generate_rendered_doc(db, &comment))
+        .collect();
+    Ok(Some(rendered.join("\n")))
 }
 
 pub fn documentation_element_for_link(

@@ -4323,6 +4323,13 @@ impl RsHighlightUsagesTestBase {
     }
 }
 
+/// `RsDocumentationProviderTest.hideSpecificStyles`.
+fn hide_specific_styles(text: &str) -> String {
+    static STYLE: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r#"style=".*?""#).expect("invariant: a valid regex"));
+    STYLE.replace_all(text, r#"style="...""#).into_owned()
+}
+
 test_base!(
     /// `RsDocumentationProviderTest`: quick documentation and navigation info at the caret.
     RsDocumentationTestBase {}
@@ -4363,6 +4370,31 @@ impl RsDocumentationTestBase {
                 actual.map(|it| it.trim().to_owned()),
                 expected.map(|it| trim_indent(it).trim().to_owned())
             );
+        });
+    }
+
+    /// `RsRenderedDocumentationTest.doTest(code, expected)`: the rendered doc comments of the
+    /// element at `//^`, with inline styles hidden. `None` expects no rendered documentation.
+    #[track_caller]
+    pub fn do_rendered_test(&self, code: &str, expected: Option<&str>) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text(code);
+            Self::move_caret_to_marker(fixture);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .rendered_documentation(fixture.db(), fixture.editor()),
+            )
+            .map(|it| hide_specific_styles(&it).trim().to_owned());
+            match (expected, actual) {
+                (None, actual) => {
+                    assert!(actual.is_none(), "Expected null, got `{}`", actual.unwrap())
+                }
+                (Some(_), None) => panic!("Expected not null result"),
+                (Some(expected), Some(actual)) => {
+                    assert_same_lines(&trim_indent(expected), &actual)
+                }
+            }
         });
     }
 

@@ -488,6 +488,10 @@ impl TestEngineHooks for RoverEngine {
         presentation::documentation(db, editor)
     }
 
+    fn rendered_documentation(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+        presentation::rendered_documentation(db, editor)
+    }
+
     fn documentation_element_for_link(
         &self,
         db: &RoverDb,
