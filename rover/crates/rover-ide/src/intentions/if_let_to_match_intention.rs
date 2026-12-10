@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/IfLetToMatchIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::TextRange;
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::{RsEnumItemExt, RsPatExt};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -14,6 +15,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::FxHashSet;
 
+use crate::fixes::add_remaining_arms_fix::{commit_syntax_edit, reformat_ranges};
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -145,9 +147,15 @@ impl RsElementBaseIntentionAction for IfLetToMatchIntention {
             return;
         };
         let old = if_stmt.syntax(db);
+        let range = TextRange::at(
+            old.text_range().start(),
+            match_expression.syntax().text_range().len(),
+        );
         let mut editor = SyntaxEditor::new(old.clone());
         editor.replace(old, match_expression.syntax().clone());
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        let result = commit_syntax_edit(ctx, editor)
+            .and_then(|committed| reformat_ranges(ctx, committed.file_id, &[range]));
+        if let Err(error) = result {
             tracing::error!("cannot convert `if let` to `match`: {error}");
         }
     }
