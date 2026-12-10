@@ -129,6 +129,10 @@ pub struct CargoTestEventsConverter {
 static RUSTC_1_73_BETA: LazyLock<Version> =
     LazyLock::new(|| Version::parse("1.73.0-beta").expect("invariant: valid version"));
 
+/// Since this version, the panic hook starts its message with a line break.
+static RUSTC_1_86_BETA: LazyLock<Version> =
+    LazyLock::new(|| Version::parse("1.86.0-beta").expect("invariant: valid version"));
+
 static NAME_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""name":\s*"(?<name>[^"]+)""#).expect("invariant: valid regex"));
 
@@ -144,7 +148,7 @@ static ERROR_MESSAGE_RE_OLD: LazyLock<Regex> = LazyLock::new(|| {
 
 static ERROR_MESSAGE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?ms)thread '.*' panicked at (\S*)\n(?<fullMessage>(assertion `left (?<sign>.*) right` failed(: )?)?(?<message>.*?)\n\s*(left: (?<left>.*?)\n\s*right: (?<right>.*?)\n)?)(note|stack backtrace):",
+        r"(?ms)thread '.*'(?: \(\d+\))? panicked at (\S*)\n(?<fullMessage>(assertion `left (?<sign>.*) right` failed(: )?)?(?<message>.*?)\n\s*(left: (?<left>.*?)\n\s*right: (?<right>.*?)\n)?)(note|stack backtrace):",
     )
     .expect("invariant: valid regex")
 });
@@ -356,7 +360,10 @@ impl CargoTestEventsConverter {
                 let FailedTestOutput {
                     stdout,
                     failed_message,
-                } = Self::parse_failed_test_output(test_message.stdout.as_deref().unwrap_or(""));
+                } = Self::parse_failed_test_output(
+                    test_message.stdout.as_deref().unwrap_or(""),
+                    self.rustc_version.as_ref(),
+                );
                 if !stdout.is_empty() {
                     messages.push(Self::create_test_std_out_message(
                         name,
@@ -587,7 +594,7 @@ impl CargoTestEventsConverter {
         ServiceMessageBuilder::new("testCount").add_attribute("count", test_count)
     }
 
-    fn parse_failed_test_output(output: &str) -> FailedTestOutput {
+    fn parse_failed_test_output(output: &str, rustc_version: Option<&Version>) -> FailedTestOutput {
         let is_stdout_line = |line: &str| {
             !line
                 .trim_start()
@@ -595,10 +602,20 @@ impl CargoTestEventsConverter {
                 .is_some_and(|it| it.eq_ignore_ascii_case("thread"))
         };
         let lines = line_sequence(output);
-        let stdout_len = lines.iter().take_while(|line| is_stdout_line(line)).count();
+        let failed_message_start = lines.iter().take_while(|line| is_stdout_line(line)).count();
+        let panic_starts_with_line_break =
+            rustc_version.is_some_and(|version| version >= &*RUSTC_1_86_BETA);
+        let stdout_len = if panic_starts_with_line_break
+            && failed_message_start < lines.len()
+            && lines[..failed_message_start].last() == Some(&"")
+        {
+            failed_message_start - 1
+        } else {
+            failed_message_start
+        };
         FailedTestOutput {
             stdout: lines[..stdout_len].join("\n"),
-            failed_message: lines[stdout_len..].join("\n"),
+            failed_message: lines[failed_message_start..].join("\n"),
         }
     }
 
@@ -941,18 +958,58 @@ mod tests {
     fn splits_failed_test_output() {
         let output = "out 1\nout 2\n  thread 'x' panicked at src/lib.rs:1:1:\nboom\n";
         assert_eq!(
-            CargoTestEventsConverter::parse_failed_test_output(output),
+            CargoTestEventsConverter::parse_failed_test_output(output, None),
             FailedTestOutput {
                 stdout: "out 1\nout 2".to_owned(),
                 failed_message: "  thread 'x' panicked at src/lib.rs:1:1:\nboom\n".to_owned(),
             }
         );
         assert_eq!(
-            CargoTestEventsConverter::parse_failed_test_output(""),
+            CargoTestEventsConverter::parse_failed_test_output("", None),
             FailedTestOutput {
                 stdout: String::new(),
                 failed_message: String::new(),
             }
+        );
+    }
+
+    #[test]
+    fn drops_line_break_before_panic_message() {
+        let version = Version::parse("1.86.0").unwrap();
+        let output = "out\n\n\nthread 'x' (1) panicked at src/lib.rs:1:1:\nboom\n";
+        assert_eq!(
+            CargoTestEventsConverter::parse_failed_test_output(output, Some(&version)),
+            FailedTestOutput {
+                stdout: "out\n".to_owned(),
+                failed_message: "thread 'x' (1) panicked at src/lib.rs:1:1:\nboom\n".to_owned(),
+            }
+        );
+        assert_eq!(
+            CargoTestEventsConverter::parse_failed_test_output(
+                "\nthread 'x' (1) panicked at src/lib.rs:1:1:\nboom\n",
+                Some(&version)
+            )
+            .stdout,
+            ""
+        );
+    }
+
+    #[test]
+    fn parses_assertion_message_with_thread_id() {
+        let message = "thread 'foo' (42) panicked at src/lib.rs:3:5:\nassertion `left == right` failed\n  left: 1\n right: 2\nstack backtrace:\n";
+        let version = Version::parse("1.91.0").unwrap();
+        let parsed =
+            CargoTestEventsConverter::parse_error_message(message, Some(&version)).unwrap();
+        assert_eq!(
+            parsed.message,
+            "assertion `left == right` failed\n  left: 1\n right: 2\n"
+        );
+        assert_eq!(
+            parsed.diff,
+            Some(DiffResult {
+                left: "1".to_owned(),
+                right: "2".to_owned()
+            })
         );
     }
 
