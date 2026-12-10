@@ -11,6 +11,7 @@ use rover_base::ids::{FileId, TreeId};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_base::text::TextRange;
 use rover_base::user_data::UserDataMap;
+use rover_core::injected::injected_files;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_db::RoverDb;
 use rover_syntax::ptr::NodeKey;
@@ -857,7 +858,8 @@ pub fn annotate_tree(
     }
 }
 
-/// Runs `inspection` over every element of the tree of `root`.
+/// Runs `inspection` over every element of the tree of `root` and of the files injected into
+/// it, reporting the problems of injected files at the corresponding ranges of the host file.
 pub fn inspect_tree(
     db: &RoverDb,
     root: &SyntaxNode,
@@ -865,6 +867,32 @@ pub fn inspect_tree(
     holder: &mut ProblemsHolder,
 ) {
     holder.session.tree_id = root.tree_id();
+    inspect_elements(db, root, inspection, holder);
+    for injected in injected_files(db, root) {
+        let session = AnnotationSession {
+            file_id: holder.session.file_id,
+            tree_id: injected.root().tree_id(),
+            is_on_the_fly: holder.session.is_on_the_fly,
+            user_data: UserDataMap::new(),
+            expansion_mapper: holder.session.expansion_mapper.clone(),
+        };
+        let mut injected_holder = ProblemsHolder::new(session);
+        inspect_elements(db, injected.root(), inspection, &mut injected_holder);
+        for mut problem in injected_holder.into_problems() {
+            if let Some(range) = injected.injected_to_host(problem.range) {
+                problem.range = range;
+                holder.problems.push(problem);
+            }
+        }
+    }
+}
+
+fn inspect_elements(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    inspection: &dyn LocalInspection,
+    holder: &mut ProblemsHolder,
+) {
     let mut holder = RsProblemsHolder::new(holder);
     for element in root.descendants_with_tokens() {
         inspection.visit(db, &element, &mut holder);

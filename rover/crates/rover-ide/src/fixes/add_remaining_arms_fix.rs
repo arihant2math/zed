@@ -20,7 +20,7 @@ use rover_syntax::text_edit::TextEdit;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
-use crate::framework::action::ActionContext;
+use crate::framework::action::{ActionContext, FileSyntaxEdit, file_syntax_edit};
 use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::psi_insertion_place::PsiInsertionPlace;
@@ -305,12 +305,17 @@ pub(crate) fn commit_syntax_edit(
     ctx: &mut ActionContext<'_>,
     editor: SyntaxEditor,
 ) -> Result<CommittedEdit, PsiTransactionError> {
-    let file_id = editor
-        .root()
-        .file_id()
-        .ok_or(PsiTransactionError::DetachedTree)?;
-    let edit = editor.finish()?.text_edit;
-    let inserted = inserted_ranges(&edit);
+    let FileSyntaxEdit {
+        file_id,
+        edit,
+        is_injected,
+    } = file_syntax_edit(ctx.db, editor)?;
+    // Injected code lives in a comment of the host file, which is not reformatted
+    let inserted = if is_injected {
+        Vec::new()
+    } else {
+        inserted_ranges(&edit)
+    };
     ctx.transaction.add_file_edit(file_id, edit)?;
     ctx.commit()?;
     Ok(CommittedEdit { file_id, inserted })

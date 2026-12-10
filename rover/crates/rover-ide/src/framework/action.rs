@@ -4,13 +4,15 @@
 use std::any::Any;
 use std::fmt;
 
+use rover_base::ids::FileId;
 use rover_base::text::TextSize;
+use rover_core::injected::InjectedFile;
 use rover_db::RoverDb;
 use rover_db::edit::{PsiTransaction, PsiTransactionError, WorkspaceEdit};
 use rover_syntax::doc_syntax::RsDocCommentElementType;
 use rover_syntax::red::{SyntaxNode, SyntaxToken, TokenAtOffset};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEditError;
+use rover_syntax::text_edit::{TextEdit, TextEditError};
 
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::RefactoringUi;
@@ -50,7 +52,9 @@ impl<'a> ActionContext<'a> {
 
     /// Adds the edit built by `editor` to the transaction.
     pub fn add_syntax_edit(&mut self, editor: SyntaxEditor) -> Result<(), PsiTransactionError> {
-        self.transaction.add_syntax_edit(editor).map(drop)
+        let FileSyntaxEdit { file_id, edit, .. } = file_syntax_edit(self.db, editor)?;
+        self.transaction.add_file_edit(file_id, edit)?;
+        Ok(())
     }
 
     /// Applies all pending modifications to the database, IntelliJ's
@@ -77,6 +81,44 @@ impl<'a> ActionContext<'a> {
         }
         Ok(())
     }
+}
+
+/// The edit of a file built by a [`SyntaxEditor`].
+pub struct FileSyntaxEdit {
+    pub file_id: FileId,
+    pub edit: TextEdit,
+    /// Whether the editor modified a file injected into `file_id`.
+    pub is_injected: bool,
+}
+
+/// The edit of the file whose tree `editor` modifies. The modifications of a file injected into
+/// a host element are made to the host, as IntelliJ commits the changes of injected PSI.
+pub fn file_syntax_edit(
+    db: &RoverDb,
+    editor: SyntaxEditor,
+) -> Result<FileSyntaxEdit, PsiTransactionError> {
+    let root = editor.root().clone();
+    if let Some(file_id) = root.file_id() {
+        let edit = editor.finish()?.text_edit;
+        return Ok(FileSyntaxEdit {
+            file_id,
+            edit,
+            is_injected: false,
+        });
+    }
+    let injected = InjectedFile::of_root(&root).ok_or(PsiTransactionError::DetachedTree)?;
+    let file_id = injected
+        .host_file()
+        .ok_or(PsiTransactionError::DetachedTree)?;
+    let edit = editor.finish()?.text_edit;
+    let edit = injected
+        .host_edit(db, &edit)
+        .ok_or(PsiTransactionError::DetachedTree)?;
+    Ok(FileSyntaxEdit {
+        file_id,
+        edit,
+        is_injected: true,
+    })
 }
 
 pub(crate) fn flush_and_commit(

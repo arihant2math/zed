@@ -1,3 +1,5 @@
+pub mod injected_file;
+pub use self::injected_file::*;
 pub mod rs_doctest_language_injector;
 pub use self::rs_doctest_language_injector::*;
 pub mod rs_macro_call_manipulator;
