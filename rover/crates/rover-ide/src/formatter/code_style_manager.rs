@@ -125,7 +125,11 @@ pub fn adjust_line_indent(
     };
     let new_indent = &indel.insert[new_break + 1..];
     if text[indent_range] != *new_indent {
-        editor.replace_string(indent_range, new_indent)?;
+        let (delete, insert) = minimize_indel(
+            &text[indent_range],
+            &Indel::replace(indent_range, new_indent.to_owned()),
+        );
+        editor.replace_string(delete, &insert)?;
         editor.commit(db)?;
     }
     Ok(())
