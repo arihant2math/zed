@@ -1757,6 +1757,23 @@ fn inline_value_mode(call: &Call) -> Result<InlineValueMode, Unsupported> {
     }
 }
 
+/// `RsAngleBraceTypedHandlerTest.doComplexTest(before)`: types `<` and deletes it again, both
+/// at the top level and inside an item, string literal and comment.
+fn angle_brace_complex_test(base: &RsTypingTestBase, before: &str) {
+    let type_delete = |before: &str, after: &str, surroundings: &str| {
+        let before = surroundings.replace("<code>", before);
+        let after = surroundings.replace("<code>", after);
+        base.do_test_by_text(&before, &after, '<');
+        base.do_test_by_text(&after, &before, '\u{8}');
+    };
+    let with_gt = before.replace("<caret>", "<<caret>>");
+    type_delete(before, &with_gt, "<code>");
+    type_delete(before, &with_gt, "mod Foo { <code> }");
+    let without_gt = before.replace("<caret>", "<<caret>");
+    type_delete(before, &without_gt, r#"fn main() { let _ = "<code>" }"#);
+    type_delete(before, &without_gt, "fn main() { /* <code> */ }");
+}
+
 fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let config = ctx.config.clone();
@@ -1862,6 +1879,10 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             base.do_test_by_text(before, after, '#');
             base.do_test_by_text(after, before, '\u{8}');
         }
+        "doComplexTest" if class_is("RsAngleBraceTypedHandlerTest") => angle_brace_complex_test(
+            &RsTypingTestBase::new().with_config(config).named(name),
+            call.string(0)?,
+        ),
         "doTest" if class_is("RsEnterInStringLiteralHandlerTest") => RsTypingTestBase::new()
             .with_config(config)
             .named(name)
@@ -2691,6 +2712,11 @@ impl CorpusRunner {
         runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
         runner.register("RsRawLiteralHashesBalancerTest", "doTest", editing_driver);
+        runner.register(
+            "RsAngleBraceTypedHandlerTest",
+            "doComplexTest",
+            editing_driver,
+        );
         runner.register(
             "RsEnterInStringLiteralHandlerTest",
             "doTest",
