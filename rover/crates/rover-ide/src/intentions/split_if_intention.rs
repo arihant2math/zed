@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/SplitIfIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::TextRange;
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::{
     BinaryOperator, BoolOp, LogicOp, RsExprRsBinaryExprExt, RsExprRsBinaryOpExt,
@@ -13,6 +14,7 @@ use rover_syntax::generated::nodes::{RsBinaryExpr, RsBinaryOp, RsCondition, RsEx
 use rover_syntax::red::SyntaxToken;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::{commit_syntax_edit, reformat_ranges};
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -128,9 +130,15 @@ impl RsElementBaseIntentionAction for SplitIfIntention {
             return;
         };
         let old = if_expr.syntax(db);
+        let new_range = TextRange::at(
+            old.text_range().start(),
+            new_if_expr.syntax().text_range().len(),
+        );
         let mut editor = SyntaxEditor::new(old.root());
         editor.replace(old, new_if_expr.syntax().clone());
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        let result = commit_syntax_edit(ctx, editor)
+            .and_then(|committed| reformat_ranges(ctx, committed.file_id, &[new_range]));
+        if let Err(error) = result {
             tracing::error!("cannot split `if`: {error}");
         }
     }
