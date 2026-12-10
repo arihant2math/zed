@@ -77,48 +77,57 @@ fn launch_action(
     handler: impl FnMut(&RecordedRequest) -> Option<MockResponse> + Send + 'static,
 ) -> Option<String> {
     configure(f, code, edition);
+    launch_on_mock_server(handler, || action_launcher(f, ok))
+}
+
+/// `actionLauncher()` answering the confirmation with `ok`: the content of the last
+/// notification.
+fn action_launcher(f: &mut ToolchainFixture, ok: bool) -> Option<String> {
+    let notifications = RecordingNotificationSink::default();
+    let editor = f.fixture().editor();
+    if ShareInPlaygroundAction.update(f.db(), editor) {
+        ShareInPlaygroundAction.action_performed(
+            f.db(),
+            editor,
+            &mut TestDialog { ok },
+            &notifications,
+        );
+    }
+    notifications.take().pop().map(|it| it.content)
+}
+
+/// The companion `launchAction(project, mockServerFixture, testDialog, actionLauncher, handler)`:
+/// runs `action_launcher`, which answers the confirmation and returns the content of the
+/// notification it shows, with the playground on a mock server answering with `handler`.
+pub(crate) fn launch_on_mock_server(
+    handler: impl FnMut(&RecordedRequest) -> Option<MockResponse> + Send + 'static,
+    action_launcher: impl FnOnce() -> Option<String>,
+) -> Option<String> {
     let server = MockServerFixture::new();
     server.with_handler(handler);
-    let notifications = RecordingNotificationSink::default();
+    let mut notification_content = None;
     with_mock_playground_host(server.base_url(), || {
-        let editor = f.fixture().editor();
-        if ShareInPlaygroundAction.update(f.db(), editor) {
-            ShareInPlaygroundAction.action_performed(
-                f.db(),
-                editor,
-                &mut TestDialog { ok },
-                &notifications,
-            );
-        }
+        notification_content = action_launcher();
     });
     server.check_no_failures();
-    notifications.take().pop().map(|it| it.content)
+    notification_content
 }
 
 const MOCK_GIST_ID: &str = "1234567890";
 
-/// `doTest(edition, code, codeToShare)`.
-fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
-    let call = ctx.call;
-    let edition = match call.positional().first().and_then(|it| it.symbol_name()) {
-        Some("EDITION_2015") => "2015",
-        Some("EDITION_2018") => "2018",
-        Some("EDITION_2021") => "2021",
-        other => return Err(Unsupported::new(format!("unknown edition {other:?}"))),
-    };
-    let code = call.string(1)?.to_owned();
-    let code_to_share = trim_indent(call.string(2)?);
-    RsWithToolchainTestBase::new(ctx.base()).run(|f| {
-        let channel = f
-            .toolchain()
-            .rustc_info
-            .as_ref()
-            .and_then(|it| it.version.as_ref())
-            .and_then(|it| it.channel.channel())
-            .expect("Can't get toolchain channel");
-        let request_code = Arc::new(Mutex::new(None));
-        let recorded = request_code.clone();
-        let notification_content = launch_action(f, edition, &code, true, move |request| {
+/// The companion `doTest(project, mockServerFixture, codeToShare, expectedEdition,
+/// expectedChannel, actionLauncher)`: `action_launcher` shares `code_to_share` and shows a
+/// notification linking to the playground of `expected_channel` and `expected_edition`.
+pub(crate) fn do_test(
+    code_to_share: &str,
+    expected_edition: &str,
+    expected_channel: &str,
+    action_launcher: impl FnOnce() -> Option<String>,
+) {
+    let request_code = Arc::new(Mutex::new(None));
+    let recorded = request_code.clone();
+    let notification_content = launch_on_mock_server(
+        move |request| {
             let code = serde_json::from_str::<PlaygroundCode>(&request.body)
                 .expect("the request is a `PlaygroundCode`")
                 .code;
@@ -133,20 +142,51 @@ fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                     .with_body(response.to_string())
                     .with_header("Content-Type", "application/json"),
             )
-        })
-        .expect("Notification is not shown");
-        assert_eq!(Some(code_to_share.clone()), request_code.lock().clone());
-        let url = Regex::new(r#"href="(.*)""#)
-            .expect("a valid regex")
-            .captures(&notification_content)
-            .map(|it| it[1].to_owned())
-            .expect("Notification content doesn't contain hyperlink");
-        assert_eq!(
-            format!(
-                "https://play.rust-lang.org/?version={channel}&edition={edition}&gist={MOCK_GIST_ID}"
-            ),
-            url
-        );
+        },
+        action_launcher,
+    )
+    .expect("Notification is not shown");
+    assert_eq!(
+        Some(trim_indent(code_to_share)),
+        request_code.lock().clone()
+    );
+    let url = Regex::new(r#"href="(.*)""#)
+        .expect("a valid regex")
+        .captures(&notification_content)
+        .map(|it| it[1].to_owned())
+        .expect("Notification content doesn't contain hyperlink");
+    assert_eq!(
+        format!(
+            "https://play.rust-lang.org/?version={expected_channel}&edition={expected_edition}&gist={MOCK_GIST_ID}"
+        ),
+        url
+    );
+}
+
+/// `doTest(edition, code, codeToShare)`.
+fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let edition = match call.positional().first().and_then(|it| it.symbol_name()) {
+        Some("EDITION_2015") => "2015",
+        Some("EDITION_2018") => "2018",
+        Some("EDITION_2021") => "2021",
+        other => return Err(Unsupported::new(format!("unknown edition {other:?}"))),
+    };
+    let code = call.string(1)?;
+    let code_to_share = call.string(2)?;
+    RsWithToolchainTestBase::new(ctx.base()).run(|f| {
+        configure(f, code, edition);
+        let channel = f
+            .toolchain()
+            .rustc_info
+            .as_ref()
+            .and_then(|it| it.version.as_ref())
+            .and_then(|it| it.channel.channel())
+            .expect("Can't get toolchain channel")
+            .to_owned();
+        do_test(code_to_share, edition, &channel, || {
+            action_launcher(f, true)
+        });
     });
     Ok(())
 }

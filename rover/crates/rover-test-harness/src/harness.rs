@@ -3381,8 +3381,10 @@ impl RsIntentionTestBase {
         })
     }
 
+    /// `launchAction()`: invokes the intention at the caret, failing if it is unavailable.
+    /// Returns the preview text when the intention supports previews.
     #[track_caller]
-    fn launch(&self, fixture: &mut TestFixture) -> Option<String> {
+    pub fn launch(&self, fixture: &mut TestFixture) -> Option<String> {
         let hooks = fixture.hooks().clone();
         let intention = self.intention.clone();
         let available = Self::is_available(fixture, &intention);
