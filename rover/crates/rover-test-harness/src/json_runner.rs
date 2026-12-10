@@ -1087,6 +1087,22 @@ fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsWhileTrueLoopInspectionTest.checkFix(before, after)`: `checkFixByText` of the "Use `loop`"
+/// fix with weak warnings.
+fn while_true_loop_fix_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    annotation_base(ctx).check_fix_by_text_with(
+        "Use `loop`",
+        call.string(0)?,
+        call.string(1)?,
+        HighlightFlags {
+            check_weak_warn: true,
+            ..HighlightFlags::default()
+        },
+    );
+    Ok(())
+}
+
 /// `RsDuplicatedTraitMethodBindingInspectionTest.doTest`: `checkByText(code, checkWeakWarn = true)`.
 fn weak_warnings_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     annotation_base(ctx).check_by_text_with(
@@ -2931,6 +2947,11 @@ impl CorpusRunner {
             "RsNeedlessLifetimesInspectionTest",
             "doTest",
             needless_lifetimes_driver,
+        );
+        runner.register(
+            "RsWhileTrueLoopInspectionTest",
+            "checkFix",
+            while_true_loop_fix_driver,
         );
         runner.register(
             "RsDuplicatedTraitMethodBindingInspectionTest",
