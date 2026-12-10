@@ -591,9 +591,6 @@ fn insert_all_before_first_item(
             editor.replace(whitespace, normalized);
         }
         new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
-    } else if !indent.is_empty() {
-        let last = new.len() - 1;
-        new[last] = RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into();
     }
     let anchor = if first_item.is_none() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
