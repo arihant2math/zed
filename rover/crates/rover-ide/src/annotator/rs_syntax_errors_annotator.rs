@@ -15,7 +15,7 @@ use rover_core::psi::ext::{
     AnyRsAbstractable, AnyRsLabelReferenceOwner, AnyRsLooplikeExpr, AnyRsNamedElement,
     AnyRsTraitOrImpl, RsAbstractableExt, RsAbstractableOwner, RsBindingModeKind, RsConstantExt,
     RsElementExt, RsElementPsiElementExt, RsExprRsBinaryOpExt, RsForeignModItemExt, RsFunctionExt,
-    RsGenericDeclarationExt, RsItemElementExt, RsLabelReferenceOwner, RsLambdaExprExt, RsMacroExt,
+    RsGenericDeclarationExt, RsItemElementExt, RsLabelReferenceOwner, RsMacroExt,
     RsNameIdentifierOwner, RsPatBindingExt, RsPatRangeExt, RsPolyboundExt, RsPossibleMacroCallExt,
     RsReferenceElement, RsStructItemExt, RsStructKind, RsTypeAliasExt, RsTypeParamBoundsExt,
     RsTypeParameterExt, RsUnsafetyOwner, RsVisibilityOwner,
@@ -32,7 +32,7 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsAlias, RsBinaryExpr, RsBlockExpr, RsBreakExpr, RsConstParameter, RsConstant, RsContExpr,
     RsDefaultParameterValue, RsEnumItem, RsEnumVariant, RsExpr, RsExternAbi, RsExternCrateItem,
-    RsForeignModItem, RsFunction, RsImplItem, RsLabelDecl, RsLambdaExpr, RsLetExpr, RsLifetime,
+    RsForeignModItem, RsFunction, RsImplItem, RsLabelDecl, RsLetExpr, RsLifetime,
     RsLifetimeParameter, RsMacro, RsMacro2, RsMacroBinding, RsModDeclItem, RsModItem,
     RsNamedFieldDecl, RsPat, RsPatBinding, RsPatRange, RsPolybound, RsPostfixDecExpr,
     RsPostfixIncExpr, RsPrefixIncExpr, RsSelfParameter, RsStructItem, RsSuperStructs, RsTraitAlias,
@@ -134,7 +134,6 @@ impl AnnotatorBase for RsSyntaxErrorsAnnotator {
                 None
             }
             SyntaxKind::WHERE_PRED => cast(node).map(|it| cx.check_where_pred(it)),
-            SyntaxKind::LAMBDA_EXPR => cast(node).map(|it| cx.check_lambda_expr(it)),
             SyntaxKind::DEFAULT_PARAMETER_VALUE => {
                 cast(node).map(|it| cx.check_default_parameter_value(it))
             }
@@ -1315,24 +1314,6 @@ impl Cx<'_> {
                     },
                 ));
             }
-        }
-    }
-
-    fn check_lambda_expr(&mut self, lambda: RsLambdaExpr) {
-        let Some(async_) = PsiNode::new(lambda.clone()).async_(self.db) else {
-            return;
-        };
-        if lambda.move_().is_some() {
-            return;
-        }
-        let Some(value_parameter_list) = lambda.value_parameter_list() else {
-            return;
-        };
-        if value_parameter_list.value_parameter_list().next().is_some() {
-            self.add_diagnostic(RsDiagnostic::async_non_move_closure_with_parameters(
-                token_key(&async_),
-                PsiNode::new(value_parameter_list),
-            ));
         }
     }
 

@@ -5,9 +5,9 @@ use std::sync::Arc;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
-    RsBinaryExpr, RsBlock, RsEnumItem, RsEnumVariant, RsExpr, RsFieldDecl, RsFieldsOwner,
-    RsLetExpr, RsLitExpr, RsMatchArm, RsMethodCall, RsNamedFieldDecl, RsPathExpr, RsStmt,
-    RsStructLiteralField, RsValueArgumentList,
+    RsBinaryExpr, RsBlock, RsCallExpr, RsEnumItem, RsEnumVariant, RsExpr, RsFieldDecl,
+    RsFieldsOwner, RsLetExpr, RsLitExpr, RsMatchArm, RsMethodCall, RsNamedFieldDecl, RsPathExpr,
+    RsStmt, RsStructLiteralField, RsTraitItem, RsValueArgumentList,
 };
 use rover_syntax::ptr::NodeKey;
 
@@ -19,6 +19,7 @@ use crate::psi::element::{
 use crate::psi::ext::AnyRsFieldsOwner;
 use crate::psi::ext::*;
 use crate::resolve::KnownItemsRsElementExt;
+use crate::resolve::impl_lookup::ImplLookup;
 use crate::thir::{
     FieldExpr, LocalVar, MirVariantIndex, ThirBlock, ThirError, ThirExpr, ThirExprKind, ThirPat,
     ThirStatement, ThirStatementKind,
@@ -29,7 +30,10 @@ use crate::types::infer::{
     TypeInferenceWalkerRsFunctionExt,
 };
 use crate::types::regions::{Scope, ScopeTree, get_region_scope_tree};
-use crate::types::ty::{AnyRsStructOrEnumItemElement, Ty, TyKind};
+use crate::types::trait_ref::TraitRef;
+use crate::types::ty::{
+    AnyRsStructOrEnumItemElement, Mutability, Ty, TyInfer, TyKind, TyReference,
+};
 use crate::types::{
     ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt, ExtensionsRsStructLiteralFieldExt,
     RvalueScopes, resolve_rvalue_scopes,
@@ -215,7 +219,22 @@ impl<'db> MirrorContext<'db> {
                 }
 
                 let fn_ty = callee.type_(db);
-                let callee = self.mirror_expr(&callee, callee.as_span())?;
+                let mut callee = self.mirror_expr(&callee, callee.as_span())?;
+                if let Some((kind, mutability)) = overloaded_call_borrow_kind(db, &call, &callee.ty)
+                {
+                    let temp_lifetime = callee.temp_lifetime.clone();
+                    let ty = Ty::from(TyReference::new(callee.ty.clone(), mutability));
+                    let span = callee.span.clone();
+                    callee = ThirExpr::new(
+                        ThirExprKind::Borrow {
+                            kind,
+                            arg: Box::new(callee),
+                        },
+                        ty,
+                        span,
+                    )
+                    .with_lifetime(temp_lifetime);
+                }
                 ThirExpr::new(
                     ThirExprKind::Call {
                         fn_ty,
@@ -1273,6 +1292,41 @@ impl<'db> MirrorContext<'db> {
         )?;
         let args = self.mirror_exprs(&[vec![receiver.clone()], arguments].concat())?;
         Ok((callee, args))
+    }
+}
+
+/// How the overloaded call of a callee of type `callee_ty`, which is not a function type,
+/// borrows it: `Fn::call` and `AsyncFn::async_call` take `&self`, `FnMut::call_mut` and
+/// `AsyncFnMut::async_call_mut` take `&mut self`. `None` if the callee is moved or copied.
+fn overloaded_call_borrow_kind(
+    db: &RoverDb,
+    call: &PsiNode<RsCallExpr>,
+    callee_ty: &Ty,
+) -> Option<(MirBorrowKind, Mutability)> {
+    if matches!(
+        callee_ty.kind(),
+        TyKind::FunctionDef(_) | TyKind::FunctionPointer(_) | TyKind::Closure(_) | TyKind::Unknown
+    ) {
+        return None;
+    }
+    let lookup = ImplLookup::relative_to(db, call);
+    let items = lookup.items();
+    let implements = |trait_: Option<PsiNode<RsTraitItem>>| {
+        trait_.is_some_and(|trait_| {
+            let args = TyInfer::ty_var(None);
+            let trait_ref = TraitRef::new(callee_ty.clone(), trait_.with_subst(db, &[args]));
+            lookup.can_select(&trait_ref, 0)
+        })
+    };
+    if implements(items.fn_(db)) || implements(items.async_fn(db)) {
+        Some((MirBorrowKind::Shared, Mutability::Immutable))
+    } else if implements(items.fn_mut(db)) || implements(items.async_fn_mut(db)) {
+        let kind = MirBorrowKind::Mut {
+            allow_two_phase_borrow: false,
+        };
+        Some((kind, Mutability::Mutable))
+    } else {
+        None
     }
 }
 

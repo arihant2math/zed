@@ -352,6 +352,49 @@ impl KnownItems {
         self.core_lang_item(db, "fn_once")
     }
 
+    pub fn async_fn(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
+        self.core_lang_item(db, "async_fn")
+    }
+
+    pub fn async_fn_mut(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
+        self.core_lang_item(db, "async_fn_mut")
+    }
+
+    pub fn async_fn_once(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
+        self.core_lang_item(db, "async_fn_once")
+    }
+
+    /// `Fn`, `FnMut` and `FnOnce`.
+    pub fn fn_traits(&self, db: &RoverDb) -> impl Iterator<Item = PsiNode<RsTraitItem>> {
+        [self.fn_(db), self.fn_mut(db), self.fn_once(db)]
+            .into_iter()
+            .flatten()
+    }
+
+    /// `AsyncFn`, `AsyncFnMut` and `AsyncFnOnce`.
+    pub fn async_fn_traits(&self, db: &RoverDb) -> impl Iterator<Item = PsiNode<RsTraitItem>> {
+        [
+            self.async_fn(db),
+            self.async_fn_mut(db),
+            self.async_fn_once(db),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    /// Whether `trait_` is one of the `Fn` and `AsyncFn` families of traits, the traits that
+    /// accept the parenthesized `Trait(Args) -> Output` notation.
+    pub fn is_fn_like_trait(&self, db: &RoverDb, trait_: &PsiNode<RsTraitItem>) -> bool {
+        self.fn_traits(db)
+            .chain(self.async_fn_traits(db))
+            .any(|it| it == *trait_)
+    }
+
+    /// Whether `trait_` is `AsyncFn`, `AsyncFnMut` or `AsyncFnOnce`.
+    pub fn is_async_fn_trait(&self, db: &RoverDb, trait_: &PsiNode<RsTraitItem>) -> bool {
+        self.async_fn_traits(db).any(|it| it == *trait_)
+    }
+
     pub fn index(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
         self.core_lang_item(db, "index")
     }

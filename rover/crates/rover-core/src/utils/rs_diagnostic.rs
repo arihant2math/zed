@@ -23,8 +23,8 @@ use rover_syntax::generated::nodes::{
     RsAssocTypeBinding, RsBlockExpr, RsCallExpr, RsCastExpr, RsContExpr, RsEnumVariant, RsExpr,
     RsFunction, RsImplItem, RsInnerAttr, RsLifetime, RsLitExpr, RsMatchExpr, RsMetaItem,
     RsModDeclItem, RsOuterAttr, RsPat, RsPatBinding, RsPatField, RsPatTupleStruct, RsPolybound,
-    RsSelfParameter, RsStructLiteralField, RsTraitItem, RsTraitRef, RsTraitType,
-    RsTupleFieldDecl, RsTypeReference, RsValueParameterList, RsVis, RsVisRestriction,
+    RsSelfParameter, RsStructLiteralField, RsTraitItem, RsTraitRef, RsTraitType, RsTupleFieldDecl,
+    RsTypeReference, RsVis, RsVisRestriction,
 };
 use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
@@ -177,19 +177,6 @@ impl RsDiagnostic {
         RsDiagnostic::new(
             element,
             RsDiagnosticKind::IncorrectVisibilityRestriction { vis_restriction },
-        )
-    }
-
-    /// `AsyncNonMoveClosureWithParameters`, reported for the range from the `async` keyword to
-    /// the end of `parameter_list`.
-    pub fn async_non_move_closure_with_parameters(
-        async_element: NodeKey,
-        parameter_list: PsiNode<RsValueParameterList>,
-    ) -> RsDiagnostic {
-        RsDiagnostic::with_end_element(
-            async_element,
-            Some(parameter_list.node_key()),
-            RsDiagnosticKind::AsyncNonMoveClosureWithParameters { parameter_list },
         )
     }
 
@@ -797,12 +784,6 @@ impl RsDiagnostic {
                     message!("inspection.message.incorrect.visibility.restriction"),
                 )
             },
-            K::AsyncNonMoveClosureWithParameters { .. } => error_annotation(
-                Some(E0708),
-                message!(
-                    "inspection.message.async.non.move.closures.with.parameters.are.currently.not.supported"
-                ),
-            ),
             K::RustHasNoIncDecOperator { element } => error_annotation(
                 None,
                 message!(
@@ -1871,9 +1852,6 @@ pub enum RsDiagnosticKind {
     },
     IncorrectVisibilityRestriction {
         vis_restriction: PsiNode<RsVisRestriction>,
-    },
-    AsyncNonMoveClosureWithParameters {
-        parameter_list: PsiNode<RsValueParameterList>,
     },
     RustHasNoIncDecOperator {
         element: AnyRsElement,

@@ -5,6 +5,7 @@ mod add_unsafe_fix_test;
 mod apply_suggestion_fix_test;
 mod convert_to_sized_type_fix_test;
 mod fix_vis_restriction_test;
+mod rs_async_non_move_closure_with_parameters_test;
 mod rs_doctest_annotator_test;
 mod rs_highlighting_annotator_test;
 mod rs_macro_expansion_highlighting_pass_test;
@@ -20,6 +21,7 @@ pub fn register(runner: &mut CorpusRunner) {
     apply_suggestion_fix_test::register(runner);
     convert_to_sized_type_fix_test::register(runner);
     fix_vis_restriction_test::register(runner);
+    rs_async_non_move_closure_with_parameters_test::register(runner);
     rs_doctest_annotator_test::register(runner);
     rs_highlighting_annotator_test::register(runner);
     rs_macro_expansion_highlighting_pass_test::register(runner);

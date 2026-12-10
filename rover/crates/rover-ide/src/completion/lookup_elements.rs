@@ -1045,7 +1045,8 @@ fn already_has_struct_braces(context: &InsertionContext<'_>) -> bool {
 }
 
 pub trait LookupElementsRsElementExt {
-    /// Whether the element is one of the `Fn`, `FnMut` and `FnOnce` traits.
+    /// Whether the element is one of the `Fn` (`Fn`, `FnMut`, `FnOnce`) or `AsyncFn`
+    /// (`AsyncFn`, `AsyncFnMut`, `AsyncFnOnce`) traits.
     fn is_fn_like_trait(&self, db: &RoverDb) -> bool;
 }
 
@@ -1053,14 +1054,10 @@ impl<T: RsElement + ?Sized> LookupElementsRsElementExt for T {
     fn is_fn_like_trait(&self, db: &RoverDb) -> bool {
         let known_items = self.known_items(db);
         let psi = self.psi();
-        [
-            known_items.fn_(db),
-            known_items.fn_mut(db),
-            known_items.fn_once(db),
-        ]
-        .into_iter()
-        .flatten()
-        .any(|trait_| trait_.upcast() == psi)
+        known_items
+            .fn_traits(db)
+            .chain(known_items.async_fn_traits(db))
+            .any(|trait_| trait_.upcast() == psi)
     }
 }
 

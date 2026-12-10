@@ -3,6 +3,8 @@
 //! extracted test corpus partitioned by area, together with the hand-ported tests.
 
 #[cfg(test)]
+mod async_closure_tests;
+#[cfg(test)]
 mod async_fn_in_trait_tests;
 #[cfg(test)]
 mod call_hierarchy_tests;

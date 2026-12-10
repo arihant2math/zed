@@ -49,7 +49,7 @@ use crate::types::extensions::{ExtensionsPsiElementExt, ExtensionsRsTypeReferenc
 use crate::types::infer::{
     Autoderef, BoundConstness, FoldExt, FulfillmentContext, Obligation, Predicate,
     RsInferenceContext, TyWithObligations, TypeInferenceMarks, TypeInferenceOptions,
-    TypeInferenceRsGenericDeclarationExt,
+    TypeInferenceRsGenericDeclarationExt, TypeInferenceWalkerKnownItemsExt,
 };
 use crate::types::substitution::{FxIndexMap, Substitution, TypeSubstExt};
 use crate::types::trait_ref::TraitRef;
@@ -446,6 +446,8 @@ struct ImplLookupData<'db> {
     impls_def_maps: OnceCell<Vec<ImplsDefMap>>,
     fn_traits: Vec<PsiNode<RsTraitItem>>,
     fn_once_output: OnceCell<Option<PsiNode<RsTypeAlias>>>,
+    async_fn_traits: Vec<PsiNode<RsTraitItem>>,
+    async_fn_assoc_types: OnceCell<Option<AsyncFnAssocTypes>>,
     deref_trait_and_target: Option<(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)>,
     index_trait_and_output: OnceCell<Option<(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)>>,
     into_iterator_trait_and_output: OnceCell<Option<(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)>>,
@@ -455,6 +457,19 @@ struct ImplLookupData<'db> {
 }
 
 type ImplsByFingerprint = FxHashMap<TyFingerprint, Vec<Arc<RsCachedImplItem>>>;
+
+/// The associated types involved in the `AsyncFn*` impls of function types.
+struct AsyncFnAssocTypes {
+    /// `AsyncFnOnce::Output`.
+    output: PsiNode<RsTypeAlias>,
+    /// `AsyncFnOnce::CallOnceFuture`.
+    call_once_future: Option<PsiNode<RsTypeAlias>>,
+    /// `AsyncFnMut::CallRefFuture`.
+    call_ref_future: Option<PsiNode<RsTypeAlias>>,
+    future_trait: PsiNode<RsTraitItem>,
+    /// `Future::Output`.
+    future_output: PsiNode<RsTypeAlias>,
+}
 
 /// Filters out the impls that can't be used during the type inference of const bodies inside
 /// impl signatures:
@@ -535,10 +550,8 @@ impl<'db> ImplLookup<'db> {
         context: Option<AnyRsElement>,
         options: TypeInferenceOptions,
     ) -> ImplLookup<'db> {
-        let fn_traits = [items.fn_(db), items.fn_mut(db), items.fn_once(db)]
-            .into_iter()
-            .flatten()
-            .collect();
+        let fn_traits = items.fn_traits(db).collect();
+        let async_fn_traits = items.async_fn_traits(db).collect();
         let deref_trait_and_target = items.deref(db).and_then(|trait_| {
             let target = trait_.find_associated_type(db, "Target")?;
             Some((trait_, target))
@@ -556,6 +569,8 @@ impl<'db> ImplLookup<'db> {
             impls_def_maps: OnceCell::new(),
             fn_traits,
             fn_once_output: OnceCell::new(),
+            async_fn_traits,
+            async_fn_assoc_types: OnceCell::new(),
             deref_trait_and_target,
             index_trait_and_output: OnceCell::new(),
             into_iterator_trait_and_output: OnceCell::new(),
@@ -630,6 +645,42 @@ impl<'db> ImplLookup<'db> {
                 self.0.items.fn_once(db)?.find_associated_type(db, "Output")
             })
             .as_ref()
+    }
+
+    fn async_fn_assoc_types(&self) -> Option<&AsyncFnAssocTypes> {
+        self.0
+            .async_fn_assoc_types
+            .get_or_init(|| {
+                let db = self.0.db;
+                let items = &self.0.items;
+                let async_fn_once = items.async_fn_once(db)?;
+                let future_trait = items.future(db)?;
+                Some(AsyncFnAssocTypes {
+                    output: async_fn_once.find_associated_type(db, "Output")?,
+                    call_once_future: async_fn_once.find_associated_type(db, "CallOnceFuture"),
+                    call_ref_future: items
+                        .async_fn_mut(db)
+                        .and_then(|it| it.find_associated_type(db, "CallRefFuture")),
+                    future_output: future_trait.find_associated_type(db, "Output")?,
+                    future_trait,
+                })
+            })
+            .as_ref()
+    }
+
+    /// The output of `ty` if it is an `impl Future<Output = T>` type, e.g. the return type of
+    /// an `async fn` or an async closure.
+    fn anon_future_output(&self, ty: &Ty) -> Option<Ty> {
+        let TyKind::Anon(anon) = ty.kind() else {
+            return None;
+        };
+        let assoc_types = self.async_fn_assoc_types()?;
+        anon.traits
+            .iter()
+            .find(|it| it.element == assoc_types.future_trait)?
+            .assoc
+            .get(&assoc_types.future_output)
+            .cloned()
     }
 
     fn index_trait_and_output(&self) -> Option<&(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)> {
@@ -800,6 +851,15 @@ impl<'db> ImplLookup<'db> {
                         .cloned()
                         .map(TraitImplSource::Object),
                 );
+                if fn_sig(ty).is_some_and(|sig| self.anon_future_output(&sig.ret_type).is_some()) {
+                    impls_and_traits.extend(
+                        self.0
+                            .async_fn_traits
+                            .iter()
+                            .cloned()
+                            .map(TraitImplSource::Object),
+                    );
+                }
                 impls_and_traits.extend(builtin_clone_copy());
             }
             TyKind::Anon(anon) => {
@@ -1473,13 +1533,33 @@ impl<'db> ImplLookup<'db> {
         if let Some(fn_once_output) = self.fn_once_output() {
             assoc.insert(fn_once_output.clone(), sig.ret_type.clone());
         }
+        // Like in rustc, functions and closures returning futures implement `AsyncFn*`.
+        let mut async_assoc = FxIndexMap::default();
+        if let Some(assoc_types) = self.async_fn_assoc_types()
+            && let Some(output) = self.anon_future_output(&sig.ret_type)
+        {
+            async_assoc.insert(assoc_types.output.clone(), output);
+            for future in [&assoc_types.call_once_future, &assoc_types.call_ref_future]
+                .into_iter()
+                .flatten()
+            {
+                async_assoc.insert(future.clone(), sig.ret_type.clone());
+            }
+        }
+        let async_fn_traits = if async_assoc.is_empty() {
+            &[][..]
+        } else {
+            &self.0.async_fn_traits[..]
+        };
+        let bound = |trait_: &PsiNode<RsTraitItem>, assoc: &FxIndexMap<_, _>| {
+            let bound = trait_.with_subst(db, std::slice::from_ref(&args));
+            BoundElement::with_subst_and_assoc(bound.element, bound.subst, assoc.clone())
+        };
         self.0
             .fn_traits
             .iter()
-            .map(|it| {
-                let bound = it.with_subst(db, std::slice::from_ref(&args));
-                BoundElement::with_subst_and_assoc(bound.element, bound.subst, assoc.clone())
-            })
+            .map(|it| bound(it, &assoc))
+            .chain(async_fn_traits.iter().map(|it| bound(it, &async_assoc)))
             .chain(
                 [self.0.items.clone(db), self.0.items.copy(db)]
                     .into_iter()
@@ -2485,25 +2565,39 @@ impl<'db> ImplLookup<'db> {
     }
 
     /// `ty` as a function type: either `ty` itself if it is a function type, or a function
-    /// pointer type built from the `Fn*` trait implemented for `ty`.
+    /// pointer type built from the `Fn*` trait implemented for `ty`. Calling a value whose type
+    /// only implements an `AsyncFn*` trait returns `impl Future<Output = AsyncFnOnce::Output>`.
     pub fn as_ty_function(&self, ty: &Ty) -> Option<TyWithObligations<Ty>> {
         if fn_sig(ty).is_some() {
             return Some(with_obligations(ty.clone(), Vec::new()));
         }
-        let output = self.fn_once_output()?.clone();
         let ctx = self.ctx();
         let input_arg_var = TyInfer::ty_var(None);
-        let ok = self.0.fn_traits.iter().find_map(|trait_| {
-            ctx.commit_if_not_null(|| {
-                self.select_projection_trait_and_output(
-                    &(trait_.clone(), output.clone()),
-                    ty,
-                    std::slice::from_ref(&input_arg_var),
-                )
-                .ok()
-                .flatten()
+        let select_call = |traits: &[PsiNode<RsTraitItem>], output: &PsiNode<RsTypeAlias>| {
+            traits.iter().find_map(|trait_| {
+                ctx.commit_if_not_null(|| {
+                    self.select_projection_trait_and_output(
+                        &(trait_.clone(), output.clone()),
+                        ty,
+                        std::slice::from_ref(&input_arg_var),
+                    )
+                    .ok()
+                    .flatten()
+                })
             })
-        })?;
+        };
+        let fn_ok = self
+            .fn_once_output()
+            .and_then(|output| select_call(&self.0.fn_traits, output));
+        let ok = match fn_ok {
+            Some(ok) => ok,
+            None => {
+                let output = &self.async_fn_assoc_types()?.output;
+                let ok = select_call(&self.0.async_fn_traits, output)?;
+                let future = self.0.items.make_future(self.0.db, ok.value);
+                with_obligations(future, ok.obligations)
+            }
+        };
         let param_types = match ctx.shallow_resolve(&input_arg_var).kind() {
             TyKind::Tuple(tuple) => tuple.types.clone(),
             _ => Vec::new(),
@@ -2626,7 +2720,12 @@ impl<'db> ImplLookup<'db> {
     }
 
     fn as_function_type(&self, bound: &BoundElement<PsiNode<RsTraitItem>>) -> Option<Ty> {
-        let output_param = self.fn_once_output()?;
+        let is_async = self.0.async_fn_traits.contains(&bound.element);
+        let output_param = if is_async {
+            &self.async_fn_assoc_types()?.output
+        } else {
+            self.fn_once_output()?
+        };
         let param = type_param_single(self.0.db, &bound.element)?;
         let argument_types = match bound.subst.get_ty_type_parameter(&param).map(Ty::kind) {
             Some(TyKind::Tuple(tuple)) => tuple.types.clone(),
@@ -2637,6 +2736,11 @@ impl<'db> ImplLookup<'db> {
             .get(output_param)
             .cloned()
             .unwrap_or_else(Ty::unit);
+        let output_type = if is_async {
+            self.0.items.make_future(self.0.db, output_type)
+        } else {
+            output_type
+        };
         Some(Ty::from(TyFunctionPointer::new(FnSig::new(
             argument_types,
             output_type,

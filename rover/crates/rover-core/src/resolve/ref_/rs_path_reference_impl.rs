@@ -854,12 +854,16 @@ pub fn path_psi_subst(
                     }
                 }
             }
-            // Fn() -> T
+            // Fn() -> T, AsyncFn() -> T
             Some(RsPsiPathParameters::FnSugar { output_arg, .. }) => {
-                let output_param = path
-                    .known_items(db)
-                    .fn_once(db)
-                    .and_then(|fn_once| fn_once.find_associated_type(db, "Output"));
+                let items = path.known_items(db);
+                let fn_once = if items.is_async_fn_trait(db, &trait_) {
+                    items.async_fn_once(db)
+                } else {
+                    items.fn_once(db)
+                };
+                let output_param =
+                    fn_once.and_then(|fn_once| fn_once.find_associated_type(db, "Output"));
                 if let Some(output_param) = output_param {
                     let value = match output_arg {
                         Some(output_arg) => AssocValue::Present(output_arg.clone()),

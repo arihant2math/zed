@@ -372,13 +372,14 @@ fn is_comparison_binary_expr(db: &RoverDb, expr: Option<&PsiNode<RsExpr>>) -> bo
     )
 }
 
-/// Whether the element is one of the `Fn`, `FnMut` and `FnOnce` traits.
+/// Whether the element is one of the `Fn` (`Fn`, `FnMut`, `FnOnce`) or `AsyncFn` (`AsyncFn`,
+/// `AsyncFnMut`, `AsyncFnOnce`) traits.
 fn is_fn_like_trait(db: &RoverDb, element: &impl RsElement) -> bool {
     let items = element.known_items(db);
     let key = element.node_key();
-    [items.fn_(db), items.fn_mut(db), items.fn_once(db)]
-        .into_iter()
-        .flatten()
+    items
+        .fn_traits(db)
+        .chain(items.async_fn_traits(db))
         .any(|it| it.node_key() == key)
 }
 

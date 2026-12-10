@@ -3,8 +3,8 @@
 use rover_base::constants::RsLanguage;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsMacroDefinitionBase, AnyRsNamedElement, RsExprExt, RsLabeledExpression, RsNamedElement,
-    RsReferenceElementBase, RsTypeReferenceExt,
+    AnyRsMacroDefinitionBase, AnyRsNamedElement, RsExprExt, RsLabeledExpression, RsLambdaExprExt,
+    RsNamedElement, RsReferenceElementBase, RsTypeReferenceExt,
 };
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -332,11 +332,17 @@ impl RsElementHandler for RsLambdaHandler {
         let AnyRsElement::LambdaExpr(e) = e else {
             return String::new();
         };
+        let node = e.syntax_node(db);
+        let modifiers: String = [node.const_(), node.static_(), e.async_(db), node.move_()]
+            .into_iter()
+            .flatten()
+            .map(|it| format!("{} ", it.text()))
+            .collect();
         let parameters = e
             .value_parameter_list(db)
             .map(|list| list.text(db))
             .unwrap_or_default();
-        format!("{parameters} {{...}}")
+        format!("{modifiers}{parameters} {{...}}")
     }
 }
 

@@ -2446,11 +2446,19 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             }
             param_types.push(param_ty);
         }
+        let is_async = expr.is_async(db);
         let expected_ret_ty = expr
             .ret_type(db)
             .and_then(|it| it.type_reference(db))
             .map(|it| self.normalize_associated_types_in(&it.raw_type(db)))
-            .or_else(|| Some(expected_fn_sig.ret_type.clone()).filter(|it| !it.is_unknown()));
+            .or_else(|| {
+                let ret_ty = &expected_fn_sig.ret_type;
+                if is_async {
+                    self.expected_future_output(ret_ty)
+                } else {
+                    Some(ret_ty.clone()).filter(|it| !it.is_unknown())
+                }
+            });
         let is_fresh_ret_ty = expected_ret_ty.is_none();
         let ret_ty = expected_ret_ty.unwrap_or_else(|| TyInfer::ty_var(None));
 
@@ -2472,7 +2480,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
 
         match lambda_body_context.yield_ty {
             None => {
-                let ret_ty = if expr.is_async(db) {
+                let ret_ty = if is_async {
                     self.items().make_future(db, actual_ret_ty)
                 } else {
                     actual_ret_ty
@@ -2486,14 +2494,31 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         }
     }
 
+    /// The output an async lambda body is expected to have when the lambda is expected to return
+    /// `expected_ret_ty`: the `Output` of an expected `impl Future`, e.g. of an `AsyncFn` bound.
+    fn expected_future_output(&self, expected_ret_ty: &Ty) -> Option<Ty> {
+        let db = self.db();
+        let expected_ret_ty = self.ctx.resolve_type_vars_if_possible(expected_ret_ty);
+        let TyKind::Anon(anon) = expected_ret_ty.kind() else {
+            return None;
+        };
+        let future_trait = self.items().future(db)?;
+        let output = future_trait.find_associated_type(db, "Output")?;
+        anon.traits
+            .iter()
+            .find(|it| it.element == future_trait)?
+            .assoc
+            .get(&output)
+            .filter(|it| !it.is_unknown())
+            .cloned()
+    }
+
     /// The function type (`TyFunctionDef`, `TyFunctionPointer` or `TyClosure`) a lambda is
     /// expected to have.
     fn deduce_lambda_type(&self, expected: &Ty) -> Option<Ty> {
         let db = self.db();
         let items = self.items();
-        let fn_traits = [items.fn_(db), items.fn_mut(db), items.fn_once(db)];
-        let is_fn_trait =
-            |trait_: &PsiNode<RsTraitItem>| fn_traits.iter().any(|it| it.as_ref() == Some(trait_));
+        let is_fn_trait = |trait_: &PsiNode<RsTraitItem>| items.is_fn_like_trait(db, trait_);
         match expected.kind() {
             TyKind::Infer(TyInfer::TyVar(_)) => self
                 .ctx
