@@ -353,7 +353,7 @@ impl SharedStubCache {
         build: impl FnOnce() -> Option<Arc<StubTree>>,
     ) -> Option<Arc<StubTree>> {
         if let Some((cached_text, stub)) = self.entries.lock().by_path.get(path)
-            && **cached_text == **text
+            && (Arc::ptr_eq(cached_text, text) || **cached_text == **text)
         {
             return stub.clone();
         }

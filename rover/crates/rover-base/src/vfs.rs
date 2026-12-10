@@ -14,8 +14,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, SystemTime};
 
 use camino::Utf8Path;
 use parking_lot::RwLock;
@@ -110,6 +111,68 @@ impl Drop for DeferGuard {
 }
 
 static NEXT_VFS_ID: AtomicU64 = AtomicU64::new(0);
+
+/// The texts of files on disk that were not modified recently, shared by all [`Vfs`]es of the
+/// process, so that databases opening the same library sources read them only once and see the
+/// same text allocations.
+///
+/// An entry is valid as long as the length and the modification time of the file are the same.
+/// A file modified within [`DiskTextCache::QUIET_PERIOD`] before it was read is not cached, as
+/// a later write in the same timestamp tick would go unnoticed.
+struct DiskTextCache {
+    entries: RwLock<FxHashMap<camino::Utf8PathBuf, DiskText>>,
+    bytes: AtomicUsize,
+}
+
+struct DiskText {
+    len: u64,
+    modified: SystemTime,
+    text: Arc<str>,
+}
+
+impl DiskTextCache {
+    const QUIET_PERIOD: Duration = Duration::from_secs(5);
+    const CAPACITY_BYTES: usize = 256 << 20;
+
+    fn get(&self, path: &Utf8Path, metadata: &fs::Metadata) -> Option<Arc<str>> {
+        let modified = metadata.modified().ok()?;
+        let entries = self.entries.read();
+        let cached = entries.get(path)?;
+        (cached.len == metadata.len() && cached.modified == modified).then(|| cached.text.clone())
+    }
+
+    fn insert(&self, path: &Utf8Path, metadata: &fs::Metadata, text: &Arc<str>) {
+        let Ok(modified) = metadata.modified() else {
+            return;
+        };
+        let is_quiet = SystemTime::now()
+            .duration_since(modified)
+            .is_ok_and(|age| age >= DiskTextCache::QUIET_PERIOD);
+        if !is_quiet
+            || metadata.len() != text.len() as u64
+            || self.bytes.load(Ordering::Relaxed) + text.len() > DiskTextCache::CAPACITY_BYTES
+        {
+            return;
+        }
+        let replaced = self.entries.write().insert(
+            path.to_owned(),
+            DiskText {
+                len: metadata.len(),
+                modified,
+                text: text.clone(),
+            },
+        );
+        self.bytes.fetch_add(text.len(), Ordering::Relaxed);
+        if let Some(replaced) = replaced {
+            self.bytes.fetch_sub(replaced.text.len(), Ordering::Relaxed);
+        }
+    }
+}
+
+static DISK_TEXTS: LazyLock<DiskTextCache> = LazyLock::new(|| DiskTextCache {
+    entries: RwLock::default(),
+    bytes: AtomicUsize::new(0),
+});
 
 #[derive(Clone)]
 struct Content {
@@ -421,15 +484,21 @@ impl Vfs {
         let VfsPath::Local(local) = &path else {
             return Err(VfsError::NotFound(path));
         };
-        if local.is_dir() {
+        let metadata = fs::metadata(local).map_err(|error| VfsError::from_io(&path, error))?;
+        if metadata.is_dir() {
             return Err(VfsError::IsADirectory(path));
         }
+        if let Some(text) = DISK_TEXTS.get(local, &metadata) {
+            return Ok(Content::new(text));
+        }
         let bytes = fs::read(local).map_err(|error| VfsError::from_io(&path, error))?;
-        let text = match String::from_utf8(bytes) {
+        let text: Arc<str> = match String::from_utf8(bytes) {
             Ok(text) => text,
             Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
-        };
-        Ok(Content::new(text.into()))
+        }
+        .into();
+        DISK_TEXTS.insert(local, &metadata, &text);
+        Ok(Content::new(text))
     }
 
     /// The length of the file content in bytes, or `0` for directories and missing files.
@@ -1208,6 +1277,34 @@ mod tests {
                 ("memory:///a/c".to_owned(), VfsEventKind::Created),
             ]
         );
+    }
+
+    #[test]
+    fn disk_texts_of_old_files_are_shared() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(dir.path()).unwrap().to_owned();
+        let old = root.join("old.rs");
+        let recent = root.join("recent.rs");
+        fs::write(&old, "fn old() {}").unwrap();
+        fs::write(&recent, "fn recent() {}").unwrap();
+        let long_ago = SystemTime::now() - 2 * DiskTextCache::QUIET_PERIOD;
+        fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(long_ago)
+            .unwrap();
+
+        let read = |path: &Utf8Path| {
+            let vfs = Vfs::new();
+            let file = vfs.find_file(&VfsPath::new_local(path)).unwrap();
+            file.read_text().unwrap()
+        };
+        assert!(Arc::ptr_eq(&read(&old), &read(&old)));
+        assert!(!Arc::ptr_eq(&read(&recent), &read(&recent)));
+
+        fs::write(&old, "fn changed() {}").unwrap();
+        assert_eq!(&*read(&old), "fn changed() {}");
     }
 
     #[test]

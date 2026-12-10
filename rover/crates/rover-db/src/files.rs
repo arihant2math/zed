@@ -170,6 +170,11 @@ impl FileData {
         let _ = self.stub.set(stub);
     }
 
+    /// The stub tree of the file if it is already built.
+    pub(crate) fn built_stub(&self) -> Option<Option<&Arc<StubTree>>> {
+        self.stub.get().map(Option::as_ref)
+    }
+
     /// The stub tree of the file, provided by `prebuilt` or built with `builder` from the loaded
     /// tree or from a parse that is dropped right away. Stubs of files other than macro
     /// expansions are shared through `shared`, and stubs of library files are also persisted

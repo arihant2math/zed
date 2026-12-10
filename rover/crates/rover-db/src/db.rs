@@ -655,12 +655,14 @@ impl RoverDb {
         let moved_in_deps = moved
             .iter()
             .any(|update| !hooks.is_workspace_file(update.file_id, update.source_root));
-        for update in &updates {
+        let moved: Vec<FileId> = moved.into_iter().map(|update| update.file_id).collect();
+        for mut update in updates {
             let file_id = update.file_id;
             if !update.content_changed {
                 if let Some(data) = &update.new {
                     self.files.insert(data.clone());
-                    self.index.update_file(file_id, update.entries.clone());
+                    self.index
+                        .update_file(file_id, std::mem::take(&mut update.entries));
                     self.macro_overlay.file_written(file_id, data.path());
                 }
                 continue;
@@ -670,7 +672,7 @@ impl RoverDb {
                 Some(relocation) if !update.structural => {
                     // Relocated values may refer to nodes of other files, which stay valid
                     // only if their nodes did not move.
-                    let only_moved = moved.iter().all(|it| it.file_id == file_id);
+                    let only_moved = moved.iter().all(|it| *it == file_id);
                     let shift = RelocationShift {
                         content: revision
                             .0
@@ -691,7 +693,8 @@ impl RoverDb {
             match &update.new {
                 Some(data) => {
                     self.files.insert(data.clone());
-                    self.index.update_file(file_id, update.entries.clone());
+                    self.index
+                        .update_file(file_id, std::mem::take(&mut update.entries));
                     self.macro_overlay.file_written(file_id, data.path());
                     self.macro_overlay.content_written(file_id);
                     applied.changed_files.push(file_id);
@@ -1201,6 +1204,9 @@ impl RoverDb {
     /// The stub tree of a Rust file, built without retaining the syntax tree.
     pub fn file_stub(&self, file_id: FileId) -> Option<Arc<StubTree>> {
         let data = self.file_data(file_id)?;
+        if let Some(stub) = data.built_stub() {
+            return stub.cloned();
+        }
         let (builder, shared, prebuilt, persistent) = {
             let hooks = self.hooks.read();
             (
