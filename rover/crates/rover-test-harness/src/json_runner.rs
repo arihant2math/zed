@@ -28,7 +28,7 @@ use crate::harness::{
     ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
     MirDataflowTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
     RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
-    RsConsoleCompletionTestBase, RsControlFlowGraphTestBase,
+    RsConsoleCompletionTestBase, RsConsoleFoldingTestBase, RsControlFlowGraphTestBase,
     RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
     RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
     RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
@@ -1708,6 +1708,15 @@ fn lambda_expr_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsuppor
     Ok(())
 }
 
+/// `RsConsoleFoldingTestBase.doFoldingTest(tree, text)`.
+fn console_folding_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsConsoleFoldingTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_folding_test(ctx.call.string(0)?, ctx.call.string(1)?);
+    Ok(())
+}
+
 /// `RsConsoleCompletionTestBase.checkContainsCompletion(*commands, variants)` and
 /// `checkSingleCompletion(previousCommands, lastCommandBefore, lastCommandAfter)`. The base
 /// class is annotated with `@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)`.
@@ -2918,6 +2927,11 @@ impl CorpusRunner {
                 console_completion_driver,
             );
         }
+        runner.register(
+            "RsConsoleFoldingTestBase",
+            "doFoldingTest",
+            console_folding_driver,
+        );
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsInlineTestBase", "doUnavailableTest", editing_driver);
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {

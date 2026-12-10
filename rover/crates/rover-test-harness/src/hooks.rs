@@ -488,6 +488,13 @@ pub enum BuildViewEvent {
     Event(BuildEvent),
 }
 
+/// A fold region of a console editor, `FoldRegion` of the `ConsoleViewImpl` editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConsoleFold {
+    pub placeholder: String,
+    pub range: TextRange,
+}
+
 /// The state of a suggested change signature refactoring with the presentation of its signature
 /// change, `SignatureChangePresentationModel`.
 #[derive(Debug, Clone)]
@@ -1233,6 +1240,12 @@ pub trait TestEngineHooks: Send + Sync {
 
     fn folding_regions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
         Err(HookError::Unwired("folding_regions"))
+    }
+
+    /// The fold regions of the editor of a Rust console (`RsConsoleView`) after `text` is
+    /// printed as normal output and flushed, in document order.
+    fn console_folds(&self, _db: &RoverDb, _text: &str) -> HookResult<Vec<ConsoleFold>> {
+        Err(HookError::Unwired("console_folds"))
     }
 
     /// The children of the structure view root of a file.

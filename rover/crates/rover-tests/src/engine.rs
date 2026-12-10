@@ -4,6 +4,7 @@
 mod attributes;
 mod comment;
 mod completion;
+mod console;
 mod dfa;
 pub(crate) mod editing;
 pub(crate) mod highlight;
@@ -57,9 +58,10 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
-    DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs,
-    LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference,
-    ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext, RefactoringRequest,
+    ConsoleFold, DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult,
+    ItemWithAttrs, LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis,
+    MultiResolvedReference, ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext,
+    RefactoringRequest,
     ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
     SuggestedSignatureChange, TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
 };
@@ -600,6 +602,10 @@ impl TestEngineHooks for RoverEngine {
 
     fn folding_regions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
         presentation::folding_regions(db, file)
+    }
+
+    fn console_folds(&self, db: &RoverDb, text: &str) -> HookResult<Vec<ConsoleFold>> {
+        console::console_folds(db, text)
     }
 
     fn structure_view(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<StructureViewElement>> {

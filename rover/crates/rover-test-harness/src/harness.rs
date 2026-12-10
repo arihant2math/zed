@@ -2,6 +2,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/template/postfix/RsPostfixTemplateTest.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/console/RsConsoleCompletionTestBase.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/console/RsConsoleCompletionTestFixture.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/console/RsConsoleFoldingTestBase.kt
 //!
 //! Typed test bases mirroring the high-volume intellij-rust `*TestBase` classes. Each base
 //! carries an [`RsTestBase`] configuration (with the same builder methods) and provides the
@@ -44,8 +45,8 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
-    DocLinkContext, HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs,
-    LivenessAtPathExpr, LivenessElement, MacroExpansionScope, MirDataflowAnalysis,
+    ConsoleFold, DocLinkContext, HighlightRequest, HookError, HookResult, InspectionOption,
+    ItemWithAttrs, LivenessAtPathExpr, LivenessElement, MacroExpansionScope, MirDataflowAnalysis,
     ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome,
     ResolvedElement, TypeRenderMode, expect_hook,
 };
@@ -2114,6 +2115,83 @@ impl RsConsoleCompletionTestBase {
             }
             fixture.check_result(&replace_caret_marker(&trim_indent(last_command_after)));
         });
+    }
+}
+
+test_base!(
+    /// `RsConsoleFoldingTestBase`: folding of backtraces printed to a Rust console.
+    RsConsoleFoldingTestBase {}
+);
+
+impl Default for RsConsoleFoldingTestBase {
+    fn default() -> Self {
+        RsConsoleFoldingTestBase::new()
+    }
+}
+
+impl RsConsoleFoldingTestBase {
+    pub fn new() -> RsConsoleFoldingTestBase {
+        RsConsoleFoldingTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doFoldingTest(tree, text)`: creates `tree`, prints `text` without its
+    /// `//foldstart <placeholder>` and `//foldend` lines to the console and checks that the
+    /// console folds exactly the lines between them.
+    #[track_caller]
+    pub fn do_folding_test(&self, tree: &str, text: &str) {
+        let tree = file_tree_from_text(tree);
+        let (input, expected_folds) = Self::create_console_fold_input(text);
+        self.run(|fixture| {
+            fixture.create_file_tree(&tree);
+            let actual_folds = expect_hook(fixture.hooks().console_folds(fixture.db(), &input));
+            assert_eq!(
+                Self::render_text_with_folds(&input, &expected_folds),
+                Self::render_text_with_folds(&input, &actual_folds),
+            );
+        });
+    }
+
+    fn render_text_with_folds(text: &str, folds: &[ConsoleFold]) -> String {
+        let mut result = String::new();
+        let mut offset = 0;
+        for fold in folds {
+            result.push_str(&text[offset..usize::from(fold.range.start())]);
+            result.push_str(&fold.placeholder);
+            offset = usize::from(fold.range.end());
+        }
+        result.push_str(&text[offset..]);
+        result
+    }
+
+    fn create_console_fold_input(text: &str) -> (String, Vec<ConsoleFold>) {
+        let mut expected_folds = Vec::new();
+        let mut input = String::new();
+        let mut current: Option<(String, TextSize)> = None;
+        for line in trim_indent(text).split('\n') {
+            if line.starts_with("//foldstart") {
+                let placeholder = line.strip_prefix("//foldstart ").unwrap_or(line).trim();
+                current = Some((placeholder.to_owned(), TextSize::of(input.as_str())));
+            } else if line.starts_with("//foldend") {
+                let (placeholder, start) = current
+                    .take()
+                    .expect("`//foldend` without a preceding `//foldstart`");
+                let end = TextSize::of(input.as_str()) - TextSize::from(1);
+                expected_folds.push(ConsoleFold {
+                    placeholder,
+                    range: TextRange::new(start, end),
+                });
+            } else {
+                input.push_str(line);
+                input.push('\n');
+            }
+        }
+        assert!(
+            current.is_none(),
+            "`//foldstart` without a matching `//foldend`"
+        );
+        (input, expected_folds)
     }
 }
 
