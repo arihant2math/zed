@@ -5,6 +5,8 @@ use std::sync::Arc;
 use rover_base::stdext::HashCode;
 use rover_db::RoverDb;
 
+use crate::crate_::Crate;
+use crate::macros::builtin::uses_builtin_syntax;
 use crate::macros::errors::ResolveMacroWithoutPsiError;
 use crate::macros::rs_macro_call_data_with_hash::RsMacroCallDataWithHash;
 use crate::macros::rs_macro_data::{
@@ -15,6 +17,7 @@ use crate::psi::ext::{
     AnyRsMacroDefinitionBase, RsElementExt, RsFunctionExt, RsMacroDefinitionBase, RsNamedElement,
 };
 use crate::resolve2::MacroDefInfo;
+use crate::utils::evaluation::CfgEvaluator;
 
 /// A macro definition together with the hash of its body. `body_hash` is `None` if the
 /// definition can't be hashed, in which case its expansions are not cached.
@@ -43,6 +46,26 @@ impl<T> RsMacroDataWithHash<T> {
         Some(HashCode::mix(self.body_hash?, call_hash?))
     }
 
+    /// [`Self::mix_hash`] of a call in `crate_`. Expansions that depend on the configuration of
+    /// the crate are additionally keyed by the configuration.
+    pub fn mix_hash_in_crate(
+        &self,
+        db: &RoverDb,
+        call: &RsMacroCallDataWithHash,
+        crate_: &dyn Crate,
+    ) -> Option<HashCode>
+    where
+        T: MacroDefinitionData,
+    {
+        let hash = self.mix_hash(call)?;
+        if self.data.depends_on_crate_cfg() {
+            let config = CfgEvaluator::for_crate(db, crate_).config_hash();
+            Some(HashCode::mix(hash, config))
+        } else {
+            Some(hash)
+        }
+    }
+
     pub fn into_macro_data(self) -> RsMacroDataWithHash<RsMacroData>
     where
         T: Into<RsMacroData>,
@@ -60,8 +83,14 @@ impl RsMacroDataWithHash<RsMacroData> {
     ) -> Option<RsMacroDataWithHash<RsMacroData>> {
         match def {
             AnyRsNamedElement::Macro(_) | AnyRsNamedElement::Macro2(_) => {
+                let is_macro2 = matches!(def, AnyRsNamedElement::Macro2(_));
                 let def: AnyRsMacroDefinitionBase = def.cast()?;
-                if def.has_rustc_builtin_macro(db) {
+                let is_builtin = def.has_rustc_builtin_macro(db)
+                    || is_macro2
+                        && def
+                            .macro_body_stubbed(db)
+                            .is_some_and(|body| uses_builtin_syntax(&body.text(db)));
+                if is_builtin {
                     Some(
                         RsBuiltinMacroData::new(def.name(db)?)
                             .with_hash()
@@ -112,7 +141,7 @@ impl RsMacroDataWithHash<RsMacroData> {
                 }
             }
             MacroDefInfo::Decl2(def) => {
-                if def.has_rustc_builtin_macro {
+                if def.has_rustc_builtin_macro || uses_builtin_syntax(def.body_text()) {
                     Ok(RsBuiltinMacroData::new(def.path.name().clone())
                         .with_hash()
                         .into_macro_data())

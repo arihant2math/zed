@@ -2,10 +2,9 @@
 
 use std::fmt;
 use std::ops::Range;
-use std::sync::{LazyLock, Weak};
+use std::sync::{Arc, LazyLock, Weak};
 
 use regex::Regex;
-use rover_cargo::cargo::cfg_options::{CfgOptions, CfgPredicate};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::escapes::parse_rust_string_characters;
@@ -19,6 +18,10 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_syntax::token_type::RS_IDENTIFIER_TOKENS;
 
 use crate::crate_::CrateRef;
+use crate::macros::builtin::cfg_macros::{
+    evaluate_cfg_macro_body, parse_cfg_select_arms, select_cfg_select_arm,
+};
+use crate::macros::builtin::offset_of::expand_offset_of;
 use crate::macros::docs_lowering::DocsLoweringExt;
 use crate::macros::errors::BuiltinMacroExpansionError;
 use crate::macros::{
@@ -26,6 +29,7 @@ use crate::macros::{
     RsMacroCallData,
 };
 use crate::psi::ext::PsiElementSyntaxElementExt;
+use crate::utils::evaluation::{CfgEvaluator, ThreeValuedLogic};
 
 const BUILTIN_FORMAT_MACROS: [&str; 2] = ["format_args", "format_args_nl"];
 
@@ -33,7 +37,8 @@ const BUILTIN_FORMAT_MACROS: [&str; 2] = ["format_args", "format_args_nl"];
 #[derive(Clone)]
 pub struct BuiltinMacroExpander {
     pub db: Weak<RoverDb>,
-    /// The crate the expanded calls belong to; its `cfg` options select the `cfg_select!` arm.
+    /// The crate the expanded calls belong to; `cfg!` and `cfg_select!` are evaluated against
+    /// its configuration.
     crate_: Option<CrateRef>,
 }
 
@@ -46,7 +51,7 @@ impl fmt::Debug for BuiltinMacroExpander {
 }
 
 impl BuiltinMacroExpander {
-    pub const EXPANDER_VERSION: u32 = 3;
+    pub const EXPANDER_VERSION: u32 = 4;
 
     pub fn new(db: Weak<RoverDb>) -> BuiltinMacroExpander {
         BuiltinMacroExpander { db, crate_: None }
@@ -56,6 +61,31 @@ impl BuiltinMacroExpander {
         self.crate_ = Some(crate_);
         self
     }
+
+    fn cfg_evaluator(&self, db: &RoverDb) -> Result<Arc<CfgEvaluator>, BuiltinMacroExpansionError> {
+        let crate_ = self.crate_.as_ref().ok_or(BuiltinMacroExpansionError)?;
+        Ok(CfgEvaluator::for_crate(db, &**crate_))
+    }
+}
+
+/// Whether a macro body (in the `macro_rules!` syntax) expands to the compiler's
+/// `builtin # name(...)` syntax, like `core::mem::offset_of!`. Such macros can't be expanded
+/// by the declarative macro expander and are treated as built-in macros.
+pub fn uses_builtin_syntax(macro_body_text: &str) -> bool {
+    if !macro_body_text.contains("builtin") {
+        return false;
+    }
+    let mut tokens = RsLexer::new(macro_body_text)
+        .filter(|token| !token.kind.is_trivia())
+        .map(|token| (token.kind, token.range));
+    let mut previous_is_builtin = false;
+    tokens.any(|(kind, range)| {
+        let is_builtin_syntax = previous_is_builtin && kind == SyntaxKind::SHA;
+        previous_is_builtin = kind == SyntaxKind::IDENTIFIER
+            && &macro_body_text[u32::from(range.start()) as usize..u32::from(range.end()) as usize]
+                == "builtin";
+        is_builtin_syntax
+    })
 }
 
 impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMacroExpander {
@@ -68,11 +98,32 @@ impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMa
         let MacroCallBody::FunctionLike { text } = &call.macro_body else {
             return Err(BuiltinMacroExpansionError);
         };
-        if def.name == "cfg_select" {
-            let crate_ = self.crate_.as_ref().ok_or(BuiltinMacroExpansionError)?;
-            let selected =
-                expand_cfg_select(text, crate_.cfg_options()).ok_or(BuiltinMacroExpansionError)?;
-            return Ok((selected.text, selected.ranges));
+        match def.name.as_str() {
+            "cfg" => {
+                let evaluator = self.cfg_evaluator(db)?;
+                let value = match evaluate_cfg_macro_body(&evaluator, text) {
+                    ThreeValuedLogic::True => "true",
+                    ThreeValuedLogic::False => "false",
+                    ThreeValuedLogic::Unknown => return Err(BuiltinMacroExpansionError),
+                };
+                return Ok((value.to_owned(), RangeMap::EMPTY));
+            }
+            "cfg_select" => {
+                let evaluator = self.cfg_evaluator(db)?;
+                let arms = parse_cfg_select_arms(text).ok_or(BuiltinMacroExpansionError)?;
+                let selected = select_cfg_select_arm(&arms, &evaluator)
+                    .selected
+                    .ok_or(BuiltinMacroExpansionError)?;
+                let body = arms[selected].body.clone();
+                let start = u32::try_from(body.start).map_err(|_| BuiltinMacroExpansionError)?;
+                let selected = MappedText::single(text[body].to_owned(), start);
+                return Ok((selected.text, selected.ranges));
+            }
+            "offset_of" => {
+                let expansion = expand_offset_of(text).ok_or(BuiltinMacroExpansionError)?;
+                return Ok((expansion.text, expansion.ranges));
+            }
+            _ => {}
         }
         if !BUILTIN_FORMAT_MACROS.contains(&def.name.as_str()) {
             return Err(BuiltinMacroExpansionError);
@@ -83,94 +134,6 @@ impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMa
             .ok_or(BuiltinMacroExpansionError)?;
         Ok((result.text, result.ranges))
     }
-}
-
-/// Expands `cfg_select! { predicate => { body } ... }` to the body of the first arm whose
-/// predicate holds under `options`. The braces of the body are dropped; a body without braces
-/// extends to the next top-level comma.
-fn expand_cfg_select(text: &str, options: &CfgOptions) -> Option<MappedText> {
-    let tokens: Vec<(SyntaxKind, Range<usize>)> = RsLexer::new(text)
-        .map(|token| {
-            let start = u32::from(token.range.start()) as usize;
-            let end = u32::from(token.range.end()) as usize;
-            (token.kind, start..end)
-        })
-        .filter(|(kind, _)| !kind.is_trivia())
-        .collect();
-
-    let mut pos = 0;
-    while pos < tokens.len() {
-        let arrow = tokens[pos..]
-            .iter()
-            .position(|(kind, _)| *kind == SyntaxKind::FAT_ARROW)?
-            + pos;
-        let predicate = &tokens[pos..arrow];
-        let (first, last) = (predicate.first()?, predicate.last()?);
-        let is_wildcard = matches!(predicate, [(SyntaxKind::UNDERSCORE, _)]);
-        let enabled =
-            is_wildcard || CfgPredicate::parse(&text[first.1.start..last.1.end])?.evaluate(options);
-
-        let (body, next) = match tokens.get(arrow + 1)? {
-            (SyntaxKind::LBRACE, open) => {
-                let close = matching_brace(&tokens, arrow + 1)?;
-                let body = open.end..tokens[close].1.start;
-                let next = match tokens.get(close + 1) {
-                    Some((SyntaxKind::COMMA, _)) => close + 2,
-                    _ => close + 1,
-                };
-                (body, next)
-            }
-            (_, start) => {
-                let end = top_level_comma(&tokens, arrow + 1).unwrap_or(tokens.len());
-                if end == arrow + 1 {
-                    return None;
-                }
-                (start.start..tokens[end - 1].1.end, end + 1)
-            }
-        };
-        if enabled {
-            return Some(MappedText::single(
-                text[body.clone()].to_owned(),
-                u32::try_from(body.start).ok()?,
-            ));
-        }
-        pos = next;
-    }
-    None
-}
-
-/// The index of the token closing the brace at `open`.
-fn matching_brace(tokens: &[(SyntaxKind, Range<usize>)], open: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    for (index, (kind, _)) in tokens.iter().enumerate().skip(open) {
-        match kind {
-            SyntaxKind::LBRACE | SyntaxKind::LPAREN | SyntaxKind::LBRACK => depth += 1,
-            SyntaxKind::RBRACE | SyntaxKind::RPAREN | SyntaxKind::RBRACK => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-/// The index of the first comma at or after `start` that is not nested in brackets.
-fn top_level_comma(tokens: &[(SyntaxKind, Range<usize>)], start: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    for (index, (kind, _)) in tokens.iter().enumerate().skip(start) {
-        match kind {
-            SyntaxKind::LBRACE | SyntaxKind::LPAREN | SyntaxKind::LBRACK => depth += 1,
-            SyntaxKind::RBRACE | SyntaxKind::RPAREN | SyntaxKind::RBRACK => {
-                depth = depth.saturating_sub(1)
-            }
-            SyntaxKind::COMMA if depth == 0 => return Some(index),
-            _ => {}
-        }
-    }
-    None
 }
 
 fn parse_macro_body_as_format(
@@ -574,27 +537,15 @@ mod tests {
         assert_eq!(expand("format_args", "1"), None);
     }
 
-    fn select(body: &str) -> Option<String> {
-        let options = CfgOptions::parse(&["unix", "target_os=\"linux\""]);
-        expand_cfg_select(body, &options).map(|mapped| mapped.text)
-    }
-
     #[test]
-    fn selects_first_enabled_arm() {
-        let body = r#"
-            windows => { mod win; }
-            all(unix, target_os = "linux") => { mod linux; mod unix; }
-            _ => { mod other; }
-        "#;
-        assert_eq!(select(body).as_deref(), Some(" mod linux; mod unix; "));
-    }
-
-    #[test]
-    fn selects_wildcard_and_expression_arms() {
-        assert_eq!(
-            select(r#"windows => 1, not(unix) => 2, _ => f(1, 2)"#).as_deref(),
-            Some("f(1, 2)")
-        );
-        assert_eq!(select("windows => {}"), None);
+    fn detects_builtin_syntax() {
+        assert!(uses_builtin_syntax(
+            "{($Container:ty, $($fields:expr)+ $(,)?) => { const { builtin # offset_of($Container, $($fields)+) } }}"
+        ));
+        assert!(uses_builtin_syntax(
+            "{($e:expr) => { builtin#type_ascribe($e, u8) }}"
+        ));
+        assert!(!uses_builtin_syntax("{($e:expr) => { builtin($e) }}"));
+        assert!(!uses_builtin_syntax("{() => { #[builtin] fn f() {} }}"));
     }
 }

@@ -23,7 +23,8 @@ use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
 use crate::macros::shared_cache::{ExpansionErrorCachePolicy, MacroExpansionSharedCache};
 use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::{
-    AnyRsAttr, AnyRsPossibleMacroCall, PsiElementExt, RsAttr, RsPossibleMacroCallBodyExt,
+    AnyRsAttr, AnyRsPossibleMacroCall, PsiElementExt, RsAttr, RsElementExt,
+    RsPossibleMacroCallBodyExt,
 };
 use crate::psi::rs_file::RsFile;
 use crate::psi::rs_psi_factory::RsPsiFactory;
@@ -231,7 +232,7 @@ fn call_data_and_mix_hash<T: MacroDefinitionData, E>(
         .ok_or(MacroExpansionAndParsingError::MacroCallSyntaxError)?;
     let call_data_with_hash = RsMacroCallDataWithHash::new(call_data, call.body_hash(db));
     let mix_hash = def
-        .mix_hash(&call_data_with_hash)
+        .mix_hash_in_crate(db, &call_data_with_hash, &*call.containing_crate(db))
         .ok_or(MacroExpansionAndParsingError::MacroCallSyntaxError)?;
     Ok((call_data_with_hash.data, mix_hash))
 }

@@ -2,11 +2,14 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::colors::RsColor;
+use rover_base::text::TextRange;
+use rover_core::macros::builtin::cfg_select_inactive_ranges;
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{
     AnyRsAttr, AnyRsDocAndAttributeOwner, CfgUtilsRsAttrExt, RsAttrExt, RsDocAndAttributeOwnerExt,
 };
 use rover_db::RoverDb;
+use rover_syntax::generated::nodes::RsMacroCall;
 use rover_syntax::red::SyntaxElement;
 
 use crate::annotator::annotation_session_ex::AnnotationSessionExAnnotationHolderExt;
@@ -52,6 +55,17 @@ impl RsCfgDisabledCodeAnnotator {
                     .is_enabled_by_cfg_self_or_in_attr_proc_macro_body_with_crate(db, Some(&crate_))
             })
     }
+
+    fn highlight(holder: &mut AnnotationHolder, range: TextRange) {
+        holder
+            .new_annotation(
+                Self::CONDITIONALLY_DISABLED_CODE_SEVERITY,
+                RsBundle::message("text.conditionally.disabled.code", &[]),
+            )
+            .range(range)
+            .text_attributes(RsColor::CfgDisabledCode)
+            .create();
+    }
 }
 
 impl AnnotatorBase for RsCfgDisabledCodeAnnotator {
@@ -68,14 +82,18 @@ impl AnnotatorBase for RsCfgDisabledCodeAnnotator {
         }
 
         if Self::should_highlight_as_cfs_disabled(db, element, holder) {
-            holder
-                .new_annotation(
-                    Self::CONDITIONALLY_DISABLED_CODE_SEVERITY,
-                    RsBundle::message("text.conditionally.disabled.code", &[]),
-                )
-                .range(element.text_range())
-                .text_attributes(RsColor::CfgDisabledCode)
-                .create();
+            Self::highlight(holder, element.text_range());
+            return;
+        }
+
+        // The arms of `cfg_select!` that are not selected
+        let Some(call) = element.as_node().and_then(|node| {
+            PsiNode::<RsMacroCall>::from_psi_node(PsiNode::new(RsNode::from(node.clone())))
+        }) else {
+            return;
+        };
+        for range in cfg_select_inactive_ranges(db, &call) {
+            Self::highlight(holder, range);
         }
     }
 }

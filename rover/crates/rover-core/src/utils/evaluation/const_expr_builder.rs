@@ -4,10 +4,11 @@ use std::sync::LazyLock;
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
-    RsBinaryExpr, RsBlockExpr, RsConstParameter, RsConstant, RsExpr, RsLitExpr, RsParenExpr,
-    RsPathExpr, RsPathType, RsUnaryExpr,
+    RsBinaryExpr, RsBlockExpr, RsConstParameter, RsConstant, RsExpr, RsLitExpr, RsMacroExpr,
+    RsParenExpr, RsPathExpr, RsPathType, RsUnaryExpr,
 };
 
+use crate::macros::builtin::evaluate_cfg_macro_call;
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{
     RsBlockExt, RsConstantExt, RsExprRsBinaryExprExt, RsExprRsUnaryExprExt, RsLitExprExt,
@@ -18,7 +19,7 @@ use crate::types::consts::const_::{
     UnaryOperator,
 };
 use crate::types::ty::{Mutability, Ty, TyKind, TyPrimitive, TyReference};
-use crate::utils::evaluation::PathExprResolver;
+use crate::utils::evaluation::{PathExprResolver, ThreeValuedLogic};
 
 pub trait ConstExprBuilderExt {
     /// Builds a constant expression of type `expected_ty` from the expression, or returns
@@ -326,6 +327,16 @@ impl ConstExprBuilder for BoolConstExprBuilder<'_> {
                     })
                 }
                 _ => None,
+            };
+        }
+        if let Some(macro_call) = expr
+            .cast::<RsMacroExpr>()
+            .and_then(|macro_expr| macro_expr.macro_call(db))
+        {
+            return match evaluate_cfg_macro_call(db, &macro_call) {
+                ThreeValuedLogic::True => Some(self.wrap(true)),
+                ThreeValuedLogic::False => Some(self.wrap(false)),
+                ThreeValuedLogic::Unknown => None,
             };
         }
         if let Some(unary) = expr.cast::<RsUnaryExpr>() {

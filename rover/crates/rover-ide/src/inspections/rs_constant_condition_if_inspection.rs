@@ -3,6 +3,7 @@
 use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::macros::builtin::contains_cfg_macro_call;
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
     PsiElementExt, PsiElementSyntaxElementExt, RsBlockExt, RsStmtRsExprStmtExt,
@@ -120,6 +121,9 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
             return;
         }
         let condition_expr = PsiNode::new(condition_expr);
+        if contains_cfg_macro_call(db, &condition_expr) {
+            return;
+        }
         let resolver = PathExprResolver::default();
         let Some(condition_value) = condition_expr
             .evaluate(db, &condition_expr.type_(db), Some(&resolver))

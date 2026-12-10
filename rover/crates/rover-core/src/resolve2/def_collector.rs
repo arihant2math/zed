@@ -603,7 +603,7 @@ impl<'a> DefCollector<'a> {
             RsMacroCallData::new(call.body.clone(), env),
             call.body_hash,
         );
-        let mix_hash = def_data.mix_hash(&call_data)?;
+        let mix_hash = def_data.mix_hash_in_crate(self.db, &call_data, &*self.context.crate_)?;
 
         if matches!(def_data.data, RsMacroData::Proc(_))
             && matches!(
@@ -1127,6 +1127,11 @@ impl DeclMacro2DefInfo {
         self.body
             .get_or_init(|| RsPsiFactory::new().create_macro_body(&self.body_text))
             .clone()
+    }
+
+    /// The body of the macro in the `macro_rules!` syntax.
+    pub fn body_text(&self) -> &str {
+        &self.body_text
     }
 }
 

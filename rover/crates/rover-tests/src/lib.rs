@@ -7,6 +7,8 @@ mod async_closure_tests;
 #[cfg(test)]
 mod async_fn_in_trait_tests;
 #[cfg(test)]
+mod builtin_macro_tests;
+#[cfg(test)]
 mod call_hierarchy_tests;
 mod cargo;
 #[cfg(test)]

@@ -7,6 +7,7 @@ use std::ops::Not;
 use std::sync::Arc;
 
 use rover_base::openapiext::testmark::Testmark;
+use rover_base::stdext::HashCode;
 use rover_cargo::cargo::CfgOptions;
 use rover_cargo::project::workspace::{FeatureState, PackageOrigin};
 use rover_db::RoverDb;
@@ -158,6 +159,46 @@ impl CfgEvaluator {
         self.evaluate_cfg_predicate(CfgPredicate::from_meta_item(db, predicate))
     }
 
+    /// Evaluates a predicate parsed from text, e.g. the argument of `cfg!(...)`.
+    pub fn evaluate_parsed(
+        &self,
+        predicate: &rover_cargo::cargo::CfgPredicate,
+    ) -> ThreeValuedLogic {
+        self.evaluate_cfg_predicate(CfgPredicate::from(predicate))
+    }
+
+    /// A hash of everything the result of an evaluation depends on.
+    pub fn config_hash(&self) -> HashCode {
+        let mut name_options: Vec<&str> = self
+            .options
+            .name_options
+            .iter()
+            .map(String::as_str)
+            .collect();
+        name_options.sort_unstable();
+        let mut key_value_options: Vec<(&str, Vec<&str>)> = self
+            .options
+            .key_value_options
+            .iter()
+            .map(|(key, values)| {
+                let mut values: Vec<&str> = values.iter().map(String::as_str).collect();
+                values.sort_unstable();
+                (key.as_str(), values)
+            })
+            .collect();
+        key_value_options.sort_unstable();
+        let mut features: Vec<(&str, bool)> = self
+            .features
+            .iter()
+            .map(|(name, state)| (name.as_str(), *state == FeatureState::Enabled))
+            .collect();
+        features.sort_unstable();
+        HashCode::compute(&format!(
+            "{name_options:?}{key_value_options:?}{features:?}{:?}{}{:?}",
+            self.origin, self.evaluate_unknown_cfg_to_false, self.cfg_test_value
+        ))
+    }
+
     fn evaluate_cfg_predicate(&self, cfg_predicate: CfgPredicate) -> ThreeValuedLogic {
         let result = self.evaluate_predicate(&cfg_predicate);
 
@@ -180,9 +221,7 @@ impl CfgEvaluator {
             }),
             CfgPredicate::Not(single) => !self.evaluate_predicate(single),
             CfgPredicate::NameOption(name) => self.evaluate_name(name),
-            CfgPredicate::NameValueOption { name, value } => {
-                self.evaluate_name_value(name, value)
-            }
+            CfgPredicate::NameValueOption { name, value } => self.evaluate_name_value(name, value),
             CfgPredicate::Error => ThreeValuedLogic::Unknown,
         }
     }
@@ -300,6 +339,23 @@ enum CfgPredicate {
     Any(Vec<CfgPredicate>),
     Not(Box<CfgPredicate>),
     Error,
+}
+
+impl From<&rover_cargo::cargo::CfgPredicate> for CfgPredicate {
+    fn from(predicate: &rover_cargo::cargo::CfgPredicate) -> CfgPredicate {
+        use rover_cargo::cargo::CfgPredicate as Parsed;
+        let list = |list: &[Parsed]| list.iter().map(CfgPredicate::from).collect();
+        match predicate {
+            Parsed::NameOption(name) => CfgPredicate::NameOption(name.clone()),
+            Parsed::NameValueOption(name, value) => CfgPredicate::NameValueOption {
+                name: name.clone(),
+                value: value.clone(),
+            },
+            Parsed::All(predicates) => CfgPredicate::All(list(predicates)),
+            Parsed::Any(predicates) => CfgPredicate::Any(list(predicates)),
+            Parsed::Not(predicate) => CfgPredicate::Not(Box::new(CfgPredicate::from(&**predicate))),
+        }
+    }
 }
 
 impl CfgPredicate {

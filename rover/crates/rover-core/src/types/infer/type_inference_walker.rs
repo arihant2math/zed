@@ -2359,6 +2359,10 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             "option_env" => find_option_for_element_ty(db, items, str_ref()),
             "line" | "column" => Ty::integer(TyInteger::U32),
             "cfg" => Ty::bool(),
+            "offset_of" => {
+                self.infer_macro_as_expr(&macro_call, Expectation::NoExpectation);
+                Ty::integer(TyInteger::USize)
+            }
             _ => self.infer_macro_as_expr(&macro_call, expected),
         }
     }

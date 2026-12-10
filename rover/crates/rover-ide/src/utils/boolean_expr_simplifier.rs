@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/utils/BooleanExprSimplifier.kt
 
+use rover_core::macros::builtin::contains_cfg_macro_call;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{
     BinaryOperator, BoolOp, EqualityOp, LogicOp, RsExprRsBinaryExprExt, RsExprRsUnaryExprExt,
@@ -186,6 +187,9 @@ impl<'db> BooleanExprSimplifier<'db> {
     }
 
     fn eval(db: &RoverDb, expr: &PsiNode<RsExpr>) -> Option<bool> {
+        if contains_cfg_macro_call(db, expr) {
+            return None;
+        }
         expr.evaluate(db, &Ty::bool(), None).as_bool()
     }
 }

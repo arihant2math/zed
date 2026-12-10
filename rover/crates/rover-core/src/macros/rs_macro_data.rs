@@ -46,11 +46,23 @@ pub trait MacroDefinitionData {
     /// Whether the macro is a procedural macro, whose expansion also depends on the environment
     /// of the call.
     fn is_proc_macro(&self) -> bool;
+
+    /// Whether the expansion depends on the `cfg` configuration of the crate of the call.
+    fn depends_on_crate_cfg(&self) -> bool {
+        false
+    }
 }
 
 impl MacroDefinitionData for RsMacroData {
     fn is_proc_macro(&self) -> bool {
         matches!(self, RsMacroData::Proc(_))
+    }
+
+    fn depends_on_crate_cfg(&self) -> bool {
+        match self {
+            RsMacroData::Builtin(data) => data.depends_on_crate_cfg(),
+            RsMacroData::Decl(_) | RsMacroData::Proc(_) => false,
+        }
     }
 }
 
@@ -69,6 +81,10 @@ impl MacroDefinitionData for RsProcMacroData {
 impl MacroDefinitionData for RsBuiltinMacroData {
     fn is_proc_macro(&self) -> bool {
         false
+    }
+
+    fn depends_on_crate_cfg(&self) -> bool {
+        matches!(self.name.as_str(), "cfg" | "cfg_select")
     }
 }
 
