@@ -188,6 +188,7 @@ impl KnownItems {
 
     pub fn mutex(&self, db: &RoverDb) -> Option<AnyRsStructOrEnumItemElement> {
         self.std_item(db, "std::sync::mutex::Mutex")
+            .or_else(|| self.std_item(db, "std::sync::poison::mutex::Mutex"))
     }
 
     pub fn path(&self, db: &RoverDb) -> Option<AnyRsStructOrEnumItemElement> {

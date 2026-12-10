@@ -264,6 +264,7 @@ impl AnnotationHolder {
         let range = self.current_element.unwrap_or_default();
         AnnotationBuilder {
             annotation: Annotation::new(range, severity, message),
+            ranged_fixes: Vec::new(),
             holder: self,
         }
     }
@@ -352,6 +353,7 @@ pub fn remove_warnings_covered_by_errors(annotations: Vec<Annotation>) -> Vec<An
 pub struct AnnotationBuilder<'h> {
     holder: &'h mut AnnotationHolder,
     annotation: Annotation,
+    ranged_fixes: Vec<(TextRange, Box<dyn LocalQuickFix>)>,
 }
 
 impl AnnotationBuilder<'_> {
@@ -395,8 +397,45 @@ impl AnnotationBuilder<'_> {
         self
     }
 
+    /// Registers a fix offered at the caret anywhere in `range` instead of the range of the
+    /// annotation, IntelliJ's `newFix(fix).range(range).registerFix()`.
+    ///
+    /// The fixes of a range are carried by an extra annotation of that range that is not
+    /// highlighted, like a problem of `ProblemHighlightType::Information`.
+    pub fn with_fix_in_range(mut self, fix: Box<dyn LocalQuickFix>, range: TextRange) -> Self {
+        if range == self.annotation.range {
+            self.annotation.fixes.push(fix);
+        } else {
+            self.ranged_fixes.push((range, fix));
+        }
+        self
+    }
+
     pub fn create(self) {
-        self.holder.annotations.push(self.annotation);
+        let AnnotationBuilder {
+            holder,
+            annotation,
+            ranged_fixes,
+        } = self;
+        let mut carriers: Vec<Annotation> = Vec::new();
+        for (range, fix) in ranged_fixes {
+            let index = match carriers.iter().position(|it| it.range == range) {
+                Some(index) => index,
+                None => {
+                    let mut carrier = Annotation::new(
+                        range,
+                        HighlightSeverity::Information,
+                        annotation.message.clone(),
+                    );
+                    carrier.highlight_kind = Some(ProblemHighlightType::Information);
+                    carriers.push(carrier);
+                    carriers.len() - 1
+                }
+            };
+            carriers[index].fixes.push(fix);
+        }
+        holder.annotations.push(annotation);
+        holder.annotations.extend(carriers);
     }
 }
 

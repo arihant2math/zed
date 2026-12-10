@@ -144,6 +144,7 @@ fn check_struct_literal(
     let Some(struct_name) = literal.descendant_of_type_strict::<PsiNode<RsPath>>(db) else {
         return;
     };
+    let fix_range = literal.text_range();
     holder
         .holder
         .new_annotation(
@@ -151,8 +152,14 @@ fn check_struct_literal(
             RsBundle::message("inspection.message.some.fields.are.missing", &[]),
         )
         .range(struct_name.text_range())
-        .with_fix(Box::new(AddStructFieldsFix::new(literal.clone(), false)))
-        .with_fix(Box::new(AddStructFieldsFix::new(literal.clone(), true)))
+        .with_fix_in_range(
+            Box::new(AddStructFieldsFix::new(literal.clone(), false)),
+            fix_range,
+        )
+        .with_fix_in_range(
+            Box::new(AddStructFieldsFix::new(literal.clone(), true)),
+            fix_range,
+        )
         .create();
 }
 
