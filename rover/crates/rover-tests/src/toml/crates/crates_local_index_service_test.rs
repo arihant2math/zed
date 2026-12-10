@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/toml/crates/local/CratesLocalIndexServiceTest.kt
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use rover_base::cancel::CancellationSource;
 use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
@@ -39,6 +39,9 @@ pub fn register(runner: &mut CorpusRunner) {
 /// Whether `updateCratesIoIndexIfNeeded` already updated the index in this process.
 static IS_CRATES_IO_INDEX_UPDATED: Mutex<bool> = Mutex::new(false);
 
+/// `cratesService`, created by the first test of the process and shared by the others.
+static CRATES_SERVICE: OnceLock<Arc<CratesLocalIndexServiceImpl>> = OnceLock::new();
+
 /// `setUp` with `updateCratesIoIndexIfNeeded`, then `body` with the `cratesService`.
 fn run(ctx: &MethodContext<'_>, body: impl Fn(&dyn CratesLocalIndexService)) {
     ctx.run(|fixture| {
@@ -54,12 +57,13 @@ fn run(ctx: &MethodContext<'_>, body: impl Fn(&dyn CratesLocalIndexService)) {
                 *updated = true;
             }
         }
-        let service: Arc<CratesLocalIndexServiceImpl> =
-            CratesLocalIndexServiceImpl::new(fixture.db());
-        service.recover_if_needed();
-        service.await_loaded_and_updated();
-        body(&*service);
-        service.dispose();
+        let service = CRATES_SERVICE.get_or_init(|| {
+            let service = CratesLocalIndexServiceImpl::new(fixture.db());
+            service.recover_if_needed();
+            service.await_loaded_and_updated();
+            service
+        });
+        body(&**service);
     });
 }
 

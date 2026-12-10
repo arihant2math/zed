@@ -484,14 +484,16 @@ impl HighlightCheck {
         match tag {
             WARNING_MARKER | END_LINE_WARNING_MARKER => self.check_warnings,
             WEAK_WARNING_MARKER => self.check_weak_warnings,
-            INFO_MARKER => self.check_infos,
+            INFO_MARKER | INJECT_MARKER => self.check_infos,
             _ => true,
         }
     }
 
     /// Compares `actual` with the markup of `expected_markup` and returns both rendered in
     /// canonical form, `(expected, actual)`. Disabled severities are ignored on both sides;
-    /// expected tags without `descr` match any description.
+    /// expected tags without `descr` match any description. Like the containment check of
+    /// `ExpectedHighlightingData`, an actual highlight is matched with an expected one of the
+    /// same description when there is one.
     pub fn compare(
         &self,
         expected_markup: &HighlightMarkup,
@@ -514,7 +516,11 @@ impl HighlightCheck {
             actual.retain(|a| expected.iter().any(|e| same_place(a, e)));
         }
         for marker in &mut actual {
-            if let Some(expected) = expected.iter().find(|e| same_place(marker, e)) {
+            let mut candidates = expected.iter().filter(|e| same_place(marker, e));
+            let exact = candidates
+                .clone()
+                .find(|e| e.description == marker.description);
+            if let Some(expected) = exact.or_else(|| candidates.next()) {
                 if expected.description.is_none() {
                     marker.description = None;
                 }

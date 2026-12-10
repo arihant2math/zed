@@ -260,6 +260,10 @@ impl TestEngineHooks for RoverEngine {
         highlight::highlight(db, file, request)
     }
 
+    fn injected_fragments(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
+        highlight::injected_fragments(db, file)
+    }
+
     fn highlight_code_fragment(
         &self,
         db: &RoverDb,

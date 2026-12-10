@@ -1104,11 +1104,15 @@ impl TestFixture {
         find_single_line_marker(self.editor().text(), marker, self.comment_prefix())
     }
 
-    /// Commits the editor's modifications to the database.
+    /// Commits the editor's modifications to the database. An unmodified editor of a file that
+    /// an action moved or deleted has nothing to commit.
     #[track_caller]
     pub fn commit_editor(&mut self) {
         let db = self.db.clone();
         if let Some(editor) = self.editor.as_mut() {
+            if db.file_text(editor.file_id()).is_none() && !editor.document().is_modified() {
+                return;
+            }
             editor
                 .commit(&db)
                 .unwrap_or_else(|error| panic!("cannot commit the editor: {error}"));

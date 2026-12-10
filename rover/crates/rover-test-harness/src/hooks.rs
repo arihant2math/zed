@@ -760,6 +760,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("highlight"))
     }
 
+    /// The host ranges of the fragments of a file other languages (e.g. doctests) are injected
+    /// into, highlighted by `InjectedGeneralHighlightingPass` as `INJECTED_LANGUAGE_FRAGMENT`.
+    fn injected_fragments(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<TextRange>> {
+        Err(HookError::Unwired("injected_fragments"))
+    }
+
     /// Runs annotators and inspections on a code fragment with the text `text`, made by the
     /// Kotlin constructor `constructor` (e.g. `RsExpressionCodeFragment`) in the context of the
     /// element at `offset` of `file`; the ranges are offsets in `text`.

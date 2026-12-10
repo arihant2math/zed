@@ -6,6 +6,9 @@ use std::sync::Arc;
 
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::injected::{
+    InjectedLanguage, MultiHostInjector, MultiHostRegistrar, RsDoctestLanguageInjector,
+};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_db::RoverDb;
@@ -21,7 +24,8 @@ use rover_ide::framework::{
 use rover_ide::inspections::RsUnresolvedReferenceInspection;
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::red::SyntaxNode;
+use rover_syntax::parser::parse_file_with_origin;
+use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
 use smol_str::SmolStr;
 
@@ -226,6 +230,102 @@ fn parse_error_annotations(root: &SyntaxNode, text: &str) -> Vec<Annotation> {
         .collect()
 }
 
+/// A Rust file injected into a code fence of a doc comment: its text and the ranges of the text
+/// that come from the host, each with the corresponding range of the host file, IntelliJ's
+/// editable fragments of an injected document.
+struct Doctest {
+    text: String,
+    fragments: Vec<(TextRange, TextRange)>,
+}
+
+/// The Rust files `RsDoctestLanguageInjector` injects into the code fences of `root`.
+fn doctests(db: &RoverDb, root: &SyntaxNode) -> Vec<Doctest> {
+    let injector = RsDoctestLanguageInjector;
+    let hosts = root
+        .descendants_with_tokens()
+        .filter_map(SyntaxElement::into_node)
+        .filter(|node| {
+            injector
+                .elements_to_inject_in()
+                .iter()
+                .any(|kind| kind.raw() == node.kind())
+        });
+    let mut registrar = MultiHostRegistrar::new();
+    for host in hosts {
+        injector.get_languages_to_inject(db, &mut registrar, &PsiNode::new(RsNode::from(host)));
+    }
+    let root_text = root.text();
+    registrar
+        .into_injections()
+        .into_iter()
+        .filter(|injection| injection.language == InjectedLanguage::Rust)
+        .map(|injection| {
+            let mut text = String::new();
+            let mut fragments = Vec::new();
+            for place in &injection.places {
+                text.push_str(place.prefix.as_deref().unwrap_or_default());
+                let host = place.range_in_host + place.host.ptr.text_range().start();
+                fragments.push((TextRange::at(TextSize::of(&text), host.len()), host));
+                text.push_str(&root_text[host]);
+                text.push_str(place.suffix.as_deref().unwrap_or_default());
+            }
+            Doctest { text, fragments }
+        })
+        .collect()
+}
+
+/// The host ranges of the injected fragments of `file`, the `INJECTED_LANGUAGE_FRAGMENT`
+/// highlights of `InjectedGeneralHighlightingPass`.
+pub fn injected_fragments(db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
+    if is_toml(db, file) {
+        return Ok(Vec::new());
+    }
+    let root = file_root(db, file)?;
+    Ok(doctests(db, &root)
+        .iter()
+        .flat_map(|doctest| &doctest.fragments)
+        .map(|&(_, host)| host)
+        .filter(|range| !range.is_empty())
+        .collect())
+}
+
+/// The syntax errors of the files injected into `root`, mapped to the editable fragments of
+/// the host they intersect, like `InjectedGeneralHighlightingPass.addPatchedInfos`.
+fn injected_syntax_errors(db: &RoverDb, root: &SyntaxNode) -> Vec<Annotation> {
+    let mut annotations = Vec::new();
+    for Doctest { text, fragments } in doctests(db, root) {
+        let injected = parse_file_with_origin(&text, TreeOrigin::synthetic()).syntax_node();
+        for error in parse_error_annotations(&injected, &text) {
+            let to_host = |range: TextRange, (injected, host): (TextRange, TextRange)| {
+                range - injected.start() + host.start()
+            };
+            let ranges: Vec<TextRange> = if error.range.is_empty() {
+                fragments
+                    .iter()
+                    .find(|(injected, _)| injected.contains_inclusive(error.range.start()))
+                    .map(|&fragment| to_host(error.range, fragment))
+                    .into_iter()
+                    .collect()
+            } else {
+                fragments
+                    .iter()
+                    .filter_map(|&fragment| {
+                        let range = error.range.intersect(fragment.0)?;
+                        (!range.is_empty()).then(|| to_host(range, fragment))
+                    })
+                    .collect()
+            };
+            for range in ranges {
+                let mut annotation = Annotation::new(range, error.severity, error.message.clone());
+                annotation.after_end_of_line = error.after_end_of_line;
+                annotation.needs_update_on_typing = error.needs_update_on_typing;
+                annotations.push(annotation);
+            }
+        }
+    }
+    annotations
+}
+
 /// The description of a highlighted problem, `LocalInspectionsPass.createHighlightInfo`:
 /// `#ref` stands for the text of the problem range, and HTML is reduced to plain text.
 fn plain_message(description: &str, problem_text: &str) -> String {
@@ -338,6 +438,9 @@ pub fn highlight_infos(
     let root = file_root(db, file)?;
     let text = db.file_text(file).unwrap_or_default();
     let mut general = parse_error_annotations(&root, &text);
+    if !is_toml(db, file) {
+        general.extend(injected_syntax_errors(db, &root));
+    }
     let mut expansions = Vec::new();
     if !passes.annotators.is_empty() && !is_toml(db, file) {
         let enabled = EnabledAnnotators::get(db);

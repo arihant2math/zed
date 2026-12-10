@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
@@ -393,15 +393,61 @@ pub enum Expectation {
     Failure,
 }
 
+/// The test annotations declared `@Inherited`, which `Class.getAnnotation` also finds on the
+/// superclasses of a test class.
+const INHERITED_ANNOTATIONS: &[&str] = &[
+    "BothEditions",
+    "MockAdditionalCfgOptions",
+    "MockCargoFeatures",
+    "ProjectDescriptor",
+    "SkipTestWrapping",
+    "WithDumbMode",
+    "WithEnabledInspections",
+    "WithExperimentalFeatures",
+    "WithoutExperimentalFeatures",
+];
+
+/// The corpus files by file name without extension, which is the name of the class they declare.
+fn corpus_files_by_stem() -> &'static FxHashMap<String, PathBuf> {
+    static FILES: LazyLock<FxHashMap<String, PathBuf>> = LazyLock::new(|| {
+        corpus_files()
+            .into_iter()
+            .filter_map(|path| Some((path.file_stem()?.to_str()?.to_owned(), path)))
+            .collect()
+    });
+    &FILES
+}
+
+/// The `@Inherited` annotations of the superclasses of `file`, farthest ancestor first, so that
+/// later annotations of the same kind override earlier ones.
+fn inherited_annotations(file: &CorpusFile) -> Vec<Annotation> {
+    file.base_classes
+        .iter()
+        .rev()
+        .filter_map(|class| {
+            let base = CorpusFile::load(corpus_files_by_stem().get(class)?);
+            (base.class == *class).then_some(base)
+        })
+        .flat_map(|base| base.class_annotations)
+        .filter(|it| INHERITED_ANNOTATIONS.contains(&it.name.as_str()))
+        .collect()
+}
+
 /// Turns the class and method annotations into a configuration. Method annotations take
-/// precedence over class annotations of the same kind, like `findAnnotationInstance`.
+/// precedence over class annotations of the same kind, and those over the `@Inherited`
+/// annotations of superclasses, like `findAnnotationInstance`.
 pub fn test_config(
     file: &CorpusFile,
     method: &TestMethod,
     hooks: &dyn TestEngineHooks,
 ) -> Result<(TestConfig, Expectation), Unsupported> {
+    let inherited = inherited_annotations(file);
     let mut by_name: BTreeMap<&str, &Annotation> = BTreeMap::new();
-    for annotation in file.class_annotations.iter().chain(&method.annotations) {
+    for annotation in inherited
+        .iter()
+        .chain(&file.class_annotations)
+        .chain(&method.annotations)
+    {
         by_name.insert(annotation.name.as_str(), annotation);
     }
     let mut config = TestConfig {
@@ -821,6 +867,25 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(2)?,
             highlight_flags(call, HighlightFlags::default()),
         ),
+        "checkFixByTextWithLiveTemplate" => {
+            let file_name = call
+                .named("fileName")
+                .or_else(|| call.positional().get(4).copied());
+            if file_name.is_some_and(|it| it.as_str() != Some("main.rs"))
+                || call.positional().len() > 5
+            {
+                return Err(Unsupported::new(
+                    "`checkFixByTextWithLiveTemplate` with a file name or positional flags",
+                ));
+            }
+            base.check_fix_by_text_with_live_template(
+                call.string(0)?,
+                call.string(1)?,
+                call.string(2)?,
+                call.string(3)?,
+                highlight_flags(call, HighlightFlags::default()),
+            )
+        }
         "checkFixByTextWithoutHighlighting" => base.check_fix_by_text_without_highlighting(
             call.string(0)?,
             call.string(1)?,
@@ -872,6 +937,22 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(1)?,
             highlight_flags(call, HighlightFlags::default()),
         ),
+        "checkDontTouchAstInOtherFiles" => {
+            let arg = |name: &str, index: usize| {
+                call.named(name)
+                    .or_else(|| call.positional().get(index).copied())
+            };
+            let non_literal =
+                |name: &str, arg: &Arg| Unsupported::new(format!("non-literal `{name}`: {arg:?}"));
+            let check_info = arg("checkInfo", 1)
+                .map(|it| it.as_bool().ok_or_else(|| non_literal("checkInfo", it)))
+                .transpose()?
+                .unwrap_or(false);
+            let file_path = arg("filePath", 2)
+                .map(|it| it.as_str().ok_or_else(|| non_literal("filePath", it)))
+                .transpose()?;
+            base.check_dont_touch_ast_in_other_files(call.string(0)?, check_info, file_path)
+        }
         other => {
             return Err(Unsupported::new(format!(
                 "no annotation driver for `{other}`"
@@ -899,6 +980,38 @@ fn remove_dbg_fixes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         other => {
             return Err(Unsupported::new(format!(
                 "no `RemoveDbgFixesTest` driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `RsUnresolvedReferenceInspectionTest.checkByText(text, ignoreWithoutQuickFix)` and
+/// `checkByFileTree(text, ignoreWithoutQuickFix)`, which set the inspection option around the
+/// checks of the base class.
+fn unresolved_reference_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let Some(ignore_without_quick_fix) = call.positional().get(1).copied() else {
+        return annotation_driver(ctx);
+    };
+    let ignore_without_quick_fix = ignore_without_quick_fix.as_bool().ok_or_else(|| {
+        Unsupported::new(format!(
+            "non-literal `ignoreWithoutQuickFix`: {ignore_without_quick_fix:?}"
+        ))
+    })?;
+    let base = annotation_base(ctx).inspection_option(
+        "RsUnresolvedReferenceInspection",
+        "ignoreWithoutQuickFix",
+        ignore_without_quick_fix.into(),
+    );
+    match call.callee.as_str() {
+        "checkByText" => base.check_by_text(call.string(0)?),
+        "checkByFileTree" => {
+            base.check_by_file_tree(call.string(0)?, HighlightFlags::default(), true)
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no unresolved reference driver for `{other}`"
             )));
         }
     }
@@ -2366,6 +2479,8 @@ impl CorpusRunner {
             "checkFixIsUnavailable",
             "checkFixIsUnavailableByFileTree",
             "checkFixAvailableInSelectionOnly",
+            "checkDontTouchAstInOtherFiles",
+            "checkFixByTextWithLiveTemplate",
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
         }
@@ -2383,6 +2498,13 @@ impl CorpusRunner {
             "doTest",
             needless_lifetimes_driver,
         );
+        for callee in ["checkByText", "checkByFileTree"] {
+            runner.register(
+                "RsUnresolvedReferenceInspectionTest",
+                callee,
+                unresolved_reference_driver,
+            );
+        }
         for callee in [
             "checkAutoImportFixByText",
             "checkAutoImportFixIsUnavailable",

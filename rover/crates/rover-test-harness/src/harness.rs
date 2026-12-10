@@ -48,8 +48,8 @@ use crate::hooks::{
     ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
-    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, InlayDumpEntry, InlayDumpStyle,
-    dump_inlays, extract_carets, extract_folds, extract_hints, has_caret_marker,
+    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, INJECT_MARKER, InlayDumpEntry,
+    InlayDumpStyle, dump_inlays, extract_carets, extract_folds, extract_hints, has_caret_marker,
     parse_highlighting, remove_inlays, render_folds, render_hints, replace_caret_marker,
     replace_highlighting_comments_with_xml_tags, replace_highlighting_xml_tags_with_rust_comments,
     replace_selection_marker,
@@ -1855,6 +1855,17 @@ impl RsConsoleCompletionTestBase {
     }
 }
 
+/// Whether an error of `annotations` hides the less severe highlight of `range`,
+/// `UpdateHighlightersUtil.isWarningCoveredByError`: the error contains the range and precedes it
+/// in the order of `BY_ACTUAL_START_OFFSET_NO_DUPS`.
+fn is_covered_by_error(annotations: &[Annotation], range: TextRange) -> bool {
+    annotations.iter().any(|it| {
+        it.severity == HighlightSeverity::Error
+            && it.range.contains_range(range)
+            && (it.range.start() < range.start() || it.range.end() <= range.end())
+    })
+}
+
 /// The highlight tag of an annotation: the color name for semantic highlighting, else the
 /// severity marker.
 pub fn annotation_to_marker(annotation: &Annotation) -> HighlightMarker {
@@ -2035,7 +2046,23 @@ impl RsAnnotationTestBase {
             fixture.file_id(),
             &self.request(fixture),
         ));
-        let actual: Vec<HighlightMarker> = annotations.iter().map(annotation_to_marker).collect();
+        let injected = match fixture
+            .hooks()
+            .injected_fragments(fixture.db(), fixture.file_id())
+        {
+            Err(HookError::Unwired(_)) => Vec::new(),
+            result => expect_hook(result),
+        };
+        let actual: Vec<HighlightMarker> = annotations
+            .iter()
+            .map(annotation_to_marker)
+            .chain(
+                injected
+                    .into_iter()
+                    .filter(|range| !is_covered_by_error(&annotations, *range))
+                    .map(|range| HighlightMarker::new(INJECT_MARKER, range, None)),
+            )
+            .collect();
         let check = HighlightCheck {
             check_warnings: flags.check_warn,
             check_infos: flags.check_info,
@@ -2137,6 +2164,36 @@ impl RsAnnotationTestBase {
             fixture.write_file(&relative, &markup.text);
             fixture.configure_from_temp_project_file(&relative);
             debug_assert_eq!(file_id, fixture.file_id());
+            self.check_highlighting(fixture, &markup, flags);
+        });
+    }
+
+    /// `checkDontTouchAstInOtherFiles(text, checkInfo, filePath)`: highlighting of `file_path`
+    /// (`main.rs` by default) in the project of `text` must not load the syntax tree of any other
+    /// file. Warnings are not checked.
+    #[track_caller]
+    pub fn check_dont_touch_ast_in_other_files(
+        &self,
+        text: &str,
+        check_info: bool,
+        file_path: Option<&str>,
+    ) {
+        let tags = self.tags();
+        let file_path = file_path.unwrap_or("main.rs").to_owned();
+        self.base.run(|fixture| {
+            fixture.create_file_tree(&file_tree_from_text(text));
+            fixture.configure_from_temp_project_file(&file_path);
+            let markup = parse_highlighting(&fixture.file_text(), &tags);
+            fixture.write_file(&file_path, &markup.text);
+            let test_file = file_path.clone();
+            fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&test_file));
+            fixture.configure_from_temp_project_file(&file_path);
+            let flags = HighlightFlags {
+                check_warn: false,
+                check_info,
+                check_weak_warn: false,
+                ignore_extra_highlighting: false,
+            };
             self.check_highlighting(fixture, &markup, flags);
         });
     }
@@ -2339,6 +2396,37 @@ impl RsAnnotationTestBase {
         Self::apply_fix(fixture, &self.request(fixture), fix_name);
         fixture.unwrap_test_wrapping();
         fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+    }
+
+    /// `checkFixByTextWithLiveTemplate(fixName, before, toType, after, checkWarn, checkInfo,
+    /// checkWeakWarn)`: the fix starts a template, which typing `to_type` finishes.
+    #[track_caller]
+    pub fn check_fix_by_text_with_live_template(
+        &self,
+        fix_name: &str,
+        before: &str,
+        to_type: &str,
+        after: &str,
+        flags: HighlightFlags,
+    ) {
+        self.base.run(|fixture| {
+            Self::check_warning_flags(before, flags);
+            let expected = self.configure(fixture, before);
+            self.check_highlighting(fixture, &expected, flags);
+            Self::apply_fix(fixture, &self.request(fixture), fix_name);
+            assert!(
+                fixture.editor().template_state().is_some(),
+                "no template is running after `{fix_name}`"
+            );
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, to_type)));
+            assert!(
+                fixture.editor().template_state().is_none(),
+                "the template is still running after typing {to_type:?}"
+            );
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
     }
 
     #[track_caller]
