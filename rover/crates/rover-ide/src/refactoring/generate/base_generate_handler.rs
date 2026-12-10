@@ -1,5 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/generate/BaseGenerateHandler.kt
 
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{AnyRsItemElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::*;
 use rover_core::psi::rs_file::RsFileBase;
@@ -12,12 +14,16 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsImplItem, RsPathType, RsStructItem};
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::{
     RefactoringContext, RefactoringHandler, RefactoringUi, StructMemberChooserUi,
 };
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::generate::struct_member::StructMember;
 use crate::refactoring::generate::ui::show_struct_member_chooser_dialog;
 
@@ -252,18 +258,49 @@ fn insert_impl_after(
         }
     };
     let start = struct_syntax.text_range().start();
-    db.rust_syntax(file_id)
-        .and_then(|root| {
-            root.descendants().find(|node| {
-                node.kind() == SyntaxKind::STRUCT_ITEM.raw() && node.text_range().start() == start
-            })
+    let Some(inserted) = find_impl_after_struct(db, file_id, start) else {
+        tracing::error!("cannot find the created impl block");
+        return PsiNode::new(impl_);
+    };
+    let reformat = reformat_range(db, file_id, inserted.syntax().text_range());
+    if !reformat.is_empty() {
+        let result = ctx
+            .transaction
+            .add_file_edit(file_id, reformat)
+            .map_err(Into::into)
+            .and_then(|()| ctx.commit());
+        if let Err(error) = result {
+            tracing::error!("cannot reformat the created impl block: {error}");
+            return PsiNode::new(inserted);
+        }
+    }
+    PsiNode::new(find_impl_after_struct(ctx.db, file_id, start).unwrap_or(inserted))
+}
+
+fn find_impl_after_struct(
+    db: &RoverDb,
+    file_id: FileId,
+    struct_start: TextSize,
+) -> Option<RsImplItem> {
+    db.rust_syntax(file_id)?
+        .descendants()
+        .find(|node| {
+            node.kind() == SyntaxKind::STRUCT_ITEM.raw()
+                && node.text_range().start() == struct_start
         })
         .and_then(|node| RsImplItem::cast(node.next_sibling()?))
-        .map(PsiNode::new)
-        .unwrap_or_else(|| {
-            tracing::error!("cannot find the created impl block");
-            PsiNode::new(impl_)
-        })
+}
+
+fn reformat_range(db: &RoverDb, file_id: FileId, range: TextRange) -> TextEdit {
+    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
+        return TextEdit::default();
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    format_ranges(&*model, &text, &[range], settings.common_settings())
 }
 
 /// The whitespace between the start of the line and `node`.
