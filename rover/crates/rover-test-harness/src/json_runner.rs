@@ -2872,6 +2872,10 @@ fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 Unsupported::new("parser fixture directory is not a constructor argument")
             })?;
         let base = RsParsingTestBase::new(data_path);
+        if ctx.call.callee == "checkFileParsed" {
+            base.check_file_parsed(name);
+            return Ok(());
+        }
         let check_result = ctx
             .call
             .positional()
@@ -3507,6 +3511,7 @@ impl CorpusRunner {
             runner.register("RsMacroExpansionTestBase", callee, macro_expansion_driver);
         }
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
+        runner.register("RsParsingTestCaseBase", "checkFileParsed", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("RsHighlightingLexingTestCase", "doTest", golden_driver);
         runner.register("RsEscapesLexerTestCase", "doTest", golden_driver);

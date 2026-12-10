@@ -334,7 +334,7 @@ impl RsParsingTestBase {
     /// `checkFileParsed`: parsing terminates.
     pub fn check_file_parsed(&self, test_name: &str) {
         let text = self.case(test_name).load("rs");
-        parse_test_file(&text);
+        parse_test_file(text.trim());
     }
 
     /// Compares the tree of `code` with `expected`.
