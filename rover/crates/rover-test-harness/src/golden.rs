@@ -321,11 +321,11 @@ pub fn stub_class_name(payload: &RsStubPayload) -> &'static str {
     }
 }
 
-/// `DebugUtil.stubTreeToString`: the root stub class, then `KIND:StubClass` per stub.
+/// `DebugUtil.stubTreeToString`: `KIND:StubClass` per stub, just `StubClass` for a file stub.
 pub fn stub_tree_to_string(tree: &StubTree) -> String {
     fn go(stub: RsStubNode<'_>, depth: usize, out: &mut String) {
         out.push_str(&"  ".repeat(depth));
-        if depth > 0 {
+        if !matches!(stub.payload(), RsStubPayload::File(_)) {
             out.push_str(stub.kind().debug_name());
             out.push(':');
         }
