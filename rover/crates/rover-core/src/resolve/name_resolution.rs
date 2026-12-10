@@ -1388,6 +1388,7 @@ pub fn process_local_variables(
                 VALUES,
                 &*hygiene_filter,
                 ItemProcessingMode::WithPrivateImports,
+                false,
                 &mut processor,
             )
         },
@@ -2651,6 +2652,7 @@ fn process_lexical_declarations(
     ns: Namespaces,
     hygiene_filter: &dyn Fn(&PsiNode<RsPatBinding>) -> bool,
     ipm: ItemProcessingMode,
+    locals_hidden: bool,
     processor: &mut RsResolveProcessor<'_>,
 ) -> bool {
     let is_came_from = |node: &PsiNode<RsNode>| node.node_key() == came_from.node_key();
@@ -2733,7 +2735,7 @@ fn process_lexical_declarations(
             // `came_from` being a block prevents switches to AST in cases like
             // `fn foo(a: usize, b: [u8; SIZE])`. Note that rustc really processes them and
             // shows E0435 on `fn foo(a: usize, b: [u8; a])`.
-            if ns.contains(VALUES) && came_from.kind() == SyntaxKind::BLOCK {
+            if ns.contains(VALUES) && !locals_hidden && came_from.kind() == SyntaxKind::BLOCK {
                 if let Some(self_param) = function.self_parameter(db)
                     && processor.process_simple("self", VALUES, self_param)
                 {
@@ -2768,7 +2770,7 @@ fn process_lexical_declarations(
             // ```
             let block = scope.cast::<PsiNode<nodes::RsBlock>>();
             let mut prev_scope = FxHashMap::default();
-            if ns.contains(VALUES) {
+            if ns.contains(VALUES) && !locals_hidden {
                 let stmts: Vec<PsiNode<RsNode>> = match &block {
                     Some(block) => block
                         .expanded_stmts_and_tail_expr(db)
@@ -3150,6 +3152,9 @@ pub fn process_nested_scopes_upwards_with_ctx(
         Box::new(|_| true)
     };
     let mut prev_scope = FxHashMap::default();
+    // Declarations of types cannot refer to local variables and function parameters of the
+    // enclosing blocks, so there is no need to switch to the AST to look for them.
+    let mut locals_hidden = false;
     walk_up(
         db,
         &start,
@@ -3157,7 +3162,7 @@ pub fn process_nested_scopes_upwards_with_ctx(
         true,
         |came_from, scope| {
             let Some(scope_mod) = scope.cast::<AnyRsMod>() else {
-                return process_with_shadowing_and_update_scope(
+                let stop = process_with_shadowing_and_update_scope(
                     &mut prev_scope,
                     ns,
                     processor,
@@ -3169,10 +3174,13 @@ pub fn process_nested_scopes_upwards_with_ctx(
                             ns,
                             &*hygiene_filter,
                             ItemProcessingMode::WithPrivateImports,
+                            locals_hidden,
                             it,
                         )
                     },
                 );
+                locals_hidden |= is_type_declaration_header(scope, came_from);
+                return stop;
             };
 
             // `RsModInfo` already stored in `ctx` is reused.
@@ -3407,6 +3415,19 @@ fn implicit_stdlib_crate(db: &RoverDb, scope: &RsFile) -> Option<ImplicitStdlibC
 /// Calls `processor` on the contexts of `start` (with the child they are reached from), up to
 /// and including the first one accepted by `stop_after`. Unless `stop_at_file_boundary`, goes
 /// from files to their parent modules.
+/// Whether `came_from` is a part of the declaration of a type other than the bodies of the
+/// members of an impl or a trait.
+fn is_type_declaration_header(scope: &AnyRsElement, came_from: &PsiNode<RsNode>) -> bool {
+    matches!(
+        scope.kind(),
+        SyntaxKind::STRUCT_ITEM
+            | SyntaxKind::ENUM_ITEM
+            | SyntaxKind::TRAIT_ITEM
+            | SyntaxKind::IMPL_ITEM
+            | SyntaxKind::TYPE_ALIAS
+    ) && came_from.kind() != SyntaxKind::MEMBERS
+}
+
 fn walk_up(
     db: &RoverDb,
     start: &PsiNode<RsNode>,
