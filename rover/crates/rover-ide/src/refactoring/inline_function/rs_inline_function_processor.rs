@@ -26,7 +26,7 @@ use rover_core::resolve::ref_::RsReference;
 use rover_core::types::{
     ExtensionsPsiElementExt, ExtensionsRsInferenceContextOwnerExt, Substitution,
 };
-use rover_db::edit::{PsiTransaction, PsiTransactionError};
+use rover_db::edit::{PsiTransaction, PsiTransactionError, text_diff};
 use rover_db::index::SourceRootKind;
 use rover_db::{GlobalSearchScope, RoverDb};
 use rover_syntax::ast_traits::AstNode;
@@ -40,15 +40,18 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::green::{GreenNode, RawSyntaxKind};
 use rover_syntax::literal::{MacroBraces, RsLitExprExt, RsLiteralKindKind};
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
-use rover_syntax::red::{Direction, SyntaxElement, SyntaxNode, TreeOrigin};
+use rover_syntax::red::{Direction, SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEdit;
+use rover_syntax::text_edit::{Indel, TextEdit};
 use rustc_hash::FxHashSet;
 
 use crate::fixes::delete_use_speck;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::ActionContext;
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::RsInlineUsageViewDescriptor;
 use crate::refactoring::freshen_name;
 use crate::refactoring::inline_type_alias::fill_path_with_actual_type;
@@ -236,6 +239,7 @@ impl RsInlineFunctionProcessor {
             .map(|usage| TrackedRange::of(&usage.reference.element()))
             .collect();
         let mut edited_files = FxHashSet::default();
+        let mut changed = ChangedRanges::default();
         let mut handled = 0;
         for (index, usage) in usages.iter().enumerate() {
             if original_position
@@ -275,6 +279,7 @@ impl RsInlineFunctionProcessor {
             }
             for (file_id, edit) in &applied {
                 edited_files.insert(*file_id);
+                changed.add(*file_id, edit);
                 for position in &mut positions[index + 1..] {
                     *position = position.take().and_then(|it| it.map(*file_id, edit));
                 }
@@ -293,12 +298,20 @@ impl RsInlineFunctionProcessor {
                 None => None,
             };
             if let Some(original) = original {
-                let mut editor = SyntaxEditor::new(original.syntax(db));
-                original.delete_with_previous_whitespace(db, &mut editor);
-                transaction.add_syntax_edit(editor)?;
+                let root = original.syntax(db).root();
+                if let Some(file_id) = root.file_id() {
+                    let mut editor = SyntaxEditor::new(root);
+                    original.delete_with_previous_whitespace(db, &mut editor);
+                    let mut applied = AppliedEdits::new();
+                    let edit = editor.finish()?.text_edit;
+                    commit_edits(db, transaction, vec![(file_id, edit)], &mut applied)?;
+                    for (file_id, edit) in &applied {
+                        changed.add(*file_id, edit);
+                    }
+                }
             }
         }
-        Ok(())
+        changed.reformat(db, transaction)
     }
 
     /// Finds the usages, asks the user to confirm the conflicts and performs the refactoring.
@@ -325,18 +338,23 @@ impl RsInlineFunctionProcessor {
         match &usage.kind {
             InlineFunctionUsageKind::Reference => Ok(false),
             InlineFunctionUsageKind::UseSpeck { use_speck } => {
+                // Deleting the speck commits intermediate edits, so it runs in `transaction`.
+                let Some(file_id) = use_speck.psi().file_id() else {
+                    return Ok(false);
+                };
+                let text_before = db.file_text(file_id);
                 let mut ctx = ActionContext::new(db);
+                std::mem::swap(&mut ctx.transaction, transaction);
                 delete_use_speck(&mut ctx, use_speck);
-                let edit = ctx.finish()?;
-                for file_system_edit in edit.file_system_edits {
-                    transaction.add_file_system_edit(file_system_edit);
+                let committed = ctx.commit();
+                std::mem::swap(&mut ctx.transaction, transaction);
+                committed?;
+                if let (Some(before), Some(after)) = (text_before, db.file_text(file_id)) {
+                    let edit = text_diff(&before, &after);
+                    if !edit.is_empty() {
+                        applied.push((file_id, edit));
+                    }
                 }
-                commit_edits(
-                    db,
-                    transaction,
-                    edit.text_edits.into_iter().collect(),
-                    applied,
-                )?;
                 Ok(true)
             }
             InlineFunctionUsageKind::Call(call) => {
@@ -2134,6 +2152,158 @@ fn commit_edits(
     Ok(())
 }
 
+/// The text changed by the committed edits, reformatted once all usages are inlined, like
+/// IntelliJ's postponed formatting of modified PSI. A deletion leaves an empty range at its
+/// position.
+#[derive(Default)]
+struct ChangedRanges {
+    ranges: IndexMap<FileId, Vec<TextRange>>,
+}
+
+impl ChangedRanges {
+    /// Records the text changed by `edit`, moving the ranges recorded before through it.
+    fn add(&mut self, file_id: FileId, edit: &TextEdit) {
+        let ranges = self.ranges.entry(file_id).or_default();
+        ranges.retain_mut(|range| {
+            let start = map_offset(edit, range.start(), false);
+            let end = map_offset(edit, range.end(), false);
+            match start
+                .zip(end)
+                .and_then(|(start, end)| TextRange::try_new(start, end))
+            {
+                Some(mapped) => {
+                    *range = mapped;
+                    true
+                }
+                None => false,
+            }
+        });
+        let mut shift = 0i64;
+        for indel in edit {
+            let inserted = i64::from(u32::from(TextSize::of(indel.insert.as_str())));
+            let start = i64::from(u32::from(indel.delete.start())) + shift;
+            if let (Ok(start), Ok(len)) = (u32::try_from(start), u32::try_from(inserted)) {
+                ranges.push(TextRange::at(TextSize::new(start), TextSize::new(len)));
+            }
+            shift += inserted - i64::from(u32::from(indel.delete.len()));
+        }
+    }
+
+    fn reformat(
+        self,
+        db: &RoverDb,
+        transaction: &mut PsiTransaction,
+    ) -> Result<(), PsiTransactionError> {
+        for (file_id, ranges) in &self.ranges {
+            let Some(root) = db.rust_syntax(*file_id) else {
+                continue;
+            };
+            let edit = reformat_ranges(&root, ranges);
+            if edit.is_empty() {
+                continue;
+            }
+            transaction.add_file_edit(*file_id, edit)?;
+            transaction.commit_to_db(db)?;
+        }
+        Ok(())
+    }
+}
+
+/// Reformats `ranges` of the tree `root`. The line breaks inside the copied code (in a
+/// statement, outside of blocks) aren't reformatted: like IntelliJ's reindentation of copied
+/// PSI, their lines are shifted along with the first line of the copied element, keeping their
+/// indent relative to it.
+fn reformat_ranges(root: &SyntaxNode, ranges: &[TextRange]) -> TextEdit {
+    if ranges.is_empty() {
+        return TextEdit::default();
+    }
+    let text = root.text();
+    let kept: Vec<(SyntaxToken, TextSize)> = root
+        .descendants_with_tokens()
+        .filter_map(SyntaxElement::into_token)
+        .filter(|token| {
+            token.kind() == SyntaxKind::WHITE_SPACE.raw() && token.text().contains('\n')
+        })
+        .filter_map(|token| {
+            let range = token.text_range();
+            let copy = ranges
+                .iter()
+                .find(|it| it.start() < range.start() && range.end() < it.end())?;
+            let parent = token.parent()?;
+            if parent.kind() == SyntaxKind::BLOCK.raw() {
+                return None;
+            }
+            let copied_element = parent
+                .ancestors()
+                .take_while(|node| copy.contains_range(node.text_range()))
+                .take_while(|node| node.kind() != SyntaxKind::BLOCK.raw())
+                .last()?;
+            Some((token, copied_element.text_range().start()))
+        })
+        .collect();
+
+    let mut formatted = Vec::new();
+    for range in ranges {
+        let mut start = range.start();
+        for (token, _) in &kept {
+            let gap = token.text_range();
+            if !range.contains_range(gap) {
+                continue;
+            }
+            if let Some(end) = gap.start().checked_sub(TextSize::new(1))
+                && start <= end
+            {
+                formatted.push(TextRange::new(start, end));
+            }
+            start = gap.end() + TextSize::new(1);
+        }
+        if start <= range.end() {
+            formatted.push(TextRange::new(start, range.end()));
+        }
+    }
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(root, &settings);
+    let format_edit = format_ranges(&*model, &text, &formatted, settings.common_settings());
+
+    let mut indels: Vec<Indel> = format_edit.iter().cloned().collect();
+    for (token, copy_start) in &kept {
+        let shift = line_indent_shift(&text, &format_edit, *copy_start);
+        if shift == 0 {
+            continue;
+        }
+        let old = token.text();
+        let Some((line_feeds, indent)) = old.rsplit_once('\n') else {
+            continue;
+        };
+        let indent = (indent.len() as i64 + shift).max(0) as usize;
+        let new_text = format!("{line_feeds}\n{}", " ".repeat(indent));
+        indels.push(Indel::replace(token.text_range(), new_text));
+    }
+    TextEdit::from_indels(indels).unwrap_or(format_edit)
+}
+
+/// How much `edit` changes the indent of the line containing `offset` of `text`.
+fn line_indent_shift(text: &str, edit: &TextEdit, offset: TextSize) -> i64 {
+    let before = &text[..usize::from(offset)];
+    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let indent = text[line_start..]
+        .chars()
+        .take_while(|c| matches!(c, ' ' | '\t'))
+        .count();
+    let indent_end = TextSize::new((line_start + indent) as u32);
+    let line_start = TextSize::new(line_start as u32);
+    edit.iter()
+        .find(|indel| indel.delete.start() <= line_start && indel.delete.end() == indent_end)
+        .and_then(|indel| {
+            let (_, new_indent) = indel.insert.rsplit_once('\n')?;
+            Some(new_indent.len() as i64 - indent as i64)
+        })
+        .unwrap_or(0)
+}
+
 /// The position of an element in a file, kept up to date across the edits committed while
 /// inlining the usages.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2198,8 +2368,6 @@ fn map_offset(edit: &TextEdit, offset: TextSize, is_start: bool) -> Option<TextS
 
 #[cfg(test)]
 mod tests {
-    use rover_syntax::text_edit::Indel;
-
     use super::*;
 
     fn range(start: u32, end: u32) -> TextRange {

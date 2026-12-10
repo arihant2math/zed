@@ -1213,11 +1213,12 @@ impl<'b> FormattingModel<'b> {
         let layout = self.compute_layout(Some(ranges));
         let mut indels = Vec::new();
         for (gap, white_space) in self.gaps.iter().zip(&layout.white_spaces) {
-            if !gap.editable {
+            let read_only = gap.spacing.as_ref().is_some_and(Spacing::is_read_only);
+            if !gap.editable || read_only || !Self::in_scope(Some(ranges), gap) {
                 continue;
             }
             let original = &self.text[gap.range];
-            let new_text = self.generate_white_space(original, white_space);
+            let new_text = self.generate_white_space(white_space);
             if new_text != original {
                 indels.push(Indel::replace(gap.range, new_text));
             }
@@ -1763,18 +1764,11 @@ impl<'b> FormattingModel<'b> {
         }
     }
 
-    /// The new text of a gap, keeping the contents of the original lines it keeps, IntelliJ's
-    /// `WhiteSpace.generateWhiteSpace`.
-    fn generate_white_space(&self, original: &str, ws: &WhiteSpace) -> String {
+    /// The new text of a gap, IntelliJ's `WhiteSpace.generateWhiteSpace`.
+    fn generate_white_space(&self, ws: &WhiteSpace) -> String {
         let mut result = String::new();
         if ws.line_feeds > 0 {
-            let lines: Vec<&str> = original.split('\n').collect();
-            for line_feed in 0..ws.line_feeds as usize {
-                if line_feed + 1 < lines.len() {
-                    result.push_str(lines[line_feed]);
-                }
-                result.push('\n');
-            }
+            result.extend(std::iter::repeat_n('\n', ws.line_feeds as usize));
             let options = &self.settings.indent_options;
             if options.use_tab_character {
                 let tab_size = options.tab_size.max(1) as i32;
