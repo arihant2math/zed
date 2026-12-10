@@ -8,6 +8,8 @@ use rover_syntax::lexer::{Lexer, RsEscapesLexer, RsHighlightingLexer, TokenType}
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_type::RS_COMMENTS;
 
+pub mod comment_selectioners;
+pub use self::comment_selectioners::*;
 pub mod rs_block_selection_handler;
 pub use self::rs_block_selection_handler::*;
 pub mod rs_field_like_selection_handler;
@@ -49,9 +51,14 @@ pub static ALL_WORD_SELECTION_HANDLERS: &[&dyn ExtendWordSelectionHandler] = &[
     &RsMacroCallSelectionHandler,
 ];
 
-/// The language-independent handlers of the platform, registered before the Rust ones.
-pub static PLATFORM_WORD_SELECTION_HANDLERS: &[&dyn ExtendWordSelectionHandler] =
-    &[&WordSelectioner];
+/// The language-independent handlers of the platform that apply to Rust files, registered
+/// before the Rust ones.
+pub static PLATFORM_WORD_SELECTION_HANDLERS: &[&dyn ExtendWordSelectionHandler] = &[
+    &NaturalLanguageTextSelectioner,
+    &WordSelectioner,
+    &LineCommentSelectioner,
+    &BlockCommentSelectioner,
+];
 
 /// IntelliJ's `WordSelectioner`: the range of any non-comment element plus the word or lexeme
 /// at the caret.
@@ -70,14 +77,34 @@ impl ExtendWordSelectionHandler for WordSelectioner {
         cursor_offset: TextSize,
     ) -> Option<Vec<TextRange>> {
         let _ = db;
-        let mut ranges = if self.can_select(e) {
-            default_select(e, editor_text, cursor_offset).unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        ranges.extend(word_or_lexeme_selection_range(editor_text, cursor_offset));
-        Some(ranges)
+        Some(abstract_word_select(
+            e,
+            editor_text,
+            cursor_offset,
+            self.can_select(e),
+        ))
     }
+}
+
+/// `AbstractWordSelectioner.select`: the ranges of [`default_select`] if the selectioner
+/// `can_select` the element, then the word or lexeme at the caret.
+fn abstract_word_select(
+    e: &SyntaxElement,
+    editor_text: &str,
+    cursor_offset: TextSize,
+    can_select: bool,
+) -> Vec<TextRange> {
+    let mut ranges = if can_select {
+        default_select(e, editor_text, cursor_offset).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    ranges.extend(word_or_lexeme_selection_range(
+        editor_text,
+        cursor_offset,
+        is_java_identifier_part,
+    ));
+    ranges
 }
 
 /// `ExtendWordSelectionHandlerBase.select`: the range of the element, whole lines included.
@@ -258,17 +285,25 @@ fn is_java_identifier_part(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
-/// `SelectWordUtil.getWordSelectionRange` with Java identifier parts as word characters.
-fn word_selection_range(text: &str, cursor_offset: TextSize) -> Option<TextRange> {
-    word_range(text, usize::from(cursor_offset), |_| false)
+/// `SelectWordUtil.getWordSelectionRange`: the run of `is_word_part` characters at the caret.
+fn word_selection_range(
+    text: &str,
+    cursor_offset: TextSize,
+    is_word_part: impl Fn(char) -> bool,
+) -> Option<TextRange> {
+    word_range(text, usize::from(cursor_offset), is_word_part, |_| false)
 }
 
 /// `SelectWordUtil.getWordOrLexemeSelectionRange`: the word at the caret, not extending over
 /// the boundaries of the highlighter's lexemes.
-fn word_or_lexeme_selection_range(text: &str, cursor_offset: TextSize) -> Option<TextRange> {
-    let word = word_selection_range(text, cursor_offset)?;
+fn word_or_lexeme_selection_range(
+    text: &str,
+    cursor_offset: TextSize,
+    is_word_part: impl Fn(char) -> bool + Copy,
+) -> Option<TextRange> {
+    let word = word_selection_range(text, cursor_offset, is_word_part)?;
     let lexemes = highlighter_lexemes(text, usize::from(word.end()));
-    word_range(text, usize::from(cursor_offset), |offset| {
+    word_range(text, usize::from(cursor_offset), is_word_part, |offset| {
         is_lexeme_boundary(text, &lexemes, offset)
     })
 }
@@ -276,6 +311,7 @@ fn word_or_lexeme_selection_range(text: &str, cursor_offset: TextSize) -> Option
 fn word_range(
     text: &str,
     cursor_offset: usize,
+    is_word_part: impl Fn(char) -> bool,
     is_boundary: impl Fn(usize) -> bool,
 ) -> Option<TextRange> {
     let char_at = |offset: usize| text.get(offset..).and_then(|rest| rest.chars().next());
@@ -288,25 +324,25 @@ fn word_range(
     let mut cursor = cursor_offset.min(length);
     if cursor == length
         || cursor > 0
-            && char_at(cursor).is_some_and(|c| !is_java_identifier_part(c))
-            && char_before(cursor).is_some_and(is_java_identifier_part)
+            && char_at(cursor).is_some_and(|c| !is_word_part(c))
+            && char_before(cursor).is_some_and(&is_word_part)
     {
         cursor -= char_before(cursor)?.len_utf8();
     }
 
-    if !char_at(cursor).is_some_and(is_java_identifier_part) {
+    if !char_at(cursor).is_some_and(&is_word_part) {
         return None;
     }
     let mut start = cursor;
     let mut end = cursor;
     while let Some(c) = char_before(start)
-        && is_java_identifier_part(c)
+        && is_word_part(c)
         && !is_boundary(start)
     {
         start -= c.len_utf8();
     }
     while let Some(c) = char_at(end)
-        && is_java_identifier_part(c)
+        && is_word_part(c)
         && (end == start || !is_boundary(end))
     {
         end += c.len_utf8();
@@ -416,7 +452,9 @@ impl SelectWordUtil {
                 TextRange::new(offset(lexer.token_start()), offset(lexer.token_end()));
             if lexer.token_start() <= cursor && cursor < lexer.token_end() {
                 if matches!(token_type, TokenType::Rust(_)) {
-                    if let Some(word) = word_selection_range(editor_text, cursor_offset) {
+                    if let Some(word) =
+                        word_selection_range(editor_text, cursor_offset, is_java_identifier_part)
+                    {
                         result.push(TextRange::new(
                             word.start().max(token_range.start()),
                             word.end().min(token_range.end()),
