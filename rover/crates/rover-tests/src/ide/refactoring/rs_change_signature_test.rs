@@ -3,11 +3,15 @@
 use std::collections::BTreeSet;
 use std::panic::{self, AssertUnwindSafe};
 
-use rover_syntax::generated::nodes::{RsTypeReference, RsValueParameter};
+use rover_base::text::TextRange;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{
+    RsConstant, RsFunction, RsStructItem, RsTypeReference, RsValueParameter,
+};
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::harness::RsRefactoringTestBase;
 use rover_test_harness::hooks::HookError;
-use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
+use rover_test_harness::json_runner::{CorpusRunner, DriverContext, MethodContext, Unsupported};
 use rover_test_harness::util::panic_message;
 use serde_json::{Value, json};
 
@@ -25,8 +29,8 @@ impl SignatureEdits<'_> {
         self.edits.push(json!({ "name": name }));
     }
 
-    fn return_type(&mut self, type_: &str) {
-        self.edits.push(json!({ "returnType": type_ }));
+    fn return_type(&mut self, type_: impl Into<Value>) {
+        self.edits.push(json!({ "returnType": type_.into() }));
     }
 
     /// `visibility = createVisibility(vis)`, `""` for `visibility = null`.
@@ -84,31 +88,58 @@ impl SignatureEdits<'_> {
     }
 
     /// `parameters[index].type = type`.
-    fn set_type(&mut self, index: usize, type_: &str) {
-        self.edits.push(json!({ "type": type_, "index": index }));
+    fn set_type(&mut self, index: usize, type_: impl Into<Value>) {
+        self.edits
+            .push(json!({ "type": type_.into(), "index": index }));
     }
 
-    /// The type of `findElementInEditor<RsValueParameter>()`.
-    fn value_parameter_type(&self) -> String {
+    /// `findElementInEditor<RsValueParameter>().typeReference`.
+    fn value_parameter_type(&self) -> Value {
         let db = self.fixture.db();
-        find_element_in_editor::<RsValueParameter>(self.fixture)
+        let type_reference = find_element_in_editor::<RsValueParameter>(self.fixture)
             .type_reference(db)
-            .expect("the parameter has a type")
-            .text(db)
+            .expect("the parameter has a type");
+        json!({ "at": range(type_reference.text_range()) })
     }
 
     /// `findElementInEditor<RsTypeReference>()`.
-    fn type_reference_text(&self) -> String {
-        find_element_in_editor::<RsTypeReference>(self.fixture).text(self.fixture.db())
+    fn type_reference(&self) -> Value {
+        let type_reference = find_element_in_editor::<RsTypeReference>(self.fixture);
+        json!({ "at": range(type_reference.text_range()) })
+    }
+
+    /// `referToType(text, findElementInEditor<T>())`.
+    fn refer_to_type<T: AstNode>(&self, text: &str) -> Value {
+        json!({ "text": text, "context": self.marked_element_range::<T>() })
+    }
+
+    /// `createExprWithContext(text, findElementInEditor<T>())`.
+    fn expr_with_context<T: AstNode>(&self, text: &str) -> Value {
+        json!({ "text": text, "context": self.marked_element_range::<T>() })
+    }
+
+    fn marked_element_range<T: AstNode>(&self) -> Value {
+        let element = find_element_in_editor::<T>(self.fixture);
+        range(element.text_range())
     }
 }
 
-/// `parameter(patText, type, defaultValue)`.
-fn param(pattern: &str, type_: &str, default_value: Option<&str>) -> Value {
+fn range(range: TextRange) -> Value {
+    json!([u32::from(range.start()), u32::from(range.end())])
+}
+
+/// `createExprWithContext(text, function)`.
+fn expr_with_function_context(text: &str) -> Value {
+    json!({ "text": text, "context": "function" })
+}
+
+/// `parameter(patText, type, defaultValue)`: `createType` for a string type, `createExpr` for a
+/// string default value.
+fn param(pattern: &str, type_: impl Into<Value>, default_value: Option<Value>) -> Value {
     json!({
         "pattern": pattern,
-        "type": type_,
-        "defaultValue": default_value.unwrap_or_default(),
+        "type": type_.into(),
+        "defaultValue": default_value.unwrap_or_else(|| json!("")),
     })
 }
 
@@ -516,7 +547,7 @@ fn test_add_return_type_with_default_type_arguments(ctx: &MethodContext<'_>) {
     "#,
         |c| {
             let parameter = c.value_parameter_type();
-            c.return_type(&parameter);
+            c.return_type(parameter);
         },
     );
 }
@@ -894,7 +925,7 @@ fn test_add_parameter_with_lifetime(ctx: &MethodContext<'_>) {
     "#,
         |c| {
             let parameter = c.value_parameter_type();
-            c.add(None, param("b", &parameter, None));
+            c.add(None, param("b", parameter, None));
         },
     );
 }
@@ -914,7 +945,7 @@ fn test_add_parameter_with_default_type_arguments(ctx: &MethodContext<'_>) {
     "#,
         |c| {
             let parameter = c.value_parameter_type();
-            c.add(None, param("b", &parameter, None));
+            c.add(None, param("b", parameter, None));
         },
     );
 }
@@ -962,7 +993,7 @@ fn test_add_only_parameter_with_default_value(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.add(None, param("a", "u32", Some("10")));
+            c.add(None, param("a", "u32", Some(json!("10"))));
         },
     );
 }
@@ -983,7 +1014,7 @@ fn test_add_last_parameter_with_default_value(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.add(None, param("b", "u32", Some("10")));
+            c.add(None, param("b", "u32", Some(json!("10"))));
         },
     );
 }
@@ -1016,7 +1047,10 @@ fn test_import_default_value_type(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.add(None, param("b", "S", Some("S(1)")));
+            c.add(
+                None,
+                param("b", "S", Some(expr_with_function_context("S(1)"))),
+            );
         },
     );
 }
@@ -1047,7 +1081,7 @@ fn test_don_t_import_default_value_type_from_current_module(ctx: &MethodContext<
         }
     "#,
         |c| {
-            let default_value = "S";
+            let default_value = c.expr_with_context::<RsConstant>("S");
             c.add(None, param("a", "i32", Some(default_value)));
         },
     );
@@ -1093,7 +1127,14 @@ fn test_import_default_value_type_inside_path(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.add(None, param("b", "S1<S2>", Some("S1::<S2>(Option::None)")));
+            c.add(
+                None,
+                param(
+                    "b",
+                    "S1<S2>",
+                    Some(expr_with_function_context("S1::<S2>(Option::None)")),
+                ),
+            );
         },
     );
 }
@@ -1558,7 +1599,8 @@ fn test_import_return_type_in_different_module(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.return_type("S");
+            let type_ = c.refer_to_type::<RsStructItem>("S");
+            c.return_type(type_);
         },
     );
 }
@@ -1583,7 +1625,8 @@ fn test_don_t_import_return_type_when_used_absolute_path(ctx: &MethodContext<'_>
         }    //^
     "#,
         |c| {
-            c.return_type("crate::foo::S");
+            let type_ = c.refer_to_type::<RsFunction>("crate::foo::S");
+            c.return_type(type_);
         },
     );
 }
@@ -1612,7 +1655,8 @@ fn test_import_new_parameter_type_in_different_module(ctx: &MethodContext<'_>) {
         }
     "#,
         |c| {
-            c.add(None, param("s", "S", None));
+            let type_ = c.refer_to_type::<RsStructItem>("S");
+            c.add(None, param("s", type_, None));
         },
     );
 }
@@ -1641,7 +1685,8 @@ fn test_import_changed_parameter_type_in_different_module(ctx: &MethodContext<'_
         }
     "#,
         |c| {
-            c.set_type(0, "S");
+            let type_ = c.refer_to_type::<RsStructItem>("S");
+            c.set_type(0, type_);
         },
     );
 }
@@ -2018,9 +2063,9 @@ fn test_do_not_import_default_type_arguments(ctx: &MethodContext<'_>) {
         fn bar/*caret*/(a: Vec) -> Vec {}
     "#,
         |c| {
-            let vec = c.type_reference_text();
-            c.add(None, param("a", &vec, None));
-            c.return_type(&vec);
+            let vec = c.type_reference();
+            c.add(None, param("a", vec.clone(), None));
+            c.return_type(vec);
         },
     );
 }
@@ -2053,9 +2098,9 @@ fn test_import_aliased_type(ctx: &MethodContext<'_>) {
         fn bar(a: Foo) -> Foo {}
     "#,
         |c| {
-            let foo = c.type_reference_text();
-            c.add(None, param("a", &foo, None));
-            c.return_type(&foo);
+            let foo = c.type_reference();
+            c.add(None, param("a", foo.clone(), None));
+            c.return_type(foo);
         },
     );
 }
@@ -2083,7 +2128,21 @@ fn test_add_self_parameter_to_function(ctx: &MethodContext<'_>) {
     );
 }
 
+/// `checkError(code, errorMessage)`: the change signature action fails with `error_message`
+/// before the dialog is shown.
+fn check_error(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let error_message = ctx.call.string(1)?;
+    RsRefactoringTestBase::new("change_signature", json!({ "edits": [] }))
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check_error(ctx.call.string(0)?, |message| {
+            assert_eq!(error_message, message)
+        });
+    Ok(())
+}
+
 pub fn register(runner: &mut CorpusRunner) {
+    runner.register("RsChangeSignatureTest", "checkError", check_error);
     runner.register_ported(
         "RsChangeSignatureTest",
         "test available if a parameter is cfg-enabled",

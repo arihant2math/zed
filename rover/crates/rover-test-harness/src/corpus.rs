@@ -36,7 +36,7 @@ use crate::util::rover_root;
 const WORKER_ENV: &str = "ROVER_CORPUS_WORKER";
 const RESULT_PREFIX: &str = "\u{1}rover-corpus ";
 const READY: &str = "ready";
-const MESSAGE_LIMIT: usize = 2000;
+const MESSAGE_LIMIT: usize = 8000;
 const STDERR_TAIL: usize = 16 * 1024;
 const TEST_STACK_SIZE: usize = 64 * 1024 * 1024;
 
@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn messages_are_truncated_on_char_boundaries() {
-        let message = "é".repeat(3000);
+        let message = "é".repeat(MESSAGE_LIMIT + 1000);
         assert_eq!(truncate_message(&message).chars().count(), MESSAGE_LIMIT);
         assert_eq!(truncate_message("short"), "short");
     }

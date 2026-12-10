@@ -47,6 +47,7 @@ use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
     TestEngineHooks, TypeRenderMode, engine_hooks,
 };
+use crate::stdlib_cache::test_toolchain;
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
 use crate::util::{intellij_testdata_dir, panic_message, trim_indent};
@@ -2549,6 +2550,10 @@ fn macro_expansion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(ctx.config.clone())
             .named(&ctx.method.name)
             .check_single_macro_by_tree(call.string(0)?, call.string(1)?),
+        "doErrorTest" => RsMacroExpansionTestBase::new()
+            .with_config(ctx.config.clone())
+            .named(&ctx.method.name)
+            .do_error_test(call.string(0)?),
         other => {
             return Err(Unsupported::new(format!(
                 "no macro expansion driver for `{other}`"
@@ -2792,7 +2797,15 @@ pub struct CorpusRunner {
     dropped: FxHashMap<(SmolStr, SmolStr), SmolStr>,
     supported_deferred: Vec<SmolStr>,
     skip_reasons: FxHashMap<SmolStr, SkipTestReason>,
+    toolchain_dependent: FxHashMap<(SmolStr, SmolStr), ToolchainDependency>,
     hooks: Arc<dyn TestEngineHooks>,
+}
+
+/// The Rust release whose standard library or tools no longer produce what a test expects.
+#[derive(Debug, Clone)]
+struct ToolchainDependency {
+    since: (u64, u64),
+    change: SmolStr,
 }
 
 impl Default for CorpusRunner {
@@ -2811,6 +2824,7 @@ impl CorpusRunner {
             dropped: FxHashMap::default(),
             supported_deferred: Vec::new(),
             skip_reasons: FxHashMap::default(),
+            toolchain_dependent: FxHashMap::default(),
             hooks,
         };
         for callee in [
@@ -3126,7 +3140,12 @@ impl CorpusRunner {
             runner.register(class, "doTest", code_vision_driver);
         }
         runner.register("RsTodoTest", "doTest", todo_driver);
-        for callee in ["doTest", "checkSingleMacro", "checkSingleMacroByTree"] {
+        for callee in [
+            "doTest",
+            "checkSingleMacro",
+            "checkSingleMacroByTree",
+            "doErrorTest",
+        ] {
             runner.register("RsMacroExpansionTestBase", callee, macro_expansion_driver);
         }
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
@@ -3239,6 +3258,57 @@ impl CorpusRunner {
         self.skip_reasons.insert(SmolStr::new(class), reason);
     }
 
+    /// Marks the method `method` of `class` as expecting the standard library or the tools of
+    /// Rust releases before `since` (`major.minor`), which `change` changed. Like a
+    /// `@MaxRustcVersion` annotation, the test is skipped when the toolchain of the machine is
+    /// at least that new.
+    #[track_caller]
+    pub fn register_toolchain_dependent(
+        &mut self,
+        class: &str,
+        method: &str,
+        since: &str,
+        change: &str,
+    ) {
+        let (major, minor) = since
+            .split_once('.')
+            .and_then(|(major, minor)| Some((major.parse().ok()?, minor.parse().ok()?)))
+            .unwrap_or_else(|| panic!("`{since}` is not a `major.minor` Rust release"));
+        let previous = self.toolchain_dependent.insert(
+            (SmolStr::new(class), SmolStr::new(method)),
+            ToolchainDependency {
+                since: (major, minor),
+                change: SmolStr::new(change),
+            },
+        );
+        assert!(
+            previous.is_none(),
+            "`{class}.{method}` is registered as toolchain dependent twice"
+        );
+    }
+
+    /// Why the method cannot run with the toolchain of the machine, see
+    /// [`CorpusRunner::register_toolchain_dependent`].
+    fn toolchain_skip_reason(&self, file: &CorpusFile, method: &TestMethod) -> Option<String> {
+        let dependency = file.class_chain().find_map(|class| {
+            self.toolchain_dependent
+                .get(&(SmolStr::new(class), SmolStr::new(&method.name)))
+        })?;
+        let version = &test_toolchain()?
+            .rustc_info
+            .as_ref()?
+            .version
+            .as_ref()?
+            .semver;
+        let (major, minor) = dependency.since;
+        ((version.major, version.minor) >= dependency.since).then(|| {
+            format!(
+                "Rust {major}.{minor} changed {}; the test expects an older release, {version} found",
+                dependency.change
+            )
+        })
+    }
+
     /// Whether the tests of the Kotlin file `kotlin` run although the plan defers them.
     pub fn supports_deferred(&self, kotlin: &str) -> bool {
         self.supported_deferred
@@ -3331,6 +3401,9 @@ impl CorpusRunner {
             if let Some(reason) = probe.skip_test_reason() {
                 return Outcome::Skipped(reason);
             }
+        }
+        if let Some(reason) = self.toolchain_skip_reason(file, method) {
+            return Outcome::Skipped(reason);
         }
         let base = RsTestBase::new()
             .named(&method.name)

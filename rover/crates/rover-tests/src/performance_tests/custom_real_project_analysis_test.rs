@@ -12,6 +12,13 @@ use super::rs_real_project_analysis_test::{
 };
 
 pub fn register(runner: &mut CorpusRunner) {
+    runner.register_skip_reason("CustomRealProjectAnalysisTest", |_| {
+        std::env::var_os("PROJECTS").is_none().then(|| {
+            "runs only in the regressions workflow, with the projects of the `PROJECTS` env \
+             variable, which is not set"
+                .to_owned()
+        })
+    });
     runner.register_method("CustomRealProjectAnalysisTest", "test", |ctx| {
         test(&ctx.base());
         Ok(())

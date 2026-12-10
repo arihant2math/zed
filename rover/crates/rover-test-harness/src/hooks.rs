@@ -597,6 +597,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("expand_macro_recursively"))
     }
 
+    /// `RsMacroExpansionTestBase.expandMacroAsTextWithErr` of the macro call at `range`: expands
+    /// the call by the function-like expander without the expansion cache, giving the expansion
+    /// error if it fails. Fails if the call cannot be resolved.
+    fn expand_macro_with_err(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _range: TextRange,
+    ) -> HookResult<Result<(), String>> {
+        Err(HookError::Unwired("expand_macro_with_err"))
+    }
+
     /// The only `RsOuterAttributeOwner` of the file, or the only one with raw meta items if
     /// there are several; fails if there is no such element.
     fn item_with_attrs(&self, _db: &RoverDb, _file: FileId) -> HookResult<ItemWithAttrs> {

@@ -48,7 +48,7 @@ fn line_number(text: &str, offset: usize) -> usize {
 /// `StringUtil.skipWhitespaceBackward`.
 fn skip_whitespace_backward(text: &str, mut offset: usize) -> usize {
     let bytes = text.as_bytes();
-    while offset > 0 && bytes[offset - 1].is_ascii_whitespace() {
+    while offset > 0 && matches!(bytes[offset - 1], b' ' | b'\t') {
         offset -= 1;
     }
     offset
@@ -57,7 +57,7 @@ fn skip_whitespace_backward(text: &str, mut offset: usize) -> usize {
 /// `StringUtil.skipWhitespaceForward`.
 fn skip_whitespace_forward(text: &str, mut offset: usize) -> usize {
     let bytes = text.as_bytes();
-    while offset < bytes.len() && bytes[offset].is_ascii_whitespace() {
+    while offset < bytes.len() && matches!(bytes[offset], b' ' | b'\t') {
         offset += 1;
     }
     offset

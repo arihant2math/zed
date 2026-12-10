@@ -3,14 +3,15 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
+use rover_base::vfs::VfsPath;
 use rover_core::injected::injected_files;
 use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
 use rover_core::psi::attr_cache::AttrCache;
-use rover_core::psi::element::{
-    AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
-};
+use rover_core::psi::element::{AnyRsElement, AnyRsNamedElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
-use rover_db::RoverDb;
+use rover_db::files::FileKind;
+use rover_db::index::SourceRootKind;
+use rover_db::{GlobalSearchScope, RoverDb};
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEvaluator;
 use rover_ide::search::{FindUsagesUi, RsFindUsagesHandlerFactory, RsUsageTypeProvider};
@@ -26,6 +27,7 @@ use rover_test_harness::hooks::{
 use rover_toml::resolve::{
     CargoTomlReference, CargoTomlReferenceContributor, RsCargoTomlIntegrationReferenceContributor,
 };
+use rover_toml::search::{CargoTomlFindUsagesHandlerFactory, CargoTomlUsageTypeProvider};
 
 use super::navigation::named_element;
 
@@ -124,7 +126,7 @@ fn resolved_element(db: &RoverDb, element: &AnyRsElement) -> ResolvedElement {
         .contextual_file(db)
         .and_then(|it| it.rs_file_skipping_code_fragments(db))
         .and_then(|it| it.path(db))
-        .unwrap_or_else(|| rover_base::vfs::VfsPath::new_memory("/<unknown>"));
+        .unwrap_or_else(|| VfsPath::new_memory("/<unknown>"));
     let psi = element.psi();
     let text = match psi.file_id() {
         Some(file_id) if !db.is_ast_loaded(file_id) => format!("{:?}", psi.kind()),
@@ -172,14 +174,14 @@ fn resolved_key_segment(db: &RoverDb, segment: &TomlKeySegment) -> ResolvedEleme
         file: syntax
             .file_id()
             .and_then(|it| db.file_path(it))
-            .unwrap_or_else(|| rover_base::vfs::VfsPath::new_memory("/<unknown>")),
+            .unwrap_or_else(|| VfsPath::new_memory("/<unknown>")),
         package: None,
         text: syntax.text(),
     }
 }
 
 /// A file or a directory as a resolve target, `PsiFileSystemItem`.
-fn resolved_file_system_item(path: rover_base::vfs::VfsPath) -> ResolvedElement {
+fn resolved_file_system_item(path: VfsPath) -> ResolvedElement {
     ResolvedElement {
         key: None,
         text: path.to_string(),
@@ -478,20 +480,14 @@ pub fn find_usages(
     offset: TextSize,
     dialog: Option<bool>,
 ) -> HookResult<Vec<FoundUsage>> {
+    if let Some(toml) = db.parse_toml_file(file) {
+        return find_cargo_feature_usages(db, toml.syntax(), offset);
+    }
     let root = db
         .rust_syntax(file)
         .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
     let source = find_element_at(&root, offset)
-        .filter(|token| {
-            matches!(
-                SyntaxKind::from_raw(token.kind()),
-                Some(SyntaxKind::IDENTIFIER | SyntaxKind::QUOTE_IDENTIFIER)
-            )
-        })
-        .and_then(|token| token.parent())
-        .map(|node| PsiNode::new(RsNode::from(node)))
-        .filter(|node| AnyRsNamedElement::can_cast(node.raw_kind()))
-        .and_then(AnyRsElement::from_psi_node)
+        .and_then(|token| named_element(db, &token))
         .ok_or_else(|| HookError::Failed("Element not found".to_owned()))?;
     let handler = RsFindUsagesHandlerFactory.create_find_usages_handler(
         db,
@@ -519,6 +515,93 @@ pub fn find_usages(
                 usage_type,
             });
         }
+    }
+    Ok(usages)
+}
+
+/// `myFixture.findUsages(element)` for the feature declared by the `Cargo.toml` key segment
+/// whose name is at `offset`: `CargoTomlFindUsagesHandlerFactory` creates a plain
+/// `FindUsagesHandler`, so the usages are the references to the key segment from the
+/// `Cargo.toml` files and the `cfg` attributes of the project.
+fn find_cargo_feature_usages(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    offset: TextSize,
+) -> HookResult<Vec<FoundUsage>> {
+    let source = find_element_at(root, offset)
+        .and_then(|token| token.parent())
+        .filter(|node| TomlKeySegment::can_cast(node.kind()))
+        .map(SyntaxElement::Node)
+        .filter(|element| CargoTomlFindUsagesHandlerFactory.can_find_usages(db, element))
+        .ok_or_else(|| HookError::Failed("Element not found".to_owned()))?;
+    let handler = CargoTomlFindUsagesHandlerFactory.create_find_usages_handler(&source, false);
+    let target = handler.psi_element().as_node().map(SyntaxNode::node_key);
+    let resolves_to_target = |segments: Vec<TomlKeySegment>| {
+        segments
+            .iter()
+            .any(|it| Some(it.syntax().node_key()) == target)
+    };
+    let project_dirs: Vec<VfsPath> = db
+        .cargo_projects()
+        .into_iter()
+        .flat_map(|it| it.all_projects())
+        .filter_map(|it| it.root_dir())
+        .collect();
+    let mut usages = Vec::new();
+    for file in db.files().file_ids() {
+        let Some(data) = db.file_data(file) else {
+            continue;
+        };
+        let path = data.path();
+        // `GlobalSearchScope.projectScope`: the content of the project, with the packages
+        // inside the project directory that are not workspace members.
+        let in_project = GlobalSearchScope::Project.contains(file, data.source_root())
+            || (data.source_root() == SourceRootKind::Library
+                && project_dirs.iter().any(|dir| path.starts_with(dir)));
+        if !in_project {
+            continue;
+        }
+        let hosts: Vec<SyntaxNode> = match data.kind() {
+            FileKind::Toml => db.parse_toml_file(file).map_or_else(Vec::new, |toml| {
+                toml.syntax()
+                    .descendants()
+                    .filter(|node| {
+                        CargoTomlReferenceContributor::get_references(db, node)
+                            .into_iter()
+                            .any(|reference| match reference {
+                                CargoTomlReference::FeatureDependency(it) => {
+                                    resolves_to_target(it.multi_resolve(db))
+                                }
+                                CargoTomlReference::DependencyFeature(it) => {
+                                    resolves_to_target(it.multi_resolve(db))
+                                }
+                                CargoTomlReference::Dependency(_) | CargoTomlReference::File(_) => {
+                                    false
+                                }
+                            })
+                    })
+                    .collect()
+            }),
+            FileKind::Rust => db.rust_syntax(file).map_or_else(Vec::new, |root| {
+                root.descendants()
+                    .filter(|node| {
+                        RsCargoTomlIntegrationReferenceContributor::get_references(db, node)
+                            .into_iter()
+                            .any(|it| resolves_to_target(it.multi_resolve(db)))
+                    })
+                    .collect()
+            }),
+            FileKind::Other => Vec::new(),
+        };
+        usages.extend(hosts.into_iter().map(|host| {
+            FoundUsage {
+                file: path.to_owned(),
+                offset: host.text_range().start(),
+                usage_type: CargoTomlUsageTypeProvider
+                    .get_usage_type(db, &SyntaxElement::Node(host))
+                    .map(|it| it.to_string()),
+            }
+        }));
     }
     Ok(usages)
 }

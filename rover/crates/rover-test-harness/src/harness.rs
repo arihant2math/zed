@@ -1059,16 +1059,35 @@ impl RsMacroExpansionTestBase {
             check_single_macro_in_editor(fixture, expected_expansion);
         });
     }
+
+    /// `doErrorTest(code)`: the expansion of the macro call at the `^` marker of the file
+    /// fails.
+    #[track_caller]
+    pub fn do_error_test(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let range = macro_call_in_editor(fixture);
+            let expansion = expect_hook(fixture.hooks().expand_macro_with_err(
+                fixture.db(),
+                fixture.file_id(),
+                range,
+            ));
+            assert!(
+                expansion.is_err(),
+                "The macro call at the `^` marker expanded without errors:\n{}",
+                fixture.file_text()
+            );
+        });
+    }
 }
 
-/// `findElementInEditor<RsMacroCall>("^")` followed by `checkMacroExpansion`.
+/// `findElementInEditor<RsMacroCall>("^")`: the range of the macro call at the `^` marker.
 #[track_caller]
-fn check_single_macro_in_editor(fixture: &TestFixture, expected_expansion: &str) {
+fn macro_call_in_editor(fixture: &TestFixture) -> TextRange {
     let marker = fixture.find_marker("^");
     assert!(marker.data.is_empty(), "Did not expect marker data");
     let (db, file) = (fixture.db(), fixture.file_id());
-    let range = db
-        .rust_syntax(file)
+    db.rust_syntax(file)
         .and_then(|root| root.token_at_offset(marker.offset).right_biased())
         .and_then(|token| {
             token
@@ -1076,7 +1095,13 @@ fn check_single_macro_in_editor(fixture: &TestFixture, expected_expansion: &str)
                 .find(|it| it.kind() == SyntaxKind::MACRO_CALL.raw())
         })
         .map(|call| call.text_range())
-        .unwrap_or_else(|| panic!("No RsMacroCall at the `^` marker:\n{}", fixture.file_text()));
+        .unwrap_or_else(|| panic!("No RsMacroCall at the `^` marker:\n{}", fixture.file_text()))
+}
+
+/// `findElementInEditor<RsMacroCall>("^")` followed by `checkMacroExpansion`.
+#[track_caller]
+fn check_single_macro_in_editor(fixture: &TestFixture, expected_expansion: &str) {
+    let range = macro_call_in_editor(fixture);
     check_macro_expansion(
         fixture,
         range,
@@ -4118,8 +4143,10 @@ impl RsTypingTestBase {
                 file_name,
                 |fixture| {
                     let hooks = fixture.hooks().clone();
-                    fixture.with_editor(|db, editor| {
-                        expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                    fixture.run_for_each_caret(|fixture| {
+                        fixture.with_editor(|db, editor| {
+                            expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                        })
                     });
                 },
             );

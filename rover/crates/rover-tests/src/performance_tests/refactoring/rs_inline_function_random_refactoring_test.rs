@@ -32,6 +32,13 @@ const ONLY_SAME_MOD: bool = true;
 const ONLY_FUNCTIONS: bool = false;
 
 pub fn register(runner: &mut CorpusRunner) {
+    runner.register_skip_reason("RsInlineFunctionRandomRefactoringTest", |_| {
+        Some(
+            "random refactorings on a real project that repeat until one fails; upstream test \
+             runs exclude it"
+                .to_owned(),
+        )
+    });
     crate::performance_tests::register_project_tests(
         runner,
         "RsInlineFunctionRandomRefactoringTest",

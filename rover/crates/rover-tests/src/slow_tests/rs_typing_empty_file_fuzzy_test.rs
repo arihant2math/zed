@@ -4,7 +4,8 @@ use std::panic::{self, AssertUnwindSafe};
 
 use super::PortedTest;
 use rover_test_harness::fixture::RsTestBase;
-use rover_test_harness::harness::RsTypingTestBase;
+use rover_test_harness::harness::check_by_text;
+use rover_test_harness::hooks::expect_hook;
 
 pub const TESTS: &[PortedTest] = &[PortedTest {
     class: "RsTypingEmptyFileFuzzyTest",
@@ -12,9 +13,20 @@ pub const TESTS: &[PortedTest] = &[PortedTest {
     run: fuzzy,
 }];
 
+/// `checkByText(before, after) { myFixture.type(c) }`.
+fn do_test(base: &RsTestBase, c: char, before: &str, after: &str) {
+    base.run(|fixture| {
+        check_by_text(fixture, before, after, "main.rs", |fixture| {
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| {
+                expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+            });
+        });
+    });
+}
+
 fn fuzzy(base: &RsTestBase) {
-    let typing = RsTypingTestBase::new().with_config(base.config().clone());
-    let do_test = |c: char, before: &str, after: &str| typing.do_test_by_text(before, after, c);
+    let do_test = |c: char, before: &str, after: &str| do_test(base, c, before, after);
     // These chars cause problems or require special treating
     let blacklist = ['\u{8}', '\t', '\r', '"', '(', '[', '{'];
     let chars = (0..=128u32)

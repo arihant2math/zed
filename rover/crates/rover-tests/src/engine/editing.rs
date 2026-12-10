@@ -30,11 +30,10 @@ use rover_ide::formatter::rustfmt_formatting_service::{
 };
 use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
-    ActionContext, ChangeSignatureInput, ChangeSignatureParameter, CommonCodeStyleSettings, Editor,
-    ExpressionChooserInput, ExpressionChooserStep, ExtractFunctionInput, ExtractFunctionParameter,
-    ExtractStructFieldsInput, FunctionVisibility, MemberChooserInput, MockRefactoringUi,
-    MoveFilesInput, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
-    RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
+    ActionContext, CommonCodeStyleSettings, Editor, ExpressionChooserInput, ExpressionChooserStep,
+    ExtractFunctionInput, ExtractFunctionParameter, ExtractStructFieldsInput, FunctionVisibility,
+    MemberChooserInput, MockRefactoringUi, MoveFilesInput, RefactoringContext, RefactoringHandler,
+    RefactoringPrepareData, RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
 use rover_ide::refactoring::convert_struct::{
     RsConvertToNamedFieldsAction, RsConvertToTupleAction,
@@ -779,94 +778,6 @@ fn perform_move_at_caret(ctx: &mut RefactoringContext<'_>) -> HookResult<()> {
 /// The mock extract function dialog of `RsExtractFunctionTest`: answers with the `name` and
 /// `public` options, deselecting the `no_selected` parameters and forcing the mutability of
 /// the `mutability_override` ones.
-/// The mocked change signature dialog of `withMockChangeFunctionSignature`: applies the
-/// `edits` of the options to the signature, in order:
-/// - `{"name": "bar"}`, `{"visibility": "pub"}` (`""` for none), `{"returnType": "u32"}`,
-///   `{"isAsync": true}`, `{"isUnsafe": false}`;
-/// - `{"add": parameter, "index": 1}` (at the end without `index`), `{"set": parameter,
-///   "index": 0}`, `{"removeAt": 0}`, `{"removeLast": true}`, `{"clear": true}`,
-///   `{"swap": [0, 1]}`, `{"copy": 1, "index": 0}`, `{"pattern": "x", "index": 0}` and
-///   `{"type": "u32", "index": 0}`;
-///
-/// where a parameter is `{"pattern": "x", "type": "u32", "defaultValue": "1"}`.
-fn change_signature_ui(options: &serde_json::Value) -> HookResult<MockRefactoringUi> {
-    let edits = options
-        .get("edits")
-        .and_then(|it| it.as_array())
-        .cloned()
-        .ok_or_else(|| failed("no `edits` option"))?;
-    Ok(MockRefactoringUi::new().with_responder(move |data| {
-        let RefactoringPrepareData::ChangeSignature(data) = data else {
-            panic!("unexpected `{}` refactoring step", data.kind_name());
-        };
-        let mut input = data.unchanged_input();
-        for edit in &edits {
-            apply_change_signature_edit(&mut input, edit);
-        }
-        Some(RefactoringUserInput::ChangeSignature(input))
-    }))
-}
-
-fn apply_change_signature_edit(input: &mut ChangeSignatureInput, edit: &serde_json::Value) {
-    let string = |key: &str| edit.get(key).and_then(|it| it.as_str()).map(str::to_owned);
-    let index = || {
-        edit.get("index")
-            .and_then(|it| it.as_u64())
-            .map(|it| it as usize)
-    };
-    let parameter = |value: &serde_json::Value| ChangeSignatureParameter {
-        old_index: None,
-        pattern: value["pattern"].as_str().unwrap_or_default().to_owned(),
-        ty: value["type"].as_str().unwrap_or_default().to_owned(),
-        default_value: value["defaultValue"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
-    };
-    let parameters = &mut input.parameters;
-    if let Some(name) = string("name") {
-        input.name = name;
-    } else if let Some(visibility) = string("visibility") {
-        input.visibility = visibility;
-    } else if let Some(return_type) = string("returnType") {
-        input.return_type = return_type;
-    } else if let Some(is_async) = edit.get("isAsync").and_then(|it| it.as_bool()) {
-        input.is_async = is_async;
-    } else if let Some(is_unsafe) = edit.get("isUnsafe").and_then(|it| it.as_bool()) {
-        input.is_unsafe = is_unsafe;
-    } else if let Some(added) = edit.get("add") {
-        let index = index().unwrap_or(parameters.len());
-        parameters.insert(index, parameter(added));
-    } else if let Some(value) = edit.get("set") {
-        let index = index().expect("`set` needs an index");
-        parameters[index] = parameter(value);
-    } else if let Some(index) = edit.get("removeAt").and_then(|it| it.as_u64()) {
-        parameters.remove(index as usize);
-    } else if edit.get("removeLast").is_some() {
-        parameters.pop();
-    } else if edit.get("clear").is_some() {
-        parameters.clear();
-    } else if let Some([a, b]) = edit
-        .get("swap")
-        .and_then(|it| it.as_array())
-        .map(Vec::as_slice)
-    {
-        parameters.swap(
-            a.as_u64().unwrap_or_default() as usize,
-            b.as_u64().unwrap_or_default() as usize,
-        );
-    } else if let Some(from) = edit.get("copy").and_then(|it| it.as_u64()) {
-        let index = index().expect("`copy` needs an index");
-        parameters[index] = parameters[from as usize].clone();
-    } else if let Some(pattern) = string("pattern") {
-        parameters[index().expect("`pattern` needs an index")].pattern = pattern;
-    } else if let Some(ty) = string("type") {
-        parameters[index().expect("`type` needs an index")].ty = ty;
-    } else {
-        panic!("unknown change signature edit {edit}");
-    }
-}
-
 fn extract_function_ui(options: &serde_json::Value) -> HookResult<MockRefactoringUi> {
     let name = options
         .get("name")
@@ -1114,7 +1025,6 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
             .map(MockIntroduceConstantChooser::ui)
             .unwrap_or_else(MockRefactoringUi::new),
         ("extract_function", _, _) => extract_function_ui(&request.options)?,
-        ("change_signature", _, _) => change_signature_ui(&request.options)?,
         ("extract_struct_fields", _, _) => extract_struct_fields_ui(&request.options),
         ("generate", _, _) => struct_member_chooser
             .as_ref()
@@ -1137,7 +1047,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "move_top_level_items" => move_top_level_items(&mut ctx, &request.options)?,
         "extract_function" => RsExtractFunctionHandler.invoke(&mut ctx),
         "change_signature" => {
-            rover_ide::refactoring::change_signature::RsChangeSignatureHandler.invoke(&mut ctx)
+            super::change_signature::change_signature(&mut ctx, &request.options)?
         }
         "implement_members" => implement_members(&mut ctx),
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),

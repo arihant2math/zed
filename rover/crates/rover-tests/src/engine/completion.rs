@@ -6,7 +6,8 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
-use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement};
+use rover_core::psi::completion_utils::{OriginalFile, set_original_file};
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::RsElementExt;
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_core::psi::rs_file::RsFile;
@@ -167,7 +168,15 @@ fn run_completion_in(
         let copied = edit
             .try_apply(&text)
             .map_err(|error| HookError::Failed(format!("cannot copy the file: {error}")))?;
-        parse_toml_file(&copied, file_id).syntax().clone()
+        let copy = parse_toml_file(&copied, file_id).syntax().clone();
+        set_original_file(
+            &copy,
+            OriginalFile {
+                root: PsiNode::new(RsNode::from(original.clone())),
+                edit,
+            },
+        );
+        copy
     } else {
         let file = RsFile::from_file_id(db, file_id)
             .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;

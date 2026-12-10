@@ -2,6 +2,7 @@
 //! intellij-rust test bases drive the IntelliJ platform.
 
 mod attributes;
+mod change_signature;
 mod comment;
 mod completion;
 mod console;
@@ -137,6 +138,15 @@ impl TestEngineHooks for RoverEngine {
         range: TextRange,
     ) -> HookResult<String> {
         project::expand_macro_recursively(db, file, range)
+    }
+
+    fn expand_macro_with_err(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        range: TextRange,
+    ) -> HookResult<Result<(), String>> {
+        project::expand_macro_with_err(db, file, range)
     }
 
     fn item_with_attrs(&self, db: &RoverDb, file: FileId) -> HookResult<ItemWithAttrs> {

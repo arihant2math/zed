@@ -28,6 +28,7 @@ mod raw_borrow_and_const_tests;
 mod runconfig;
 mod slow_tests;
 mod toml;
+mod toolchain_dependent;
 #[cfg(test)]
 mod trait_upcasting_tests;
 #[cfg(test)]
@@ -85,6 +86,7 @@ pub fn register_ported(runner: &mut CorpusRunner) {
     runconfig::register(runner);
     slow_tests::register(runner);
     performance_tests::register(runner);
+    toolchain_dependent::register(runner);
 }
 
 /// The `main` of the test binary `binary`.

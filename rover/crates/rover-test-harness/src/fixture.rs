@@ -1024,6 +1024,47 @@ impl TestFixture {
         }
     }
 
+    /// `caretModel.runForEachCaret(action, reverseOrder = true)`: runs `action` with each caret
+    /// in turn as the caret of the editor, from the last one in the document. The other carets
+    /// follow the modifications of `action`.
+    pub fn run_for_each_caret(&mut self, mut action: impl FnMut(&mut TestFixture)) {
+        if self.secondary_carets.is_empty() {
+            action(self);
+            return;
+        }
+        let editor = self.editor_mut();
+        let primary = editor.create_range_marker(TextRange::empty(editor.caret_offset()));
+        let mut carets: Vec<RangeMarkerId> = std::iter::once(primary)
+            .chain(std::mem::take(&mut self.secondary_carets))
+            .collect();
+        let editor = self.editor();
+        carets.sort_by_key(|it| {
+            std::cmp::Reverse(editor.marker_range(*it).map(|range| range.start()))
+        });
+        let primary_index = carets
+            .iter()
+            .position(|it| *it == primary)
+            .expect("invariant: the primary caret is among the carets");
+        for index in 0..carets.len() {
+            let editor = self.editor_mut();
+            let Some(range) = editor.marker_range(carets[index]) else {
+                continue;
+            };
+            editor.move_caret_to_offset(range.start());
+            action(self);
+            let editor = self.editor_mut();
+            editor.dispose_range_marker(carets[index]);
+            carets[index] = editor.create_range_marker(TextRange::empty(editor.caret_offset()));
+        }
+        let primary = carets.remove(primary_index);
+        let editor = self.editor_mut();
+        if let Some(range) = editor.marker_range(primary) {
+            editor.move_caret_to_offset(range.start());
+        }
+        editor.dispose_range_marker(primary);
+        self.secondary_carets = carets;
+    }
+
     /// `caretModel.addCaret(offset)` without making the new caret primary.
     pub fn add_secondary_caret(&mut self, offset: TextSize) {
         let editor = self.editor_mut();

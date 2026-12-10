@@ -1366,10 +1366,7 @@ impl SmartIndentingBackspace {
             self.start_offset =
                 (shift_backward(text, prev_line_end as isize - 1, b" \t") + 1) as usize;
             if self.start_offset != line_start(text, prev_line_end) || self.start_offset == 0 {
-                return Err(HookError::Unsupported(
-                    "joining lines by Backspace needs the formatter spacing between the lines"
-                        .to_owned(),
-                ));
+                self.replacement = Some(" ".repeat(joined_lines_spacing(editor, end_offset)));
             }
         }
         Ok(())
@@ -1389,6 +1386,42 @@ impl SmartIndentingBackspace {
         editor.move_caret_to_offset(size(self.start_offset + replacement.len()));
         Ok(true)
     }
+}
+
+/// `CodeStyle.getJoinedLinesSpacing`: the spaces the formatter puts between the block starting
+/// at `offset` and its previous sibling, `FormatterImpl.getSpacingForBlockAtOffset`.
+fn joined_lines_spacing(editor: &Editor, offset: usize) -> usize {
+    let root = parse_file(editor.text(), editor.file_id()).syntax_node();
+    let block = RsFormattingModelBuilder.create_model(&root, &code_style_settings());
+    if block.text_range().start() == size(offset) {
+        return 0;
+    }
+    spacing_for_sub_block_at_offset(&*block, size(offset)).unwrap_or(0)
+}
+
+/// The spacing before the first sub-block of `block` (in depth-first order) starting at
+/// `offset`, `None` if there is no such block.
+fn spacing_for_sub_block_at_offset(block: &dyn Block, offset: TextSize) -> Option<usize> {
+    let range = block.text_range();
+    if range.start() > offset || range.end() < offset || block.is_leaf() {
+        return None;
+    }
+    let children = block.sub_blocks();
+    for (index, child) in children.iter().enumerate() {
+        if child.text_range().start() == offset {
+            let Some(previous) = index.checked_sub(1).map(|it| &children[it]) else {
+                return Some(0);
+            };
+            let spaces = block
+                .spacing(Some(&**previous), &**child)
+                .map_or(0, |it| it.min_spaces().max(0));
+            return Some(spaces as usize);
+        }
+        if let Some(spaces) = spacing_for_sub_block_at_offset(&**child, offset) {
+            return Some(spaces);
+        }
+    }
+    None
 }
 
 /// The width of whitespace in columns, tabs going to the next tab stop.

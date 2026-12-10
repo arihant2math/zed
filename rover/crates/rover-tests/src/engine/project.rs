@@ -22,7 +22,7 @@ use rover_core::macros::macro_expansion_manager::{
 };
 use rover_core::macros::{
     FunctionLikeMacroExpander, MacroExpansion, MacroExpansionMacroExpanderExt, RsExpandedElement,
-    RsMacroDataWithHash,
+    RsMacroData, RsMacroDataWithHash,
 };
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{
@@ -250,32 +250,50 @@ fn expand_macro_or_fail(
     db: &RoverDb,
     call: &AnyRsPossibleMacroCall,
 ) -> Result<MacroExpansion, String> {
-    let path = || {
-        call.path(db)
-            .map_or_else(|| "null".to_owned(), |path| path.text(db))
-    };
     let def = call
         .resolve_to_macro_without_psi_with_err(db, false)
-        .map_err(|error| format!("Failed to resolve macro `{}`: {error:?}", path()))?;
+        .map_err(|error| {
+            format!(
+                "Failed to resolve macro `{}`: {error:?}",
+                call_path(db, call)
+            )
+        })?;
+    expand_macro_as_text_with_err(db, call, def.data)?.map_err(|error| {
+        format!(
+            "Failed to expand macro `{}`: {}",
+            call_path(db, call),
+            format_expansion_error(db, call, &error)
+        )
+    })
+}
+
+fn call_path(db: &RoverDb, call: &AnyRsPossibleMacroCall) -> String {
+    call.path(db)
+        .map_or_else(|| "null".to_owned(), |path| path.text(db))
+}
+
+/// `RsMacroExpansionTestBase.expandMacroAsTextWithErr`: expands `call` with `def` by the
+/// function-like expander of its crate without the expansion cache, placing the expanded
+/// elements into the context of the call. Fails if the call is in a fake crate.
+fn expand_macro_as_text_with_err(
+    db: &RoverDb,
+    call: &AnyRsPossibleMacroCall,
+    def: RsMacroData,
+) -> Result<Result<MacroExpansion, MacroExpansionAndParsingError<MacroExpansionError>>, String> {
     let crate_ = call.containing_crate(db);
     if crate_.is_fake() {
         return Err("Invalid `containingCrate` for the macro call".to_owned());
     }
-    let expansion = FunctionLikeMacroExpander::for_crate(db, &crate_)
-        .expand_macro(
-            db,
-            &RsMacroDataWithHash::new(def.data, None),
-            call,
-            true,
-            false,
-        )
-        .map_err(|error| {
-            format!(
-                "Failed to expand macro `{}`: {}",
-                path(),
-                format_expansion_error(db, call, &error)
-            )
-        })?;
+    let expansion = match FunctionLikeMacroExpander::for_crate(db, &crate_).expand_macro(
+        db,
+        &RsMacroDataWithHash::new(def, None),
+        call,
+        true,
+        false,
+    ) {
+        Ok(expansion) => expansion,
+        Err(error) => return Ok(Err(error)),
+    };
     let context = call
         .context_to_set_for_expansion(db)
         .and_then(AnyRsElement::from_psi_node);
@@ -285,7 +303,30 @@ fn expand_macro_or_fail(
         }
         element.set_expanded_from(db, call);
     }
-    Ok(expansion)
+    Ok(Ok(expansion))
+}
+
+/// `RsMacroExpansionTestBase.doErrorTest`: expands the macro call at `range` with
+/// `expandMacroAsTextWithErr`, giving the formatted expansion error if it fails.
+pub fn expand_macro_with_err(
+    db: &RoverDb,
+    file: FileId,
+    range: TextRange,
+) -> HookResult<Result<(), String>> {
+    let call = possible_macro_calls(db, file)?
+        .into_iter()
+        .find_map(|(it, call)| (it == range).then_some(call))
+        .ok_or_else(|| HookError::Failed(format!("no macro call at {range:?}")))?;
+    let def = call
+        .resolve_to_macro_without_psi_with_err(db, false)
+        .map_err(|_| {
+            HookError::Failed(format!("Failed to resolve macro {}", call_path(db, &call)))
+        })?;
+    let expansion =
+        expand_macro_as_text_with_err(db, &call, def.data).map_err(HookError::Failed)?;
+    Ok(expansion
+        .map(drop)
+        .map_err(|error| format_expansion_error(db, &call, &error)))
 }
 
 fn format_expansion_error(
