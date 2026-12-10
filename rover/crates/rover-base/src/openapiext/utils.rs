@@ -8,7 +8,7 @@ use camino::Utf8PathBuf;
 
 use crate::experiments::{Experiments, FeatureOverrideGuard};
 use crate::user_data::{Key, UserDataMap};
-use crate::vfs::VirtualFile;
+use crate::vfs::{VfsPath, VirtualFile};
 
 pub const PLUGIN_ID: &str = "org.rust.lang";
 
@@ -124,7 +124,11 @@ impl<'a> UtilsVirtualFileExt<'a> for VirtualFile<'a> {
     }
 
     fn path_as_path(&self) -> Option<Utf8PathBuf> {
-        self.path().as_local().map(|path| path.to_owned())
+        match self.path() {
+            VfsPath::Local(path) => Some(path),
+            VfsPath::Memory(path) => Some(Utf8PathBuf::from(path)),
+            VfsPath::Macro(_) => None,
+        }
     }
 }
 
@@ -233,6 +237,6 @@ mod tests {
         let (nearest, rest) = root.find_nearest_existing_file("src/main.rs");
         assert_eq!(nearest.file_id(), main);
         assert!(rest.is_empty());
-        assert_eq!(src.path_as_path(), None);
+        assert_eq!(src.path_as_path(), Some(Utf8PathBuf::from("/src")));
     }
 }
