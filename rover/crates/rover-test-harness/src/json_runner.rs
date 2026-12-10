@@ -47,6 +47,7 @@ use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
     TestEngineHooks, TypeRenderMode, engine_hooks,
 };
+use crate::rainbow::RsRainbowVisitorTestBase;
 use crate::stdlib_cache::test_toolchain;
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
@@ -1372,6 +1373,25 @@ fn needs_drop_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .do_test(call.string(0)?, before_code);
+    Ok(())
+}
+
+fn rainbow_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let flag = |index: usize, name: &str, default: bool| match call
+        .named(name)
+        .or_else(|| call.positional().get(index).copied())
+    {
+        Some(arg) => arg
+            .as_bool()
+            .ok_or_else(|| Unsupported::new(format!("`checkRainbow` has a non-literal `{name}`"))),
+        None => Ok(default),
+    };
+    RsRainbowVisitorTestBase::with_base(ctx.base()).check_rainbow(
+        call.string(0)?,
+        flag(1, "isRainbowOn", true)?,
+        flag(2, "withColor", false)?,
+    );
     Ok(())
 }
 
@@ -2936,6 +2956,7 @@ impl CorpusRunner {
             add_import_on_copy_paste_driver,
         );
         runner.register("RsNeedsDropTest", "doTest", needs_drop_driver);
+        runner.register("RsRainbowVisitorTest", "checkRainbow", rainbow_driver);
         runner.register(
             "RsTyTraitObjectRegionTest",
             "doTest",

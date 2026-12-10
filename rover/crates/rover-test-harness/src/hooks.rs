@@ -238,6 +238,15 @@ pub struct HighlightRequest {
     pub inspection_options: Vec<InspectionOption>,
 }
 
+/// A rainbow highlight, `RainbowHighlighter.RAINBOW_ELEMENT`: an identifier colored with one of
+/// the colors of the rainbow highlighter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RainbowHighlight {
+    pub range: TextRange,
+    /// The index of the color among the colors of the highlighter.
+    pub color_index: usize,
+}
+
 /// An option of an inspection, e.g. `ignoreWithoutQuickFix` of
 /// `RsUnresolvedReferenceInspection`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -873,6 +882,17 @@ pub trait TestEngineHooks: Send + Sync {
         _request: &HighlightRequest,
     ) -> HookResult<Vec<Annotation>> {
         Err(HookError::Unwired("highlight"))
+    }
+
+    /// The highlights of the rainbow visitors on a file, with a rainbow highlighter of
+    /// `colors_count` colors.
+    fn rainbow_highlighting(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _colors_count: usize,
+    ) -> HookResult<Vec<RainbowHighlight>> {
+        Err(HookError::Unwired("rainbow_highlighting"))
     }
 
     /// The host ranges of the fragments of a file other languages (e.g. doctests) are injected

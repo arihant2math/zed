@@ -14,6 +14,7 @@ pub mod json_runner;
 pub mod kotlin_dsl;
 pub mod markers;
 pub mod mock_server;
+pub mod rainbow;
 pub mod real_project;
 pub mod runconfig;
 pub mod stdlib_cache;

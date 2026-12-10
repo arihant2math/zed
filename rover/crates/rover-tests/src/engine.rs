@@ -23,6 +23,7 @@ mod postfix;
 mod postfix_storage;
 mod presentation;
 mod project;
+mod rainbow;
 mod rename;
 pub(crate) mod resolve;
 mod run_configurations;
@@ -66,9 +67,9 @@ use rover_test_harness::hooks::{
     ConsoleFold, DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult,
     ItemWithAttrs, LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis,
     MultiResolvedReference, ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext,
-    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
-    RunConfigurationProducerKind, SuggestedSignatureChange, TestEngineHooks, TodoItem,
-    TypeReferenceTypes, TypeRenderMode,
+    RainbowHighlight, RefactoringRequest, ReferenceElement, ResolveOutcome,
+    RunConfigurationContext, RunConfigurationProducerKind, SuggestedSignatureChange,
+    TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -332,6 +333,15 @@ impl TestEngineHooks for RoverEngine {
         request: &HighlightRequest,
     ) -> HookResult<Vec<Annotation>> {
         highlight::highlight(db, file, request)
+    }
+
+    fn rainbow_highlighting(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        colors_count: usize,
+    ) -> HookResult<Vec<RainbowHighlight>> {
+        rainbow::rainbow_highlighting(db, file, colors_count)
     }
 
     fn injected_fragments(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
