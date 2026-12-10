@@ -21,6 +21,12 @@ use super::cargo_build_context::{BuildEventId, CargoBuildContextBase, current_ti
 static PROGRESS_TOTAL_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(\d+)/(\d+)").expect("invalid regex"));
 
+/// The summary cargo prints after the diagnostics of a unit, e.g. ``"`foo` (lib) generated 2
+/// warnings"``.
+static GENERATED_SUMMARY_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^`[^`]+` \(.+\) generated \d+ (warning|error)").expect("invalid regex")
+});
+
 const MESSAGES_TO_IGNORE: &[&str] = &[
     "Build failed, waiting for other jobs to finish",
     "Build failed",
@@ -145,6 +151,14 @@ pub struct RsBuildEventsConverter {
     message_events: FxHashSet<MessageEvent>,
     json_buffer: String,
     is_under_dark_theme: bool,
+    pending_warning: Option<PendingWarning>,
+}
+
+/// A warning of cargo itself, kept until the next line shows whether it is located in a
+/// manifest.
+struct PendingWarning {
+    message: String,
+    detailed_message: String,
 }
 
 impl RsBuildEventsConverter {
@@ -156,6 +170,7 @@ impl RsBuildEventsConverter {
             message_events: FxHashSet::default(),
             json_buffer: String::new(),
             is_under_dark_theme: false,
+            pending_warning: None,
         }
     }
 
@@ -196,14 +211,7 @@ impl RsBuildEventsConverter {
             return true;
         }
 
-        let package_id = &top_message.package_id;
-        let parent_event_id = BuildEventId::Text(
-            package_id
-                .split_once('(')
-                .map_or(package_id.as_str(), |it| it.0)
-                .trim_end()
-                .to_owned(),
-        );
+        let parent_event_id = BuildEventId::Text(package_name_and_version(&top_message.package_id));
 
         let kind = get_message_kind(&rustc_message.level);
         if kind == MessageEventKind::Simple {
@@ -285,6 +293,8 @@ impl RsBuildEventsConverter {
         } else {
             clean_line.as_str()
         };
+        let is_manifest_warning = kind == MessageEventKind::Warning
+            && is_manifest_path(message.split(": ").next().unwrap_or("").trim());
         let internal_compiler_error =
             RsBundle::message("build.event.message.internal.compiler.error", &[]);
         let message = message
@@ -313,7 +323,14 @@ impl RsBuildEventsConverter {
             let after_backtick = message.split_once('`').map_or(message.as_str(), |it| it.1);
             let task_name = after_backtick.split('`').next().unwrap_or(after_backtick);
             self.handle_finished_message(Some(task_name), message_consumer);
-        } else if ERROR_OR_WARNING.contains(&kind) {
+        } else if kind == MessageEventKind::Warning {
+            if !is_manifest_warning && !GENERATED_SUMMARY_RE.is_match(&message) {
+                self.pending_warning = Some(PendingWarning {
+                    message,
+                    detailed_message: line.to_owned(),
+                });
+            }
+        } else if kind == MessageEventKind::Error {
             self.handle_problem_message(kind, &message, Some(line), message_consumer);
         }
 
@@ -462,6 +479,32 @@ impl RsBuildEventsConverter {
         }
     }
 
+    /// Reports the warning of the previous line unless `line` locates it in a manifest: the
+    /// warnings of manifests are not problems of the compiled packages.
+    fn handle_pending_warning(&mut self, line: &str, message_consumer: &mut dyn FnMut(BuildEvent)) {
+        let Some(warning) = self.pending_warning.take() else {
+            return;
+        };
+        let clean_line = AnsiEscapeDecoder::default().remove_escape_sequences(line);
+        let is_in_manifest = clean_line
+            .trim_start()
+            .strip_prefix("--> ")
+            .is_some_and(|location| is_manifest_path(strip_line_and_column(location)));
+        if !is_in_manifest {
+            self.handle_problem_message(
+                MessageEventKind::Warning,
+                &warning.message,
+                Some(&warning.detailed_message),
+                message_consumer,
+            );
+        }
+    }
+
+    /// Reports the warning still kept at the end of the build output.
+    pub fn finish(&mut self, message_consumer: &mut dyn FnMut(BuildEvent)) {
+        self.handle_pending_warning("", message_consumer);
+    }
+
     fn get_file_position(&self, message: &RustcMessage) -> Option<FilePosition> {
         let span = message.main_span()?;
         let file_path = Utf8Path::new(&span.file_name);
@@ -487,6 +530,8 @@ impl BuildOutputParser for RsBuildEventsConverter {
         _reader: &mut dyn BuildOutputInstantReader,
         message_consumer: &mut dyn FnMut(BuildEvent),
     ) -> bool {
+        self.handle_pending_warning(line, message_consumer);
+
         // If it's not a part of JSON message, process it as a cargo message
         if self.json_buffer.is_empty() && !line.contains("{\"reason\"") {
             let line = RsAnsiEscapeDecoder::quantize_ansi_colors(line, self.is_under_dark_theme);
@@ -542,6 +587,50 @@ fn start_event_task_name(start_event: &StartEvent) -> Option<&str> {
     };
     let id = id.split_once(' ').map_or(id.as_str(), |it| it.0);
     Some(id.split_once('(').map_or(id, |it| it.0).trim_end())
+}
+
+/// `"name version"` of a package id, either `name version (source)` or a package id
+/// specification `source#name@version` (with the name omitted when it is the last segment of
+/// the source path).
+fn package_name_and_version(package_id: &str) -> String {
+    let spec = (!package_id.contains(' '))
+        .then(|| package_id.rsplit_once('#'))
+        .flatten();
+    let Some((source, fragment)) = spec else {
+        return package_id
+            .split_once('(')
+            .map_or(package_id, |it| it.0)
+            .trim_end()
+            .to_owned();
+    };
+    match fragment.split_once('@') {
+        Some((name, version)) => format!("{name} {version}"),
+        None => {
+            let path = source.split_once('?').map_or(source, |it| it.0);
+            let name = path
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or(path);
+            format!("{name} {fragment}")
+        }
+    }
+}
+
+fn is_manifest_path(path: &str) -> bool {
+    Utf8Path::new(path).file_name() == Some("Cargo.toml")
+}
+
+/// The path of a `path:line:column` location.
+fn strip_line_and_column(location: &str) -> &str {
+    let mut path = location.trim();
+    for _ in 0..2 {
+        match path.rsplit_once(':') {
+            Some((prefix, number)) if number.chars().all(|it| it.is_ascii_digit()) => path = prefix,
+            _ => break,
+        }
+    }
+    path
 }
 
 fn with_new_line(text: &str) -> String {
@@ -602,6 +691,43 @@ mod tests {
         assert_eq!(progress.fraction, 0.75);
         let progress = parse_progress("Building");
         assert_eq!((progress.current, progress.total), (-1, -1));
+    }
+
+    #[test]
+    fn package_ids() {
+        assert_eq!(
+            package_name_and_version("foo 0.1.0 (path+file:///foo)"),
+            "foo 0.1.0"
+        );
+        assert_eq!(
+            package_name_and_version("path+file:///tmp/ws#foo@0.1.0"),
+            "foo 0.1.0"
+        );
+        assert_eq!(
+            package_name_and_version("path+file:///tmp/foo#0.1.0"),
+            "foo 0.1.0"
+        );
+        assert_eq!(
+            package_name_and_version(
+                "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.0"
+            ),
+            "serde 1.0.0"
+        );
+        assert_eq!(
+            package_name_and_version("git+https://github.com/a/bar?branch=dev#0.2.0"),
+            "bar 0.2.0"
+        );
+    }
+
+    #[test]
+    fn manifest_locations() {
+        assert!(is_manifest_path(strip_line_and_column(
+            "second/Cargo.toml:7:1"
+        )));
+        assert!(is_manifest_path("Cargo.toml"));
+        assert!(!is_manifest_path(strip_line_and_column("src/lib.rs:1:2")));
+        assert!(GENERATED_SUMMARY_RE.is_match("`second` (manifest) generated 1 warning"));
+        assert!(GENERATED_SUMMARY_RE.is_match("`foo` (bin \"foo\") generated 2 warnings"));
     }
 
     #[test]
