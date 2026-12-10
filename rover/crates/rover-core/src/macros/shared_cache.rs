@@ -822,9 +822,11 @@ mod tests {
             update_in_unit_test_mode(&db, &cache, "proj", &[crate_1], last_updated).unwrap();
         };
 
-        let old = HashCode::from_hex_string("ab000000000000000000000000000000").unwrap();
-        let same_dir = HashCode::from_hex_string("ab111111111111111111111111111111").unwrap();
-        let other_dir = HashCode::from_hex_string("cd000000000000000000000000000000").unwrap();
+        let old = HashCode::from_hex_string("ab00000000000000000000000000000000000000").unwrap();
+        let same_dir =
+            HashCode::from_hex_string("ab11111111111111111111111111111111111111").unwrap();
+        let other_dir =
+            HashCode::from_hex_string("cd00000000000000000000000000000000000000").unwrap();
         for (hash, text) in [
             (old, "fn a() {}"),
             (same_dir, "fn b() {}"),

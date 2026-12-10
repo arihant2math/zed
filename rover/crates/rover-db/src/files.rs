@@ -43,6 +43,7 @@ pub struct FileData {
     source_root: SourceRootKind,
     text: Arc<str>,
     indexed: bool,
+    ephemeral: bool,
     line_index: OnceLock<Arc<LineIndex>>,
     rust: OnceLock<Parse<RsFile>>,
     toml: OnceLock<TomlFile>,
@@ -63,11 +64,35 @@ impl FileData {
             source_root,
             text,
             indexed: false,
+            ephemeral: false,
             line_index: OnceLock::new(),
             rust: OnceLock::new(),
             toml: OnceLock::new(),
             stub: OnceLock::new(),
         }
+    }
+
+    /// A file that exists only in the database: it has no contents in the VFS and is never
+    /// indexed. Its `stub` is already known.
+    pub(crate) fn new_ephemeral(
+        file_id: FileId,
+        path: VfsPath,
+        source_root: SourceRootKind,
+        text: Arc<str>,
+        stub: Option<Arc<StubTree>>,
+    ) -> FileData {
+        let data = FileData {
+            ephemeral: true,
+            ..FileData::new(file_id, path, source_root, text)
+        };
+        if stub.is_some() {
+            data.set_stub(stub);
+        }
+        data
+    }
+
+    pub fn is_ephemeral(&self) -> bool {
+        self.ephemeral
     }
 
     pub fn file_id(&self) -> FileId {
@@ -185,6 +210,7 @@ impl FileData {
             source_root: self.source_root,
             text: self.text.clone(),
             indexed: self.indexed,
+            ephemeral: self.ephemeral,
             line_index: self.line_index.clone(),
             rust: OnceLock::new(),
             toml: OnceLock::new(),

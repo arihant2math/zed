@@ -27,6 +27,8 @@ pub mod macro_expansion_task;
 pub use self::macro_expansion_task::*;
 pub mod macro_expansion_task_listener;
 pub use self::macro_expansion_task_listener::*;
+pub mod memory_expansion_files;
+pub use self::memory_expansion_files::*;
 pub mod macro_highlighting_util;
 pub use self::macro_highlighting_util::*;
 pub mod reexpand_macros_action;

@@ -1,6 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansion.kt
 
-use std::cell::RefCell;
 use std::sync::Arc;
 
 use rover_base::stdext::HashCode;
@@ -14,6 +13,7 @@ pub use rover_syntax::parser::MacroExpansionContext;
 use crate::macros::errors::MacroExpansionAndParsingError;
 use crate::macros::expanded_macro_storage::ExpandedMacroStorageExt;
 use crate::macros::macro_expander::MacroExpander;
+use crate::macros::memory_expansion_files::MemoryExpansionFiles;
 use crate::macros::range_map::RangeMap;
 use crate::macros::rs_expanded_element::AnyRsExpandedElement;
 use crate::macros::rs_macro_call_data::RsMacroCallData;
@@ -129,7 +129,9 @@ impl MacroExpansion {
     /// files store it as an attribute, in-memory expansions keep it in their user data.
     pub fn ranges(&self, db: &RoverDb) -> Arc<RangeMap> {
         let ranges = match self.file.file_id() {
-            Some(file_id) => file_id.load_range_map(db),
+            Some(file_id) => MemoryExpansionFiles::find(db, file_id)
+                .map(|file| file.ranges.clone())
+                .or_else(|| file_id.load_range_map(db)),
             None => self
                 .file
                 .syntax(db)
@@ -287,36 +289,31 @@ where
     E: ExpansionErrorCachePolicy + Clone + Send + Sync + 'static,
 {
     let (call_data, mix_hash) = call_data_and_mix_hash(db, def, call)?;
-    let factory = RsPsiFactory::new();
-    // In-memory files have no stubs: the expansion is parsed once, to build the stub that is
-    // kept in the cache for the file the expansion is materialized to.
-    let parsed = RefCell::new(None);
-    let (_, expansion_result) = MacroExpansionSharedCache::<E>::get_instance(db)
+    let (stub, expansion_result) = MacroExpansionSharedCache::<E>::get_instance(db)
         .create_expansion_stub(
             mix_hash,
             || expander.expand_macro_as_text_with_err(db, &def.data, &call_data),
             |text| {
-                let file = factory.create_file(text);
-                let stub = RsStubBuilder::build(&file.syntax(db));
-                *parsed.borrow_mut() = Some(file);
-                Some(Arc::new(stub))
+                let file = RsPsiFactory::new().create_file(text);
+                Some(Arc::new(RsStubBuilder::build(&file.syntax(db))))
             },
         )
         .map_err(MacroExpansionAndParsingError::ExpansionError)?;
-    let expanded_text = &expansion_result.text;
-
-    let file = parsed
-        .into_inner()
-        .unwrap_or_else(|| factory.create_file(expanded_text));
-    let expansion = get_expansion_from_expanded_file(db, MacroExpansionContext::Item, &file)
-        .ok_or_else(|| MacroExpansionAndParsingError::ParsingError {
-            expansion_text: expanded_text.clone(),
+    let ranges = store_range_map.then_some(&expansion_result.ranges);
+    let file = MemoryExpansionFiles::get_or_create(
+        db,
+        call,
+        mix_hash,
+        &expansion_result.text,
+        stub,
+        ranges,
+    );
+    get_expansion_from_expanded_file(db, MacroExpansionContext::Item, &file).ok_or_else(|| {
+        MacroExpansionAndParsingError::ParsingError {
+            expansion_text: expansion_result.text.clone(),
             context: MacroExpansionContext::Item,
-        })?;
-    if store_range_map {
-        store_ranges(db, &expansion, expansion_result.ranges.clone());
-    }
-    Ok(expansion)
+        }
+    })
 }
 
 fn store_ranges(db: &RoverDb, expansion: &MacroExpansion, ranges: RangeMap) {

@@ -832,6 +832,7 @@ impl RoverDb {
                 .file_ids()
                 .into_iter()
                 .filter_map(|file_id| self.files.get(file_id))
+                .filter(|data| !data.is_ephemeral())
                 .collect();
             let reindex = |old: Arc<FileData>| {
                 let source_root = hooks.source_root(old.file_id(), old.path());
@@ -1033,6 +1034,27 @@ impl RoverDb {
             self.files
                 .get_or_insert(FileData::new(file_id, path, source_root, text)),
         )
+    }
+
+    /// Registers a Rust file that exists only in the database, such as an in-memory macro
+    /// expansion. Unlike other files it is not read from the VFS, and it is not indexed.
+    /// `stub` is the stub tree of `text`, if it is already built.
+    pub fn create_ephemeral_file(
+        &self,
+        path: &VfsPath,
+        text: Arc<str>,
+        source_root: SourceRootKind,
+        stub: Option<Arc<StubTree>>,
+    ) -> FileId {
+        let file_id = self.vfs.intern(path);
+        self.files.insert(Arc::new(FileData::new_ephemeral(
+            file_id,
+            path.clone(),
+            source_root,
+            text,
+            stub,
+        )));
+        file_id
     }
 
     pub fn file_text(&self, file_id: FileId) -> Option<Arc<str>> {

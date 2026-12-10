@@ -57,6 +57,7 @@ use crate::macros::macro_expansion_file_system::{
 };
 use crate::macros::macro_expansion_task::MacroExpansionTask;
 use crate::macros::macro_expansion_task_listener::MacroExpansionTaskFinished;
+use crate::macros::memory_expansion_files::{MemoryExpansionFiles, is_memory_expansion_file};
 use crate::macros::range_map::RangeMap;
 use crate::macros::rs_expanded_element::{
     AnyRsExpandedElement, RsExpandedElement, RsExpandedElementRsFileExt,
@@ -326,6 +327,13 @@ impl MacroExpansionManager {
         if let Some(call) = in_memory_expanded_from(db, element) {
             return Some(call);
         }
+        if let Some(file) = RsFile::from_psi_node(element.stub_parent(db)?)
+            && let Some(expansion) = file
+                .file_id()
+                .and_then(|it| MemoryExpansionFiles::find(db, it))
+        {
+            return Some(expansion.call.clone());
+        }
         let inner = self.inner()?;
         if inner.is_expansion_mode_new(db) {
             inner.get_expanded_from(db, element)
@@ -346,6 +354,12 @@ impl MacroExpansionManager {
         db: &RoverDb,
         stub_parent: &RsFile,
     ) -> Option<AnyRsElement> {
+        if let Some(expansion) = stub_parent
+            .file_id()
+            .and_then(|file_id| MemoryExpansionFiles::find(db, file_id))
+        {
+            return expansion.context(db);
+        }
         let inner = self.inner()?;
         if inner.is_expansion_mode_new(db) {
             inner.get_context_of_macro_call_expanded_from(db, stub_parent)
@@ -365,6 +379,9 @@ impl MacroExpansionManager {
         db: &RoverDb,
         file: FileId,
     ) -> Option<CratePersistentId> {
+        if let Some(expansion) = MemoryExpansionFiles::find(db, file) {
+            return expansion.call.containing_crate(db).id();
+        }
         self.inner()?
             .get_crate_for_expansion_file(db, file)
             .map(|(crate_id, _)| crate_id)
@@ -442,7 +459,7 @@ impl MacroExpansionManager {
     }
 
     /// Registers the manager of `db` as the provider of the contexts of expansion files.
-    fn register_expansion_context_provider(&self, db: &RoverDb) {
+    pub(crate) fn register_expansion_context_provider(&self, db: &RoverDb) {
         let Some(manager) = macro_expansion_manager_if_created(db) else {
             return;
         };
@@ -951,13 +968,18 @@ impl MacroExpansionServiceImplInner {
         };
 
         if let Some(file) = &containing_rs_file
-            && i64::from(macro_expansion_depth(file)) >= i64::from(info.def_map.recursion_limit())
+            && i64::from(macro_expansion_depth(db, file))
+                >= i64::from(info.def_map.recursion_limit())
         {
             MacroExpansionManagerTestmarks::TOO_DEEP_EXPANSION.hit();
             return ever_changed(GetMacroExpansionError::TooDeepExpansion);
         }
 
-        if !call.is_top_level_expansion(db) || call.psi().file_id().is_none() {
+        let is_in_expansion_storage = call
+            .psi()
+            .file_id()
+            .is_some_and(|file_id| !is_memory_expansion_file(db, file_id));
+        if !call.is_top_level_expansion(db) || !is_in_expansion_storage {
             return expand_macro_to_memory_file(db, call, true);
         }
 
@@ -2057,6 +2079,15 @@ fn do_expand_macro_to_memory_file(
             }
         })?;
 
+    if expansion
+        .file
+        .file_id()
+        .is_some_and(|file_id| is_memory_expansion_file(db, file_id))
+    {
+        // The call and the context are known to the file of the expansion
+        return Ok(expansion);
+    }
+
     let context = call
         .context_to_set_for_expansion(db)
         .and_then(AnyRsElement::from_psi_node);
@@ -2070,7 +2101,7 @@ fn do_expand_macro_to_memory_file(
         expansion.file.set_rs_file_context(db, context, true);
         let depth = context
             .containing_rs_file_skipping_code_fragments(db)
-            .map_or(0, |file| macro_expansion_depth(&file));
+            .map_or(0, |file| macro_expansion_depth(db, &file));
         expansion
             .file
             .syntax_node(db)
@@ -2083,7 +2114,13 @@ fn do_expand_macro_to_memory_file(
 }
 
 /// The number of in-memory expansions `file` is nested in; 0 for physical files.
-fn macro_expansion_depth(file: &RsFile) -> u32 {
+fn macro_expansion_depth(db: &RoverDb, file: &RsFile) -> u32 {
+    if let Some(expansion) = file
+        .file_id()
+        .and_then(|file_id| MemoryExpansionFiles::find(db, file_id))
+    {
+        return expansion.depth(db);
+    }
     file.psi_node()
         .as_ast()
         .and_then(|root| {

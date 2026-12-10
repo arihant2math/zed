@@ -22,7 +22,7 @@ use smol_str::SmolStr;
 
 use crate::crate_::impl_::{DoctestCrate, FakeDetachedCrate, FakeInvalidCrate};
 use crate::crate_::{CrateExt, CrateGraphServiceExt, CratePersistentId, CrateRef, Dependency};
-use crate::macros::macro_expansion_manager;
+use crate::macros::{is_memory_expansion_file, macro_expansion_manager};
 pub use crate::psi::element::{AnyRsElement, RsElement};
 use crate::psi::element::{
     AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, PsiNodeRepr, RsNode,
@@ -402,8 +402,10 @@ fn compute_file_cached_data(db: &RoverDb, file: &RsFile) -> FileCachedData {
     match origin {
         TreeOrigin::Doctest { host_file, .. } => doctest_cached_data(db, file, host_file),
         origin => match origin.file_id() {
-            Some(file_id) => physical_file_cached_data(db, file, file_id),
-            None => in_memory_file_cached_data(db, file),
+            Some(file_id) if !is_memory_expansion_file(db, file_id) => {
+                physical_file_cached_data(db, file, file_id)
+            }
+            _ => in_memory_file_cached_data(db, file),
         },
     }
 }

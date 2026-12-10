@@ -16,7 +16,7 @@ use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
 use crate::crate_::{CrateExt, CrateGraphServiceExt, CrateRef};
-use crate::macros::macro_expansion_manager;
+use crate::macros::{is_memory_expansion_file, macro_expansion_manager};
 use crate::psi::element::{PsiElement, PsiNode, PsiNodeRepr, RsElement};
 use crate::psi::ext::AnyRsGenericDeclaration;
 use crate::psi::ext::psi_element::PsiElementExt;
@@ -235,7 +235,10 @@ fn file_crates(db: &RoverDb, file: &RsFile) -> (Vec<CrateRef>, bool) {
             None => DEFAULT,
         };
     }
-    let Some(file_id) = origin.file_id() else {
+    let Some(file_id) = origin
+        .file_id()
+        .filter(|&file_id| !is_memory_expansion_file(db, file_id))
+    else {
         // An in-memory file takes the data of the file of its context
         return file
             .psi()

@@ -27,6 +27,7 @@ use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use rover_syntax::token_set::TokenSet;
 use rover_syntax::token_type::RS_ITEMS;
 
+use crate::macros::memory_expansion_files::MemoryExpansionFiles;
 use crate::doc::psi as doc;
 use crate::psi::completion_utils::original_or_self;
 use crate::psi::rs_code_fragment::RsCodeFragment;
@@ -397,7 +398,9 @@ impl<N: AstNode> PsiNode<N> {
     ///   provided by the registered [`ExpansionContextProvider`].
     pub fn context(&self, db: &RoverDb) -> Option<PsiNode<RsNode>> {
         if let Some(stub) = self.stub_position(db) {
-            let parent = stub.parent()?;
+            let Some(parent) = stub.parent() else {
+                return memory_expansion_context(db, stub.file_id);
+            };
             if parent.id == StubTree::ROOT
                 && is_expanded_element_kind(stub.raw_kind())
                 && let Some(context) = file_expansion_context(db, parent.file_id)
@@ -408,7 +411,8 @@ impl<N: AstNode> PsiNode<N> {
         }
         let syntax = self.syntax(db);
         let Some(parent) = syntax.parent() else {
-            return tree_context(db, &syntax);
+            return tree_context(db, &syntax)
+                .or_else(|| memory_expansion_context(db, syntax.origin().file_id()?));
         };
         if let Some(context) = element_context(&syntax) {
             return Some(context);
@@ -597,6 +601,13 @@ pub trait ExpansionContextProvider: Send + Sync {
     /// The context of the top-level elements of `file_id`: the context of the macro call the
     /// file is the expansion of, or the module an `include!`d file is included into.
     fn file_context(&self, db: &RoverDb, file_id: FileId) -> Option<AnyRsElement>;
+}
+
+/// The context of the file of an in-memory item expansion: the context of the macro call.
+fn memory_expansion_context(db: &RoverDb, file_id: FileId) -> Option<PsiNode<RsNode>> {
+    MemoryExpansionFiles::find(db, file_id)?
+        .context(db)
+        .map(|context| context.psi())
 }
 
 fn file_expansion_context(db: &RoverDb, file_id: FileId) -> Option<PsiNode<RsNode>> {

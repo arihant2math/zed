@@ -5,13 +5,12 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-/// A deterministic 128-bit content hash (SipHash-2-4 with 128-bit output and fixed keys), stable
-/// across processes and platforms.
+/// A deterministic 160-bit content hash (SHA-1), stable across processes and platforms.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HashCode([u8; HashCode::ARRAY_LEN]);
 
 impl HashCode {
-    pub const ARRAY_LEN: usize = 16;
+    pub const ARRAY_LEN: usize = 20;
 
     pub fn compute(input: &str) -> HashCode {
         HashCode::compute_with(|hasher| hasher.update(input.as_bytes()))
@@ -80,22 +79,20 @@ impl fmt::Debug for HashCode {
 /// Incrementally feeds bytes into a [`HashCode`]. Writing never fails.
 #[derive(Debug, Clone)]
 pub struct HashCodeWriter {
-    hasher: SipHasher128,
+    sha1: Sha1,
 }
 
 impl HashCodeWriter {
     fn new() -> HashCodeWriter {
-        HashCodeWriter {
-            hasher: SipHasher128::new(0x0706_0504_0302_0100, 0x0f0e_0d0c_0b0a_0908),
-        }
+        HashCodeWriter { sha1: Sha1::new() }
     }
 
     pub fn update(&mut self, bytes: &[u8]) {
-        self.hasher.write(bytes);
+        self.sha1.write(bytes);
     }
 
     fn finish(self) -> HashCode {
-        HashCode(self.hasher.finish())
+        HashCode(self.sha1.finish())
     }
 }
 
@@ -110,98 +107,105 @@ impl Write for HashCodeWriter {
     }
 }
 
-/// SipHash-2-4 with the 128-bit output variant of the reference implementation.
+const SHA1_BLOCK_LEN: usize = 64;
+
+/// SHA-1, as used by the `MessageDigest` of the original implementation.
 #[derive(Debug, Clone)]
-struct SipHasher128 {
-    v0: u64,
-    v1: u64,
-    v2: u64,
-    v3: u64,
-    tail: u64,
-    tail_len: usize,
-    length: usize,
+struct Sha1 {
+    state: [u32; 5],
+    block: [u8; SHA1_BLOCK_LEN],
+    block_len: usize,
+    length: u64,
 }
 
-impl SipHasher128 {
-    fn new(k0: u64, k1: u64) -> SipHasher128 {
-        SipHasher128 {
-            v0: k0 ^ 0x736f_6d65_7073_6575,
-            v1: k1 ^ 0x646f_7261_6e64_6f6d ^ 0xee,
-            v2: k0 ^ 0x6c79_6765_6e65_7261,
-            v3: k1 ^ 0x7465_6462_7974_6573,
-            tail: 0,
-            tail_len: 0,
+impl Sha1 {
+    fn new() -> Sha1 {
+        Sha1 {
+            state: [
+                0x6745_2301,
+                0xefcd_ab89,
+                0x98ba_dcfe,
+                0x1032_5476,
+                0xc3d2_e1f0,
+            ],
+            block: [0; SHA1_BLOCK_LEN],
+            block_len: 0,
             length: 0,
         }
     }
 
-    fn round(&mut self) {
-        self.v0 = self.v0.wrapping_add(self.v1);
-        self.v1 = self.v1.rotate_left(13) ^ self.v0;
-        self.v0 = self.v0.rotate_left(32);
-        self.v2 = self.v2.wrapping_add(self.v3);
-        self.v3 = self.v3.rotate_left(16) ^ self.v2;
-        self.v0 = self.v0.wrapping_add(self.v3);
-        self.v3 = self.v3.rotate_left(21) ^ self.v0;
-        self.v2 = self.v2.wrapping_add(self.v1);
-        self.v1 = self.v1.rotate_left(17) ^ self.v2;
-        self.v2 = self.v2.rotate_left(32);
-    }
-
-    fn compress(&mut self, block: u64) {
-        self.v3 ^= block;
-        self.round();
-        self.round();
-        self.v0 ^= block;
+    fn compress(state: &mut [u32; 5], block: &[u8; SHA1_BLOCK_LEN]) {
+        let mut w = [0u32; 80];
+        for (word, bytes) in w.iter_mut().zip(block.chunks_exact(4)) {
+            *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e] = *state;
+        for (i, word) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..20 => ((b & c) | (!b & d), 0x5a82_7999),
+                20..40 => (b ^ c ^ d, 0x6ed9_eba1),
+                40..60 => ((b & c) | (b & d) | (c & d), 0x8f1b_bcdc),
+                _ => (b ^ c ^ d, 0xca62_c1d6),
+            };
+            let next = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(*word);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = next;
+        }
+        for (state, value) in state.iter_mut().zip([a, b, c, d, e]) {
+            *state = state.wrapping_add(value);
+        }
     }
 
     fn write(&mut self, mut bytes: &[u8]) {
-        self.length += bytes.len();
-
-        if self.tail_len > 0 {
-            let fill = (8 - self.tail_len).min(bytes.len());
-            for (i, &byte) in bytes[..fill].iter().enumerate() {
-                self.tail |= u64::from(byte) << (8 * (self.tail_len + i));
-            }
-            self.tail_len += fill;
+        self.length += bytes.len() as u64;
+        if self.block_len > 0 {
+            let fill = (SHA1_BLOCK_LEN - self.block_len).min(bytes.len());
+            self.block[self.block_len..self.block_len + fill].copy_from_slice(&bytes[..fill]);
+            self.block_len += fill;
             bytes = &bytes[fill..];
-            if self.tail_len < 8 {
+            if self.block_len < SHA1_BLOCK_LEN {
                 return;
             }
-            self.compress(self.tail);
-            self.tail = 0;
-            self.tail_len = 0;
+            Sha1::compress(&mut self.state, &self.block);
+            self.block_len = 0;
         }
-
-        let (blocks, remainder) = bytes.as_chunks::<8>();
-        for block in blocks {
-            self.compress(u64::from_le_bytes(*block));
+        let mut blocks = bytes.chunks_exact(SHA1_BLOCK_LEN);
+        for block in &mut blocks {
+            Sha1::compress(
+                &mut self.state,
+                block.try_into().expect("invariant: a full block"),
+            );
         }
-        for (i, &byte) in remainder.iter().enumerate() {
-            self.tail |= u64::from(byte) << (8 * i);
-        }
-        self.tail_len = remainder.len();
+        let rest = blocks.remainder();
+        self.block[..rest.len()].copy_from_slice(rest);
+        self.block_len = rest.len();
     }
 
     fn finish(mut self) -> [u8; HashCode::ARRAY_LEN] {
-        let last = ((self.length as u64) << 56) | self.tail;
-        self.compress(last);
-
-        self.v2 ^= 0xee;
-        for _ in 0..4 {
-            self.round();
-        }
-        let low = self.v0 ^ self.v1 ^ self.v2 ^ self.v3;
-
-        self.v1 ^= 0xdd;
-        for _ in 0..4 {
-            self.round();
-        }
-        let high = self.v0 ^ self.v1 ^ self.v2 ^ self.v3;
+        let bit_length = self.length.wrapping_mul(8);
+        let padding_len =
+            (SHA1_BLOCK_LEN + 56 - (self.block_len + 1) % SHA1_BLOCK_LEN) % SHA1_BLOCK_LEN;
+        let mut padding = vec![0u8; 1 + padding_len];
+        padding[0] = 0x80;
+        self.write(&padding);
+        self.write(&bit_length.to_be_bytes());
+        debug_assert_eq!(self.block_len, 0);
 
         let mut result = [0; HashCode::ARRAY_LEN];
-        result[..8].copy_from_slice(&low.to_le_bytes());
-        result[8..].copy_from_slice(&high.to_le_bytes());
+        for (bytes, word) in result.chunks_exact_mut(4).zip(self.state) {
+            bytes.copy_from_slice(&word.to_be_bytes());
+        }
         result
     }
 }
@@ -249,15 +253,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn siphash128_reference_vectors() {
-        // Key 00..0f, message 00..(n-1), from the SipHash reference `vectors.h`.
-        let hash = |len: u8| {
-            let mut writer = HashCodeWriter::new();
-            writer.update(&(0..len).collect::<Vec<u8>>());
-            writer.finish().to_string()
-        };
-        assert_eq!(hash(0), "a3817f04ba25a8e66df67214c7550293");
-        assert_eq!(hash(1), "da87c1d86b99af44347659119b22fc45");
+    fn sha1_reference_vectors() {
+        assert_eq!(
+            HashCode::compute("").to_string(),
+            "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        );
+        assert_eq!(
+            HashCode::compute("abc").to_string(),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        assert_eq!(
+            HashCode::compute("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")
+                .to_string(),
+            "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
+        );
+        assert_eq!(
+            HashCode::compute(&"a".repeat(1_000_000)).to_string(),
+            "34aa973cd4c4daa4f61eeb2bdbad27316534016f"
+        );
     }
 
     #[test]
@@ -277,7 +290,7 @@ mod tests {
         let hash = HashCode::compute("rover");
         assert_eq!(HashCode::from_hex_string(&hash.to_string()), Some(hash));
         assert_eq!(HashCode::from_byte_array(&hash.to_byte_array()), Some(hash));
-        assert_eq!(HashCode::from_byte_array(&[0; 20]), None);
+        assert_eq!(HashCode::from_byte_array(&[0; 16]), None);
         assert_eq!(HashCode::from_hex_string("zz"), None);
         assert_ne!(HashCode::mix(hash, hash), hash);
     }
@@ -289,7 +302,7 @@ mod tests {
         buffer.write_hash_code(&hash).unwrap();
         buffer.write_hash_code_nullable(None).unwrap();
         buffer.write_hash_code_nullable(Some(&hash)).unwrap();
-        assert_eq!(buffer.len(), 16 + 1 + 17);
+        assert_eq!(buffer.len(), 20 + 1 + 21);
 
         let mut input = buffer.as_slice();
         assert_eq!(input.read_hash_code().unwrap(), hash);
