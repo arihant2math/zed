@@ -548,6 +548,23 @@ impl TestEngineHooks for RoverEngine {
         )
     }
 
+    fn set_custom_postfix_templates(
+        &self,
+        db: &RoverDb,
+        templates: &[PostfixTemplateData],
+    ) -> HookResult<()> {
+        postfix_storage::set_custom_templates(db, templates)
+    }
+
+    fn is_custom_postfix_template_applicable(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        key: &str,
+    ) -> HookResult<bool> {
+        postfix::is_custom_template_applicable(db, editor, key)
+    }
+
     fn line_markers(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
         presentation::line_markers(db, file)
     }

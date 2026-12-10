@@ -1,9 +1,11 @@
-//! The custom postfix templates of the application, IntelliJ's `PostfixTemplateStorage`, and
-//! the round trip of a template through its persisted state.
+//! The custom postfix templates of the application, IntelliJ's `PostfixTemplateStorage`, the
+//! templates available to a provider and the round trip of a template through its persisted
+//! state.
 
 use std::any::Any;
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use rover_base::text::TextSize;
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_db::RoverDb;
@@ -315,6 +317,48 @@ impl PostfixTemplateStorage {
         }
         state
     }
+}
+
+/// The storage of the application, `PostfixTemplateStorage.getInstance()`.
+struct ApplicationPostfixTemplateStorage(Mutex<PostfixTemplateStorage>);
+
+/// `PostfixTemplatesUtils.getAvailableTemplates`: the built-in templates of `provider` but those
+/// replaced by custom templates, and the custom templates.
+pub fn available_templates(
+    db: &RoverDb,
+    provider: &dyn PostfixTemplateProvider,
+) -> Vec<Arc<dyn PostfixTemplate>> {
+    let mut result = provider.templates().to_vec();
+    let Some(storage) = db.try_service::<ApplicationPostfixTemplateStorage>() else {
+        return result;
+    };
+    for template in storage.0.lock().templates(provider) {
+        if let Some(changed) = template
+            .as_any()
+            .downcast_ref::<PostfixChangedBuiltinTemplate>()
+        {
+            let builtin_id = changed.builtin_template.id();
+            result.retain(|it| it.id() != builtin_id);
+        }
+        result.push(template);
+    }
+    result
+}
+
+/// `PostfixTemplateStorage.getInstance().setTemplates(RsPostfixTemplateProvider(), templates)`.
+pub fn set_custom_templates(db: &RoverDb, templates: &[PostfixTemplateData]) -> HookResult<()> {
+    let provider: Arc<dyn PostfixTemplateProvider> = Arc::new(RsPostfixTemplateProvider::new());
+    let templates = templates
+        .iter()
+        .map(|data| template_from_data(&provider, data))
+        .collect::<HookResult<Vec<_>>>()?;
+    let storage = db.service_or_register(|| {
+        Arc::new(ApplicationPostfixTemplateStorage(Mutex::new(
+            PostfixTemplateStorage::new(),
+        )))
+    });
+    storage.0.lock().set_templates(&provider, templates);
+    Ok(())
 }
 
 fn find_builtin_template(

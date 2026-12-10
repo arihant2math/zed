@@ -17,6 +17,8 @@ use rover_syntax::red::SyntaxNode;
 use rover_syntax::text_edit::TextEdit;
 use rover_test_harness::hooks::{HookError, HookResult};
 
+use super::postfix_storage::available_templates;
+
 fn failed(message: impl std::fmt::Display) -> HookError {
     HookError::Failed(message.to_string())
 }
@@ -121,10 +123,9 @@ fn find_applicable_template(
     provider: &dyn PostfixTemplateProvider,
     key: &str,
 ) -> HookResult<Option<Arc<dyn PostfixTemplate>>> {
-    for template in provider.templates() {
-        if template.key() == key && is_applicable_template(db, editor, provider, key, &**template)?
-        {
-            return Ok(Some(template.clone()));
+    for template in available_templates(db, provider) {
+        if template.key() == key && is_applicable_template(db, editor, provider, key, &*template)? {
+            return Ok(Some(template));
         }
     }
     Ok(None)
@@ -152,6 +153,12 @@ pub fn is_template_applicable(
         "no postfix template `{template_class}`{}",
         template_name.map_or_else(String::new, |name| format!(" named `{name}`"))
     )))
+}
+
+/// `PostfixLiveTemplate.isApplicableTemplate(RsPostfixTemplateProvider(), key, file, editor)`.
+pub fn is_custom_template_applicable(db: &RoverDb, editor: &Editor, key: &str) -> HookResult<bool> {
+    let provider = RsPostfixTemplateProvider::new();
+    Ok(find_applicable_template(db, editor, &provider, key)?.is_some())
 }
 
 /// `PostfixLiveTemplate.computeTemplateKey`: the key before the caret of the first provider
