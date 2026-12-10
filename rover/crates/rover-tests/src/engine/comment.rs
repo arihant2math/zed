@@ -1,13 +1,18 @@
-//! The `CommentByLineComment` action, IntelliJ's `CommentByLineCommentHandler` for one caret,
-//! driving the self-managing Rust commenter.
+//! The `CommentByLineComment` and `CommentByBlockComment` actions, IntelliJ's
+//! `CommentByLineCommentHandler` and `CommentByBlockCommentHandler` for one caret, driving the
+//! self-managing Rust commenter.
 
 use rover_base::text::{TextRange, TextSize};
+use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_db::edit::Document;
 use rover_ide::commenter::{CommentHolder, RsCommenter};
 use rover_ide::formatter::CodeStyleSettings;
 use rover_ide::framework::{Editor, IndentOptions};
+use rover_syntax::lexer::rs_lexer::RsLexer;
+use rover_syntax::red::{SyntaxNode, SyntaxToken, TokenAtOffset};
+use rover_syntax::token_type::RS_COMMENTS;
 use rover_test_harness::hooks::{HookError, HookResult};
 
 fn failed(message: impl std::fmt::Display) -> HookError {
@@ -191,12 +196,13 @@ fn indent_options(db: &RoverDb) -> IndentOptions {
 }
 
 /// Runs an edit of the commenter on the document of `editor`.
-fn edit_document(editor: &mut Editor, edit: impl FnOnce(&mut Document)) -> HookResult<()> {
+fn edit_document<T>(editor: &mut Editor, edit: impl FnOnce(&mut Document) -> T) -> HookResult<T> {
     let mut document = Document::new(editor.file_id(), editor.text());
-    edit(&mut document);
+    let result = edit(&mut document);
     editor
         .apply_edit(document.pending_edit())
-        .map_err(|error| failed(format!("cannot edit the document: {error:?}")))
+        .map_err(|error| failed(format!("cannot edit the document: {error:?}")))?;
+    Ok(result)
 }
 
 /// A run of lines commented or uncommented together, `CommentByLineCommentHandler.Block`.
@@ -365,10 +371,7 @@ pub fn comment_by_line_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<
         }
         None => {}
     }
-    editor
-        .commit(db)
-        .map(drop)
-        .map_err(|error| failed(format!("cannot commit the editor: {error}")))
+    commit(db, editor)
 }
 
 /// `CommonCodeStyleSettings.LINE_COMMENT_ADD_SPACE` of Rust, which is on by default and which the
@@ -382,4 +385,182 @@ pub fn set_line_comment_add_space(_db: &RoverDb, enabled: bool) -> HookResult<()
              `CommentHolder::use_space_after_line_comment` is always true",
         ))
     }
+}
+
+/// `CommonCodeStyleSettings.BLOCK_COMMENT_ADD_SPACE` of Rust, which is off.
+const BLOCK_COMMENT_ADD_SPACE: bool = false;
+
+fn commit(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    editor
+        .commit(db)
+        .map(drop)
+        .map_err(|error| failed(format!("cannot commit the editor: {error}")))
+}
+
+/// The logical line and column of `offset`.
+fn logical_position(text: &str, offset: usize, tab_size: usize) -> (usize, usize) {
+    let line = line_number(text, offset);
+    (line, column(&text[line_start(text, line)..offset], tab_size))
+}
+
+/// The offset of a logical position, the end of its line if the column is past it and the end
+/// of the text if the line is.
+fn logical_position_to_offset(text: &str, line: usize, column: usize, tab_size: usize) -> usize {
+    if line >= line_count(text) {
+        return text.len();
+    }
+    let start = line_start(text, line);
+    start + offset_at_column(&text[start..line_end(text, line)], column, tab_size)
+}
+
+/// The comment containing the leaf at `offset`, `getCommentAtOffset`.
+fn comment_at_offset(root: &SyntaxNode, offset: TextSize) -> Option<SyntaxToken> {
+    let token = match root.token_at_offset(offset) {
+        TokenAtOffset::None => None,
+        TokenAtOffset::Single(token) => token.text_range().contains(offset).then_some(token),
+        TokenAtOffset::Between(_, right) => Some(right),
+    }?;
+    RS_COMMENTS.contains(token.kind()).then_some(token)
+}
+
+/// `breaksExistingComment`: whether `offset` is inside a block comment, the only comment token
+/// type the Rust commenter declares.
+fn breaks_existing_comment(text: &str, offset: usize) -> bool {
+    if offset == 0 {
+        return false;
+    }
+    let offset = size(offset);
+    RsLexer::new(text)
+        .find(|token| token.range.end() >= offset)
+        .is_some_and(|token| {
+            token.kind == RsCommenter.block_comment_token_type() && token.range.end() > offset
+        })
+}
+
+struct BlockCommenting<'a> {
+    db: &'a RoverDb,
+    state: CommentHolder,
+    prefix: &'static str,
+    suffix: &'static str,
+}
+
+impl BlockCommenting<'_> {
+    /// `findCommentAtCaret`: the comment at the caret, inside the selection if there is one.
+    fn comment_at_caret(&self, editor: &Editor) -> Option<TextRange> {
+        let caret = i64::from(u32::from(editor.caret_offset()));
+        let range = editor
+            .selection_range()
+            .unwrap_or_else(|| TextRange::empty(editor.caret_offset()));
+        let mut offset = caret;
+        if offset == i64::from(u32::from(range.end())) {
+            offset -= 1;
+        }
+        if offset <= i64::from(u32::from(range.start())) {
+            offset += 1;
+        }
+        let root = self.state.file.syntax(self.db);
+        let comment = comment_at_offset(&root, TextSize::new(u32::try_from(offset).ok()?))?;
+        let comment_range = comment.text_range();
+        if editor.has_selection() && !range.contains_range(comment_range) {
+            return None;
+        }
+        Some(comment_range)
+    }
+
+    /// `findCommentedRange`.
+    fn commented_range(&self, editor: &Editor, start: TextSize, end: TextSize) -> Option<TextRange> {
+        RsCommenter
+            .block_comment_range(start, end, editor.document(), &self.state)
+            .or_else(|| {
+                let range = self.comment_at_caret(editor)?;
+                let text = &editor.text()[range];
+                (text.starts_with(self.prefix) && text.ends_with(self.suffix)).then_some(range)
+            })
+    }
+
+    /// `commentRange`: wraps the range in a block comment and selects it, unless the range
+    /// starts or ends inside a block comment.
+    fn comment_range(&self, editor: &mut Editor, start: usize, end: usize) -> HookResult<()> {
+        let text = editor.text();
+        if breaks_existing_comment(text, start) || breaks_existing_comment(text, end) {
+            return Ok(());
+        }
+        let tab_size = indent_options(self.db).tab_size.max(1) as usize;
+        let (line, column) = logical_position(text, usize::from(editor.caret_offset()), tab_size);
+        let whole_lines = (start == 0 || text.as_bytes()[start - 1] == b'\n')
+            && (end == text.len() || end > 0 && text.as_bytes()[end - 1] == b'\n');
+        let range = edit_document(editor, |document| {
+            RsCommenter.insert_block_comment(size(start), size(end), document, Some(&self.state))
+        })?;
+        editor.set_selection(range.start(), range.end());
+        let (line, column) = if whole_lines {
+            (line + 1, column)
+        } else {
+            let prefix_len = self.prefix.len() + usize::from(BLOCK_COMMENT_ADD_SPACE);
+            (line, column + prefix_len)
+        };
+        let offset = logical_position_to_offset(editor.text(), line, column, tab_size);
+        editor.move_caret_to_offset(size(offset));
+        Ok(())
+    }
+}
+
+/// `CommentByBlockComment`: removes the block comment the selection or the caret is in, or
+/// wraps the selection in a block comment, inserting an empty one at the caret without a
+/// selection.
+pub fn comment_by_block_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    commit(db, editor)?;
+    let file = RsFileBase::from_file_id(db, editor.file_id())
+        .ok_or_else(|| failed("not a Rust file"))?;
+    let selection = editor
+        .selection_range()
+        .unwrap_or_else(|| TextRange::empty(editor.caret_offset()));
+    let (start, end) = (selection.start(), selection.end());
+    let state = RsCommenter.create_block_commenting_state(start, end, editor.document(), &file);
+    let prefix = RsCommenter.block_comment_prefix_at(start, editor.document(), &state);
+    let suffix = RsCommenter.block_comment_suffix_at(end, editor.document(), &state);
+    let commenting = BlockCommenting {
+        db,
+        state,
+        prefix,
+        suffix,
+    };
+
+    match commenting.commented_range(editor, start, end) {
+        Some(commented) => {
+            let (start, end) = if editor.has_selection() {
+                (start, end)
+            } else {
+                (commented.start(), commented.end())
+            };
+            let (comment_start, comment_end) = (commented.start(), commented.end());
+            if (comment_start < start || comment_start >= end)
+                && (comment_end <= start || comment_end > end)
+            {
+                commenting.comment_range(editor, usize::from(start), usize::from(end))?;
+            } else {
+                edit_document(editor, |document| {
+                    RsCommenter.uncomment_block_comment(
+                        commented.start(),
+                        commented.end(),
+                        document,
+                        Some(&commenting.state),
+                    )
+                })?;
+            }
+        }
+        None if start == end => {
+            let (comment, caret_shift) = if BLOCK_COMMENT_ADD_SPACE {
+                (format!("{prefix}  {suffix}"), prefix.len() + 1)
+            } else {
+                (format!("{prefix}{suffix}"), prefix.len())
+            };
+            editor
+                .insert_string(start, &comment)
+                .map_err(|error| failed(format!("cannot edit the document: {error:?}")))?;
+            editor.move_caret_to_offset(start + size(caret_shift));
+        }
+        None => commenting.comment_range(editor, usize::from(start), usize::from(end))?,
+    }
+    commit(db, editor)
 }
