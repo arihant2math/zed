@@ -432,24 +432,66 @@ impl Editor {
     }
 
     /// Applies an edit of the current text, moving the caret, the selection and all markers.
+    ///
+    /// The caret follows IntelliJ's `CaretImpl`: when the text around it is replaced it goes to
+    /// the end of the new text at most, and whitespace without line breaks inserted at the caret
+    /// after whitespace (the indent added by formatting) puts it after the insertion.
     pub fn apply_edit(&mut self, edit: &TextEdit) -> Result<(), TextEditError> {
         if edit.is_empty() {
             return Ok(());
         }
         self.document.apply_edit(edit)?;
+        let len_delta = |indel: &Indel| {
+            i64::from(u32::from(TextSize::of(&indel.insert)))
+                - i64::from(u32::from(indel.delete.len()))
+        };
+        let mut shift_before: i64 = edit.iter().map(len_delta).sum();
         for indel in edit.iter().rev() {
+            shift_before -= len_delta(indel);
             let offset = indel.delete.start();
             let old_len = indel.delete.len();
             let new_len = TextSize::of(&indel.insert);
+            let old_caret = self.markers[self.caret.0 as usize]
+                .and_then(|marker| marker.range)
+                .map(TextRange::start);
             for marker in self.markers.iter_mut().flatten() {
                 marker.apply_change(offset, old_len, new_len);
             }
-            let caret = &mut self.markers[self.caret.0 as usize];
-            if caret.as_ref().is_none_or(|marker| marker.range.is_none()) {
-                *caret = Some(RangeMarker::new(TextRange::empty(offset)));
-            }
+            let new_caret = match self.markers[self.caret.0 as usize].and_then(|it| it.range) {
+                None => old_caret.map_or(offset, |old| old.min(offset + new_len)),
+                Some(range)
+                    if old_len == TextSize::ZERO
+                        && old_caret == Some(offset)
+                        && self.shifts_caret_over_whitespace(
+                            offset,
+                            shift_before,
+                            &indel.insert,
+                        ) =>
+                {
+                    range.start() + new_len
+                }
+                Some(_) => continue,
+            };
+            self.markers[self.caret.0 as usize] =
+                Some(RangeMarker::new(TextRange::empty(new_caret)));
         }
         Ok(())
+    }
+
+    /// Whether `inserted` at `offset` of the text before the edit, whose earlier changes moved
+    /// the offset by `shift`, is whitespace the caret moves over, IntelliJ's
+    /// `CaretImpl.PositionMarker.needToShiftWhiteSpaces`.
+    fn shifts_caret_over_whitespace(&self, offset: TextSize, shift: i64, inserted: &str) -> bool {
+        let offset = (i64::from(u32::from(offset)) + shift) as usize;
+        offset > 0
+            && !inserted.is_empty()
+            && inserted
+                .chars()
+                .all(|c| c.is_whitespace() && c != '\n' && c != '\r')
+            && self.text()[..offset]
+                .chars()
+                .next_back()
+                .is_some_and(char::is_whitespace)
     }
 
     /// Replaces the document with the current text of its file in `db`, e.g. after a

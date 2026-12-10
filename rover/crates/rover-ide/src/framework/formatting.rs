@@ -1210,17 +1210,35 @@ impl<'b> FormattingModel<'b> {
 
     /// The whitespace edits formatting `ranges` (the whole tree if empty).
     pub fn format(&self, ranges: &[TextRange]) -> TextEdit {
+        self.format_with(ranges, false)
+    }
+
+    /// Like [`FormattingModel::format`], also shifting the lines inside a multi-line leaf block
+    /// along with the indent of its first line, as formatting a document does.
+    pub fn format_document(&self, ranges: &[TextRange]) -> TextEdit {
+        self.format_with(ranges, true)
+    }
+
+    fn format_with(&self, ranges: &[TextRange], shift_indent_inside: bool) -> TextEdit {
         let layout = self.compute_layout(Some(ranges));
         let mut indels = Vec::new();
-        for (gap, white_space) in self.gaps.iter().zip(&layout.white_spaces) {
+        for (leaf, (gap, white_space)) in self.gaps.iter().zip(&layout.white_spaces).enumerate() {
             let read_only = gap.spacing.as_ref().is_some_and(Spacing::is_read_only);
             if !gap.editable || read_only || !Self::in_scope(Some(ranges), gap) {
                 continue;
             }
             let original = &self.text[gap.range];
             let new_text = self.generate_white_space(white_space);
-            if new_text != original {
-                indels.push(Indel::replace(gap.range, new_text));
+            if new_text == original {
+                continue;
+            }
+            let leaf_range = self.leaf_range(leaf);
+            let shifted_leaf = (shift_indent_inside && (white_space.line_feeds > 0 || leaf == 0))
+                .then(|| self.shift_indent_inside(leaf, original, &new_text))
+                .flatten();
+            indels.push(Indel::replace(gap.range, new_text));
+            if let Some(shifted) = shifted_leaf {
+                indels.push(Indel::replace(leaf_range, shifted));
             }
         }
         TextEdit::from_indels(indels).expect("invariant: gaps are ordered and disjoint")
@@ -1766,6 +1784,85 @@ impl<'b> FormattingModel<'b> {
         }
     }
 
+    /// The text of the multi-line leaf block `leaf` with the indent of its lines after the first
+    /// one shifted as much as its whitespace changes from `old_white_space` to `new_white_space`,
+    /// if that changes the text. IntelliJ's `FormatProcessorUtils.replaceWhiteSpace` with
+    /// `DocumentBasedFormattingModel.shiftIndentInside`.
+    fn shift_indent_inside(
+        &self,
+        leaf: usize,
+        old_white_space: &str,
+        new_white_space: &str,
+    ) -> Option<String> {
+        let node = self.leaves[leaf];
+        let text = &self.text[self.nodes[node].range];
+        if !self.block(node).is_leaf() || !text.contains('\n') {
+            return None;
+        }
+        let options = &self.settings.indent_options;
+        let tab_size = options.tab_size as i32;
+        let last_line_indent = |white_space: &str| {
+            let last_line = white_space.rsplit('\n').next().unwrap_or_default();
+            let spaces = last_line.chars().filter(|&c| c == ' ').count() as i32;
+            let tabs = last_line.chars().filter(|&c| c == '\t').count() as i32;
+            (spaces, tabs)
+        };
+        let (old_spaces, old_tabs) = last_line_indent(old_white_space);
+        let (new_spaces, new_tabs) = last_line_indent(new_white_space);
+        if (old_spaces, old_tabs) == (new_spaces, new_tabs) {
+            return None;
+        }
+        let shift = new_spaces + new_tabs * tab_size - old_spaces - old_tabs * tab_size;
+
+        let push_white_space = |result: &mut String, width: i32| {
+            if width < 0 {
+                return;
+            }
+            if options.use_tab_character && tab_size > 0 {
+                result.extend(std::iter::repeat_n('\t', (width / tab_size) as usize));
+                result.extend(std::iter::repeat_n(' ', (width % tab_size) as usize));
+            } else {
+                result.extend(std::iter::repeat_n(' ', width as usize));
+            }
+        };
+        let mut result = String::with_capacity(text.len());
+        let mut after_white_space = String::new();
+        let mut white_space_width = 0;
+        let mut inside_white_space = true;
+        let mut line = 0;
+        for c in text.chars() {
+            match c {
+                '\n' => {
+                    let width = if line > 0 {
+                        white_space_width + shift
+                    } else {
+                        white_space_width
+                    };
+                    push_white_space(&mut result, width);
+                    result.push_str(&after_white_space);
+                    inside_white_space = true;
+                    white_space_width = 0;
+                    after_white_space.clear();
+                    result.push(c);
+                    line += 1;
+                }
+                ' ' if inside_white_space => white_space_width += 1,
+                '\t' if inside_white_space => white_space_width += tab_size,
+                _ => {
+                    if c != ' ' && c != '\t' {
+                        inside_white_space = false;
+                    }
+                    after_white_space.push(c);
+                }
+            }
+        }
+        if line > 0 && !after_white_space.is_empty() {
+            push_white_space(&mut result, white_space_width + shift);
+            result.push_str(&after_white_space);
+        }
+        (result != text).then_some(result)
+    }
+
     /// The new text of a gap, IntelliJ's `WhiteSpace.generateWhiteSpace`.
     fn generate_white_space(&self, ws: &WhiteSpace) -> String {
         let mut result = String::new();
@@ -2012,4 +2109,19 @@ pub fn format_ranges(
         return TextEdit::default();
     }
     FormattingModel::new(root, text, settings).format(ranges)
+}
+
+/// Like [`format_ranges`], also shifting the lines inside multi-line leaf blocks such as block
+/// comments along with their first line, IntelliJ's formatting through a
+/// `DocumentBasedFormattingModel`.
+pub fn format_document_ranges(
+    root: &dyn Block,
+    text: &str,
+    ranges: &[TextRange],
+    settings: &CommonCodeStyleSettings,
+) -> TextEdit {
+    if ranges.is_empty() {
+        return TextEdit::default();
+    }
+    FormattingModel::new(root, text, settings).format_document(ranges)
 }

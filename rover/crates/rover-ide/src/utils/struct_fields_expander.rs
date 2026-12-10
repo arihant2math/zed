@@ -137,9 +137,23 @@ fn expand_struct_fields_with(
         return;
     };
     let has_trailing_comma = has_comma_before(rbrace);
+    let mut pat = pat.clone();
     let mut editor = SyntaxEditor::new(pat.syntax().clone());
     if let Some(pat_rest) = pat.pat_rest() {
         delete_pat_rest(&mut editor, &pat_rest);
+        // `..` goes first on its own, which moves the caret out of it
+        if let Some(file_id) = pat.syntax().file_id() {
+            let start = pat.syntax().text_range().start();
+            if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+                tracing::error!("cannot expand the fields of the pattern: {error}");
+                return;
+            }
+            let Some(new_pat) = node_at::<RsPatStruct>(db, file_id, start) else {
+                return;
+            };
+            pat = new_pat;
+            editor = SyntaxEditor::new(pat.syntax().clone());
+        }
     }
 
     let existing_fields: Vec<(RsPatField, SmolStr)> = pat

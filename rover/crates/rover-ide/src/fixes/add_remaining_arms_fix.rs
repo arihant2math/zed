@@ -21,7 +21,7 @@ use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, FileSyntaxEdit, file_syntax_edit};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::{CommonCodeStyleSettings, format_document_ranges};
 use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::psi_insertion_place::PsiInsertionPlace;
 
@@ -347,7 +347,7 @@ pub(crate) fn add_reformat_edit(
         RsCodeStyleSettings::default(),
     );
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &root.text(), ranges, settings.common_settings());
+    let edit = format_document_ranges(&*model, &root.text(), ranges, settings.common_settings());
     transaction.add_file_edit(file_id, edit)?;
     Ok(())
 }

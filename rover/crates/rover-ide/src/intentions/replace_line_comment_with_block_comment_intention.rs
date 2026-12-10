@@ -3,13 +3,18 @@
 use std::iter;
 
 use rover_base::bundle::RsBundle;
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::ext::PsiElementSyntaxElementExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::{Indel, TextEdit};
 
+use crate::fixes::add_remaining_arms_fix::reformat_ranges;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -59,20 +64,13 @@ impl RsElementBaseIntentionAction for ReplaceLineCommentWithBlockCommentIntentio
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: SyntaxToken) {
         let first_line_comment = applicable;
-        let Some(parent) = first_line_comment.parent() else {
-            return;
-        };
         let indent = match first_line_comment.prev_sibling_or_token() {
-            Some(SyntaxElement::Token(whitespace))
-                if whitespace.kind() == SyntaxKind::WHITE_SPACE.raw() =>
-            {
-                whitespace
-                    .text()
-                    .rsplit('\n')
-                    .next()
-                    .unwrap_or_default()
-                    .to_owned()
-            }
+            Some(SyntaxElement::Token(whitespace)) if is_whitespace(&whitespace) => whitespace
+                .text()
+                .rsplit('\n')
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
             _ => String::new(),
         };
 
@@ -88,22 +86,135 @@ impl RsElementBaseIntentionAction for ReplaceLineCommentWithBlockCommentIntentio
                 .collect();
             format!("\n{}\n{indent}", lines.join("\n"))
         };
-
-        let mut editor = SyntaxEditor::new(parent);
-        for line_comment in line_comments.iter().skip(1) {
-            if let Some(SyntaxElement::Token(whitespace)) = line_comment.prev_sibling_or_token()
-                && whitespace.kind() == SyntaxKind::WHITE_SPACE.raw()
-            {
-                editor.delete(whitespace);
-            }
-            editor.delete(line_comment.clone());
-        }
         let new_block_comment = RsPsiFactory::new().create_block_comment(&block_comment_text);
-        editor.replace(first_line_comment, new_block_comment);
-        if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+
+        let result = match first_line_comment.file_id() {
+            Some(file_id) => replace_in_file(ctx, file_id, &line_comments, &new_block_comment),
+            None => replace_in_tree(ctx, &line_comments, new_block_comment),
+        };
+        if let Err(error) = result {
             tracing::error!("cannot replace the line comments: {error}");
         }
     }
+}
+
+/// Replaces `line_comments` with `block_comment` one PSI modification at a time, each changing
+/// the document the way IntelliJ's `CodeEditUtil` does: deleting a whitespace puts a line break
+/// back after the first comment, and the whitespaces brought together by deleting a comment are
+/// merged. Then the whitespace around the block comment is reformatted, as the postponed
+/// formatting of the generated nodes does.
+fn replace_in_file(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    line_comments: &[SyntaxToken],
+    block_comment: &SyntaxToken,
+) -> Result<(), PsiTransactionError> {
+    let [first_line_comment, rest @ ..] = line_comments else {
+        return Ok(());
+    };
+    let first_range = first_line_comment.text_range();
+    let after_first = first_range.end();
+    let newline = TextSize::of("\n");
+
+    let mut changes = Vec::new();
+    // The whitespace between the first comment and the next remaining one.
+    let mut between = rest
+        .first()
+        .and_then(|it| it.prev_sibling_or_token()?.into_token())
+        .filter(is_whitespace)
+        .map(|it| it.text().to_owned())
+        .unwrap_or_default();
+    for line_comment in rest {
+        if !between.is_empty() {
+            changes.push(Indel::delete(TextRange::at(
+                after_first,
+                TextSize::of(&*between),
+            )));
+        }
+        changes.push(Indel::insert(after_first, "\n"));
+        changes.push(Indel::delete(TextRange::at(
+            after_first + newline,
+            line_comment.text_range().len(),
+        )));
+        between = "\n".to_owned();
+        let Some(right) = line_comment.next_token() else {
+            continue;
+        };
+        if line_comment.next_sibling_or_token().is_none() {
+            changes.push(Indel::delete(TextRange::at(after_first, newline)));
+            changes.push(Indel::insert(after_first, "\n"));
+            if is_whitespace(&right) {
+                between.push_str(right.text());
+            }
+        } else if is_whitespace(&right) {
+            if blank_lines(&between) < blank_lines(right.text()) {
+                changes.push(Indel::delete(TextRange::at(after_first, newline)));
+                between = right.text().to_owned();
+            } else {
+                changes.push(Indel::delete(TextRange::at(
+                    after_first + newline,
+                    right.text_range().len(),
+                )));
+            }
+        }
+    }
+    changes.push(Indel::replace(first_range, block_comment.text()));
+
+    for change in changes {
+        ctx.transaction
+            .add_file_edit(file_id, TextEdit::from_indels(vec![change])?)?;
+        ctx.commit()?;
+    }
+
+    let block_comment_range = TextRange::at(first_range.start(), block_comment.text_range().len());
+    let mut generated_whitespaces = vec![
+        first_line_comment
+            .prev_token()
+            .filter(is_whitespace)
+            .map_or(TextRange::empty(first_range.start()), |it| it.text_range()),
+    ];
+    if !rest.is_empty() {
+        generated_whitespaces.push(TextRange::at(
+            block_comment_range.end(),
+            TextSize::of(&*between),
+        ));
+    }
+    reformat_ranges(ctx, file_id, &generated_whitespaces)
+}
+
+/// Replaces `line_comments` with `block_comment` in one edit of a tree that is not a file, such as
+/// an injected one.
+fn replace_in_tree(
+    ctx: &mut ActionContext<'_>,
+    line_comments: &[SyntaxToken],
+    block_comment: SyntaxToken,
+) -> Result<(), PsiTransactionError> {
+    let [first_line_comment, rest @ ..] = line_comments else {
+        return Ok(());
+    };
+    let Some(parent) = first_line_comment.parent() else {
+        return Ok(());
+    };
+    let mut editor = SyntaxEditor::new(parent);
+    for line_comment in rest {
+        if let Some(SyntaxElement::Token(whitespace)) = line_comment.prev_sibling_or_token()
+            && is_whitespace(&whitespace)
+        {
+            editor.delete(whitespace);
+        }
+        editor.delete(line_comment.clone());
+    }
+    editor.replace(first_line_comment.clone(), block_comment);
+    ctx.add_syntax_edit(editor)?;
+    ctx.commit()
+}
+
+fn is_whitespace(token: &SyntaxToken) -> bool {
+    token.kind() == SyntaxKind::WHITE_SPACE.raw()
+}
+
+fn blank_lines(whitespace: &str) -> usize {
+    whitespace.matches('\n').count()
 }
 
 /// The text of a line comment without `//`, trimmed, with `/*` and `*/` broken up so that they

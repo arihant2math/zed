@@ -203,12 +203,14 @@ impl LocalQuickFix for SimplifyFix {
             return;
         };
         let mut editor = SyntaxEditor::new(if_node.syntax().clone());
-        let replaced = replace_with_block_content(db, &mut editor, &if_expr, &PsiNode::new(branch));
+        replace_with_block_content(db, &mut editor, &if_expr, &PsiNode::new(branch));
         let replaced_node = match if_node.syntax().parent() {
             Some(parent) if parent.kind() == SyntaxKind::EXPR_STMT.raw() => parent,
             _ => if_node.syntax().clone(),
         };
-        let caret_offset = replaced.map(|_| if_node.syntax().text_range().start());
+        // Spliced statements are added after the `if` statement before it is deleted, which
+        // leaves the caret at their start as well
+        let caret_offset = Some(if_node.syntax().text_range().start());
         apply_edit(ctx, editor, affected_range(&replaced_node), caret_offset);
     }
 
