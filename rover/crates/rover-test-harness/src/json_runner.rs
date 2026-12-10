@@ -1907,6 +1907,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTestCreateFile" if class_is("RsMoveTopLevelItemsTestBase") => {
+            RsMoveTopLevelItemsTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_create_file(call.string(0)?, call.string(1)?, call.string(2)?)
+        }
         "doTestConflictsError" if class_is("RsMoveTopLevelItemsTestBase") => {
             RsMoveTopLevelItemsTestBase::new()
                 .with_config(config)
@@ -2939,7 +2945,12 @@ impl CorpusRunner {
         }
         runner.register("RsInlineValueTest", "doTest", editing_driver);
         runner.register("RsInlineValueTest", "checkError", editing_driver);
-        for callee in ["doTest", "doTestConflictsError", "doTestNoConflicts"] {
+        for callee in [
+            "doTest",
+            "doTestCreateFile",
+            "doTestConflictsError",
+            "doTestNoConflicts",
+        ] {
             runner.register("RsMoveTopLevelItemsTestBase", callee, editing_driver);
         }
         runner.register("RsExtractFunctionTest", "doTest", editing_driver);

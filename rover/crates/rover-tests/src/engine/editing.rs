@@ -56,8 +56,8 @@ use rover_ide::refactoring::introduce_constant::RsIntroduceConstantHandler;
 use rover_ide::refactoring::introduce_parameter::RsIntroduceParameterHandler;
 use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
 use rover_ide::refactoring::move_::{
-    FileOrDirectory, MOVE_TARGET_MOD_KEY, RsMoveFilesOrDirectoriesHandler,
-    RsMoveTopLevelItemsHandler,
+    FileOrDirectory, MOVE_TARGET_FILE_PATH_KEY, MOVE_TARGET_MOD_KEY,
+    RsMoveFilesOrDirectoriesHandler, RsMoveTopLevelItemsHandler,
 };
 use rover_ide::refactoring::rs_directory_rename_processor::RsDirectoryRenameProcessor;
 use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
@@ -692,8 +692,9 @@ fn inline_value_mode(options: &serde_json::Value) -> HookResult<Option<InlineVal
     }
 }
 
-/// The "Move" action on top level items, into the module at the `/*target*/` marker of
-/// `target_file` (`MOVE_TARGET_MOD_KEY`).
+/// The "Move" action on top level items, either into the module at the `/*target*/` marker of
+/// `target_file` (`MOVE_TARGET_MOD_KEY`) or into the file at `target_file_path`, created when
+/// missing (`MOVE_TARGET_FILE_PATH_KEY`).
 const TARGET_MARKER: &str = "/*target*/";
 
 fn move_top_level_items(
@@ -701,6 +702,18 @@ fn move_top_level_items(
     options: &serde_json::Value,
 ) -> HookResult<()> {
     let db = ctx.db;
+    if let Some(target_file_path) = options.get("target_file_path") {
+        let target_file_path = target_file_path
+            .as_str()
+            .ok_or_else(|| failed("`target_file_path` is not a string"))?;
+        let file = rs_file_base(db, ctx.editor)?;
+        ctx.file = file.clone();
+        file.syntax(db).tree_root().user_data().put(
+            &MOVE_TARGET_FILE_PATH_KEY,
+            rover_base::vfs::VfsPath::parse(target_file_path),
+        );
+        return perform_move_at_caret(ctx);
+    }
     let target_file = options
         .get("target_file")
         .and_then(|it| it.as_str())
@@ -736,7 +749,13 @@ fn move_top_level_items(
         .tree_root()
         .user_data()
         .put(&MOVE_TARGET_MOD_KEY, target_mod);
-    // `MoveHandler`: the handler is tried on the leaf at the caret and its ancestors.
+    perform_move_at_caret(ctx)
+}
+
+/// `MoveHandler`: the handler is tried on the leaf at the caret and its ancestors.
+fn perform_move_at_caret(ctx: &mut RefactoringContext<'_>) -> HookResult<()> {
+    let db = ctx.db;
+    let file = ctx.file.clone();
     let root = file.syntax(db);
     let caret = ctx.editor.caret_offset();
     let Some(token) = find_element_at(&root, caret)

@@ -3751,12 +3751,24 @@ impl RsMoveTopLevelItemsTestBase {
         })
     }
 
-    /// Creates `before`, opens the file with the caret or selection and performs the move.
+    /// Creates `before`, opens the file with the caret or selection and performs the move into
+    /// the module at the `/*target*/` marker.
     #[track_caller]
     fn perform_move(fixture: &mut TestFixture, before: &str) -> HookResult<()> {
         let tree = file_tree_from_text(before);
         let options = Self::target(fixture, &tree);
-        let project = fixture.create_file_tree(&tree);
+        Self::perform_move_with(fixture, &tree, options)
+    }
+
+    /// Creates `tree`, opens the file with the caret or selection and performs the move with
+    /// `options`.
+    #[track_caller]
+    fn perform_move_with(
+        fixture: &mut TestFixture,
+        tree: &FileTree,
+        options: serde_json::Value,
+    ) -> HookResult<()> {
+        let project = fixture.create_file_tree(tree);
         fixture.configure_from_temp_project_file(project.file_with_caret_or_selection());
         let hooks = fixture.hooks().clone();
         let request = RefactoringRequest {
@@ -3771,6 +3783,21 @@ impl RsMoveTopLevelItemsTestBase {
     pub fn do_test(&self, before: &str, after: &str) {
         self.base.run(|fixture| {
             expect_hook(Self::perform_move(fixture, before));
+            fixture.commit_editor();
+            file_tree_from_text(after).assert_equals(fixture.db(), fixture.project_dir());
+        });
+    }
+
+    /// `doTestCreateFile(targetFile, before, after)`: moves the items into the file at
+    /// `target_file`, relative to the project directory, creating it when missing.
+    #[track_caller]
+    pub fn do_test_create_file(&self, target_file: &str, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            let tree = file_tree_from_text(before);
+            let options = serde_json::json!({
+                "target_file_path": fixture.path(target_file).url(),
+            });
+            expect_hook(Self::perform_move_with(fixture, &tree, options));
             fixture.commit_editor();
             file_tree_from_text(after).assert_equals(fixture.db(), fixture.project_dir());
         });

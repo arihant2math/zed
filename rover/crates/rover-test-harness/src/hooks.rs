@@ -347,7 +347,8 @@ pub struct LivenessAtPathExpr {
 }
 
 /// A refactoring invocation: the kind and its options, e.g. `inline` with
-/// `{"mode": "all"}`, `move_top_level_items` with `{"target": "crate::mod2"}` or
+/// `{"mode": "all"}`, `move_top_level_items` with `{"target_file": url, "target_offset": 10}` or
+/// `{"target_file_path": url}`, or
 /// `implement_members` with `{"chooser": [{"member": "f()", "by_default": true,
 /// "is_selected": true}]}` (the expected rows of the mocked trait member chooser).
 #[derive(Debug, Clone, PartialEq)]
