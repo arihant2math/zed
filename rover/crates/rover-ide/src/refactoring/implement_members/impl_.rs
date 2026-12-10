@@ -36,11 +36,14 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 
 use crate::fixes::add_remaining_arms_fix::add_reformat_edit;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, flush_and_commit};
 use crate::framework::editor::{Editor, ErrorHint};
 use crate::framework::refactoring::TraitMemberChooserUi;
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::implement_members::ui::show_trait_member_chooser;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 use crate::utils::rs_default_value_builder::RsDefaultValueBuilder;
 
 /// Lets the user choose the missing members of the trait implemented by `impl_` and inserts
@@ -154,11 +157,11 @@ fn insert_new_trait_members(
     let member_indent = format!("{closing_indent}{FORMATTER_INDENT}");
 
     let gen_ = MembersGenerator::new(db, factory, impl_, trait_.clone());
-    let mut template = gen_.create_trait_members(db, selected);
+    let template = gen_.create_trait_members(db, selected);
+    let mut template = reformat_members(&factory, &simplify_const_exprs(db, &template));
     if member_indent != FORMATTER_INDENT {
         template = reindent_members(&factory, &template, &member_indent);
     }
-    let template = simplify_const_exprs(db, &template);
 
     let trait_members = trait_.element.expanded_members(db);
     let new_members: Vec<SyntaxNode> = template
@@ -219,9 +222,12 @@ fn insert_new_trait_members(
     apply_changes(&mut syntax_editor, changes);
 
     if import_out_of_scope_items(db) {
-        for import_candidate in gen_.items_to_import().iter() {
-            import_candidate.import(db, &mut syntax_editor, &existing_members);
-        }
+        import_candidates(
+            db,
+            &mut syntax_editor,
+            &gen_.items_to_import(),
+            &existing_members,
+        );
     }
 
     let Some(file_id) = members_syntax.file_id() else {
@@ -537,6 +543,31 @@ fn simplify_const_exprs(db: &RoverDb, template: &RsMembers) -> RsMembers {
     }
 }
 
+/// Formats the members of `template` the way the formatter formats inserted code.
+fn reformat_members(factory: &RsPsiFactory, template: &RsMembers) -> RsMembers {
+    let root = template.syntax().root();
+    let ranges: Vec<TextRange> = template
+        .syntax()
+        .children()
+        .filter(|it| is_abstractable(it.kind()))
+        .map(|it| it.text_range())
+        .collect();
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let text = root.text();
+    let edit = format_ranges(&*model, &text, &ranges, settings.common_settings());
+    if edit.is_empty() {
+        return template.clone();
+    }
+    factory
+        .try_create_impl_item(&edit.apply(&text))
+        .and_then(|it| it.members())
+        .unwrap_or_else(|| template.clone())
+}
+
 fn wrapped_expr(db: &RoverDb, block_expr: &RsBlockExpr) -> Option<RsExpr> {
     let block = PsiNode::new(block_expr.block()?);
     block.single_tail_stmt(db)?.syntax_node(db).expr()
@@ -568,6 +599,7 @@ fn format_layout(
     let mut changes = Vec::new();
     let mut run: Vec<Slot> = Vec::new();
     let mut prev_is_new = false;
+    let mut prev_is_opening = false;
     for slot in layout {
         if is_whitespace(&slot.element) {
             run.push(slot);
@@ -576,11 +608,14 @@ fn format_layout(
         let is_closing = slot.element.kind() == SyntaxKind::RBRACE.raw();
         let touches_new = prev_is_new || slot.is_new || run.iter().any(|it| it.is_new);
         if touches_new {
-            let line_feeds = run
-                .iter()
-                .map(|it| it.element.text().matches('\n').count())
-                .sum::<usize>()
-                .clamp(1, MAX_LINE_FEEDS);
+            let line_feeds = if is_closing || prev_is_opening {
+                1
+            } else {
+                run.iter()
+                    .map(|it| it.element.text().matches('\n').count())
+                    .sum::<usize>()
+                    .clamp(1, MAX_LINE_FEEDS)
+            };
             let indent = if is_closing {
                 closing_indent
             } else {
@@ -595,6 +630,7 @@ fn format_layout(
             changes.extend(run.drain(..).map(|it| Change::Keep(it.element)));
         }
         prev_is_new = slot.is_new;
+        prev_is_opening = slot.element.kind() == SyntaxKind::LBRACE.raw();
         changes.push(if slot.is_new {
             Change::Insert(slot.element)
         } else {
