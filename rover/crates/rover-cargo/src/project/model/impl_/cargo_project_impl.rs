@@ -4,6 +4,7 @@ use std::fmt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use camino::{Utf8Path, Utf8PathBuf};
 use indexmap::IndexMap;
@@ -38,8 +39,8 @@ use super::cargo_package_index::LightDirectoryIndex;
 use super::cargo_sync_task::SyncEventSink;
 use super::user_disabled_features_holder::system_independent_path;
 use super::{
-    CargoEventService, CargoPackageIndex, CargoSyncTask, CargoTomlWatcher, SyncEvent,
-    UserDisabledFeatures, UserDisabledFeaturesHolder, VFileEvent,
+    CargoEventService, CargoPackageIndex, CargoSyncTask, CargoTomlWatcher, RefreshDebouncer,
+    SyncEvent, UserDisabledFeatures, UserDisabledFeaturesHolder, VFileEvent,
 };
 
 /// Disables refreshing the projects read by [`CargoProjectsServiceImpl::load_state`] when set
@@ -83,6 +84,7 @@ pub struct CargoProjectsServiceImpl {
     proc_macro_expander_locator: RwLock<Option<Arc<ProcMacroExpanderLocator>>>,
     settings_listener: Mutex<Option<SettingsListenerId>>,
     vfs_listener: Mutex<Option<VfsListenerId>>,
+    auto_refresh: RefreshDebouncer,
 }
 
 impl CargoProjectsServiceImpl {
@@ -112,6 +114,14 @@ impl CargoProjectsServiceImpl {
             proc_macro_expander_locator: RwLock::new(None),
             settings_listener: Mutex::new(None),
             vfs_listener: Mutex::new(None),
+            auto_refresh: RefreshDebouncer::new({
+                let this = this.clone();
+                move || {
+                    if let Some(service) = this.upgrade() {
+                        service.refresh_all_projects();
+                    }
+                }
+            }),
         });
         service.subscribe_to_changes();
         service
@@ -125,13 +135,9 @@ impl CargoProjectsServiceImpl {
                 cargo_projects,
                 Arc::downgrade(&self.event_service),
                 move || {
-                    let Some(service) = this.upgrade() else {
-                        return;
-                    };
-                    if !service.rust_settings.auto_update_enabled() {
-                        return;
+                    if let Some(service) = this.upgrade() {
+                        service.schedule_auto_refresh();
                     }
-                    service.refresh_all_projects();
                 },
             );
             let id = self.vfs.subscribe(move |events| {
@@ -153,6 +159,21 @@ impl CargoProjectsServiceImpl {
                     }
                 }));
         *self.settings_listener.lock() = Some(id);
+    }
+
+    /// Refreshes all projects once the manifests stay unchanged for the configured delay, if
+    /// automatic updates are enabled. Called on every relevant `Cargo.toml` change.
+    pub fn schedule_auto_refresh(&self) {
+        if !self.rust_settings.auto_update_enabled() {
+            return;
+        }
+        let delay = Duration::from_millis(self.rust_settings.auto_update_delay_ms());
+        self.auto_refresh.schedule(delay);
+    }
+
+    /// Whether an automatic refresh is scheduled and has not started yet.
+    pub fn is_auto_refresh_pending(&self) -> bool {
+        self.auto_refresh.is_pending()
     }
 
     pub fn vfs(&self) -> &Arc<Vfs> {
@@ -423,11 +444,24 @@ impl CargoProjectsServiceImpl {
     }
 
     fn do_refresh(&self, projects: Vec<Arc<CargoProject>>) -> CargoProjectsFuture {
+        self.do_refresh_only(projects, None)
+    }
+
+    /// Reloads `projects`, or only the projects with the manifests in `only` (and the projects
+    /// that are not up to date), so that attaching a project doesn't reload the other ones.
+    fn do_refresh_only(
+        &self,
+        projects: Vec<Arc<CargoProject>>,
+        only: Option<FxHashSet<Utf8PathBuf>>,
+    ) -> CargoProjectsFuture {
         let result = if projects.is_empty() {
             CargoProjectsFuture::completed(Vec::new())
         } else {
             let result = CargoProjectsFuture::new();
-            let sync_task = CargoSyncTask::new(self.this(), projects, result.clone());
+            let mut sync_task = CargoSyncTask::new(self.this(), projects, result.clone());
+            if let Some(only) = only {
+                sync_task = sync_task.with_only(only);
+            }
             self.task_queue.run(Box::new(sync_task));
             result
         };
@@ -580,8 +614,8 @@ impl CargoProjectsService for CargoProjectsServiceImpl {
                 return CargoProjectsFuture::completed(projects);
             }
             let mut projects = projects;
-            projects.push(Arc::new(this.new_project(manifest)));
-            this.do_refresh(projects)
+            projects.push(Arc::new(this.new_project(manifest.clone())));
+            this.do_refresh_only(projects, Some(FxHashSet::from_iter([manifest])))
         });
         true
     }
@@ -608,10 +642,10 @@ impl CargoProjectsService for CargoProjectsServiceImpl {
             let mut projects = projects;
             projects.extend(
                 new_manifests
-                    .into_iter()
-                    .map(|it| Arc::new(this.new_project(it))),
+                    .iter()
+                    .map(|it| Arc::new(this.new_project(it.clone()))),
             );
-            this.do_refresh(projects)
+            this.do_refresh_only(projects, Some(new_manifests.into_iter().collect()))
         });
     }
 
@@ -662,8 +696,8 @@ impl CargoProjectsService for CargoProjectsServiceImpl {
             .collect()
     }
 
-    /// Modifies [`CargoProject::user_disabled_features`], which eventually affects the feature
-    /// state of the packages. [`CargoProject`]s are immutable, so a new project with the
+    /// Modifies [`CargoProject::user_disabled_features`] (the features the user explicitly
+    /// enabled or disabled), which eventually affects the feature state of the packages. [`CargoProject`]s are immutable, so a new project with the
     /// modified features replaces `cargo_project` in [`CargoProjectsService::all_projects`].
     fn modify_features(
         &self,
@@ -689,50 +723,54 @@ impl CargoProjectsService for CargoProjectsServiceImpl {
                     ))
                 })
                 .collect();
-            match new_state {
-                FeatureState::Disabled => {
-                    // When a user disables a feature, it's enough to add it into the user
-                    // disabled features. The state of dependant features is inferred when the
-                    // workspace is built.
-                    for feature in &actual_features {
-                        user_disabled_features.set_feature_state(feature, FeatureState::Disabled);
-                    }
+            // The user overrides are the difference between the desired state and the state
+            // without overrides. Consider (`[x]` is enabled by default, `[d]` is disabled by
+            // the user, `[ ]` is disabled because of a dependency on a `[d]` feature):
+            //
+            // [x] f1 = ["f3"]
+            // [x] f2 = ["f3"]
+            // [x] f3 = []
+            //
+            // A user disables `f3`, which disables `f1` and `f2` too:
+            // [d] f1 = ["f3"]
+            // [d] f2 = ["f3"]
+            // [d] f3 = []
+            //
+            // Then the user enables `f1`:
+            // [x] f1 = ["f3"]
+            // [d] f2 = ["f3"]
+            // [x] f3 = []
+            // Enabling `f1` enables `f3`, which must not enable `f2`, so `f2` stays overridden.
+            let desired_state =
+                workspace
+                    .feature_graph()
+                    .apply_to(&workspace.current_feature_state(), |view| match new_state {
+                        FeatureState::Enabled => view.enable_all(&actual_features),
+                        FeatureState::Disabled => view.disable_all(&actual_features),
+                    });
+            let baseline_state = workspace.baseline_feature_state();
+            for (feature, state) in desired_state {
+                if feature.pkg.origin() != PackageOrigin::Workspace {
+                    continue;
                 }
-                FeatureState::Enabled => {
-                    // When a user enables a feature, the user disabled features must stay
-                    // consistent. Consider (`[x]` is enabled by default, `[d]` is disabled by
-                    // the user, `[ ]` is disabled because of a dependency on a `[d]` feature):
-                    //
-                    // [x] f1 = ["f3"]
-                    // [x] f2 = ["f3"]
-                    // [x] f3 = []
-                    //
-                    // A user disables `f3`, which disables `f1` and `f2` too:
-                    // [ ] f1 = ["f3"]
-                    // [ ] f2 = ["f3"]
-                    // [d] f3 = []
-                    //
-                    // Then the user enables `f1`:
-                    // [x] f1 = ["f3"]
-                    // [d] f2 = ["f3"]
-                    // [x] f3 = []
-                    // To enable `f1`, `f3` must be removed from the disabled features, but then
-                    // `f2` would become enabled too. So `f3` is removed and `f2` is added.
-                    let packages: Vec<Package> = workspace.packages().collect();
-                    let disabled = user_disabled_features.get_disabled_features(&packages);
-                    let feature_states =
-                        workspace
-                            .feature_graph()
-                            .apply(FeatureState::Enabled, |view| {
-                                view.disable_all(&disabled);
-                                view.enable_all(&actual_features);
-                            });
-                    for (feature, state) in feature_states {
-                        if feature.pkg.origin() == PackageOrigin::Workspace {
-                            user_disabled_features.set_feature_state(&feature, state);
-                        }
-                    }
+                if baseline_state.get(&feature) == Some(&state) {
+                    user_disabled_features.reset_feature_state(&feature);
+                } else {
+                    user_disabled_features.set_feature_state(&feature, state);
                 }
+            }
+        });
+    }
+
+    fn reset_features(&self, cargo_project: &CargoProject, packages: &[Package]) {
+        let roots: Vec<PackageRoot> = packages.iter().map(Package::root_directory).collect();
+        self.modify_project_features(cargo_project, move |_, user_disabled_features| {
+            if roots.is_empty() {
+                *user_disabled_features = Default::default();
+                return;
+            }
+            for root in &roots {
+                user_disabled_features.reset_package(root);
             }
         });
     }

@@ -533,6 +533,7 @@ fn config_schema_describes_the_initialization_options() {
     assert_eq!(
         names,
         [
+            "cargo",
             "cfgOptions",
             "codeVision",
             "experiments",
@@ -555,6 +556,9 @@ fn config_schema_describes_the_initialization_options() {
         false
     );
     assert_eq!(properties["toolchainPath"]["type"], json!(["string", "null"]));
+    let cargo = &properties["cargo"]["properties"];
+    assert_eq!(cargo["features"]["default"], "default");
+    assert_eq!(cargo["autoReload"]["default"], true);
 
     let options: InitializationOptions = serde_json::from_value(json!({
         "externalLinter": {

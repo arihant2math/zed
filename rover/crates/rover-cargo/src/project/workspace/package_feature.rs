@@ -4,6 +4,7 @@ use std::fmt;
 use std::ops::Not;
 
 use rover_base::graph::PresentableNodeData;
+use serde::{Deserialize, Serialize};
 
 use super::{FeatureName, Package};
 
@@ -49,6 +50,33 @@ impl FeatureState {
             FeatureState::Disabled => false,
         }
     }
+}
+
+/// The features of workspace packages that are enabled unless the user overrides them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FeatureActivation {
+    /// Like Cargo: the `default` feature, the features it enables, and the features requested
+    /// by the dependency declarations of other workspace members.
+    #[default]
+    CargoDefault,
+    /// Every feature.
+    All,
+}
+
+/// Why a feature has its state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FeatureSource {
+    /// The user explicitly enabled or disabled the feature.
+    User,
+    /// The feature is enabled by [`FeatureActivation`]: it is the `default` feature, or every
+    /// feature is enabled.
+    Default,
+    /// A dependency declaration of another package requests the feature.
+    Dependency,
+    /// The feature is enabled only because an enabled feature depends on it.
+    Implied,
 }
 
 impl Not for FeatureState {

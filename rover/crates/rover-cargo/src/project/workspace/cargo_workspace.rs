@@ -16,8 +16,9 @@ use crate::toolchain::impl_::RustcVersion;
 use super::standard_library::{CORE, STD};
 use super::{
     CargoWorkspaceData, CargoWorkspaceDataDependency, CargoWorkspaceDataPackage,
-    CargoWorkspaceDataTarget, FeatureDep, FeatureGraph, FeatureGraphExt, FeatureName, FeatureState,
-    PackageFeature, PackageId, PackageOrigin, PackageRoot, ProcMacroArtifact, StandardLibrary,
+    CargoWorkspaceDataTarget, FeatureActivation, FeatureDep, FeatureGraph, FeatureGraphExt,
+    FeatureName, FeatureSource, FeatureState, PackageFeature, PackageId, PackageOrigin,
+    PackageRoot, ProcMacroArtifact, StandardLibrary,
 };
 
 /// Rust project model represented roughly in the same way as in Cargo itself.
@@ -33,9 +34,27 @@ struct WorkspaceImpl {
     workspace_root_url: Option<String>,
     cfg_options: CfgOptions,
     cargo_config: CargoConfig,
-    features_state: FxHashMap<PackageRoot, FxHashMap<FeatureName, FeatureState>>,
+    features_state: WorkspaceFeatures,
     packages: Vec<PackageImpl>,
     target_by_crate_root_url: FxHashMap<String, (usize, usize)>,
+}
+
+#[derive(Clone, Default)]
+struct WorkspaceFeatures {
+    activation: FeatureActivation,
+    state: FxHashMap<PackageRoot, FxHashMap<FeatureName, FeatureState>>,
+    source: FxHashMap<PackageRoot, FxHashMap<FeatureName, FeatureSource>>,
+}
+
+struct InferredFeatures {
+    state: FxHashMap<PackageFeature, FeatureState>,
+    source: FxHashMap<PackageFeature, FeatureSource>,
+}
+
+const DEFAULT_FEATURE: &str = "default";
+
+fn is_controlled_by_user(origin: PackageOrigin) -> bool {
+    matches!(origin, PackageOrigin::Workspace | PackageOrigin::Stdlib)
 }
 
 struct PackageImpl {
@@ -289,7 +308,7 @@ impl CargoWorkspace {
             data.packages.clone(),
             cfg_options,
             cargo_config,
-            FxHashMap::default(),
+            WorkspaceFeatures::default(),
         );
         let id_to_package = result.id_to_package();
         for &index in id_to_package.values() {
@@ -532,15 +551,59 @@ impl CargoWorkspace {
         CargoWorkspace(Arc::new(result))
     }
 
+    /// The features of workspace packages that are enabled unless the user overrides them.
+    pub fn feature_activation(&self) -> FeatureActivation {
+        self.0.features_state.activation
+    }
+
+    /// Sets the [`FeatureActivation`] used the next time the feature state is recomputed, e.g.
+    /// by [`CargoWorkspace::with_feature_overrides`].
+    pub fn with_feature_activation(&self, activation: FeatureActivation) -> CargoWorkspace {
+        let mut features = self.0.features_state.clone();
+        features.activation = activation;
+        let result = WorkspaceImpl::new(
+            self.0.manifest_path.clone(),
+            self.0.workspace_root_url.clone(),
+            self.packages_data(),
+            self.0.cfg_options.clone(),
+            self.0.cargo_config.clone(),
+            features,
+        )
+        .with_dependencies_of(&self.0);
+        CargoWorkspace(Arc::new(result))
+    }
+
     /// Recomputes the state of every feature, disabling the features listed in
     /// `user_disabled_features` (package roots mapped to feature names).
     pub fn with_disabled_features(
         &self,
         user_disabled_features: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>,
     ) -> CargoWorkspace {
-        let features_state = self
-            .infer_feature_state(user_disabled_features)
-            .associate_by_package_root();
+        self.with_feature_overrides(&FxHashMap::default(), user_disabled_features)
+    }
+
+    /// Recomputes the state of every feature, enabling the features listed in
+    /// `user_enabled_features` and disabling the features listed in `user_disabled_features`
+    /// (package roots mapped to feature names). Disabling wins.
+    pub fn with_feature_overrides(
+        &self,
+        user_enabled_features: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>,
+        user_disabled_features: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>,
+    ) -> CargoWorkspace {
+        let inferred = self.infer_feature_state(user_enabled_features, user_disabled_features);
+        let mut source: FxHashMap<PackageRoot, FxHashMap<FeatureName, FeatureSource>> =
+            FxHashMap::default();
+        for (feature, feature_source) in inferred.source {
+            source
+                .entry(feature.pkg.root_directory())
+                .or_default()
+                .insert(feature.name, feature_source);
+        }
+        let features = WorkspaceFeatures {
+            activation: self.0.features_state.activation,
+            state: inferred.state.associate_by_package_root(),
+            source,
+        };
 
         let result = WorkspaceImpl::new(
             self.0.manifest_path.clone(),
@@ -548,84 +611,155 @@ impl CargoWorkspace {
             self.packages_data(),
             self.0.cfg_options.clone(),
             self.0.cargo_config.clone(),
-            features_state,
+            features,
         )
         .with_dependencies_of(&self.0);
         CargoWorkspace(Arc::new(result))
     }
 
+    /// The state of every feature without user overrides.
+    pub fn baseline_feature_state(&self) -> FxHashMap<PackageFeature, FeatureState> {
+        let empty = FxHashMap::default();
+        self.infer_feature_state(&empty, &empty).state
+    }
+
+    /// The current state of every feature of every package.
+    pub fn current_feature_state(&self) -> FxHashMap<PackageFeature, FeatureState> {
+        self.packages()
+            .flat_map(|pkg| {
+                pkg.feature_state()
+                    .iter()
+                    .map(|(name, &state)| (PackageFeature::new(pkg.clone(), name.clone()), state))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
     /// Infers the state of each Cargo feature of each package in the workspace (including
     /// dependencies).
     ///
-    /// Initially, all [`PackageOrigin::Dependency`] package features are disabled and all
-    /// [`PackageOrigin::Workspace`] package features are enabled, excluding
-    /// `user_disabled_features`. Then dependency features are enabled transitively based on
-    /// the initial state and feature dependencies.
+    /// The features of user-controlled packages ([`PackageOrigin::Workspace`] and
+    /// [`PackageOrigin::Stdlib`]) are enabled according to [`FeatureActivation`] (stdlib
+    /// packages always have all features enabled) and the user overrides. Then dependency
+    /// features are enabled transitively based on that state, feature dependencies and the
+    /// features requested by dependency declarations.
     fn infer_feature_state(
         &self,
+        user_enabled_features: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>,
         user_disabled_features: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>,
-    ) -> FxHashMap<PackageFeature, FeatureState> {
+    ) -> InferredFeatures {
         let feature_graph = self.feature_graph();
-        let disabled_features: Vec<PackageFeature> = self
-            .packages()
-            .flat_map(|pkg| {
-                let disabled = user_disabled_features.get(&pkg.root_directory());
-                disabled
+        let activation = self.0.features_state.activation;
+        let user_features = |overrides: &FxHashMap<PackageRoot, FxHashSet<FeatureName>>| {
+            self.packages()
+                .filter(|pkg| is_controlled_by_user(pkg.origin()))
+                .flat_map(|pkg| {
+                    overrides
+                        .get(&pkg.root_directory())
+                        .into_iter()
+                        .flatten()
+                        .filter(|name| pkg.data().raw_features.contains_key(*name))
+                        .map(|name| PackageFeature::new(pkg.clone(), name.clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<FxHashSet<PackageFeature>>()
+        };
+        let enabled_by_user = user_features(user_enabled_features);
+        let disabled_by_user = user_features(user_disabled_features);
+
+        let mut default_features: FxHashSet<PackageFeature> = FxHashSet::default();
+        // Features requested by dependency declarations:
+        //
+        // ```toml
+        // [dependencies]
+        // foo = { version = "*", features = ["bar", "baz"] }
+        // ```
+        let mut requested_features: FxHashSet<PackageFeature> = FxHashSet::default();
+        for pkg in self.packages() {
+            let all_enabled = match pkg.origin() {
+                PackageOrigin::Stdlib => true,
+                PackageOrigin::Workspace => activation == FeatureActivation::All,
+                PackageOrigin::StdlibDependency | PackageOrigin::Dependency => false,
+            };
+            if all_enabled {
+                default_features.extend(pkg.features());
+            } else if pkg.origin() == PackageOrigin::Workspace
+                && pkg.data().raw_features.contains_key(DEFAULT_FEATURE)
+            {
+                default_features.insert(PackageFeature::new(pkg.clone(), DEFAULT_FEATURE));
+            }
+
+            for dependency in pkg.dependencies() {
+                let dependency_pkg = dependency.pkg();
+                let raw_features = &dependency_pkg.data().raw_features;
+                let default = dependency
+                    .are_default_features_enabled()
+                    .then_some(DEFAULT_FEATURE);
+                for name in default
                     .into_iter()
-                    .flatten()
-                    .filter(|name| pkg.data().raw_features.contains_key(*name))
-                    .map(|name| PackageFeature::new(pkg.clone(), name.clone()))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-
-        // Features that should be enabled in the workspace: all of them if nothing is
-        // disabled by the user.
-        let workspace_feature_state = feature_graph.apply(FeatureState::Enabled, |view| {
-            view.disable_all(&disabled_features);
-        });
-
-        feature_graph.apply(FeatureState::Disabled, |view| {
-            for pkg in self.packages() {
-                let is_controlled_by_user =
-                    |origin| matches!(origin, PackageOrigin::Workspace | PackageOrigin::Stdlib);
-
-                // Enable remaining workspace features (transitively)
-                if is_controlled_by_user(pkg.origin()) {
-                    for feature in pkg.features() {
-                        if workspace_feature_state.get(&feature) == Some(&FeatureState::Enabled) {
-                            view.enable(&feature);
-                        }
-                    }
-                }
-
-                // Also enable features specified in the dependency configuration:
-                //
-                // ```toml
-                // [dependencies]
-                // foo = { version = "*", features = ["bar", "baz"] }
-                // ```
-                //
-                // Features `bar` and `baz` of package `foo` are enabled unless `foo` is a
-                // workspace member: then its features are controlled by the user (and enabled
-                // by default).
-                for dependency in pkg.dependencies() {
-                    let dependency_pkg = dependency.pkg();
-                    if is_controlled_by_user(dependency_pkg.origin()) {
-                        continue;
-                    }
-                    if dependency.are_default_features_enabled() {
-                        view.enable(&PackageFeature::new(dependency_pkg.clone(), "default"));
-                    }
-                    for feature in dependency.required_features() {
-                        view.enable(&PackageFeature::new(
-                            dependency_pkg.clone(),
-                            feature.clone(),
-                        ));
+                    .chain(dependency.required_features().iter().map(String::as_str))
+                {
+                    if raw_features.contains_key(name) {
+                        requested_features
+                            .insert(PackageFeature::new(dependency_pkg.clone(), name));
                     }
                 }
             }
-        })
+        }
+        // The features of workspace members are controlled by the user, so the features
+        // requested by other packages are only a part of the initial state, which the user can
+        // override. Stdlib packages have all features enabled anyway.
+        let (requested_by_workspace, requested_by_dependencies): (Vec<_>, Vec<_>) =
+            requested_features
+                .iter()
+                .filter(|it| it.pkg.origin() != PackageOrigin::Stdlib)
+                .partition(|it| it.pkg.origin() == PackageOrigin::Workspace);
+
+        let user_controlled_state = feature_graph.apply(FeatureState::Disabled, |view| {
+            view.enable_all(&default_features);
+            if activation == FeatureActivation::CargoDefault {
+                view.enable_all(requested_by_workspace.iter().copied());
+            }
+            view.enable_all(&enabled_by_user);
+            view.disable_all(&disabled_by_user);
+        });
+
+        let state = feature_graph.apply(FeatureState::Disabled, |view| {
+            for pkg in self.packages() {
+                if !is_controlled_by_user(pkg.origin()) {
+                    continue;
+                }
+                for feature in pkg.features() {
+                    if user_controlled_state.get(&feature) == Some(&FeatureState::Enabled) {
+                        view.enable(&feature);
+                    }
+                }
+            }
+            view.enable_all(requested_by_dependencies.iter().copied());
+        });
+
+        let source = state
+            .iter()
+            .filter_map(|(feature, &feature_state)| {
+                let source = match feature_state {
+                    _ if enabled_by_user.contains(feature)
+                        || disabled_by_user.contains(feature) =>
+                    {
+                        FeatureSource::User
+                    }
+                    FeatureState::Disabled => return None,
+                    FeatureState::Enabled if default_features.contains(feature) => {
+                        FeatureSource::Default
+                    }
+                    FeatureState::Enabled if requested_features.contains(feature) => {
+                        FeatureSource::Dependency
+                    }
+                    FeatureState::Enabled => FeatureSource::Implied,
+                };
+                Some((feature.clone(), source))
+            })
+            .collect();
+        InferredFeatures { state, source }
     }
 
     pub fn with_implicit_dependency(
@@ -718,7 +852,7 @@ impl CargoWorkspace {
     }
 
     /// Replaces the features of all packages with `features` (features mapped to their
-    /// dependencies) and enables all of them.
+    /// dependencies) and enables all of them, see [`FeatureActivation::All`].
     pub fn with_cargo_features(
         &self,
         features: impl IntoIterator<Item = (PackageFeature, Vec<FeatureDep>)>,
@@ -753,7 +887,10 @@ impl CargoWorkspace {
             packages_data,
             self.0.cfg_options.clone(),
             self.0.cargo_config.clone(),
-            self.0.features_state.clone(),
+            WorkspaceFeatures {
+                activation: FeatureActivation::All,
+                ..WorkspaceFeatures::default()
+            },
         )
         .with_dependencies_of(&self.0);
         CargoWorkspace(Arc::new(result)).with_disabled_features(&FxHashMap::default())
@@ -810,7 +947,7 @@ impl WorkspaceImpl {
         packages_data: Vec<CargoWorkspaceDataPackage>,
         cfg_options: CfgOptions,
         cargo_config: CargoConfig,
-        features_state: FxHashMap<PackageRoot, FxHashMap<FeatureName, FeatureState>>,
+        features_state: WorkspaceFeatures,
     ) -> WorkspaceImpl {
         let packages: Vec<PackageImpl> = packages_data
             .into_iter()
@@ -1219,8 +1356,21 @@ impl Package {
         self.workspace
             .0
             .features_state
+            .state
             .get(&self.root_directory())
             .unwrap_or(&EMPTY)
+    }
+
+    /// Why the feature `name` has its [`Package::feature_state`]; `None` for features that
+    /// are disabled because nothing enables them.
+    pub fn feature_source(&self, name: &str) -> Option<FeatureSource> {
+        self.workspace
+            .0
+            .features_state
+            .source
+            .get(&self.root_directory())?
+            .get(name)
+            .copied()
     }
 
     pub fn proc_macro_artifact(&self) -> Option<&ProcMacroArtifact> {
@@ -1677,7 +1827,9 @@ pub(crate) mod tests {
 
     #[test]
     fn infer_feature_state() {
-        let workspace = workspace().with_disabled_features(&FxHashMap::default());
+        let workspace = workspace()
+            .with_feature_activation(FeatureActivation::All)
+            .with_disabled_features(&FxHashMap::default());
         let app = workspace.find_package_by_id("app 1.0.0").unwrap();
         let foo_bar = workspace.find_package_by_id("foo-bar 1.0.0").unwrap();
         let baz = workspace.find_package_by_id("baz 1.0.0").unwrap();
@@ -1712,6 +1864,91 @@ pub(crate) mod tests {
         assert_eq!(state_of(&baz, "y"), Some(FeatureState::Disabled));
         assert_eq!(state_of(&baz, "default"), Some(FeatureState::Enabled));
         assert_eq!(app.dependencies().len(), 3);
+    }
+
+    #[test]
+    fn only_default_features_are_enabled_initially() {
+        let workspace = workspace();
+        assert_eq!(
+            workspace.feature_activation(),
+            FeatureActivation::CargoDefault
+        );
+        let workspace = workspace.with_disabled_features(&FxHashMap::default());
+        let app = workspace.find_package_by_id("app 1.0.0").unwrap();
+        let foo_bar = workspace.find_package_by_id("foo-bar 1.0.0").unwrap();
+        let baz = workspace.find_package_by_id("baz 1.0.0").unwrap();
+
+        assert_eq!(state_of(&app, "default"), Some(FeatureState::Enabled));
+        assert_eq!(app.feature_source("default"), Some(FeatureSource::Default));
+        assert_eq!(state_of(&app, "extra"), Some(FeatureState::Disabled));
+        assert_eq!(app.feature_source("extra"), None);
+        assert_eq!(state_of(&app, "baz"), Some(FeatureState::Disabled));
+        assert_eq!(state_of(&foo_bar, "x"), Some(FeatureState::Enabled));
+        assert_eq!(foo_bar.feature_source("x"), Some(FeatureSource::Dependency));
+        assert_eq!(state_of(&foo_bar, "z"), Some(FeatureState::Disabled));
+        assert_eq!(state_of(&baz, "y"), Some(FeatureState::Disabled));
+
+        let enabled = FxHashMap::from_iter([(
+            app.root_directory(),
+            FxHashSet::from_iter(["extra".to_owned()]),
+        )]);
+        let workspace = workspace.with_feature_overrides(&enabled, &FxHashMap::default());
+        let app = workspace.find_package_by_id("app 1.0.0").unwrap();
+        let baz = workspace.find_package_by_id("baz 1.0.0").unwrap();
+        assert_eq!(state_of(&app, "extra"), Some(FeatureState::Enabled));
+        assert_eq!(app.feature_source("extra"), Some(FeatureSource::User));
+        assert_eq!(state_of(&app, "baz"), Some(FeatureState::Enabled));
+        assert_eq!(app.feature_source("baz"), Some(FeatureSource::Implied));
+        assert_eq!(state_of(&baz, "y"), Some(FeatureState::Enabled));
+        assert_eq!(baz.feature_source("y"), Some(FeatureSource::Implied));
+
+        // Disabling wins over enabling
+        let workspace = workspace.with_feature_overrides(&enabled, &enabled);
+        let app = workspace.find_package_by_id("app 1.0.0").unwrap();
+        assert_eq!(state_of(&app, "extra"), Some(FeatureState::Disabled));
+        assert_eq!(app.feature_source("extra"), Some(FeatureSource::User));
+    }
+
+    #[test]
+    fn non_cumulative_features_start_disabled() {
+        let packages = vec![package(
+            "net",
+            PackageOrigin::Workspace,
+            vec![lib("net", "net")],
+            &[
+                ("default", &["tls-rustls"]),
+                ("tls-rustls", &[]),
+                ("tls-openssl", &[]),
+            ],
+        )];
+        let data = CargoWorkspaceData {
+            packages,
+            ..CargoWorkspaceData::default()
+        };
+        let workspace = CargoWorkspace::deserialize(
+            Utf8PathBuf::from("/net/Cargo.toml"),
+            &data,
+            CfgOptions::default(),
+            CargoConfig::default(),
+        )
+        .with_disabled_features(&FxHashMap::default());
+        let net = workspace.find_package_by_id("net 1.0.0").unwrap();
+        assert_eq!(state_of(&net, "tls-rustls"), Some(FeatureState::Enabled));
+        assert_eq!(
+            net.feature_source("tls-rustls"),
+            Some(FeatureSource::Implied)
+        );
+        assert_eq!(state_of(&net, "tls-openssl"), Some(FeatureState::Disabled));
+
+        let all = workspace
+            .with_feature_activation(FeatureActivation::All)
+            .with_disabled_features(&FxHashMap::default());
+        let net = all.find_package_by_id("net 1.0.0").unwrap();
+        assert_eq!(state_of(&net, "tls-openssl"), Some(FeatureState::Enabled));
+        assert_eq!(
+            net.feature_source("tls-openssl"),
+            Some(FeatureSource::Default)
+        );
     }
 
     #[test]

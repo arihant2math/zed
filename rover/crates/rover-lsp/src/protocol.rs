@@ -791,6 +791,23 @@ pub struct CargoFeatureInfo {
     pub name: String,
     pub state: FeatureState,
     pub deps: Vec<String>,
+    /// Why the feature has its state; absent for features nothing enables.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<FeatureSource>,
+}
+
+/// Why a feature is enabled or disabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FeatureSource {
+    /// The user explicitly enabled or disabled the feature.
+    User,
+    /// The feature is enabled by default.
+    Default,
+    /// A dependency declaration of another package requests the feature.
+    Dependency,
+    /// An enabled feature depends on the feature.
+    Implied,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -873,6 +890,49 @@ pub struct CargoModifyFeaturesParams {
     /// The features to change; all features of the package if empty.
     pub features: Vec<String>,
     pub state: FeatureState,
+    /// Forgets the other choices of the user for the package first, so that the features
+    /// replace the previously selected ones instead of adding to them.
+    #[serde(default)]
+    pub exclusive: bool,
+}
+
+/// Forgets the features the user enabled or disabled, so that only the default features stay
+/// enabled.
+pub enum CargoResetFeatures {}
+
+impl Request for CargoResetFeatures {
+    type Params = CargoResetFeaturesParams;
+    type Result = CargoModifyFeaturesResult;
+    const METHOD: &'static str = "rover/cargo/resetFeatures";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoResetFeaturesParams {
+    pub manifest_path: String,
+    /// The package to reset; all packages of the project if absent.
+    #[serde(default)]
+    pub package_id: Option<String>,
+}
+
+/// The manifests below the attached projects that are not part of them, e.g. crates excluded
+/// from the workspace, for the Attach Cargo Project picker.
+pub enum CargoAttachCandidates {}
+
+impl Request for CargoAttachCandidates {
+    type Params = EmptyParams;
+    type Result = Vec<CargoAttachCandidate>;
+    const METHOD: &'static str = "rover/cargo/attachCandidates";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoAttachCandidate {
+    pub manifest_path: String,
+    /// The manifest of the attached project whose directory contains the candidate.
+    pub project_manifest_path: String,
+    /// Whether the `exclude` list of the workspace names the candidate.
+    pub excluded: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

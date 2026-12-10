@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use camino::Utf8PathBuf;
 use rover_base::vfs::VfsPath;
+use rover_cargo::project::settings::DEFAULT_AUTO_UPDATE_DELAY_MS;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -19,6 +20,7 @@ pub struct InitializationOptions {
     pub explicit_path_to_stdlib: Option<String>,
     /// Manifests of Cargo projects to load in addition to the ones of the workspace folders.
     pub linked_projects: Vec<Utf8PathBuf>,
+    pub cargo: CargoOptions,
     pub external_linter: ExternalLinterOptions,
     pub proc_macros: ProcMacrosOptions,
     /// Additional `cfg` options, `name` or `name="value"`.
@@ -148,6 +150,38 @@ impl Default for CodeVisionOptions {
     }
 }
 
+/// The Cargo features of workspace members that are enabled unless the user toggles them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CargoFeaturesOption {
+    /// The `default` features, like Cargo.
+    #[default]
+    Default,
+    /// All features.
+    All,
+}
+
+/// How Cargo projects are loaded.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CargoOptions {
+    /// Reloads the Cargo projects when a `Cargo.toml` changes.
+    pub auto_reload: bool,
+    /// How long a `Cargo.toml` must stay unchanged before the projects are reloaded.
+    pub auto_reload_delay_ms: u64,
+    pub features: CargoFeaturesOption,
+}
+
+impl Default for CargoOptions {
+    fn default() -> CargoOptions {
+        CargoOptions {
+            auto_reload: true,
+            auto_reload_delay_ms: DEFAULT_AUTO_UPDATE_DELAY_MS,
+            features: CargoFeaturesOption::default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RustfmtOptions {
@@ -227,6 +261,39 @@ pub fn schema() -> Value {
                     "default": [],
                     "description": "Paths to `Cargo.toml` files of projects to load in addition to the ones found in the workspace folders.",
                 }),
+            ),
+            (
+                "cargo",
+                object(
+                    vec![
+                        (
+                            "autoReload",
+                            boolean(
+                                true,
+                                "Reloads the Cargo projects when a `Cargo.toml` changes.",
+                            ),
+                        ),
+                        (
+                            "autoReloadDelayMs",
+                            json!({
+                                "type": "integer",
+                                "minimum": 0,
+                                "default": DEFAULT_AUTO_UPDATE_DELAY_MS,
+                                "description": "How long a `Cargo.toml` must stay unchanged before the Cargo projects are reloaded, in milliseconds.",
+                            }),
+                        ),
+                        (
+                            "features",
+                            json!({
+                                "type": "string",
+                                "enum": ["default", "all"],
+                                "default": "default",
+                                "description": "The Cargo features of workspace members that are enabled initially: the `default` features like Cargo, or all features.",
+                            }),
+                        ),
+                    ],
+                    "Loading of Cargo projects.",
+                ),
             ),
             (
                 "externalLinter",

@@ -8,13 +8,13 @@ use serde_json::Value;
 
 use crate::handlers::{Handled, LspError, RequestContext, SyncContext};
 use crate::protocol::{
-    CargoAttach, CargoAttachResult, CargoDetach, CargoDetachResult, CargoModifyFeatures,
-    CargoModifyFeaturesParams, CargoModifyFeaturesResult, CargoRefresh, CargoRefreshParams,
-    CargoRefreshResult, CargoRunTarget, CargoRunTargetParams, CargoWorkspace,
-    CargoWorkspaceParams, EmptyParams, LinterConfigure, LinterConfigureParams,
-    LinterConfigureResult, LinterStatusNotification, LinterStatusRequest, ManifestParams,
-    REFRESH_CARGO_COMMAND, TOGGLE_CARGO_FEATURE_COMMAND, ToggleCargoFeatureArgs,
-    ToolchainConfigure, ToolchainConfigureParams, ToolchainConfigureResult,
+    CargoAttach, CargoAttachCandidates, CargoAttachResult, CargoDetach, CargoDetachResult,
+    CargoModifyFeatures, CargoModifyFeaturesParams, CargoModifyFeaturesResult, CargoRefresh,
+    CargoRefreshParams, CargoRefreshResult, CargoResetFeatures, CargoResetFeaturesParams,
+    CargoRunTarget, CargoRunTargetParams, CargoWorkspace, CargoWorkspaceParams, EmptyParams,
+    LinterConfigure, LinterConfigureParams, LinterConfigureResult, LinterStatusNotification,
+    LinterStatusRequest, ManifestParams, REFRESH_CARGO_COMMAND, TOGGLE_CARGO_FEATURE_COMMAND,
+    ToggleCargoFeatureArgs, ToolchainConfigure, ToolchainConfigureParams, ToolchainConfigureResult,
 };
 use crate::transport::error_code;
 
@@ -56,6 +56,10 @@ pub(crate) fn modify_features(
     cx: &SyncContext<'_>,
     params: CargoModifyFeaturesParams,
 ) -> Handled<CargoModifyFeatures> {
+    if params.exclusive {
+        cx.hooks
+            .reset_features(cx.db, &params.manifest_path, Some(&params.package_id));
+    }
     Ok(CargoModifyFeaturesResult {
         applied: cx.hooks.modify_features(
             cx.db,
@@ -65,6 +69,26 @@ pub(crate) fn modify_features(
             params.state,
         ),
     })
+}
+
+pub(crate) fn reset_features(
+    cx: &SyncContext<'_>,
+    params: CargoResetFeaturesParams,
+) -> Handled<CargoResetFeatures> {
+    Ok(CargoModifyFeaturesResult {
+        applied: cx.hooks.reset_features(
+            cx.db,
+            &params.manifest_path,
+            params.package_id.as_deref(),
+        ),
+    })
+}
+
+pub(crate) fn attach_candidates(
+    cx: &SyncContext<'_>,
+    _params: EmptyParams,
+) -> Handled<CargoAttachCandidates> {
+    Ok(cx.hooks.cargo_attach_candidates(cx.db))
 }
 
 pub(crate) fn run_target(
@@ -96,9 +120,7 @@ pub(crate) fn linter_configure(
         (linter.options.clone(), linter.params())
     };
     cx.hooks.configure_linter(cx.db, &options);
-    cx.state
-        .notifier
-        .notify::<LinterStatusNotification>(status);
+    cx.state.notifier.notify::<LinterStatusNotification>(status);
     Ok(LinterConfigureResult {
         tool: options.tool,
         run_on_the_fly: options.run_on_the_fly,

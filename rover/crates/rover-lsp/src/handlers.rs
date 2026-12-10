@@ -35,7 +35,7 @@ use crate::config::ExternalLinterOptions;
 use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::protocol::{
-    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoRunTargetParams, CargoWorkspaceResult,
+    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoRunTargetParams, CargoWorkspaceResult,
     ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, EditActionResult,
     ExpandMacro, ExpandMacroParams, ExpandedMacro, ExpressionType, ExpressionTypeInfo,
     ExpressionTypeParams, ExpressionTypeResult, ExternalDocs, ExternalDocsUrls, FeatureState,
@@ -620,6 +620,22 @@ pub trait EngineHooks: Send + Sync + 'static {
         false
     }
 
+    /// Forgets the features the user enabled or disabled in a package, in all packages of the
+    /// project if `package_id` is `None`.
+    fn reset_features(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: &str,
+        package_id: Option<&str>,
+    ) -> bool {
+        false
+    }
+
+    /// The manifests the Attach Cargo Project picker suggests.
+    fn cargo_attach_candidates(&self, db: &Arc<RoverDb>) -> Vec<CargoAttachCandidate> {
+        Vec::new()
+    }
+
     /// Toggles a feature of a workspace package, `rover.toggleCargoFeature`.
     fn toggle_cargo_feature(&self, db: &Arc<RoverDb>, args: &ToggleCargoFeatureArgs) -> bool {
         false
@@ -1011,6 +1027,8 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on_sync::<protocol::CargoAttach>(cargo::attach)
         .on_sync::<protocol::CargoDetach>(cargo::detach)
         .on_sync::<protocol::CargoModifyFeatures>(cargo::modify_features)
+        .on_sync::<protocol::CargoResetFeatures>(cargo::reset_features)
+        .on_sync::<protocol::CargoAttachCandidates>(cargo::attach_candidates)
         .on::<protocol::CargoRunTarget>(cargo::run_target)
         .on_sync::<protocol::LinterStatusRequest>(cargo::linter_status)
         .on_sync::<protocol::LinterConfigure>(cargo::linter_configure)

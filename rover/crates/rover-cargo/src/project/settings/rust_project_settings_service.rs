@@ -7,11 +7,14 @@ use serde::{Deserialize, Serialize};
 
 use rover_base::openapiext::is_unit_test_mode;
 
+use crate::project::workspace::FeatureActivation;
 use crate::toolchain::{RsToolchainBase, get_toolchain, suggest};
 
 use super::{RsProjectSettingsBase, RsProjectSettingsServiceBase};
 
 const SERVICE_NAME: &str = "RustProjectSettings";
+
+pub const DEFAULT_AUTO_UPDATE_DELAY_MS: u64 = 1000;
 
 pub type RustProjectSettingsService = RsProjectSettingsServiceBase<RustProjectSettings>;
 
@@ -41,6 +44,10 @@ pub struct RustProjectSettings {
     pub toolchain_home_directory: Option<String>,
     pub auto_show_errors_in_editor: bool,
     pub auto_update_enabled: bool,
+    /// How long `Cargo.toml` must stay unchanged before an automatic project refresh starts.
+    pub auto_update_delay_ms: u64,
+    /// Affects the feature state of workspace packages.
+    pub feature_activation: FeatureActivation,
     /// Usually, we use `rustup` to find stdlib automatically, but if one does not use rustup,
     /// it's possible to provide path to stdlib explicitly. Affects cargo metadata.
     pub explicit_path_to_stdlib: Option<String>,
@@ -59,6 +66,8 @@ impl Default for RustProjectSettings {
             toolchain_home_directory: None,
             auto_show_errors_in_editor: true,
             auto_update_enabled: true,
+            auto_update_delay_ms: DEFAULT_AUTO_UPDATE_DELAY_MS,
+            feature_activation: FeatureActivation::default(),
             explicit_path_to_stdlib: None,
             compile_all_targets: true,
             use_offline: false,
@@ -86,6 +95,7 @@ impl RsProjectSettingsBase for RustProjectSettings {
     fn affects_cargo_metadata(old: &Self, new: &Self) -> bool {
         old.toolchain_home_directory != new.toolchain_home_directory
             || old.explicit_path_to_stdlib != new.explicit_path_to_stdlib
+            || old.feature_activation != new.feature_activation
     }
 
     fn affects_highlighting(old: &Self, new: &Self) -> bool {
@@ -115,6 +125,14 @@ impl RsProjectSettingsServiceBase<RustProjectSettings> {
 
     pub fn auto_update_enabled(&self) -> bool {
         self.with_state(|it| it.auto_update_enabled)
+    }
+
+    pub fn auto_update_delay_ms(&self) -> u64 {
+        self.with_state(|it| it.auto_update_delay_ms)
+    }
+
+    pub fn feature_activation(&self) -> FeatureActivation {
+        self.with_state(|it| it.feature_activation)
     }
 
     pub fn compile_all_targets(&self) -> bool {
@@ -156,6 +174,8 @@ mod tests {
                 "toolchainHomeDirectory": "/home/user/.cargo/bin",
                 "autoShowErrorsInEditor": true,
                 "autoUpdateEnabled": true,
+                "autoUpdateDelayMs": 1000,
+                "featureActivation": "cargoDefault",
                 "explicitPathToStdlib": null,
                 "compileAllTargets": true,
                 "useOffline": true,

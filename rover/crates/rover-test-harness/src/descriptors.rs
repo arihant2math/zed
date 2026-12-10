@@ -13,8 +13,8 @@ use rover_cargo::project::model::RustcInfo;
 use rover_cargo::project::model::impl_::default_edition_for_tests;
 use rover_cargo::project::workspace::{
     CargoWorkspace, CargoWorkspaceData, CargoWorkspaceDataDependency, CargoWorkspaceDataPackage,
-    CargoWorkspaceDataTarget, DepKind, DepKindInfo, LibKind, LibKinds, PackageId, PackageOrigin,
-    ProcMacroArtifact, TargetKind,
+    CargoWorkspaceDataTarget, DepKind, DepKindInfo, FeatureActivation, LibKind, LibKinds,
+    PackageId, PackageOrigin, ProcMacroArtifact, TargetKind,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -413,12 +413,14 @@ fn deserialize(
         raw_dependencies: FxHashMap::default(),
         workspace_root_url: Some(content_root.to_owned()),
     };
+    // The ported tests expect intellij-rust's feature model, where all features are enabled.
     CargoWorkspace::deserialize(
         manifest,
         &data,
         CfgOptions::default(),
         CargoConfig::default(),
     )
+    .with_feature_activation(FeatureActivation::All)
 }
 
 fn test_target(

@@ -52,7 +52,7 @@ use crate::handlers::{
     RefactoringRunOutcome, SourceChange,
 };
 use crate::protocol::{
-    Banner, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
+    Banner, CargoAttachCandidate, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
     NewProjectTemplatesResult, NewProjectValidateResult, CargoProjectsChangedParams, CargoRunTargetParams,
     CargoWorkspaceResult, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
     MacroExpansion, MoveDirection, PasteKind, PasteMode, Runnable, Surrounder,
@@ -116,6 +116,7 @@ impl EngineHooks for RoverEngine {
                 .settings()
                 .modify(|settings| settings.explicit_path_to_stdlib = Some(path.clone()));
         }
+        model.configure_cargo(&options.cargo);
         *self.options.write() = options.clone();
         flycheck::configure(db, &options.external_linter);
         let reporter = notifier.clone();
@@ -333,6 +334,12 @@ impl EngineHooks for RoverEngine {
         flycheck::configure(db, options);
     }
 
+    fn did_save(&self, db: &Arc<RoverDb>, file_id: FileId) {
+        if let (Some(model), Some(path)) = (db.try_service::<ProjectModel>(), db.file_path(file_id)) {
+            model.file_saved(&path);
+        }
+    }
+
     fn new_project_templates(&self, db: &Arc<RoverDb>) -> NewProjectTemplatesResult {
         creation::templates(db)
     }
@@ -506,6 +513,19 @@ impl EngineHooks for RoverEngine {
         state: FeatureState,
     ) -> bool {
         cargo::modify_features(db, manifest_path, package_id, features, state)
+    }
+
+    fn reset_features(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: &str,
+        package_id: Option<&str>,
+    ) -> bool {
+        cargo::reset_features(db, manifest_path, package_id)
+    }
+
+    fn cargo_attach_candidates(&self, db: &Arc<RoverDb>) -> Vec<CargoAttachCandidate> {
+        cargo::attach_candidates(db)
     }
 
     fn toggle_cargo_feature(&self, db: &Arc<RoverDb>, args: &ToggleCargoFeatureArgs) -> bool {

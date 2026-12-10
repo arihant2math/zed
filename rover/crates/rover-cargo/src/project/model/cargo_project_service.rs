@@ -58,6 +58,10 @@ pub trait CargoProjectsService: Send + Sync {
         new_state: FeatureState,
     );
 
+    /// Forgets the features the user enabled or disabled in `packages` (all packages of the
+    /// project if empty), so that only the features enabled by default stay enabled.
+    fn reset_features(&self, cargo_project: &CargoProject, packages: &[Package]);
+
     /// Registers callbacks for project model changes, the equivalent of subscribing to
     /// `CARGO_PROJECTS_TOPIC` and `CARGO_PROJECTS_REFRESH_TOPIC`.
     fn subscribe(&self, listener: Arc<dyn CargoEventListener>);
@@ -216,18 +220,20 @@ impl CargoProject {
         })
     }
 
-    /// The workspace with the standard library attached and the user disabled features applied.
+    /// The workspace with the standard library attached and the user feature overrides applied.
     pub fn workspace(&self) -> Option<&CargoWorkspace> {
         self.workspace
             .get_or_init(|| {
                 let raw_workspace = self.raw_workspace.as_ref()?;
+                let enabled_features = self.user_disabled_features.pkg_root_to_enabled_features();
                 let disabled_features = self.user_disabled_features.pkg_root_to_disabled_features();
                 let Some(stdlib) = &self.stdlib else {
                     return Some(
                         if !self.user_disabled_features.is_empty()
-                            && rover_base::openapiext::is_unit_test_mode()
+                            || !rover_base::openapiext::is_unit_test_mode()
                         {
-                            raw_workspace.with_disabled_features(disabled_features)
+                            raw_workspace
+                                .with_feature_overrides(enabled_features, disabled_features)
                         } else {
                             raw_workspace.clone()
                         },
@@ -237,7 +243,7 @@ impl CargoProject {
                 Some(
                     raw_workspace
                         .with_stdlib(stdlib, raw_workspace.cfg_options().clone(), rustc_version)
-                        .with_disabled_features(disabled_features),
+                        .with_feature_overrides(enabled_features, disabled_features),
                 )
             })
             .as_ref()

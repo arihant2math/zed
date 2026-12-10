@@ -8,11 +8,12 @@ use crate::project::workspace::{FeatureName, FeatureState, Package, PackageFeatu
 
 pub type DisabledFeaturesMap = FxHashMap<PackageRoot, FxHashSet<FeatureName>>;
 
-/// Cargo features disabled by the user, by package root. Immutable and cheap to clone; see
-/// [`MutableUserDisabledFeatures`] for modifications.
+/// Cargo features explicitly disabled or enabled by the user, by package root. Immutable and
+/// cheap to clone; see [`MutableUserDisabledFeatures`] for modifications.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserDisabledFeatures {
     pkg_root_to_disabled_features: Arc<DisabledFeaturesMap>,
+    pkg_root_to_enabled_features: Arc<DisabledFeaturesMap>,
 }
 
 impl Default for UserDisabledFeatures {
@@ -26,12 +27,21 @@ impl UserDisabledFeatures {
         static EMPTY: LazyLock<Arc<DisabledFeaturesMap>> = LazyLock::new(Arc::default);
         UserDisabledFeatures {
             pkg_root_to_disabled_features: EMPTY.clone(),
+            pkg_root_to_enabled_features: EMPTY.clone(),
         }
     }
 
     pub fn of(pkg_root_to_disabled_features: DisabledFeaturesMap) -> UserDisabledFeatures {
+        UserDisabledFeatures::with_enabled(pkg_root_to_disabled_features, FxHashMap::default())
+    }
+
+    pub fn with_enabled(
+        pkg_root_to_disabled_features: DisabledFeaturesMap,
+        pkg_root_to_enabled_features: DisabledFeaturesMap,
+    ) -> UserDisabledFeatures {
         UserDisabledFeatures {
             pkg_root_to_disabled_features: Arc::new(pkg_root_to_disabled_features),
+            pkg_root_to_enabled_features: Arc::new(pkg_root_to_enabled_features),
         }
     }
 
@@ -39,31 +49,48 @@ impl UserDisabledFeatures {
         &self.pkg_root_to_disabled_features
     }
 
+    pub fn pkg_root_to_enabled_features(&self) -> &DisabledFeaturesMap {
+        &self.pkg_root_to_enabled_features
+    }
+
     pub fn get_disabled_features<'a>(
         &self,
         packages: impl IntoIterator<Item = &'a Package>,
     ) -> Vec<PackageFeature> {
-        disabled_features(&self.pkg_root_to_disabled_features, packages)
+        features_of(&self.pkg_root_to_disabled_features, packages)
+    }
+
+    pub fn get_enabled_features<'a>(
+        &self,
+        packages: impl IntoIterator<Item = &'a Package>,
+    ) -> Vec<PackageFeature> {
+        features_of(&self.pkg_root_to_enabled_features, packages)
     }
 
     pub fn is_empty(&self) -> bool {
         is_empty(&self.pkg_root_to_disabled_features)
+            && is_empty(&self.pkg_root_to_enabled_features)
     }
 
     pub fn to_mutable(&self) -> MutableUserDisabledFeatures {
         MutableUserDisabledFeatures {
             pkg_root_to_disabled_features: (*self.pkg_root_to_disabled_features).clone(),
+            pkg_root_to_enabled_features: (*self.pkg_root_to_enabled_features).clone(),
         }
     }
 
-    /// Keeps only the disabled features that exist in `packages`.
+    /// Keeps only the overridden features that exist in `packages`.
     pub fn retain<'a>(
         &self,
         packages: impl IntoIterator<Item = &'a Package>,
     ) -> UserDisabledFeatures {
+        let packages: Vec<&Package> = packages.into_iter().collect();
         let mut new_map = UserDisabledFeatures::empty().to_mutable();
-        for disabled_feature in self.get_disabled_features(packages) {
-            new_map.set_feature_state(&disabled_feature, FeatureState::Disabled);
+        for feature in self.get_disabled_features(packages.iter().copied()) {
+            new_map.set_feature_state(&feature, FeatureState::Disabled);
+        }
+        for feature in self.get_enabled_features(packages.iter().copied()) {
+            new_map.set_feature_state(&feature, FeatureState::Enabled);
         }
         new_map.into_immutable()
     }
@@ -72,6 +99,7 @@ impl UserDisabledFeatures {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MutableUserDisabledFeatures {
     pub pkg_root_to_disabled_features: DisabledFeaturesMap,
+    pub pkg_root_to_enabled_features: DisabledFeaturesMap,
 }
 
 impl MutableUserDisabledFeatures {
@@ -79,43 +107,78 @@ impl MutableUserDisabledFeatures {
         &self,
         packages: impl IntoIterator<Item = &'a Package>,
     ) -> Vec<PackageFeature> {
-        disabled_features(&self.pkg_root_to_disabled_features, packages)
+        features_of(&self.pkg_root_to_disabled_features, packages)
+    }
+
+    pub fn get_enabled_features<'a>(
+        &self,
+        packages: impl IntoIterator<Item = &'a Package>,
+    ) -> Vec<PackageFeature> {
+        features_of(&self.pkg_root_to_enabled_features, packages)
     }
 
     pub fn is_empty(&self) -> bool {
         is_empty(&self.pkg_root_to_disabled_features)
+            && is_empty(&self.pkg_root_to_enabled_features)
     }
 
+    /// Records that the user explicitly set the state of `feature`.
     pub fn set_feature_state(&mut self, feature: &PackageFeature, state: FeatureState) {
         let package_root = feature.pkg.root_directory();
-        match state {
-            FeatureState::Enabled => {
-                if let Some(features) = self.pkg_root_to_disabled_features.get_mut(&package_root) {
-                    features.remove(&feature.name);
-                }
-            }
-            FeatureState::Disabled => {
-                self.pkg_root_to_disabled_features
-                    .entry(package_root)
-                    .or_default()
-                    .insert(feature.name.clone());
+        let (add_to, remove_from) = match state {
+            FeatureState::Enabled => (
+                &mut self.pkg_root_to_enabled_features,
+                &mut self.pkg_root_to_disabled_features,
+            ),
+            FeatureState::Disabled => (
+                &mut self.pkg_root_to_disabled_features,
+                &mut self.pkg_root_to_enabled_features,
+            ),
+        };
+        if let Some(features) = remove_from.get_mut(&package_root) {
+            features.remove(&feature.name);
+        }
+        add_to
+            .entry(package_root)
+            .or_default()
+            .insert(feature.name.clone());
+    }
+
+    /// Forgets the user's choice for `feature`, so that it gets its default state.
+    pub fn reset_feature_state(&mut self, feature: &PackageFeature) {
+        let package_root = feature.pkg.root_directory();
+        for map in [
+            &mut self.pkg_root_to_disabled_features,
+            &mut self.pkg_root_to_enabled_features,
+        ] {
+            if let Some(features) = map.get_mut(&package_root) {
+                features.remove(&feature.name);
             }
         }
     }
 
+    /// Forgets the user's choices for all features of the package at `package_root`.
+    pub fn reset_package(&mut self, package_root: &PackageRoot) {
+        self.pkg_root_to_disabled_features.remove(package_root);
+        self.pkg_root_to_enabled_features.remove(package_root);
+    }
+
     pub fn into_immutable(self) -> UserDisabledFeatures {
-        UserDisabledFeatures::of(self.pkg_root_to_disabled_features)
+        UserDisabledFeatures::with_enabled(
+            self.pkg_root_to_disabled_features,
+            self.pkg_root_to_enabled_features,
+        )
     }
 }
 
-fn disabled_features<'a>(
-    pkg_root_to_disabled_features: &DisabledFeaturesMap,
+fn features_of<'a>(
+    pkg_root_to_features: &DisabledFeaturesMap,
     packages: impl IntoIterator<Item = &'a Package>,
 ) -> Vec<PackageFeature> {
     packages
         .into_iter()
         .flat_map(|pkg| {
-            pkg_root_to_disabled_features
+            pkg_root_to_features
                 .get(&pkg.root_directory())
                 .into_iter()
                 .flatten()
@@ -125,8 +188,8 @@ fn disabled_features<'a>(
         .collect()
 }
 
-fn is_empty(pkg_root_to_disabled_features: &DisabledFeaturesMap) -> bool {
-    pkg_root_to_disabled_features
+fn is_empty(pkg_root_to_features: &DisabledFeaturesMap) -> bool {
+    pkg_root_to_features
         .values()
         .all(|features| features.is_empty())
 }
@@ -202,15 +265,22 @@ mod tests {
             &PackageFeature::new(foo.clone(), "a"),
             FeatureState::Enabled,
         );
-        features.set_feature_state(&PackageFeature::new(bar, "c"), FeatureState::Enabled);
+        features.reset_feature_state(&PackageFeature::new(bar.clone(), "c"));
         let features = features.into_immutable();
         assert!(!features.is_empty());
         assert_eq!(names(&features.get_disabled_features(&packages)), ["foo/b"]);
+        assert_eq!(names(&features.get_enabled_features(&packages)), ["foo/a"]);
 
         let mut features = features.to_mutable();
-        features.set_feature_state(&PackageFeature::new(foo, "b"), FeatureState::Enabled);
+        features.set_feature_state(
+            &PackageFeature::new(bar.clone(), "c"),
+            FeatureState::Enabled,
+        );
+        features.reset_package(&foo.root_directory());
+        assert_eq!(names(&features.get_enabled_features(&packages)), ["bar/c"]);
+        features.reset_feature_state(&PackageFeature::new(bar, "c"));
         assert!(features.is_empty());
-        assert!(!features.pkg_root_to_disabled_features.is_empty());
+        assert!(!features.pkg_root_to_enabled_features.is_empty());
     }
 
     #[test]

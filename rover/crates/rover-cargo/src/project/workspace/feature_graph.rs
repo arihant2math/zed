@@ -61,6 +61,23 @@ impl FeatureGraph {
         f(&mut view);
         view.state
     }
+
+    /// Like [`FeatureGraph::apply`], but starts from `state`; features missing in `state` are
+    /// disabled.
+    pub fn apply_to(
+        &self,
+        state: &FxHashMap<PackageFeature, FeatureState>,
+        f: impl FnOnce(&mut FeaturesView<'_>),
+    ) -> FxHashMap<PackageFeature, FeatureState> {
+        let mut view = FeaturesView::new(self, FeatureState::Disabled);
+        for (feature, current) in &mut view.state {
+            if let Some(&known) = state.get(feature) {
+                *current = known;
+            }
+        }
+        f(&mut view);
+        view.state
+    }
 }
 
 /// A mutable view of a [`FeatureGraph`].

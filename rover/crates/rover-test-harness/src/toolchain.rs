@@ -19,7 +19,7 @@ use rover_cargo::project::model::{CargoEventListener, CargoProject, CargoProject
 use rover_cargo::project::settings::{
     RustProjectSettings, RustProjectSettingsService, SettingsRestoreGuard,
 };
-use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::project::workspace::{FeatureActivation, PackageOrigin};
 use rover_cargo::toolchain::tools::RustupExt;
 use rover_cargo::toolchain::{RsToolchainBase, RustChannel};
 use rover_db::index::SourceRootKind;
@@ -118,8 +118,11 @@ impl RsWithToolchainTestBase {
         );
         let db = fixture.db().clone();
         let settings = db.service::<RustProjectSettingsService>();
-        let settings_guard =
-            settings.modify_temporary(|it| it.set_toolchain(Some(&*toolchain.toolchain)));
+        // The ported tests expect intellij-rust's feature model, where all features are enabled.
+        let settings_guard = settings.modify_temporary(|it| {
+            it.set_toolchain(Some(&*toolchain.toolchain));
+            it.feature_activation = FeatureActivation::All;
+        });
         let cargo_projects = fixture.cargo_projects().clone();
         cargo_projects.set_content_roots(vec![project_dir]);
         cargo_projects.subscribe(Arc::new(LibraryRootsUpdater {

@@ -486,12 +486,23 @@ impl Cargo {
             ..CargoCommandLine::with_arguments("check", project_directory, additional_args)
         };
 
-        let process_result = self.execute(context, &command_line, owner, None, listener);
-        if let Err(error) = &process_result {
-            tracing::warn!("Build script evaluation failed: {error}");
-        }
-        let Ok(process_output) = process_result.ignore_exit_code() else {
-            return BuildMessages::failed();
+        // Artifacts of dependencies may disappear while Cargo runs, e.g. when another Cargo
+        // process cleans or rebuilds the same target directory. rustc then fails with
+        // `extern location for <crate> does not exist`; a second run rebuilds the artifacts.
+        let mut attempts_left = 2;
+        let process_output = loop {
+            attempts_left -= 1;
+            let process_result = self.execute(context, &command_line, owner, None, listener);
+            if let Err(error) = &process_result {
+                tracing::warn!("Build script evaluation failed: {error}");
+            }
+            let Ok(process_output) = process_result.ignore_exit_code() else {
+                return BuildMessages::failed();
+            };
+            if attempts_left == 0 || !has_missing_extern_location(&process_output) {
+                break process_output;
+            }
+            tracing::info!("Re-running build script evaluation because of missing artifacts");
         };
 
         let mut messages: FxHashMap<PackageId, Vec<CompilerMessage>> = FxHashMap::default();
@@ -1314,6 +1325,12 @@ fn generated_files(directory: &Utf8Path, source_files: Vec<Utf8PathBuf>) -> Gene
         manifest,
         source_files,
     }
+}
+
+/// Whether rustc failed because an artifact passed with `--extern` was removed.
+fn has_missing_extern_location(output: &ProcessOutput) -> bool {
+    const MESSAGE: &str = "extern location for";
+    output.exit_code != 0 && (output.stdout.contains(MESSAGE) || output.stderr.contains(MESSAGE))
 }
 
 #[cfg(test)]

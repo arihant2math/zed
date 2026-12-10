@@ -184,6 +184,9 @@ impl SyncProgress {
 pub struct CargoSyncTask {
     service: Arc<CargoProjectsServiceImpl>,
     cargo_projects: Vec<Arc<CargoProject>>,
+    /// The manifests of the projects to reload; the other up-to-date projects are kept as is.
+    /// `None` reloads all projects.
+    only: Option<FxHashSet<Utf8PathBuf>>,
     result: CargoProjectsFuture,
 }
 
@@ -196,8 +199,23 @@ impl CargoSyncTask {
         CargoSyncTask {
             service,
             cargo_projects,
+            only: None,
             result,
         }
+    }
+
+    /// Reloads only the projects with the given manifests and the projects that are not up to
+    /// date, e.g. after a project was attached.
+    pub fn with_only(mut self, manifests: FxHashSet<Utf8PathBuf>) -> CargoSyncTask {
+        self.only = Some(manifests);
+        self
+    }
+
+    fn needs_sync(&self, cargo_project: &CargoProject) -> bool {
+        self.only.as_ref().is_none_or(|only| {
+            only.contains(cargo_project.manifest())
+                || cargo_project.merged_status() != UpdateStatus::UpToDate
+        })
     }
 
     fn do_run(
@@ -217,6 +235,12 @@ impl CargoSyncTask {
             .cargo_projects
             .iter()
             .map(|cargo_project| {
+                if !self.needs_sync(cargo_project) {
+                    return CargoProjectWithStdlib {
+                        cargo_project: cargo_project.clone(),
+                        stdlib: None,
+                    };
+                }
                 run_with_child_progress(
                     sync_progress,
                     &RsBundle::message(
@@ -797,12 +821,16 @@ fn fetch_cargo_workspace(
                 }
             };
 
-            TaskResult::Ok(CargoWorkspace::deserialize(
-                manifest_path,
-                &description.workspace_data,
-                cfg_options,
-                cargo_config,
-            ))
+            let feature_activation = child_context.service.rust_settings().feature_activation();
+            TaskResult::Ok(
+                CargoWorkspace::deserialize(
+                    manifest_path,
+                    &description.workspace_data,
+                    cfg_options,
+                    cargo_config,
+                )
+                .with_feature_activation(feature_activation),
+            )
         },
     )
 }
@@ -1024,6 +1052,39 @@ mod tests {
 
     fn manifests(projects: &[Arc<CargoProject>]) -> Vec<&str> {
         projects.iter().map(|it| it.manifest().as_str()).collect()
+    }
+
+    #[test]
+    fn attaching_reloads_only_new_and_outdated_projects() {
+        let vfs = Arc::new(Vfs::new());
+        let service = CargoProjectsServiceImpl::new(
+            vfs.clone(),
+            Arc::default(),
+            Arc::default(),
+            Arc::new(rover_base::notifications::RecordingNotificationSink::default()),
+        );
+        let up_to_date = {
+            let mut project = project(&vfs, "/up-to-date", &[]).copy();
+            project.workspace_status = UpdateStatus::UpToDate;
+            project.stdlib_status = UpdateStatus::UpToDate;
+            project.rustc_info_status = UpdateStatus::UpToDate;
+            Arc::new(project)
+        };
+        let outdated = project(&vfs, "/outdated", &[]);
+        let attached = project(&vfs, "/attached", &[]);
+        let projects = vec![up_to_date.clone(), outdated.clone(), attached.clone()];
+
+        let task = CargoSyncTask::new(
+            service.clone(),
+            projects.clone(),
+            CargoProjectsFuture::new(),
+        );
+        assert!(projects.iter().all(|it| task.needs_sync(it)));
+
+        let task = task.with_only(FxHashSet::from_iter([attached.manifest().to_owned()]));
+        assert!(!task.needs_sync(&up_to_date));
+        assert!(task.needs_sync(&outdated));
+        assert!(task.needs_sync(&attached));
     }
 
     #[test]

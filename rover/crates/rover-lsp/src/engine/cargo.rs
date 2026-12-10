@@ -14,8 +14,8 @@ use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::{CargoProject, CargoProjectsService, UpdateStatus};
 use rover_cargo::project::settings::RustProjectSettingsService;
 use rover_cargo::project::workspace::{
-    FeatureState as CargoFeatureState, Package, PackageFeature, PackageOrigin, StandardLibrary,
-    Target, TargetKind,
+    FeatureSource as CargoFeatureSource, FeatureState as CargoFeatureState, Package,
+    PackageFeature, PackageOrigin, StandardLibrary, Target, TargetKind,
 };
 use rover_cargo::toolchain::get_toolchain;
 use rover_cargo::toolchain::tools::RustupExt;
@@ -35,10 +35,10 @@ use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::handlers::{CargoLens, CargoLensKind};
 use crate::protocol::{
-    Banner, BannerKind, CargoFeatureInfo, CargoPackageInfo, CargoProjectInfo, CargoProjectStatus,
-    CargoProjectStatusKind, CargoRunTargetParams, CargoRunnableArgs, CargoTargetInfo,
-    CargoTargetKind, CargoWorkspaceResult, FeatureState, Runnable, RunnableArgs,
-    ToggleCargoFeatureArgs,
+    Banner, BannerKind, CargoAttachCandidate, CargoFeatureInfo, CargoPackageInfo, CargoProjectInfo,
+    CargoProjectStatus, CargoProjectStatusKind, CargoRunTargetParams, CargoRunnableArgs,
+    CargoTargetInfo, CargoTargetKind, CargoWorkspaceResult, FeatureSource, FeatureState, Runnable,
+    RunnableArgs, ToggleCargoFeatureArgs,
 };
 
 fn target_kind(kind: &TargetKind) -> Option<CargoTargetKind> {
@@ -73,6 +73,15 @@ fn feature_state(state: CargoFeatureState) -> FeatureState {
     }
 }
 
+fn feature_source(source: CargoFeatureSource) -> FeatureSource {
+    match source {
+        CargoFeatureSource::User => FeatureSource::User,
+        CargoFeatureSource::Default => FeatureSource::Default,
+        CargoFeatureSource::Dependency => FeatureSource::Dependency,
+        CargoFeatureSource::Implied => FeatureSource::Implied,
+    }
+}
+
 fn package_info(package: &Package) -> CargoPackageInfo {
     let mut targets: Vec<CargoTargetInfo> = package
         .targets()
@@ -100,6 +109,7 @@ fn package_info(package: &Package) -> CargoPackageInfo {
                     .unwrap_or(CargoFeatureState::Disabled),
             ),
             deps: deps.clone(),
+            source: package.feature_source(name).map(feature_source),
         })
         .collect();
     CargoPackageInfo {
@@ -235,6 +245,47 @@ pub fn modify_features(
     };
     service.modify_features(&project, &features, state);
     true
+}
+
+/// Forgets the features the user enabled or disabled in the package `package_id`, or in all
+/// packages of the project, the "Reset to Default Features" action of the Cargo panel.
+pub fn reset_features(db: &RoverDb, manifest_path: &str, package_id: Option<&str>) -> bool {
+    let Some(service) = db.cargo_projects() else {
+        return false;
+    };
+    let Some(project) = find_project(&*service, manifest_path) else {
+        return false;
+    };
+    let packages = match package_id {
+        Some(package_id) => {
+            let Some(package) = project
+                .workspace()
+                .and_then(|workspace| workspace.find_package_by_id(package_id))
+            else {
+                return false;
+            };
+            vec![package]
+        }
+        None => Vec::new(),
+    };
+    service.reset_features(&project, &packages);
+    true
+}
+
+/// The manifests inside the attached projects that no project loads, e.g. crates excluded from
+/// a workspace.
+pub fn attach_candidates(db: &RoverDb) -> Vec<CargoAttachCandidate> {
+    let Some(service) = db.cargo_projects() else {
+        return Vec::new();
+    };
+    rover_cargo::project::model::attach_candidates(&service.all_projects())
+        .into_iter()
+        .map(|candidate| CargoAttachCandidate {
+            manifest_path: candidate.manifest.into_string(),
+            project_manifest_path: candidate.project_manifest.into_string(),
+            excluded: candidate.excluded,
+        })
+        .collect()
 }
 
 /// IntelliJ-Rust's `ToggleFeatureAction`.
@@ -426,9 +477,10 @@ pub fn banners(db: &RoverDb, open_files: &[FileId]) -> Vec<Banner> {
         match service.find_project_for_file(path) {
             None => {
                 let attachable = path.name() != "Cargo.toml"
-                    || !service.all_projects().iter().any(|project| {
-                        path.as_local() == Some(project.manifest())
-                    });
+                    || !service
+                        .all_projects()
+                        .iter()
+                        .any(|project| path.as_local() == Some(project.manifest()));
                 if attachable {
                     banners.push(banner(BannerKind::FileNotInCargoProject, uri));
                 }
@@ -463,7 +515,9 @@ pub fn configure_toolchain(
         Some(path) => Some(
             get_toolchain(Utf8Path::new(path))
                 .filter(|toolchain| toolchain.looks_like_valid_toolchain())
-                .ok_or_else(|| format!("Invalid toolchain location: can't find Cargo in `{path}`"))?,
+                .ok_or_else(|| {
+                    format!("Invalid toolchain location: can't find Cargo in `{path}`")
+                })?,
         ),
         None => None,
     };

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use camino::Utf8PathBuf;
 use parking_lot::Mutex;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::project::model::CargoProject;
@@ -35,7 +35,11 @@ pub struct CargoProjectFeaturesState {
 #[serde(default)]
 pub struct PackageFeaturesState {
     pub file: String,
+    /// The features disabled by the user.
     pub features: Vec<String>,
+    /// The features enabled by the user.
+    #[serde(rename = "enabledFeatures", skip_serializing_if = "Vec::is_empty")]
+    pub enabled_features: Vec<String>,
 }
 
 impl UserDisabledFeaturesHolder {
@@ -57,18 +61,22 @@ impl UserDisabledFeaturesHolder {
             if pkg_to_features.is_empty() {
                 continue;
             }
-            let mut packages: Vec<PackageFeaturesState> = pkg_to_features
-                .pkg_root_to_disabled_features()
-                .iter()
-                .filter(|(_, features)| !features.is_empty())
-                .map(|(pkg, features)| {
-                    let mut features: Vec<String> = features.iter().cloned().collect();
-                    features.sort();
-                    PackageFeaturesState {
-                        file: system_independent_path(pkg.as_str()),
-                        features,
-                    }
+            let disabled = pkg_to_features.pkg_root_to_disabled_features();
+            let enabled = pkg_to_features.pkg_root_to_enabled_features();
+            let sorted = |features: Option<&FxHashSet<String>>| {
+                let mut features: Vec<String> = features.into_iter().flatten().cloned().collect();
+                features.sort();
+                features
+            };
+            let roots: FxHashSet<&Utf8PathBuf> = disabled.keys().chain(enabled.keys()).collect();
+            let mut packages: Vec<PackageFeaturesState> = roots
+                .into_iter()
+                .map(|pkg| PackageFeaturesState {
+                    file: system_independent_path(pkg.as_str()),
+                    features: sorted(disabled.get(pkg)),
+                    enabled_features: sorted(enabled.get(pkg)),
                 })
+                .filter(|it| !it.features.is_empty() || !it.enabled_features.is_empty())
                 .collect();
             packages.sort_by(|a, b| a.file.cmp(&b.file));
             state.cargo_projects.push(CargoProjectFeaturesState {
@@ -84,18 +92,18 @@ impl UserDisabledFeaturesHolder {
             .cargo_projects
             .into_iter()
             .map(|cargo_project| {
-                let features = UserDisabledFeatures::of(
-                    cargo_project
-                        .packages
-                        .into_iter()
-                        .map(|pkg| {
-                            (
-                                Utf8PathBuf::from(pkg.file),
-                                pkg.features.into_iter().collect(),
-                            )
-                        })
-                        .collect(),
-                );
+                let mut disabled = FxHashMap::default();
+                let mut enabled = FxHashMap::default();
+                for pkg in cargo_project.packages {
+                    let root = Utf8PathBuf::from(pkg.file);
+                    if !pkg.features.is_empty() {
+                        disabled.insert(root.clone(), pkg.features.into_iter().collect());
+                    }
+                    if !pkg.enabled_features.is_empty() {
+                        enabled.insert(root, pkg.enabled_features.into_iter().collect());
+                    }
+                }
+                let features = UserDisabledFeatures::with_enabled(disabled, enabled);
                 (Utf8PathBuf::from(cargo_project.file), features)
             })
             .collect();
@@ -110,7 +118,6 @@ pub(crate) fn system_independent_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use rover_base::vfs::Vfs;
-    use rustc_hash::FxHashSet;
 
     use super::*;
 

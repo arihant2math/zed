@@ -297,7 +297,8 @@ mod tests {
     use crate::project::model::{CargoEventListener, CargoProjectServiceExt, CargoRefreshStatus};
     use crate::project::workspace::cargo_workspace::tests::{lib, package, target};
     use crate::project::workspace::{
-        CargoWorkspaceData, CargoWorkspaceDataPackage, FeatureState, PackageOrigin, TargetKind,
+        CargoWorkspaceData, CargoWorkspaceDataPackage, FeatureSource, FeatureState, PackageOrigin,
+        TargetKind,
     };
     use crate::toolchain::RustChannel;
 
@@ -663,7 +664,7 @@ mod tests {
         fixture.listener.take();
 
         modify_feature(&fixture, "dep", FeatureState::Disabled);
-        assert_eq!(disabled_features(&fixture), ["dep"]);
+        assert_eq!(disabled_features(&fixture), ["bar", "dep", "foo"]);
         assert_eq!(
             fixture.listener.take(),
             [
@@ -679,6 +680,124 @@ mod tests {
         assert!(disabled_features(&fixture).is_empty());
         modify_feature(&fixture, "foo", FeatureState::Disabled);
         assert_eq!(disabled_features(&fixture), ["foo"]);
+    }
+
+    fn feature_states(fixture: &Fixture) -> Vec<(String, FeatureState, Option<FeatureSource>)> {
+        let pkg = project(fixture)
+            .workspace()
+            .unwrap()
+            .find_package_by_name("test-package", None)
+            .unwrap();
+        let mut states: Vec<_> = pkg
+            .feature_state()
+            .iter()
+            .map(|(name, &state)| (name.clone(), state, pkg.feature_source(name)))
+            .collect();
+        states.sort_by(|a, b| a.0.cmp(&b.0));
+        states
+    }
+
+    fn enabled_features(fixture: &Fixture) -> Vec<String> {
+        let mut features: Vec<String> = project(fixture)
+            .user_disabled_features()
+            .pkg_root_to_enabled_features()
+            .values()
+            .flatten()
+            .cloned()
+            .collect();
+        features.sort();
+        features
+    }
+
+    #[test]
+    fn default_features_toggle_and_reset() {
+        use FeatureSource::{Default, Implied, User};
+        use FeatureState::{Disabled, Enabled};
+
+        let fixture = fixture();
+        create_project(
+            &fixture,
+            &[
+                ("default", &["tls-rustls"]),
+                ("tls-rustls", &[]),
+                ("tls-openssl", &[]),
+            ],
+        );
+        let state = |name: &str, state, source| (name.to_owned(), state, source);
+        assert_eq!(
+            feature_states(&fixture),
+            [
+                state("default", Enabled, Some(Default)),
+                state("tls-openssl", Disabled, None),
+                state("tls-rustls", Enabled, Some(Implied)),
+            ]
+        );
+        fixture.listener.take();
+
+        modify_feature(&fixture, "tls-openssl", FeatureState::Enabled);
+        assert_eq!(enabled_features(&fixture), ["tls-openssl"]);
+        assert!(disabled_features(&fixture).is_empty());
+        assert_eq!(
+            feature_states(&fixture)[1],
+            state("tls-openssl", Enabled, Some(User))
+        );
+        assert_eq!(
+            fixture.listener.take(),
+            [
+                Event::ProjectsUpdated(vec!["/src/Cargo.toml".to_owned()]),
+                Event::DropPsiCaches,
+            ]
+        );
+
+        modify_feature(&fixture, "tls-rustls", FeatureState::Disabled);
+        assert_eq!(disabled_features(&fixture), ["default", "tls-rustls"]);
+        assert_eq!(
+            feature_states(&fixture),
+            [
+                state("default", Disabled, Some(User)),
+                state("tls-openssl", Enabled, Some(User)),
+                state("tls-rustls", Disabled, Some(User)),
+            ]
+        );
+
+        // Enabling `default` again brings back `tls-rustls` and drops the overrides
+        modify_feature(&fixture, "default", FeatureState::Enabled);
+        assert!(disabled_features(&fixture).is_empty());
+        assert_eq!(enabled_features(&fixture), ["tls-openssl"]);
+
+        let cargo_project = project(&fixture);
+        let pkg = cargo_project
+            .workspace()
+            .unwrap()
+            .find_package_by_name("test-package", None)
+            .unwrap();
+        fixture.listener.take();
+        fixture.service.reset_features(&cargo_project, &[pkg]);
+        assert!(project_features_are_default(&fixture));
+        assert_eq!(
+            fixture.listener.take(),
+            [
+                Event::ProjectsUpdated(vec!["/src/Cargo.toml".to_owned()]),
+                Event::DropPsiCaches,
+            ]
+        );
+
+        modify_feature(&fixture, "tls-openssl", FeatureState::Enabled);
+        modify_feature(&fixture, "default", FeatureState::Disabled);
+        fixture.service.reset_features(&project(&fixture), &[]);
+        assert!(project_features_are_default(&fixture));
+        assert_eq!(
+            feature_states(&fixture),
+            [
+                state("default", Enabled, Some(Default)),
+                state("tls-openssl", Disabled, None),
+                state("tls-rustls", Enabled, Some(Implied)),
+            ]
+        );
+    }
+
+    fn project_features_are_default(fixture: &Fixture) -> bool {
+        project(fixture).user_disabled_features().is_empty()
     }
 
     #[test]
@@ -702,6 +821,7 @@ mod tests {
                     packages: vec![PackageFeaturesState {
                         file: "/ws".to_owned(),
                         features: vec!["foo".to_owned()],
+                        enabled_features: vec!["bar".to_owned()],
                     }],
                 }],
             });
@@ -716,6 +836,12 @@ mod tests {
                 .user_disabled_features()
                 .pkg_root_to_disabled_features()[&Utf8PathBuf::from("/ws")],
             FxHashSet::from_iter(["foo".to_owned()])
+        );
+        assert_eq!(
+            projects[0]
+                .user_disabled_features()
+                .pkg_root_to_enabled_features()[&Utf8PathBuf::from("/ws")],
+            FxHashSet::from_iter(["bar".to_owned()])
         );
         assert!(projects[1].user_disabled_features().is_empty());
 
@@ -772,6 +898,7 @@ mod tests {
     #[test]
     fn refresh_on_manifest_and_settings_changes() {
         let fixture = fixture();
+        fixture.settings.modify(|it| it.auto_update_delay_ms = 0);
         create_project(&fixture, &[]);
         fixture.listener.take();
 
@@ -803,6 +930,39 @@ mod tests {
             .unwrap();
         fixture.service.refresh_all_projects_sync();
         assert_eq!(refresh_count(&fixture.listener.take()), 1);
+    }
+
+    #[test]
+    fn manifest_changes_schedule_debounced_refresh() {
+        let fixture = fixture();
+        fixture.settings.modify(|it| it.auto_update_delay_ms = 100);
+        create_project(&fixture, &[]);
+        fixture.listener.take();
+
+        for text in ["[dependencies]", "[dependencies]\nfoo = \"1\""] {
+            fixture
+                .vfs
+                .write_file(&VfsPath::new_memory("/src/Cargo.toml"), text)
+                .unwrap();
+        }
+        assert!(fixture.service.is_auto_refresh_pending());
+        assert_eq!(refresh_count(&fixture.listener.take()), 0);
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut events = Vec::new();
+        while refresh_count(&events) == 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            events.extend(fixture.listener.take());
+        }
+        assert_eq!(refresh_count(&events), 1);
+        assert!(!fixture.service.is_auto_refresh_pending());
+
+        fixture.settings.modify(|it| it.auto_update_enabled = false);
+        fixture
+            .vfs
+            .write_file(&VfsPath::new_memory("/src/Cargo.toml"), "[workspace]")
+            .unwrap();
+        assert!(!fixture.service.is_auto_refresh_pending());
     }
 
     #[test]

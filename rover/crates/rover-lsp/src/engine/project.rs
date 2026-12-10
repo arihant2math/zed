@@ -17,7 +17,7 @@ use rover_cargo::project::settings::{
     RsExternalLinterProjectSettingsService, RustProjectSettingsService,
     RustfmtProjectSettingsService,
 };
-use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::project::workspace::{FeatureActivation, PackageOrigin};
 use rover_cargo::toolchain::suggest;
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
@@ -25,6 +25,8 @@ use rover_core::macros::MacroExpansionManagerWaker;
 use rover_core::psi::rs_psi_manager::RsPsiManager;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
 use rover_db::index::SourceRootKind;
+
+use crate::config::{CargoFeaturesOption, CargoOptions};
 use rover_db::{Change, RoverDb};
 use rover_ide::folding::RsCodeFoldingSettings;
 use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
@@ -124,6 +126,28 @@ impl ProjectModel {
 
     pub fn settings(&self) -> &Arc<RustProjectSettingsService> {
         &self.settings
+    }
+
+    /// Applies the `cargo` options: automatic reloading and the initially enabled features.
+    pub fn configure_cargo(&self, options: &CargoOptions) {
+        let feature_activation = match options.features {
+            CargoFeaturesOption::Default => FeatureActivation::CargoDefault,
+            CargoFeaturesOption::All => FeatureActivation::All,
+        };
+        self.settings.modify(|state| {
+            state.auto_update_enabled = options.auto_reload;
+            state.auto_update_delay_ms = options.auto_reload_delay_ms;
+            state.feature_activation = feature_activation;
+        });
+    }
+
+    /// A file was saved: changes of `Cargo.toml` schedule a debounced reload of the projects.
+    pub fn file_saved(&self, path: &VfsPath) {
+        if matches!(path.name(), "Cargo.toml" | "Cargo.lock")
+            && !self.cargo_projects.all_projects().is_empty()
+        {
+            self.cargo_projects.schedule_auto_refresh();
+        }
     }
 
     /// Uses the toolchain in `home` (the directory of `cargo` and `rustc`).

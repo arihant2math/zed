@@ -1,7 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/project/model/impl/CargoTomlWatcher.kt
 
-use std::sync::Weak;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use parking_lot::{Condvar, Mutex};
 
 use camino::Utf8Path;
 use rover_base::vfs::{VfsEvent, VfsEventKind, VfsPath};
@@ -183,6 +187,92 @@ impl CargoTomlWatcher {
     }
 }
 
+/// Runs an action once a burst of [`RefreshDebouncer::schedule`] calls has been quiet for the
+/// requested delay, e.g. a project refresh after the user stopped editing `Cargo.toml`.
+pub struct RefreshDebouncer {
+    shared: Arc<DebouncerShared>,
+}
+
+struct DebouncerShared {
+    action: Box<dyn Fn() + Send + Sync>,
+    deadline: Mutex<Option<Instant>>,
+    rescheduled: Condvar,
+}
+
+impl RefreshDebouncer {
+    pub fn new(action: impl Fn() + Send + Sync + 'static) -> RefreshDebouncer {
+        RefreshDebouncer {
+            shared: Arc::new(DebouncerShared {
+                action: Box::new(action),
+                deadline: Mutex::new(None),
+                rescheduled: Condvar::new(),
+            }),
+        }
+    }
+
+    /// Runs the action after `delay`, unless the action is scheduled again in the meantime.
+    /// A zero delay runs the action right away on the calling thread.
+    pub fn schedule(&self, delay: Duration) {
+        if delay.is_zero() {
+            self.cancel();
+            (self.shared.action)();
+            return;
+        }
+        let mut deadline = self.shared.deadline.lock();
+        let is_waiting = deadline.is_some();
+        *deadline = Some(Instant::now() + delay);
+        if is_waiting {
+            self.shared.rescheduled.notify_all();
+            return;
+        }
+        let shared = Arc::downgrade(&self.shared);
+        let spawned = thread::Builder::new()
+            .name("cargo-refresh-debouncer".to_owned())
+            .spawn(move || wait_and_run(shared));
+        if let Err(error) = spawned {
+            tracing::error!("Failed to schedule a Cargo project refresh: {error}");
+            *deadline = None;
+        }
+    }
+
+    /// Whether the action is scheduled and has not run yet.
+    pub fn is_pending(&self) -> bool {
+        self.shared.deadline.lock().is_some()
+    }
+
+    pub fn cancel(&self) {
+        if self.shared.deadline.lock().take().is_some() {
+            self.shared.rescheduled.notify_all();
+        }
+    }
+}
+
+impl Drop for RefreshDebouncer {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+fn wait_and_run(shared: Weak<DebouncerShared>) {
+    loop {
+        let Some(shared) = shared.upgrade() else {
+            return;
+        };
+        let mut deadline = shared.deadline.lock();
+        let Some(at) = *deadline else {
+            return;
+        };
+        let now = Instant::now();
+        if now >= at {
+            *deadline = None;
+            drop(deadline);
+            (shared.action)();
+            return;
+        }
+        shared.rescheduled.wait_for(&mut deadline, at - now);
+    }
+}
+
 fn parent_path(path: &str) -> &str {
     path.rfind('/').map_or("", |index| &path[..index])
 }
@@ -233,6 +323,26 @@ mod tests {
             !CargoTomlWatcher::is_interesting_event(service, &event),
             "Watcher should have ignored {event:?}"
         );
+    }
+
+    #[test]
+    fn debouncer_runs_once_after_quiet_period() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = Mutex::new(sender);
+        let debouncer = RefreshDebouncer::new(move || sender.lock().send(()).unwrap());
+        for _ in 0..5 {
+            debouncer.schedule(Duration::from_millis(50));
+            assert!(debouncer.is_pending());
+        }
+        receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(receiver.recv_timeout(Duration::from_millis(200)).is_err());
+        assert!(!debouncer.is_pending());
+
+        debouncer.schedule(Duration::from_secs(60));
+        debouncer.cancel();
+        assert!(!debouncer.is_pending());
+        debouncer.schedule(Duration::ZERO);
+        receiver.try_recv().unwrap();
     }
 
     #[test]

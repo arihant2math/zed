@@ -1019,6 +1019,74 @@ fn describes_the_cargo_workspace_and_runs_its_targets() {
     );
 }
 
+fn package_features(session: &mut Session) -> Vec<(String, String, Option<String>)> {
+    let workspace = session.result("rover/cargo/workspace", json!({}));
+    let mut features: Vec<_> = workspace["projects"][0]["rootPackage"]["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| {
+            (
+                it["name"].as_str().unwrap().to_owned(),
+                it["state"].as_str().unwrap().to_owned(),
+                it["source"].as_str().map(str::to_owned),
+            )
+        })
+        .collect();
+    features.sort();
+    features
+}
+
+#[test]
+fn enables_default_features_and_resets_toggled_ones() {
+    let mut session = session();
+    let workspace = session.result("rover/cargo/workspace", json!({}));
+    let project = &workspace["projects"][0];
+    let manifest_path = project["manifestPath"].clone();
+    let package_id = project["rootPackage"]["id"].clone();
+    let feature = |name: &str, state: &str, source: Option<&str>| {
+        (name.to_owned(), state.to_owned(), source.map(str::to_owned))
+    };
+    let defaults = [
+        feature("default", "enabled", Some("default")),
+        feature("tls-openssl", "disabled", None),
+        feature("tls-rustls", "enabled", Some("implied")),
+    ];
+    assert_eq!(package_features(&mut session), defaults);
+
+    let modify = |state: &str, exclusive: bool| {
+        json!({
+            "manifestPath": manifest_path,
+            "packageId": package_id,
+            "features": ["tls-openssl"],
+            "state": state,
+            "exclusive": exclusive,
+        })
+    };
+    let result = session.result("rover/cargo/modifyFeatures", modify("enabled", false));
+    assert_eq!(result["applied"], true);
+    assert_eq!(
+        package_features(&mut session)[1],
+        feature("tls-openssl", "enabled", Some("user"))
+    );
+
+    let result = session.result(
+        "rover/cargo/resetFeatures",
+        json!({ "manifestPath": manifest_path, "packageId": package_id }),
+    );
+    assert_eq!(result["applied"], true);
+    assert_eq!(package_features(&mut session), defaults);
+
+    session.result("rover/cargo/modifyFeatures", modify("enabled", true));
+    session.result("rover/cargo/resetFeatures", json!({ "manifestPath": manifest_path }));
+    assert_eq!(package_features(&mut session), defaults);
+
+    assert_eq!(
+        session.result("rover/cargo/attachCandidates", json!({})),
+        json!([])
+    );
+}
+
 #[test]
 fn shows_expression_types_and_surrounds_selections() {
     let mut session = session();
