@@ -911,6 +911,26 @@ fn highlighting_strict_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported
     Ok(())
 }
 
+/// `RsSSRTestBase.doTest`: with the `SSR` experiment enabled, registers a structural search
+/// inspection for the Rust pattern (`StructuralSearchProfileActionProvider.createNewInspection`)
+/// as a configuration of `SSBasedInspection`, then `checkWarnings`.
+fn ssr_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let configuration = serde_json::json!({
+        "fileType": "Rust",
+        "searchPattern": crate::util::trim_indent(call.string(1)?),
+    });
+    annotation_base(ctx)
+        .experimental_feature(RsExperiments::SSR, true)
+        .inspection_option(
+            "SSBasedInspection",
+            "configurations",
+            serde_json::Value::Array(vec![configuration]),
+        )
+        .check_warnings(call.string(0)?);
+    Ok(())
+}
+
 /// `RsNeedlessLifetimesInspectionTest.doTest`: `checkFixIsUnavailable` with only the text,
 /// `checkFixByText` with before and after, both of the "Elide lifetimes" fix with weak warnings.
 fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2312,6 +2332,7 @@ impl CorpusRunner {
         for callee in ["checkFixByText", "checkFixIsUnavailable"] {
             runner.register("RemoveDbgFixesTest", callee, remove_dbg_fixes_driver);
         }
+        runner.register("RsSSRTestBase", "doTest", ssr_driver);
         runner.register(
             "RsDocHighlightingAnnotatorTest",
             "checkHighlightingStrict",
