@@ -3,10 +3,13 @@
 use rover_core::macros::rs_expanded_element::name_identifier;
 use rover_core::macros::{RsExpandedElementPsiElementExt, RsExpandedElementSyntaxTokenExt};
 use rover_core::psi::attr_cache::AttrCache;
-use rover_core::psi::element::{AnyRsElement, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::RsReferenceElement;
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    AnyRsAttrProcMacroOwner, RsAttrProcMacroOwner, RsPossibleMacroCallBodyExt,
+    RsPossibleMacroCallExt, RsReferenceElement,
+};
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsBinaryExpr;
+use rover_syntax::generated::nodes::{RsBinaryExpr, RsMetaItem};
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::expect_hook;
@@ -15,8 +18,9 @@ use rover_test_harness::json_runner::{
 };
 use rover_test_harness::markers::has_caret_marker;
 use rover_test_harness::register_ported;
+use rover_test_harness::util::trim_indent;
 
-use crate::engine::resolve::element_at_marker;
+use crate::engine::resolve::{element_at_marker, rust_root};
 
 const CLASS: &str = "RsMacroExpansionRangeMappingTest";
 
@@ -28,6 +32,7 @@ pub fn register(runner: &mut CorpusRunner) {
     );
     runner.register(CLASS, "checkOffset", check_offset_driver);
     runner.register(CLASS, "checkNotFound", check_not_found_driver);
+    runner.register(CLASS, "checkFullyMapped", check_fully_mapped_driver);
 }
 
 type Refiner = fn(&RoverDb, &AnyRsElement) -> SyntaxElement;
@@ -68,6 +73,13 @@ fn check_not_found_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let refiner = refiner_arg(ctx, "checkNotFound")?;
     ctx.base()
         .run(|fixture| check_not_found(fixture, code, refiner));
+    Ok(())
+}
+
+/// `checkFullyMapped(code)`.
+fn check_fully_mapped_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let code = ctx.call.string(0)?;
+    ctx.base().run(|fixture| check_fully_mapped(fixture, code));
     Ok(())
 }
 
@@ -144,6 +156,50 @@ fn check_offset(fixture: &mut TestFixture, code: &str, refiner: Refiner) {
         element_in_expansion.text_range().start(),
         recovered_element_in_expansion.text_range().start()
     );
+}
+
+/// Checks that the body of the only attribute macro call of `code` is mapped to its expansion
+/// by a single range that covers the `/*<selection>*/` part of `code`.
+fn check_fully_mapped(fixture: &mut TestFixture, code: &str) {
+    let prepared_code = trim_indent(code)
+        .replace("/*<selection>*/", "<selection><caret>")
+        .replace("/*</selection>*/", "</selection>");
+    fixture.inline_main(&prepared_code);
+    let db = fixture.db();
+    let root = expect_hook(rust_root(db, fixture.file_id()));
+    let macro_calls: Vec<PsiNode<RsMetaItem>> = root
+        .descendants()
+        .skip(1)
+        .filter_map(|node| {
+            AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node)))
+        })
+        .filter_map(|owner| owner.proc_macro_attribute(db)?.attr().cloned())
+        .collect();
+    let [macro_call] = macro_calls.as_slice() else {
+        panic!(
+            "Expected a single attribute macro call, found {}",
+            macro_calls.len()
+        );
+    };
+    let expansion = macro_call
+        .expansion_result(db)
+        .unwrap_or_else(|err| panic!("Failed to expand the macro call: {err:?}"));
+    let ranges = expansion.ranges(db);
+    let ranges = ranges.ranges();
+    assert!(
+        ranges.len() == 1,
+        "Expected `1` mappable range, found `{}` ranges",
+        ranges.len()
+    );
+    let body_start = macro_call
+        .body_text_range(db)
+        .expect("the macro call has a body")
+        .start();
+    let mapped_source_range = ranges[0].src_range() + body_start;
+    fixture.with_editor(|_, editor| {
+        editor.set_selection(mapped_source_range.start(), mapped_source_range.end());
+    });
+    fixture.check_result(&prepared_code);
 }
 
 fn test_expression(ctx: &MethodContext<'_>) {
