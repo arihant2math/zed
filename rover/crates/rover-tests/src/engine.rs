@@ -12,6 +12,7 @@ mod highlight_usages;
 mod incremental;
 mod join_lines;
 mod live_templates;
+mod mir_dataflow;
 mod mir_pretty_printer;
 mod move_element;
 mod navigation;
@@ -51,9 +52,10 @@ use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
     ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
-    MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext, RefactoringRequest,
-    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
-    SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    MirDataflowAnalysis, MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext,
+    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    RunConfigurationProducerKind, SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes,
+    TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -581,6 +583,16 @@ impl TestEngineHooks for RoverEngine {
 
     fn mir_dump(&self, db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String> {
         mir_pretty_printer::mir_dump(db, file, fn_name)
+    }
+
+    fn mir_dataflow_dump(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        fn_name: &str,
+        analysis: MirDataflowAnalysis,
+    ) -> HookResult<String> {
+        mir_dataflow::mir_dataflow_dump(db, file, fn_name, analysis)
     }
 
     fn run_configurations(&self, db: &RoverDb, editor: &Editor) -> HookResult<String> {

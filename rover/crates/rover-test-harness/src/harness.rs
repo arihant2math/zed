@@ -44,8 +44,8 @@ use crate::golden::{
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
     HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs, MacroExpansionScope,
-    ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome,
-    ResolvedElement, TypeRenderMode, expect_hook,
+    MirDataflowAnalysis, ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest,
+    ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, InlayDumpEntry, InlayDumpStyle,
@@ -4721,6 +4721,42 @@ impl MirBuildTestBase {
                 "main",
             ));
             assert_same_lines(expected, &mir);
+        });
+    }
+}
+
+test_base!(
+    /// `MirDataflowTestBase`: the MIR of `main` annotated with the fixpoint of a dataflow
+    /// analysis.
+    MirDataflowTestBase {
+        analysis: MirDataflowAnalysis,
+    }
+);
+
+impl MirDataflowTestBase {
+    pub fn new(analysis: MirDataflowAnalysis) -> MirDataflowTestBase {
+        MirDataflowTestBase {
+            base: RsTestBase::new(),
+            analysis,
+        }
+    }
+
+    /// `doTest(code, mir)`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, mir: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let actual = expect_hook(fixture.hooks().mir_dataflow_dump(
+                fixture.db(),
+                fixture.file_id(),
+                "main",
+                self.analysis,
+            ));
+            let expected = trim_indent(mir);
+            assert!(
+                actual == expected,
+                "expected:\n{expected}\nactual:\n{actual}"
+            );
         });
     }
 }

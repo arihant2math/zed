@@ -161,6 +161,13 @@ pub enum TypeRenderMode {
     WithAliasNames,
 }
 
+/// The dataflow analysis a `MirDataflowTestBase` subclass runs over the MIR.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MirDataflowAnalysis {
+    /// `MaybeUninitializedPlaces(MoveData.gatherMoves(body))`.
+    MaybeUninitializedPlaces,
+}
+
 /// The parameter info handler of an `RsParameterInfoHandlerTestBase` subclass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParameterInfoHandlerKind {
@@ -1185,6 +1192,19 @@ pub trait TestEngineHooks: Send + Sync {
     /// The MIR of function `fn_name` printed like `MirPrettyPrinter`.
     fn mir_dump(&self, _db: &RoverDb, _file: FileId, _fn_name: &str) -> HookResult<String> {
         Err(HookError::Unwired("mir_dump"))
+    }
+
+    /// The MIR of function `fn_name` printed like `MirPrettyPrinter`, annotated with the
+    /// fixpoint of `analysis` like `MirDataflowTestBase`: the state on entry to and exit from
+    /// each block, and the state changes of each statement and terminator.
+    fn mir_dataflow_dump(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _fn_name: &str,
+        _analysis: MirDataflowAnalysis,
+    ) -> HookResult<String> {
+        Err(HookError::Unwired("mir_dataflow_dump"))
     }
 
     /// The run configurations produced for the context at the caret (or for the selected

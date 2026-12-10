@@ -7,10 +7,10 @@ use rover_base::text::TextSize;
 use rover_core::mir::MirBuilder;
 use rover_core::mir::schemas::impls::{MirBasicBlockImpl, MirBodyImpl};
 use rover_core::mir::schemas::{
-    AggregateKind, Contents, FakeReadCause, MirAssertKind, MirBinaryOperator, MirBody,
-    MirBorrowKind, MirConstValue, MirConstant, MirConstantKind, MirLocal, MirOperand, MirPlace,
-    MirProjectionElem, MirRvalue, MirScalar, MirSourceInfo, MirSourceScope, MirSpan, MirStatement,
-    MirStatementKind, MirTerminator, MirTerminatorKind,
+    AggregateKind, Contents, FakeReadCause, MirAssertKind, MirBasicBlock, MirBinaryOperator,
+    MirBody, MirBorrowKind, MirConstValue, MirConstant, MirConstantKind, MirLocal, MirLocation,
+    MirOperand, MirPlace, MirProjectionElem, MirRvalue, MirScalar, MirSourceInfo, MirSourceScope,
+    MirSpan, MirStatement, MirStatementKind, MirTerminator, MirTerminatorKind,
 };
 use rover_core::mir::{UtilsTyExt, UtilsTyIntegerExt};
 use rover_core::presentation::type_rendering::TypeRenderingExt;
@@ -36,6 +36,13 @@ const ALIGN: usize = 40;
 
 /// `MirBuilder.build(file)` filtered to the function `fn_name`, printed by [`MirPrettyPrinter`].
 pub fn mir_dump(db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String> {
+    let body = build_fn_body(db, file, fn_name)?;
+    let comments = ScopeCommentSupplier::new(db, "src/");
+    Ok(MirPrettyPrinter::new(db, "src/", &body, &comments).print())
+}
+
+/// The single MIR body `MirBuilder.build(file)` returns, or the one of the function `fn_name`.
+pub fn build_fn_body(db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<MirBodyImpl> {
     let file = RsFile::from_file_id(db, file)
         .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
     let mut bodies = MirBuilder::build_rs_file(db, &file)
@@ -47,14 +54,13 @@ pub fn mir_dump(db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String>
                 .is_some_and(|function| function.name(db).as_deref() == Some(fn_name))
         });
     }
-    let [body] = bodies.as_slice() else {
-        return Err(HookError::Failed(format!(
+    match <[MirBodyImpl; 1]>::try_from(bodies) {
+        Ok([body]) => Ok(body),
+        Err(bodies) => Err(HookError::Failed(format!(
             "expected a single MIR body for `{fn_name}`, found {}",
             bodies.len()
-        )));
-    };
-    let comments = ScopeCommentSupplier::new(db, "src/");
-    Ok(MirPrettyPrinter::new(db, "src/", body, &comments).print())
+        ))),
+    }
 }
 
 /// The comments the printer appends to block headers, statements and terminators.
@@ -67,11 +73,15 @@ pub trait CommentSupplier {
         None
     }
 
-    fn statement_comment(&self, _stmt: &MirStatement) -> Option<String> {
+    fn statement_comment(&self, _stmt: &MirStatement, _location: &MirLocation) -> Option<String> {
         None
     }
 
-    fn terminator_comment(&self, _terminator: &MirTerminator) -> Option<String> {
+    fn terminator_comment(
+        &self,
+        _terminator: &MirTerminator,
+        _location: &MirLocation,
+    ) -> Option<String> {
         None
     }
 }
@@ -92,11 +102,15 @@ impl<'a> ScopeCommentSupplier<'a> {
 }
 
 impl CommentSupplier for ScopeCommentSupplier<'_> {
-    fn statement_comment(&self, stmt: &MirStatement) -> Option<String> {
+    fn statement_comment(&self, stmt: &MirStatement, _location: &MirLocation) -> Option<String> {
         Some(create_comment(self.db, self.filename_prefix, &stmt.source))
     }
 
-    fn terminator_comment(&self, terminator: &MirTerminator) -> Option<String> {
+    fn terminator_comment(
+        &self,
+        terminator: &MirTerminator,
+        _location: &MirLocation,
+    ) -> Option<String> {
         Some(create_comment(
             self.db,
             self.filename_prefix,
@@ -154,7 +168,7 @@ impl<'a> MirPrettyPrinter<'a> {
             out,
             with_comment(header, self.comment_supplier.block_start_comment(block)),
         );
-        for stmt in block.statements() {
+        for (index, stmt) in block.statements().iter().enumerate() {
             let statement = match &stmt.kind {
                 MirStatementKind::Assign { place, rvalue } => format!(
                     "{INDENT}{INDENT}{} = {};",
@@ -175,7 +189,11 @@ impl<'a> MirPrettyPrinter<'a> {
             };
             append_line(
                 out,
-                with_comment(statement, self.comment_supplier.statement_comment(&stmt)),
+                with_comment(
+                    statement,
+                    self.comment_supplier
+                        .statement_comment(stmt, &MirLocation::new(block.clone(), index)),
+                ),
             );
         }
         let terminator = block.terminator();
@@ -183,7 +201,8 @@ impl<'a> MirPrettyPrinter<'a> {
             out,
             with_comment(
                 self.format_terminator(&terminator),
-                self.comment_supplier.terminator_comment(&terminator),
+                self.comment_supplier
+                    .terminator_comment(&terminator, &block.terminator_location()),
             ),
         );
         append_line(

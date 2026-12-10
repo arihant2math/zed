@@ -25,8 +25,8 @@ use crate::golden::{GoldenDir, dirs};
 use crate::harness::{
     AutoImportFixTestBase, CargoTomlLineMarkerProviderTestBase, CodeVisionTestCase,
     ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
-    ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase, RsAdjustmentTestBase,
-    RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
+    MirDataflowTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
+    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
     RsConsoleCompletionTestBase, RsControlFlowGraphTestBase,
     RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
     RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
@@ -41,8 +41,8 @@ use crate::harness::{
     TestProcMacroAttribute,
 };
 use crate::hooks::{
-    HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
-    engine_hooks,
+    HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind, TestEngineHooks,
+    TypeRenderMode, engine_hooks,
 };
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
@@ -1209,6 +1209,23 @@ fn completion_sorting_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .do_test(call.string(0)?, &expected);
+    Ok(())
+}
+
+/// `MirDataflowTestBase.doTest(code, mir)`.
+fn mir_dataflow_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let analysis = match ctx.file.class.as_str() {
+        "MaybeUninitializedPlacesTest" => MirDataflowAnalysis::MaybeUninitializedPlaces,
+        class => {
+            return Err(Unsupported::new(format!(
+                "no dataflow analysis for `{class}`"
+            )));
+        }
+    };
+    MirDataflowTestBase::new(analysis)
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_test(ctx.call.string(0)?, ctx.call.string(1)?);
     Ok(())
 }
 
@@ -2553,6 +2570,11 @@ impl CorpusRunner {
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("RsEscapesLexerTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);
+        runner.register(
+            "MaybeUninitializedPlacesTest",
+            "doTest",
+            mir_dataflow_driver,
+        );
         runner.register(
             "ProcMacroAttributeTest",
             "doTest",
