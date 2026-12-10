@@ -1257,6 +1257,22 @@ fn typification_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn index_type_inference_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    const INDEX_LANG_ITEM: &str = r#"
+            #[lang = "index"]
+            pub trait Index<Idx: ?Sized> {
+                type Output: ?Sized;
+                fn index(&self, index: Idx) -> &Self::Output;
+            }
+        "#;
+    let code = format!("{INDEX_LANG_ITEM}\n\n{}", ctx.call.string(0)?);
+    RsTypificationTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_expr(&code);
+    Ok(())
+}
+
 fn type_resolving_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let positional = call.positional();
@@ -2746,6 +2762,11 @@ impl CorpusRunner {
             typification_driver,
         );
         runner.register("RsTypeResolvingTest", "testType", type_resolving_driver);
+        runner.register(
+            "RsIndexTypeInferenceTest",
+            "doTest",
+            index_type_inference_driver,
+        );
         for callee in ["doCopyPasteTest", "doCopyPasteTestWithLiveTemplate"] {
             runner.register(
                 "RsConvertJsonToStructCopyPasteTest",
