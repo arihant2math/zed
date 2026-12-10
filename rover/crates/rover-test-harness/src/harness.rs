@@ -1563,15 +1563,11 @@ impl RsCompletionTestBase {
 
     #[track_caller]
     fn prepare(&self, fixture: &mut TestFixture, code: &str) {
-        if code.contains("//-") {
-            fixture.configure_by_file_tree(code);
-        } else {
-            assert!(
-                has_caret_marker(code),
-                "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
-            );
-            fixture.inline_file(&trim_indent(code), &self.file_name);
-        }
+        assert!(
+            has_caret_marker(code),
+            "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
+        );
+        fixture.inline_file(&trim_indent(code), &self.file_name);
     }
 
     #[track_caller]
