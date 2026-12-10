@@ -345,7 +345,7 @@ impl<'a> RsTemplateBuilder<'a> {
 
         host.move_caret_to_offset(owner_range.start());
         let listeners = std::mem::take(&mut self.listeners);
-        if let Err(err) = host.run_template(template.clone(), listeners) {
+        if let Err(err) = host.run_inline_template(template.clone(), listeners) {
             tracing::warn!("failed to run the inline template: {err}");
             return None;
         }

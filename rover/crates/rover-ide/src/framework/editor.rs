@@ -188,6 +188,7 @@ pub struct TemplateState {
     stops: Vec<usize>,
     current_stop: usize,
     end: RangeMarkerId,
+    move_caret_to_end: bool,
     listeners: Vec<TemplateListener>,
 }
 
@@ -567,6 +568,26 @@ impl Editor {
         template: InlineTemplate,
         listeners: Vec<TemplateListener>,
     ) -> Result<(), TextEditError> {
+        self.start_template(template, listeners, true)
+    }
+
+    /// Like [`Editor::run_template`] for IntelliJ's inline templates, which leave the caret
+    /// where the last edit put it when they finish instead of moving it to the end of the
+    /// template.
+    pub fn run_inline_template(
+        &mut self,
+        template: InlineTemplate,
+        listeners: Vec<TemplateListener>,
+    ) -> Result<(), TextEditError> {
+        self.start_template(template, listeners, false)
+    }
+
+    fn start_template(
+        &mut self,
+        template: InlineTemplate,
+        listeners: Vec<TemplateListener>,
+        move_caret_to_end: bool,
+    ) -> Result<(), TextEditError> {
         if self.template.is_some() {
             self.finish_template(TemplateResult::BrokenOff);
         }
@@ -604,6 +625,7 @@ impl Editor {
             stops,
             current_stop: 0,
             end,
+            move_caret_to_end,
             listeners,
         });
         if let Err(err) = self
@@ -656,7 +678,9 @@ impl Editor {
         };
         if result == TemplateResult::Finished {
             self.remove_selection();
-            if let Some(end) = self.marker_range(state.end) {
+            if state.move_caret_to_end
+                && let Some(end) = self.marker_range(state.end)
+            {
                 self.move_caret_to_offset(end.end());
             }
         }
