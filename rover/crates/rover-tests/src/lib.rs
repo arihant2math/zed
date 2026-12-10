@@ -2,6 +2,8 @@
 //! implements the harness hooks with the real engine, and the five test binaries run the
 //! extracted test corpus partitioned by area, together with the hand-ported tests.
 
+#[cfg(test)]
+mod async_fn_in_trait_tests;
 mod cargo;
 mod core;
 #[cfg(test)]

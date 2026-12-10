@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use rover_base::text::TextRange;
 use rover_core::lang_core::{DbPsiPattern, RsPsiPattern};
 use rover_core::presentation::{PsiRenderingOptions, PsiSubstitutingPsiRenderer, RsPsiRendererExt};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
@@ -42,25 +43,45 @@ use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::template::EditorExtExt;
 
 /// Completes the whole declarations of the not yet implemented members of the trait in trait
-/// impls, possibly after an already typed `fn`, `const` or `type` keyword.
+/// impls, possibly after already typed keywords like `fn`, `async fn`, `const` or `type`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RsImplTraitMemberCompletionProvider;
 
-/// The keywords that start the declarations of the kinds of trait members.
+/// The keywords that start the declarations of the kinds of trait members, with the kind of
+/// member declared when the keyword is the last one typed.
 const KEYWORD_TO_ABSTRACTABLE: &[(SyntaxKind, SyntaxKind)] = &[
     (SyntaxKind::FN, SyntaxKind::FUNCTION),
+    (SyntaxKind::ASYNC, SyntaxKind::FUNCTION),
+    (SyntaxKind::UNSAFE, SyntaxKind::FUNCTION),
     (SyntaxKind::CONST, SyntaxKind::CONSTANT),
     (SyntaxKind::TYPE_KW, SyntaxKind::TYPE_ALIAS),
 ];
 
 const KEYWORD_TOKEN_TYPES: TokenSet = TokenSet::new(&[
     SyntaxKind::FN.raw(),
+    SyntaxKind::ASYNC.raw(),
+    SyntaxKind::UNSAFE.raw(),
     SyntaxKind::CONST.raw(),
     SyntaxKind::TYPE_KW.raw(),
     SyntaxKind::WHITE_SPACE.raw(),
     SyntaxKind::ERROR.raw(),
 ])
 .union(RS_COMMENTS);
+
+/// The keywords of a member declaration typed before the completion position, e.g. `async fn`.
+struct TypedKeywords {
+    /// The keywords in source order.
+    words: Vec<String>,
+    range: TextRange,
+    /// The kind of member the keywords declare.
+    abstractable: SyntaxKind,
+}
+
+impl TypedKeywords {
+    fn text(&self) -> String {
+        self.words.join(" ")
+    }
+}
 
 impl CompletionProvider for RsImplTraitMemberCompletionProvider {
     fn add_completion_variants(
@@ -104,16 +125,11 @@ impl CompletionProvider for RsImplTraitMemberCompletionProvider {
             parent_items.retain(|it| it.kind() != item.kind() || it.name(db) != name);
         }
 
-        // Look for fn/const/type before the caret and filter out the corresponding items
-        let keyword = Self::get_previous_keyword(element);
-        let abstractable = keyword.as_ref().and_then(|keyword| {
-            KEYWORD_TO_ABSTRACTABLE
-                .iter()
-                .find(|(kind, _)| kind.raw() == keyword.kind())
-                .map(|&(_, abstractable)| abstractable)
-        });
-        if let Some(abstractable) = abstractable {
-            parent_items.retain(|it| it.kind() == abstractable);
+        // Look for fn/async/unsafe/const/type before the caret and filter out the corresponding
+        // items
+        let keywords = Self::get_previous_keywords(element);
+        if let Some(keywords) = &keywords {
+            parent_items.retain(|it| it.kind() == keywords.abstractable);
         } else if !Self::without_prefix_pattern().accepts(&element.clone().into()) {
             return;
         }
@@ -123,8 +139,16 @@ impl CompletionProvider for RsImplTraitMemberCompletionProvider {
             // don't mix up
             let member_generator =
                 MembersGenerator::new(db, RsPsiFactory::new(), &impl_, trait_.clone());
-            let lookup =
-                get_completion(db, item, &impl_, &subst, member_generator, keyword.as_ref());
+            let Some(lookup) = get_completion(
+                db,
+                item,
+                &impl_,
+                &subst,
+                member_generator,
+                keywords.as_ref(),
+            ) else {
+                continue;
+            };
             result.add_element(lookup.to_rs_lookup_element(RsLookupElementProperties {
                 is_full_line_completion: true,
                 ..RsLookupElementProperties::default()
@@ -144,16 +168,30 @@ impl RsImplTraitMemberCompletionProvider {
         RsPsiPattern::base_trait_or_impl_declaration().and(RsPsiPattern::on_statement_beginning())
     }
 
-    /// The `fn`, `const` or `type` keyword typed before `element`.
-    fn get_previous_keyword(element: &SyntaxToken) -> Option<SyntaxElement> {
-        std::iter::successors(element.prev_sibling_or_token(), |it| {
-            it.prev_sibling_or_token()
-        })
-        .take_while(|it| KEYWORD_TOKEN_TYPES.contains(it.kind()))
-        .find(|it| {
-            KEYWORD_TO_ABSTRACTABLE
+    /// The `fn`, `async`, `unsafe`, `const` or `type` keywords typed before `element`.
+    fn get_previous_keywords(element: &SyntaxToken) -> Option<TypedKeywords> {
+        let mut keywords: Vec<(SyntaxElement, SyntaxKind)> =
+            std::iter::successors(element.prev_sibling_or_token(), |it| {
+                it.prev_sibling_or_token()
+            })
+            .take_while(|it| KEYWORD_TOKEN_TYPES.contains(it.kind()))
+            .filter_map(|it| {
+                KEYWORD_TO_ABSTRACTABLE
+                    .iter()
+                    .find(|(kind, _)| kind.raw() == it.kind())
+                    .map(|&(_, abstractable)| (it, abstractable))
+            })
+            .collect();
+        keywords.reverse();
+        let (first, _) = keywords.first()?;
+        let &(ref last, abstractable) = keywords.last()?;
+        Some(TypedKeywords {
+            words: keywords
                 .iter()
-                .any(|(kind, _)| kind.raw() == it.kind())
+                .map(|(it, _)| it.text().to_string())
+                .collect(),
+            range: TextRange::new(first.text_range().start(), last.text_range().end()),
+            abstractable,
         })
     }
 }
@@ -164,17 +202,21 @@ fn get_completion(
     impl_: &PsiNode<RsImplItem>,
     substitution: &RsPsiSubstitution,
     member_generator: MembersGenerator,
-    keyword: Option<&SyntaxElement>,
-) -> LookupElement {
+    keywords: Option<&TypedKeywords>,
+) -> Option<LookupElement> {
     match target {
-        AnyRsAbstractable::Constant(target) => {
-            complete_constant(db, target, impl_, member_generator, keyword)
-        }
+        AnyRsAbstractable::Constant(target) => Some(complete_constant(
+            db,
+            target,
+            impl_,
+            member_generator,
+            keywords,
+        )),
         AnyRsAbstractable::TypeAlias(target) => {
-            complete_type(db, target, member_generator, keyword)
+            Some(complete_type(db, target, member_generator, keywords))
         }
         AnyRsAbstractable::Function(target) => {
-            complete_function(db, target, impl_, substitution, member_generator, keyword)
+            complete_function(db, target, impl_, substitution, member_generator, keywords)
         }
     }
 }
@@ -184,11 +226,11 @@ fn complete_constant(
     target: &PsiNode<RsConstant>,
     _impl_: &PsiNode<RsImplItem>,
     member_generator: MembersGenerator,
-    keyword: Option<&SyntaxElement>,
+    keywords: Option<&TypedKeywords>,
 ) -> LookupElement {
     let text = remove_prefix(
         &member_generator.render_abstractable(db, &target.clone().into()),
-        keyword,
+        keywords,
     );
     let member_generator = Mutex::new(member_generator);
 
@@ -221,11 +263,11 @@ fn complete_type(
     db: &RoverDb,
     target: &PsiNode<RsTypeAlias>,
     member_generator: MembersGenerator,
-    keyword: Option<&SyntaxElement>,
+    keywords: Option<&TypedKeywords>,
 ) -> LookupElement {
     let text = remove_prefix(
         &member_generator.render_abstractable(db, &target.clone().into()),
-        keyword,
+        keywords,
     );
     LookupElement::create(text)
         .with_icon(target.icon(db, 0, true))
@@ -247,8 +289,8 @@ fn complete_function(
     _impl_: &PsiNode<RsImplItem>,
     substitution: &RsPsiSubstitution,
     member_generator: MembersGenerator,
-    keyword: Option<&SyntaxElement>,
-) -> LookupElement {
+    keywords: Option<&TypedKeywords>,
+) -> Option<LookupElement> {
     let short_renderer = PsiSubstitutingPsiRenderer::new(
         PsiRenderingOptions {
             render_generics_and_where: false,
@@ -256,21 +298,29 @@ fn complete_function(
         },
         vec![substitution.clone()],
     );
-    let short_signature = remove_prefix(
+    let short_signature = split_function_header(
         &short_renderer.render_function_signature(db, target),
-        keyword,
-    );
-    let text = remove_prefix(
+        keywords,
+    )?;
+    let text = split_function_header(
         &member_generator.render_abstractable(db, &target.clone().into()),
-        keyword,
-    );
+        keywords,
+    )?;
     let member_generator = Mutex::new(member_generator);
+    let header_replacement = keywords
+        .zip(text.header)
+        .map(|(keywords, header)| (keywords.range, header));
 
-    LookupElement::create(text)
+    let lookup = LookupElement::create(text.rest)
         .with_icon(target.icon(db, 0, true))
         .with_insert_handler(
             move |context: &mut InsertionContext<'_>, _: &LookupElement| {
                 let db = context.db;
+                if let Some((range, header)) = &header_replacement
+                    && context.editor.replace_string(*range, header).is_err()
+                {
+                    return;
+                }
                 let Some(element) = inserted_element::<PsiNode<RsFunction>>(context) else {
                     return;
                 };
@@ -290,7 +340,64 @@ fn complete_function(
                 run_template(context.editor, db, &body);
             },
         )
-        .with_presentable_text(format!("{short_signature} {{ ... }}"))
+        .with_presentable_text(format!("{} {{ ... }}", short_signature.presentable_text()));
+    Some(lookup)
+}
+
+/// The text of a function to insert after the keywords typed before the caret.
+struct FunctionCompletionText {
+    /// The text to insert at the caret.
+    rest: String,
+    /// The qualifiers and the `fn` keyword of the function that replace the typed keywords
+    /// because they don't start the function, e.g. `async fn` when only `fn` is typed.
+    header: Option<String>,
+}
+
+impl FunctionCompletionText {
+    fn presentable_text(&self) -> String {
+        match &self.header {
+            Some(header) => format!("{header} {}", self.rest),
+            None => self.rest.clone(),
+        }
+    }
+}
+
+/// Splits the rendered `function` (`async unsafe fn foo(...)`) into the text to insert after
+/// the typed `keywords` and the header that replaces them if they are not its prefix. `None`
+/// if the keywords contain a qualifier the function doesn't have.
+fn split_function_header(
+    function: &str,
+    keywords: Option<&TypedKeywords>,
+) -> Option<FunctionCompletionText> {
+    let Some(keywords) = keywords else {
+        return Some(FunctionCompletionText {
+            rest: function.to_owned(),
+            header: None,
+        });
+    };
+    let name_start = function
+        .match_indices("fn ")
+        .map(|(index, _)| index)
+        .find(|&index| index == 0 || function[..index].ends_with(' '))?
+        + "fn ".len();
+    let (header, rest) = function.split_at(name_start);
+    let header_words: Vec<&str> = header.split_whitespace().collect();
+    let typed_words: Vec<&str> = keywords.words.iter().map(String::as_str).collect();
+    if !typed_words.iter().all(|word| header_words.contains(word)) {
+        return None;
+    }
+    if header_words.starts_with(&typed_words)
+        && let Some(rest) = function.strip_prefix(keywords.text().as_str())
+    {
+        return Some(FunctionCompletionText {
+            rest: rest.trim_start().to_owned(),
+            header: None,
+        });
+    }
+    Some(FunctionCompletionText {
+        rest: rest.to_owned(),
+        header: Some(header.trim_end().to_owned()),
+    })
 }
 
 /// The element of type `T` at the end of the text inserted by completion, found in the
@@ -398,16 +505,14 @@ fn run_template(editor: &mut Editor, db: &RoverDb, element: &impl PsiElement) {
     editor.build_and_run_template(db, &parent, [element.psi()], None);
 }
 
-/// `text` without the leading `keyword` that was typed before the caret.
-fn remove_prefix(text: &str, keyword: Option<&SyntaxElement>) -> String {
-    match keyword {
-        Some(keyword) => {
-            let keyword = keyword.text();
-            text.strip_prefix(keyword.as_str())
-                .unwrap_or(text)
-                .trim_start()
-                .to_owned()
-        }
+/// `text` without the leading `keywords` that were typed before the caret.
+fn remove_prefix(text: &str, keywords: Option<&TypedKeywords>) -> String {
+    match keywords {
+        Some(keywords) => text
+            .strip_prefix(keywords.text().as_str())
+            .unwrap_or(text)
+            .trim_start()
+            .to_owned(),
         None => text.to_owned(),
     }
 }
