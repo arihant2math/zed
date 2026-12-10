@@ -21,6 +21,8 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::FxHashMap;
 
+use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, inserted_ranges};
+
 /// A usage of the converted struct or of one of its fields. `position` is the index of the field
 /// for field usages, and `None` for usages of the struct itself.
 pub struct RsConvertToTupleUsageInfo {
@@ -144,8 +146,20 @@ impl RsConvertToTupleProcessor {
             self.convert_fields(db, &factory, &fields, &element_node, editor);
         }
 
+        let mut files = Vec::with_capacity(editors.len());
         for (_, editor) in editors {
-            transaction.add_syntax_edit(editor)?;
+            files.push(transaction.add_syntax_edit(editor)?);
+        }
+        let inserted: Vec<_> = files
+            .into_iter()
+            .filter_map(|file_id| {
+                let edit = transaction.pending_text_edit(file_id)?;
+                Some((file_id, inserted_ranges(edit)))
+            })
+            .collect();
+        transaction.commit_to_db(db)?;
+        for (file_id, ranges) in &inserted {
+            add_reformat_edit(db, transaction, *file_id, ranges)?;
         }
         Ok(())
     }
