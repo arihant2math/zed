@@ -2,6 +2,7 @@ mod docs_lowering_test;
 mod macro_expansion_file_system_test;
 mod rs_macro_expansion_caching_test;
 mod rs_macro_expansion_caching_toolchain_test;
+mod rs_macro_expansion_error_test_base;
 mod rs_macro_expansion_range_mapping_test;
 mod rs_macro_expansion_test;
 mod rs_proc_macro_expander_test;
@@ -15,6 +16,7 @@ pub fn register(runner: &mut CorpusRunner) {
     macro_expansion_file_system_test::register(runner);
     rs_macro_expansion_caching_test::register(runner);
     rs_macro_expansion_caching_toolchain_test::register(runner);
+    rs_macro_expansion_error_test_base::register(runner);
     rs_macro_expansion_range_mapping_test::register(runner);
     rs_macro_expansion_test::register(runner);
     rs_proc_macro_expander_test::register(runner);
