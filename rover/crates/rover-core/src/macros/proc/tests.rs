@@ -14,6 +14,7 @@ use rover_syntax::parser::create_rust_psi_builder;
 use serde_json::json;
 
 use super::*;
+use crate::macros::expansion_dependencies::{ProcMacroCallSite, record_dependencies};
 use crate::macros::range_map::{MappedText, MappedTextRange, RangeMap, StickTo};
 use crate::macros::tt::{
     FlatTree, Ident, Leaf, MappedSubtree, SpanReader, Subtree, TokenTree, TokenTreeParserExt,
@@ -224,7 +225,53 @@ fn parallel_requests_use_a_bounded_pool() {
     distinct.sort();
     distinct.dedup();
     assert_eq!(pids.len(), 12);
+    // All requests for the same library are served by the same process
+    assert_eq!(distinct.len(), 1, "{distinct:?}");
+}
+
+#[test]
+fn requests_for_different_libraries_use_a_bounded_pool() {
+    let (pool, _state) = server_with(true, &[]);
+    let expander = Arc::new(expander(pool, Duration::from_secs(20)));
+    let pids: Vec<(usize, String)> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..24)
+            .map(|index| {
+                let expander = expander.clone();
+                scope.spawn(move || {
+                    let lib = format!("/lib{}.so", index % 6);
+                    let expansion = expander
+                        .expand_macro_as_tt_with_err(
+                            &body("a"),
+                            None,
+                            "env",
+                            &lib,
+                            &IndexMap::new(),
+                        )
+                        .unwrap();
+                    let [TokenTree::Leaf(Leaf::Ident(Ident { text, .. }))] =
+                        expansion.token_trees.as_slice()
+                    else {
+                        panic!("unexpected expansion {expansion:?}");
+                    };
+                    (index % 6, text.to_string())
+                })
+            })
+            .collect();
+        handles.into_iter().map(|it| it.join().unwrap()).collect()
+    });
+    let mut distinct: Vec<&String> = pids.iter().map(|(_, pid)| pid).collect();
+    distinct.sort();
+    distinct.dedup();
     assert!(!distinct.is_empty() && distinct.len() <= 4, "{distinct:?}");
+    for lib in 0..6 {
+        let mut lib_pids: Vec<&String> = pids
+            .iter()
+            .filter(|(it, _)| *it == lib)
+            .map(|(_, pid)| pid)
+            .collect();
+        lib_pids.dedup();
+        assert_eq!(lib_pids.len(), 1, "{lib_pids:?}");
+    }
 }
 
 #[test]
@@ -565,6 +612,28 @@ pub fn main(_attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 #[proc_macro]
+pub fn location(input: TokenStream) -> TokenStream {
+    let span = input.into_iter().next().unwrap().span();
+    let file = span.local_file().map(|it| it.display().to_string());
+    let location = format!("{file:?} {}:{} {:?}", span.line(), span.column(), span.source_text());
+    TokenStream::from(TokenTree::Literal(Literal::string(&location)))
+}
+
+static REGISTERED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[proc_macro_attribute]
+pub fn register(attr: TokenStream, item: TokenStream) -> TokenStream {
+    REGISTERED.lock().unwrap().push(attr.to_string());
+    item
+}
+
+#[proc_macro]
+pub fn registered(_input: TokenStream) -> TokenStream {
+    let registered = REGISTERED.lock().unwrap().join(",");
+    TokenStream::from(TokenTree::Literal(Literal::string(&registered)))
+}
+
+#[proc_macro]
 pub fn build_info(_input: TokenStream) -> TokenStream {
     let var = |name: &str| std::env::var(name).unwrap_or_else(|_| "<unset>".to_owned());
     let mut out = TokenStream::new();
@@ -578,6 +647,12 @@ pub fn build_info(_input: TokenStream) -> TokenStream {
 /// The `rust-analyzer-proc-macro-srv` of the active toolchain together with the
 /// [`TEST_PROC_MACROS`] library compiled by its rustc, if the toolchain ships the server.
 fn real_proc_macro_server() -> Option<(ProcMacroServerPool, PathBuf, tempfile::TempDir)> {
+    real_proc_macro_server_with(ProtocolFormat::JsonLegacy)
+}
+
+fn real_proc_macro_server_with(
+    protocol: ProtocolFormat,
+) -> Option<(ProcMacroServerPool, PathBuf, tempfile::TempDir)> {
     let sysroot = Command::new("rustc")
         .args(["--print", "sysroot"])
         .output()
@@ -599,9 +674,12 @@ fn real_proc_macro_server() -> Option<(ProcMacroServerPool, PathBuf, tempfile::T
         .status()
         .unwrap();
     assert!(status.success());
-    let pool = ProcMacroServerPool::with_command(true, move || {
+    let pool = ProcMacroServerPool::with_command_and_protocol(true, protocol, move |protocol| {
         let mut command = Command::new(&server);
         command.env("RUST_ANALYZER_INTERNALS_DO_NOT_USE", "this is unstable");
+        if protocol == ProtocolFormat::Bidirectional {
+            command.args(super::bidirectional::BIDIRECTIONAL_FORMAT_ARGS);
+        }
         command
     });
     Some((pool, lib, dir))
@@ -681,4 +759,166 @@ fn expands_with_the_proc_macro_server_of_the_toolchain() {
         text.trim_end(),
         "\"/target/debug/build/foo/out\" \"from build.rs\""
     );
+}
+
+fn proc_macro_def(lib: &std::path::Path, name: &str) -> RsProcMacroData {
+    RsProcMacroData {
+        name: name.into(),
+        artifact: ProcMacroArtifact {
+            path: lib.to_path_buf(),
+            hash: HashCode::compute("test_proc_macros"),
+        },
+    }
+}
+
+fn expand_text_with(
+    expander: &ProcMacroExpander,
+    def: &RsProcMacroData,
+    body: &str,
+    attr: Option<&MappedText>,
+) -> String {
+    let ranges = RangeMap::from_range(MappedTextRange::new(0, 0, body.len() as u32));
+    expander
+        .expand_lowered_macro_as_text_with_err(
+            def,
+            create_rust_psi_builder(body),
+            &ranges,
+            attr,
+            &IndexMap::new(),
+        )
+        .unwrap()
+        .0
+}
+
+#[test]
+fn span_location_with_the_bidirectional_protocol() {
+    let Some((pool, lib, dir)) = real_proc_macro_server_with(ProtocolFormat::Bidirectional) else {
+        return;
+    };
+    let version = pool.request_expander_version().unwrap();
+    assert!(
+        version >= ProMacroExpanderVersion::RustAnalyzerSpanSupport,
+        "{version:?}"
+    );
+    assert_eq!(pool.protocol(), ProtocolFormat::Bidirectional);
+    let expander = expander(pool, Duration::from_secs(60));
+    let def = proc_macro_def(&lib, "location");
+
+    let path = camino::Utf8PathBuf::from_path_buf(dir.path().join("main.rs")).unwrap();
+    let text = "fn main() {\n    let x = location!(answer + 1);\n}\n";
+    let body_offset = text.find("answer").unwrap() as u32;
+    let call_site = Arc::new(ProcMacroCallSite {
+        path: path.clone(),
+        text: Arc::from(text),
+        body_offset,
+    });
+    let (expansion, dependencies) = record_dependencies(Some(call_site.clone()), || {
+        expand_text_with(&expander, &def, "answer + 1", None)
+    });
+    assert_eq!(
+        expansion.trim(),
+        format!("\"Some(\\\"{path}\\\") 2:23 Some(\\\"answer\\\")\"")
+    );
+    // The expansion depends on the location of the call
+    assert!(dependencies.is_up_to_date(Some(&call_site)));
+    let moved = ProcMacroCallSite {
+        body_offset: body_offset + 1,
+        ..(*call_site).clone()
+    };
+    assert!(!dependencies.is_up_to_date(Some(&moved)));
+
+    // Without a known location, spans are in no file
+    let expansion = expand_text_with(&expander, &def, "answer + 1", None);
+    assert_eq!(expansion.trim(), "\"None 1:1 None\"");
+}
+
+#[test]
+fn bidirectional_protocol_falls_back_to_json() {
+    let Some((pool, _lib, _dir)) = real_proc_macro_server() else {
+        return;
+    };
+    drop(pool);
+    // A server that does not understand `--format` exits
+    let pool = ProcMacroServerPool::with_command_and_protocol(
+        true,
+        ProtocolFormat::Bidirectional,
+        |protocol| {
+            let mut command = Command::new("sh");
+            let script = match protocol {
+                ProtocolFormat::Bidirectional => "exit 2",
+                ProtocolFormat::JsonLegacy => {
+                    "while IFS= read -r line; do printf '{\"ApiVersionCheck\":3}\\n'; done"
+                }
+            };
+            command.arg("-c").arg(script);
+            command
+        },
+    );
+    assert_eq!(
+        pool.request_expander_version().unwrap(),
+        ProMacroExpanderVersion::HasGlobalSpans
+    );
+    assert_eq!(pool.protocol(), ProtocolFormat::JsonLegacy);
+}
+
+#[test]
+fn stateful_attribute_macro_sees_all_invocations() {
+    for protocol in [ProtocolFormat::JsonLegacy, ProtocolFormat::Bidirectional] {
+        let Some((pool, lib, _dir)) = real_proc_macro_server_with(protocol) else {
+            return;
+        };
+        let expander = Arc::new(expander(pool, Duration::from_secs(60)));
+        let register = proc_macro_def(&lib, "register");
+        thread::scope(|scope| {
+            for index in 0..8 {
+                let expander = expander.clone();
+                let register = register.clone();
+                scope.spawn(move || {
+                    let attr = MappedText::single(format!("item{index}"), 100);
+                    expand_text_with(&expander, &register, "struct S;", Some(&attr));
+                });
+            }
+        });
+        let registered =
+            expand_text_with(&expander, &proc_macro_def(&lib, "registered"), "x", None);
+        let registered = registered.trim().trim_matches('"');
+        let mut names: Vec<&str> = registered.split(',').collect();
+        names.sort();
+        assert_eq!(
+            names,
+            (0..8).map(|it| format!("item{it}")).collect::<Vec<_>>(),
+            "{protocol:?}"
+        );
+    }
+}
+
+#[test]
+fn expansions_depend_on_build_script_inputs() {
+    let (pool, _state) = server_with(true, &[]);
+    let expander = expander(pool, Duration::from_secs(10));
+    let package = tempfile::tempdir().unwrap();
+    let root = camino::Utf8Path::from_path(package.path()).unwrap();
+    let out_dir = root.join("target/debug/build/foo-1/out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    std::fs::write(
+        out_dir.parent().unwrap().join("output"),
+        "cargo:rerun-if-changed=proto/api.proto\ncargo:rerun-if-changed=build.rs\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("proto")).unwrap();
+    let proto = root.join("proto/api.proto");
+    std::fs::write(&proto, "message A {}").unwrap();
+    let env = IndexMap::from([
+        ("CARGO_MANIFEST_DIR".to_owned(), root.to_string()),
+        ("OUT_DIR".to_owned(), out_dir.to_string()),
+    ]);
+
+    let (expansion, dependencies) = record_dependencies(None, || {
+        expander.expand_macro_as_tt_with_err(&body("a"), None, "identity", "/lib.so", &env)
+    });
+    assert_eq!(expansion, Ok(body("a")));
+    assert_eq!(dependencies.files().collect::<Vec<_>>(), [proto.as_path()]);
+    assert!(dependencies.is_up_to_date(None));
+    std::fs::write(&proto, "message A { int32 b = 1; }").unwrap();
+    assert!(!dependencies.is_up_to_date(None));
 }

@@ -1,3 +1,4 @@
+pub mod bidirectional;
 pub mod pro_macro_expander_version;
 pub mod proc_macro_application_service;
 pub mod proc_macro_expander;

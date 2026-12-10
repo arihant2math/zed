@@ -22,7 +22,7 @@ use rover_cargo::project::workspace::{FeatureActivation, PackageOrigin};
 use rover_cargo::toolchain::suggest;
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
-use rover_core::macros::MacroExpansionManagerWaker;
+use rover_core::macros::{MacroExpansionManagerWaker, build_script_rerun_if_changed};
 use rover_core::persistent_caches::{PersistentCacheKey, PersistentCaches};
 use rover_core::psi::rs_psi_manager::RsPsiManager;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
@@ -143,10 +143,16 @@ impl ProjectModel {
         });
     }
 
-    /// A file was saved: changes of `Cargo.toml` schedule a debounced reload of the projects.
+    /// A file was saved: changes of `Cargo.toml` and of the `cargo:rerun-if-changed` inputs of
+    /// build scripts schedule a debounced reload of the projects, which runs the build scripts
+    /// again.
     pub fn file_saved(&self, path: &VfsPath) {
+        let projects = self.cargo_projects.all_projects();
+        if projects.is_empty() {
+            return;
+        }
         if matches!(path.name(), "Cargo.toml" | "Cargo.lock")
-            && !self.cargo_projects.all_projects().is_empty()
+            || is_build_script_input(&projects, path)
         {
             self.cargo_projects.schedule_auto_refresh();
         }
@@ -224,6 +230,29 @@ impl ProjectModel {
     fn emit(&self, event: ProjectEvent) {
         emit(&self.events, event);
     }
+}
+
+/// Whether `path` is (in) a `cargo:rerun-if-changed` input of the build script of a package.
+fn is_build_script_input(projects: &[Arc<CargoProject>], path: &VfsPath) -> bool {
+    let Some(path) = path.as_local() else {
+        return false;
+    };
+    projects
+        .iter()
+        .filter_map(|project| project.workspace())
+        .flat_map(|workspace| workspace.packages())
+        .filter(|package| package.origin() == PackageOrigin::Workspace)
+        .any(|package| {
+            let root = package.content_root();
+            let (Some(out_dir), Some(root)) = (package.out_dir(), root.as_local()) else {
+                return false;
+            };
+            out_dir.as_local().is_some_and(|out_dir| {
+                build_script_rerun_if_changed(out_dir, root)
+                    .iter()
+                    .any(|input| path.starts_with(input))
+            })
+        })
 }
 
 fn emit(events: &RwLock<Option<ProjectEventSink>>, event: ProjectEvent) {

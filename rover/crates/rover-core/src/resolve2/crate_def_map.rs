@@ -10,7 +10,7 @@ use rover_base::vfs::VfsPath;
 use rover_cargo::project::settings::rust_advanced_settings::get_maximum_recursion_limit;
 use rover_cargo::project::workspace::Edition;
 use rover_db::RoverDb;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use smol_str::SmolStr;
 
@@ -84,6 +84,10 @@ pub struct CrateDefMap {
     /// Should be empty if compilation is successful.
     pub missed_files: RwLock<Vec<VfsPath>>,
 
+    /// External files (and directories) procedural macro expansions depend on, see
+    /// `ExpansionDependencies`. The def map is rebuilt when they change.
+    pub tracked_files: RwLock<FxHashSet<VfsPath>>,
+
     pub timestamp: i64,
 
     /// Stored as a memory optimization.
@@ -145,6 +149,7 @@ impl CrateDefMap {
             extern_crates_in_root: RwLock::new(FxHashMap::default()),
             file_infos: RwLock::new(FxHashMap::default()),
             missed_files: RwLock::new(Vec::new()),
+            tracked_files: RwLock::new(FxHashSet::default()),
             timestamp: next_timestamp(),
             root_as_per_ns,
             glob_import_graph: RwLock::new(GlobImportGraph::new()),
@@ -334,11 +339,29 @@ impl CrateDefMap {
             return;
         };
         let mut file_infos = self.file_infos.write();
-        if let Some(existing) = file_infos.get(&file_id) {
-            if !mod_data.is_deeply_enabled_by_cfg() && existing.mod_data.is_deeply_enabled_by_cfg()
+        let mut all_include_macro_indices = Vec::new();
+        if let Some(existing) = file_infos.get_mut(&file_id) {
+            if let Some(index) = &include_macro_index
+                && existing.include_macro_index.is_some()
+            {
+                if !existing.all_include_macro_indices.contains(index) {
+                    existing.all_include_macro_indices.push(index.clone());
+                }
+                // The first enabled `include!` of a file is the one the file is resolved in
+                let keep_existing = existing.mod_data.is_deeply_enabled_by_cfg()
+                    || !mod_data.is_deeply_enabled_by_cfg();
+                if keep_existing {
+                    return;
+                }
+                all_include_macro_indices = std::mem::take(&mut existing.all_include_macro_indices);
+            } else if !mod_data.is_deeply_enabled_by_cfg()
+                && existing.mod_data.is_deeply_enabled_by_cfg()
             {
                 return;
             }
+        }
+        if all_include_macro_indices.is_empty() {
+            all_include_macro_indices.extend(include_macro_index.clone());
         }
         file_infos.insert(
             file_id,
@@ -347,6 +370,7 @@ impl CrateDefMap {
                 mod_data: mod_data.clone(),
                 hash: file_hash,
                 include_macro_index,
+                all_include_macro_indices,
             },
         );
     }
@@ -371,8 +395,11 @@ pub struct FileInfo {
     /// Optimization for [`CrateDefMap::get_mod_data_rs_mod`].
     pub mod_data: Arc<ModData>,
     pub hash: HashCode,
-    /// Non-`None` if the file is included via `include!` macro.
+    /// Non-`None` if the file is included via `include!` macro. If the file is included in
+    /// several places, this is the first cfg-enabled one, which the file is resolved in.
     pub include_macro_index: Option<MacroIndex>,
+    /// All `include!` macro calls including the file, in the order of collection.
+    pub all_include_macro_indices: Vec<MacroIndex>,
 }
 
 /// We give macro index to each macro def, macro call, and mod.

@@ -21,6 +21,10 @@ pub struct ExpandMacroExtended {
     pub tree: FlatTree,
     /// The span data table of the request extended with the spans created by the proc macro.
     pub span_data_table: Vec<u32>,
+    /// The files the proc macro read with `proc_macro::tracked_path::path`. Reported by the
+    /// bidirectional protocol only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracked_paths: Vec<String>,
 }
 
 /// A panic in a procedural macro, reported by the server.

@@ -1,10 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/proc/ProcMacroServerPool.kt
 
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -12,42 +13,89 @@ use std::time::{Duration, Instant};
 use camino::Utf8PathBuf;
 use crossbeam_channel::{Receiver, RecvTimeoutError, SendTimeoutError, Sender};
 use indexmap::IndexMap;
-use parking_lot::{Condvar, Mutex};
+use parking_lot::{Mutex, MutexGuard};
 use rover_base::bundle::RsBundle;
 use rover_base::cancel::check_canceled_current;
 use rover_base::notifications::{Notification, NotificationSeverity, NotificationSink};
 use rover_base::openapiext::rs_path_manager::RsPathManager;
 use rover_base::openapiext::utils::is_unit_test_mode;
-use rover_base::stdext::{CancellableOnceLock, await_with_check_cancelled};
+use rover_base::stdext::CancellableOnceLock;
 use rover_cargo::toolchain::rs_toolchain_base::{
     RsToolchainBase, find_proc_macro_expander_executable_path,
 };
 use rover_cargo::toolchain::{BacktraceMode, EnvironmentVariablesData};
+use rustc_hash::{FxHashSet, FxHasher};
 use serde::Deserialize;
 
+use super::bidirectional::{self, BIDIRECTIONAL_FORMAT_ARGS, NoSpanLocations, SpanQueries};
 use super::pro_macro_expander_version::ProMacroExpanderVersion;
 use super::process_aborted_exception::ProcessAbortedException;
 use super::process_creation_exception::ProcessCreationException;
 use super::request::{Request, ServerConfig, SpanMode};
 use super::response::Response;
+use crate::macros::expansion_dependencies::track_server_process;
 
 const POOL_SIZE: usize = 4;
 const VERSION_CHECK_TIMEOUT: Duration = Duration::from_millis(10_000);
 const MAX_IDLE: Duration = Duration::from_millis(60_000);
 const CANCELLATION_CHECK_INTERVAL: Duration = Duration::from_millis(10);
 
-type CommandFactory = dyn Fn() -> Command + Send + Sync;
+static NEXT_PROCESS_ID: AtomicU64 = AtomicU64::new(0);
+/// The ids of the running expander processes of all pools.
+static LIVE_PROCESSES: LazyLock<Mutex<FxHashSet<u64>>> = LazyLock::new(Default::default);
+
+/// Whether the expander process `id` (see `track_server_process`) is still running, so the
+/// state procedural macros keep between invocations is still there.
+pub fn is_server_process_alive(id: u64) -> bool {
+    LIVE_PROCESSES.lock().contains(&id)
+}
+
+type CommandFactory = dyn Fn(ProtocolFormat) -> Command + Send + Sync;
+
+/// The wire protocol of a proc macro expander process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProtocolFormat {
+    /// JSON lines, see [`Request`] and [`Response`].
+    JsonLegacy,
+    /// The bidirectional protocol of `rust-analyzer-proc-macro-srv` (see [`bidirectional`]),
+    /// in which the server can ask about the location of spans.
+    Bidirectional,
+}
+
+impl ProtocolFormat {
+    /// The best protocol supported by the `rust-analyzer-proc-macro-srv` of a toolchain with
+    /// the given rustc version: the `--format` flag works since Rust 1.93.
+    pub fn for_rustc_version(rustc_version: &semver::Version) -> ProtocolFormat {
+        let min = semver::Version::new(1, 93, 0);
+        let supported = if rustc_version.pre.as_str() == "nightly" {
+            *rustc_version > min
+        } else {
+            *rustc_version >= min
+        };
+        if supported {
+            ProtocolFormat::Bidirectional
+        } else {
+            ProtocolFormat::JsonLegacy
+        }
+    }
+}
 
 /// A bounded pool of proc macro expander processes (`rust-analyzer-proc-macro-srv` or
-/// `intellij-rust-native-helper`) speaking the JSON-lines protocol over stdio.
+/// `intellij-rust-native-helper`) speaking the JSON-lines or the bidirectional protocol over
+/// stdio.
 ///
-/// Requests are served by up to [`POOL_SIZE`] processes in parallel. Processes are spawned
-/// lazily, killed after a minute of inactivity, and respawned when they crash or time out.
+/// Requests are served by up to [`POOL_SIZE`] processes in parallel. All requests for the
+/// same proc macro library are served by the same process one by one, so that procedural
+/// macros that keep state between invocations (`#[enum_dispatch]`, `#[napi]`) see all of
+/// them. Processes are spawned lazily, killed after a minute of inactivity, and respawned when
+/// they crash or time out.
 pub struct ProcMacroServerPool {
     needs_version_check: bool,
     pool: Arc<Pool>,
     expander_version: CancellableOnceLock<Result<ProMacroExpanderVersion, RequestSendError>>,
     unsupported_version_notified: AtomicBool,
+    /// Cleared if the server turns out not to support the bidirectional protocol.
+    bidirectional: AtomicBool,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -68,21 +116,65 @@ impl ProcMacroServerPool {
         needs_version_check: bool,
         expander_executable: PathBuf,
     ) -> ProcMacroServerPool {
-        ProcMacroServerPool::with_command(needs_version_check, move || {
-            expander_command(&*toolchain, &expander_executable)
-        })
+        ProcMacroServerPool::new_with_protocol(
+            toolchain,
+            needs_version_check,
+            expander_executable,
+            ProtocolFormat::JsonLegacy,
+        )
     }
 
-    /// A pool of processes started by the commands built by `command`.
+    pub fn new_with_protocol(
+        toolchain: Arc<dyn RsToolchainBase>,
+        needs_version_check: bool,
+        expander_executable: PathBuf,
+        protocol: ProtocolFormat,
+    ) -> ProcMacroServerPool {
+        ProcMacroServerPool::with_command_and_protocol(
+            needs_version_check,
+            protocol,
+            move |protocol| expander_command(&*toolchain, &expander_executable, protocol),
+        )
+    }
+
+    /// A pool of processes speaking the JSON protocol started by the commands built by
+    /// `command`.
     pub fn with_command(
         needs_version_check: bool,
         command: impl Fn() -> Command + Send + Sync + 'static,
+    ) -> ProcMacroServerPool {
+        ProcMacroServerPool::with_command_and_protocol(
+            needs_version_check,
+            ProtocolFormat::JsonLegacy,
+            move |_| command(),
+        )
+    }
+
+    /// A pool of processes started by the commands `command` builds for a protocol. The
+    /// bidirectional protocol needs the version check; if the check fails, the pool falls back
+    /// to the JSON protocol.
+    pub fn with_command_and_protocol(
+        needs_version_check: bool,
+        protocol: ProtocolFormat,
+        command: impl Fn(ProtocolFormat) -> Command + Send + Sync + 'static,
     ) -> ProcMacroServerPool {
         ProcMacroServerPool {
             needs_version_check,
             pool: Pool::new(POOL_SIZE, Box::new(command)),
             expander_version: CancellableOnceLock::new(),
             unsupported_version_notified: AtomicBool::new(false),
+            bidirectional: AtomicBool::new(
+                needs_version_check && protocol == ProtocolFormat::Bidirectional,
+            ),
+        }
+    }
+
+    /// The protocol the processes of the pool speak.
+    pub fn protocol(&self) -> ProtocolFormat {
+        if self.bidirectional.load(Ordering::Relaxed) {
+            ProtocolFormat::Bidirectional
+        } else {
+            ProtocolFormat::JsonLegacy
         }
     }
 
@@ -92,9 +184,17 @@ impl ProcMacroServerPool {
         }
         self.expander_version
             .get_or_init(|| {
-                let response =
-                    self.send_inner(Request::ApiVersionCheck {}, VERSION_CHECK_TIMEOUT)?;
-                let Response::ApiVersionCheck(version) = response else {
+                let mut response =
+                    self.send_inner(Request::ApiVersionCheck {}, VERSION_CHECK_TIMEOUT);
+                if response.is_err() && self.protocol() == ProtocolFormat::Bidirectional {
+                    tracing::info!(
+                        "The proc macro expander does not support the bidirectional protocol: {:?}",
+                        response
+                    );
+                    self.bidirectional.store(false, Ordering::Relaxed);
+                    response = self.send_inner(Request::ApiVersionCheck {}, VERSION_CHECK_TIMEOUT);
+                }
+                let Response::ApiVersionCheck(version) = response? else {
                     return Err(unexpected_response());
                 };
                 let version = version as i32;
@@ -107,13 +207,32 @@ impl ProcMacroServerPool {
     /// Sends `request` to a process configured for the span mode of the expander version
     /// (see [`ProMacroExpanderVersion::span_mode`]).
     pub fn send(&self, request: Request, timeout: Duration) -> Result<Response, RequestSendError> {
+        self.send_with_span_queries(request, timeout, Arc::new(NoSpanLocations))
+    }
+
+    /// Like [`ProcMacroServerPool::send`]; with the bidirectional protocol, the questions of
+    /// the server about the spans of the request are answered by `queries`.
+    pub fn send_with_span_queries(
+        &self,
+        request: Request,
+        timeout: Duration,
+        queries: Arc<dyn SpanQueries>,
+    ) -> Result<Response, RequestSendError> {
         let span_mode = self.request_expander_version()?.span_mode();
-        let mut io = self.alloc()?;
+        let affinity = match &request {
+            Request::ExpandMacro { lib, .. } => Some(lib.as_str()),
+            _ => None,
+        };
+        let mut io = self.alloc(affinity)?;
         let process = io.process();
         if process.span_mode != span_mode {
             let config = ServerConfig { span_mode };
             match process
-                .send(Request::SetConfig(config), timeout)
+                .send(
+                    Request::SetConfig(config),
+                    timeout,
+                    Arc::new(NoSpanLocations),
+                )
                 .map_err(RequestSendError::from)?
             {
                 Response::SetConfig(actual) if actual == config => process.span_mode = span_mode,
@@ -124,9 +243,11 @@ impl ProcMacroServerPool {
                 }
             }
         }
-        process
-            .send(request, timeout)
-            .map_err(RequestSendError::from)
+        let response = process
+            .send(request, timeout, queries)
+            .map_err(RequestSendError::from)?;
+        track_server_process(process.id);
+        Ok(response)
     }
 
     fn send_inner(
@@ -134,15 +255,15 @@ impl ProcMacroServerPool {
         request: Request,
         timeout: Duration,
     ) -> Result<Response, RequestSendError> {
-        self.alloc()?
+        self.alloc(None)?
             .process()
-            .send(request, timeout)
+            .send(request, timeout, Arc::new(NoSpanLocations))
             .map_err(RequestSendError::from)
     }
 
-    fn alloc(&self) -> Result<PooledProcess<'_>, RequestSendError> {
+    fn alloc(&self, affinity: Option<&str>) -> Result<PooledProcess<'_>, RequestSendError> {
         self.pool
-            .alloc()
+            .alloc(affinity, self.protocol())
             .map_err(|e| RequestSendError::ProcessCreation(Arc::new(e)))
     }
 
@@ -221,7 +342,11 @@ static WORKING_DIR: LazyLock<Utf8PathBuf> = LazyLock::new(|| {
     }
 });
 
-fn expander_command(toolchain: &dyn RsToolchainBase, expander_executable: &Path) -> Command {
+fn expander_command(
+    toolchain: &dyn RsToolchainBase,
+    expander_executable: &Path,
+    protocol: ProtocolFormat,
+) -> Command {
     let env = IndexMap::from([
         // Let a proc macro know that it is run from intellij-rust
         ("INTELLIJ_RUST".to_owned(), "1".to_owned()),
@@ -231,6 +356,10 @@ fn expander_command(toolchain: &dyn RsToolchainBase, expander_executable: &Path)
             "this is unstable".to_owned(),
         ),
     ]);
+    let args: Vec<String> = match protocol {
+        ProtocolFormat::JsonLegacy => Vec::new(),
+        ProtocolFormat::Bidirectional => BIDIRECTIONAL_FORMAT_ARGS.map(str::to_owned).to_vec(),
+    };
     let executable = match Utf8PathBuf::from_path_buf(expander_executable.to_path_buf()) {
         Ok(executable) => executable,
         Err(executable) => Utf8PathBuf::from(executable.to_string_lossy().into_owned()),
@@ -241,38 +370,30 @@ fn expander_command(toolchain: &dyn RsToolchainBase, expander_executable: &Path)
         None,
         BacktraceMode::No,
         &EnvironmentVariablesData::create(env, true),
-        &[],
+        &args,
         false,
         true,
     )
 }
 
 struct Pool {
-    limit: usize,
     supplier: Box<CommandFactory>,
-    stack: Mutex<Vec<Option<ProcMacroServerProcess>>>,
-    stack_is_not_empty: Condvar,
+    /// Requests for a proc macro library are served by the slot of the library.
+    slots: Vec<Mutex<Option<ProcMacroServerProcess>>>,
     is_disposed: AtomicBool,
     _cleaner_shutdown: Sender<()>,
 }
 
-/// A process allocated from a [`Pool`]; returned to the pool when dropped.
+/// A process allocated from a [`Pool`]; the slot is released when dropped.
 struct PooledProcess<'a> {
-    pool: &'a Pool,
-    process: Option<ProcMacroServerProcess>,
+    slot: MutexGuard<'a, Option<ProcMacroServerProcess>>,
 }
 
 impl PooledProcess<'_> {
     fn process(&mut self) -> &mut ProcMacroServerProcess {
-        self.process
+        self.slot
             .as_mut()
             .expect("invariant: the process is present until drop")
-    }
-}
-
-impl Drop for PooledProcess<'_> {
-    fn drop(&mut self) {
-        self.pool.free(self.process.take());
     }
 }
 
@@ -280,10 +401,8 @@ impl Pool {
     fn new(limit: usize, supplier: Box<CommandFactory>) -> Arc<Pool> {
         let (shutdown, shutdown_receiver) = crossbeam_channel::bounded(0);
         let pool = Arc::new(Pool {
-            limit,
             supplier,
-            stack: Mutex::new((0..limit).map(|_| None).collect()),
-            stack_is_not_empty: Condvar::new(),
+            slots: (0..limit).map(|_| Mutex::new(None)).collect(),
             is_disposed: AtomicBool::new(false),
             _cleaner_shutdown: shutdown,
         });
@@ -297,51 +416,65 @@ impl Pool {
         pool
     }
 
-    fn alloc(&self) -> Result<PooledProcess<'_>, ProcessCreationException> {
+    /// The slot of the library `affinity`, or any free slot (the first one if all are busy).
+    fn lock_slot(&self, affinity: Option<&str>) -> MutexGuard<'_, Option<ProcMacroServerProcess>> {
+        let index = match affinity {
+            Some(lib) => {
+                let mut hasher = FxHasher::default();
+                lib.hash(&mut hasher);
+                (hasher.finish() % self.slots.len() as u64) as usize
+            }
+            None => {
+                if let Some(slot) = self.slots.iter().find_map(|it| it.try_lock()) {
+                    return slot;
+                }
+                0
+            }
+        };
+        let slot = &self.slots[index];
+        loop {
+            if let Some(guard) = slot.try_lock_for(CANCELLATION_CHECK_INTERVAL) {
+                return guard;
+            }
+            check_canceled_current();
+        }
+    }
+
+    fn alloc(
+        &self,
+        affinity: Option<&str>,
+        protocol: ProtocolFormat,
+    ) -> Result<PooledProcess<'_>, ProcessCreationException> {
         debug_assert!(!self.is_disposed.load(Ordering::Relaxed));
-        let value = {
-            let mut stack = self.stack.lock();
-            while stack.is_empty() {
-                await_with_check_cancelled(&self.stack_is_not_empty, &mut stack);
-            }
-            stack.pop().flatten()
-        };
-        let mut pooled = PooledProcess {
-            pool: self,
-            process: None,
-        };
-        let process = match value {
-            Some(process) if process.is_valid() => process,
-            invalid => {
-                // An invalid process is killed on drop
-                drop(invalid);
-                self.supply()?
-            }
-        };
-        pooled.process = Some(process);
-        Ok(pooled)
-    }
-
-    fn supply(&self) -> Result<ProcMacroServerProcess, ProcessCreationException> {
-        ProcMacroServerProcess::create_and_run((self.supplier)())
-    }
-
-    fn free(&self, process: Option<ProcMacroServerProcess>) {
-        let mut stack = self.stack.lock();
-        stack.push(process);
-        self.stack_is_not_empty.notify_one();
+        let mut slot = self.lock_slot(affinity);
+        let reusable = slot
+            .as_ref()
+            .is_some_and(|it| it.is_valid() && it.protocol == protocol);
+        if !reusable {
+            // An invalid process is killed on drop
+            *slot = None;
+            *slot = Some(ProcMacroServerProcess::create_and_run(
+                (self.supplier)(protocol),
+                protocol,
+            )?);
+        }
+        Ok(PooledProcess { slot })
     }
 
     fn kill_idle_expanders(&self) {
-        let processes_to_dispose: Vec<ProcMacroServerProcess> = {
-            let mut stack = self.stack.lock();
-            stack
-                .iter_mut()
-                .filter(|it| it.as_ref().is_some_and(|it| it.idle_time() > MAX_IDLE))
-                .filter_map(Option::take)
-                .collect()
-        };
-        // Dispose without the lock
+        let processes_to_dispose: Vec<ProcMacroServerProcess> = self
+            .slots
+            .iter()
+            .filter_map(|slot| slot.try_lock())
+            .filter_map(|mut slot| {
+                if slot.as_ref().is_some_and(|it| it.idle_time() > MAX_IDLE) {
+                    slot.take()
+                } else {
+                    None
+                }
+            })
+            .collect();
+        // Dispose without the locks
         drop(processes_to_dispose);
     }
 }
@@ -349,13 +482,8 @@ impl Pool {
 impl Drop for Pool {
     fn drop(&mut self) {
         self.is_disposed.store(true, Ordering::Relaxed);
-        let stack = std::mem::take(&mut *self.stack.lock());
-        if stack.len() != self.limit {
-            tracing::error!(
-                "Some processes were not freed! {} != {}",
-                stack.len(),
-                self.limit
-            );
+        for slot in &mut self.slots {
+            slot.get_mut().take();
         }
     }
 }
@@ -388,6 +516,7 @@ impl From<ProcessSendError> for RequestSendError {
 }
 
 type Responder = Sender<io::Result<Response>>;
+type IoRequest = (Request, Arc<dyn SpanQueries>, Responder);
 
 struct ProcessShared {
     child: Mutex<Child>,
@@ -415,9 +544,11 @@ impl ProcessShared {
 /// Communicates with a single proc macro expander process and manages its lifecycle. The
 /// actual I/O happens on a dedicated thread so that requests can time out.
 struct ProcMacroServerProcess {
+    id: u64,
     shared: Arc<ProcessShared>,
-    requests: Sender<(Request, Responder)>,
+    requests: Sender<IoRequest>,
     last_used: Instant,
+    protocol: ProtocolFormat,
     /// Every process starts in the token id span mode.
     span_mode: SpanMode,
 }
@@ -429,6 +560,7 @@ impl ProcMacroServerProcess {
     )]
     fn create_and_run(
         mut command: Command,
+        protocol: ProtocolFormat,
     ) -> Result<ProcMacroServerProcess, ProcessCreationException> {
         tracing::debug!(
             "Starting proc macro expander process {:?}",
@@ -455,20 +587,29 @@ impl ProcMacroServerProcess {
         let io_shared = shared.clone();
         let spawned = thread::Builder::new()
             .name("proc-macro-expander-io".to_owned())
-            .spawn(move || run_io(&io_shared, &request_receiver, stdin, stdout));
+            .spawn(move || run_io(&io_shared, &request_receiver, stdin, stdout, protocol));
         if let Err(error) = spawned {
             shared.dispose();
             return Err(ProcessCreationException(error));
         }
+        let id = NEXT_PROCESS_ID.fetch_add(1, Ordering::Relaxed);
+        LIVE_PROCESSES.lock().insert(id);
         Ok(ProcMacroServerProcess {
+            id,
             shared,
             requests,
             last_used: Instant::now(),
+            protocol,
             span_mode: SpanMode::Id,
         })
     }
 
-    fn send(&mut self, request: Request, timeout: Duration) -> Result<Response, ProcessSendError> {
+    fn send(
+        &mut self,
+        request: Request,
+        timeout: Duration,
+        queries: Arc<dyn SpanQueries>,
+    ) -> Result<Response, ProcessSendError> {
         // Kills the process on any failure, including a cancellation unwind
         struct DisposeGuard<'a>(Option<&'a ProcessShared>);
         impl Drop for DisposeGuard<'_> {
@@ -480,7 +621,7 @@ impl ProcMacroServerProcess {
         }
 
         let mut guard = DisposeGuard(Some(&self.shared));
-        let result = self.send_unguarded(request, timeout);
+        let result = self.send_unguarded(request, timeout, queries);
         if result.is_ok() {
             guard.0 = None;
         }
@@ -493,6 +634,7 @@ impl ProcMacroServerProcess {
         &self,
         request: Request,
         timeout: Duration,
+        queries: Arc<dyn SpanQueries>,
     ) -> Result<Response, ProcessSendError> {
         if !self.shared.is_alive() {
             return Err(ProcessSendError::Io(io::Error::other(
@@ -501,7 +643,10 @@ impl ProcMacroServerProcess {
         }
         let (responder, response) = crossbeam_channel::bounded(1);
         let deadline = Instant::now() + timeout;
-        match self.requests.send_timeout((request, responder), timeout) {
+        match self
+            .requests
+            .send_timeout((request, queries, responder), timeout)
+        {
             Ok(()) => {}
             Err(SendTimeoutError::Timeout(_)) => return Err(ProcessSendError::Timeout),
             Err(SendTimeoutError::Disconnected(_)) => return Err(io_thread_stopped()),
@@ -537,6 +682,7 @@ fn io_thread_stopped() -> ProcessSendError {
 
 impl Drop for ProcMacroServerProcess {
     fn drop(&mut self) {
+        LIVE_PROCESSES.lock().remove(&self.id);
         // The I/O thread stops once the process dies or the request channel is closed
         self.shared.dispose();
     }
@@ -544,18 +690,25 @@ impl Drop for ProcMacroServerProcess {
 
 fn run_io(
     shared: &ProcessShared,
-    requests: &Receiver<(Request, Responder)>,
+    requests: &Receiver<IoRequest>,
     stdin: ChildStdin,
     stdout: ChildStdout,
+    protocol: ProtocolFormat,
 ) {
     let mut stdin = BufWriter::new(stdin);
     let mut stdout = BufReader::new(stdout);
     while !shared.is_disposed.load(Ordering::Relaxed) {
-        let Ok((request, responder)) = requests.recv() else {
+        let Ok((request, queries, responder)) = requests.recv() else {
             // Normal shutdown
             return;
         };
-        match write_and_read(&mut stdin, &mut stdout, &request) {
+        let response = match protocol {
+            ProtocolFormat::JsonLegacy => write_and_read(&mut stdin, &mut stdout, &request),
+            ProtocolFormat::Bidirectional => {
+                bidirectional::send_request(&mut stdin, &mut stdout, &request, &*queries)
+            }
+        };
+        match response {
             Ok(response) => {
                 let _ = responder.send(Ok(response));
             }

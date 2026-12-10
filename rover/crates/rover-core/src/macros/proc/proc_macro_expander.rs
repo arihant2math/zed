@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+use camino::Utf8Path;
 use indexmap::IndexMap;
 use rover_base::notifications::{LoggingNotificationSink, NotificationSink};
 use rover_base::openapiext::utils::is_unit_test_mode;
@@ -14,13 +15,17 @@ use rover_syntax::parser::create_rust_psi_builder;
 use semver::Version;
 use smol_str::SmolStr;
 
+use super::bidirectional::{CallSiteSpanLocations, NoSpanLocations, SpanQueries};
 use super::pro_macro_expander_version::ProMacroExpanderVersion;
 use super::proc_macro_application_service::ProcMacroApplicationService;
-use super::proc_macro_server_pool::{ProcMacroServerPool, RequestSendError};
+use super::proc_macro_server_pool::{ProcMacroServerPool, ProtocolFormat, RequestSendError};
 use super::process_aborted_exception::ProcessAbortedException;
 use super::request::{ExpnGlobals, Request, SpanMode};
 use super::response::{ExpandMacroExtended, Response};
 use super::span_data_table::SpanDataTable;
+use crate::macros::expansion_dependencies::{
+    build_script_rerun_if_changed, current_call_site, included_files, track_call_site, track_file,
+};
 use crate::macros::range_map::{MappedText, RangeMap};
 use crate::macros::tt::{
     FlatTree, InvalidFlatTree, MappedSubtree, Subtree, TokenMap, TokenTreeParserExt,
@@ -130,7 +135,12 @@ impl ProcMacroExpander {
             (Some(toolchain), Some(rustc_version), Some(proc_macro_expander_path)) => {
                 let needs_version_check =
                     *rustc_version >= *MIN_RUSTC_VERSION_WITH_EXPANDER_VERSION_CHECK;
-                service.get_server(toolchain, needs_version_check, proc_macro_expander_path)
+                service.get_server(
+                    toolchain,
+                    needs_version_check,
+                    ProtocolFormat::for_rustc_version(rustc_version),
+                    proc_macro_expander_path,
+                )
             }
             _ => None,
         };
@@ -197,6 +207,13 @@ impl ProcMacroExpander {
         };
 
         let lib = def.artifact.path.to_string_lossy();
+        let call_site = current_call_site();
+        let span_locations = call_site.as_ref().map(|site| {
+            Arc::new(CallSiteSpanLocations::new(
+                site.clone(),
+                merged_ranges.clone(),
+            ))
+        });
         let expansion = self.expand_macro_as_tt_with_err_internal(
             server,
             &macro_call_body_tt,
@@ -205,8 +222,16 @@ impl ProcMacroExpander {
             &def.name,
             &lib,
             env,
-        )?;
-        let (text, ranges) = MappedSubtree::new(expansion, merged_token_map).to_mapped_text();
+            span_locations.clone().map(|it| it as Arc<dyn SpanQueries>),
+        );
+        if span_locations.is_some_and(|it| it.location_used()) {
+            track_call_site();
+        }
+        let (text, ranges) = MappedSubtree::new(expansion?, merged_token_map).to_mapped_text();
+        let call_site_dir = call_site.as_ref().and_then(|it| it.path.parent());
+        for file in included_files(&text, call_site_dir) {
+            track_file(&file);
+        }
         Ok((text, merged_ranges.map_all(&ranges)))
     }
 
@@ -227,6 +252,7 @@ impl ProcMacroExpander {
             macro_name,
             lib,
             env,
+            None,
         )
     }
 
@@ -242,16 +268,27 @@ impl ProcMacroExpander {
         macro_name: &str,
         lib: &str,
         env: &IndexMap<String, String>,
+        span_queries: Option<Arc<dyn SpanQueries>>,
     ) -> Result<Subtree, ProcMacroExpansionError> {
+        track_build_script_inputs(env);
         let to_remote = |path: &str| match &self.toolchain {
             Some(toolchain) => toolchain.to_remote_path(path),
             None => path.to_owned(),
         };
         let remote_lib = to_remote(lib);
-        let env_mapped: IndexMap<&str, String> = env
+        let mut env_mapped: IndexMap<&str, String> = env
             .iter()
             .map(|(k, v)| (k.as_str(), to_remote(v)))
             .collect();
+        // Proc macros like `sqlx::query!` run `$CARGO metadata` to find the workspace root
+        if let Some(toolchain) = &self.toolchain
+            && env_mapped.get("CARGO").is_none_or(|it| it == "cargo")
+        {
+            let cargo = toolchain.path_to_executable("cargo");
+            if cargo.is_file() {
+                env_mapped.insert("CARGO", to_remote(cargo.as_str()));
+            }
+        }
         let version = server
             .request_expander_version()
             .map_err(|e| self.to_proc_macro_expansion_error(e))?;
@@ -294,8 +331,9 @@ impl ProcMacroExpander {
             has_global_spans,
             span_data_table,
         };
+        let span_queries = span_queries.unwrap_or_else(|| Arc::new(NoSpanLocations));
         let response = server
-            .send(request, self.timeout)
+            .send_with_span_queries(request, self.timeout, span_queries)
             .map_err(|e| self.to_proc_macro_expansion_error(e))?;
         let expansion = match (response, &span_table) {
             (Response::ExpandMacro(Ok(flat_tree)), None) => flat_tree.to_token_tree(version),
@@ -307,10 +345,25 @@ impl ProcMacroExpander {
                 Response::ExpandMacroExtended(Ok(ExpandMacroExtended {
                     tree,
                     span_data_table,
+                    tracked_paths,
                 })),
-                Some(table),
+                table,
             ) => {
-                tree.to_token_tree_with_spans(version, &table.with_response_spans(&span_data_table))
+                let current_dir = env.get("CARGO_MANIFEST_DIR").map(Utf8Path::new);
+                for path in &tracked_paths {
+                    let path = Utf8Path::new(path);
+                    match current_dir {
+                        Some(dir) if path.is_relative() => track_file(&dir.join(path)),
+                        _ => track_file(path),
+                    }
+                }
+                match table {
+                    Some(table) => tree.to_token_tree_with_spans(
+                        version,
+                        &table.with_response_spans(&span_data_table),
+                    ),
+                    None => tree.to_token_tree(version),
+                }
             }
             (Response::ExpandMacro(Err(panic)) | Response::ExpandMacroExtended(Err(panic)), _) => {
                 return Err(ProcMacroExpansionError::ServerSideError(panic.message));
@@ -360,5 +413,19 @@ impl ProcMacroExpander {
                 ProcMacroExpansionError::UnsupportedExpanderVersion(version)
             }
         }
+    }
+}
+
+/// Tracks the `cargo:rerun-if-changed` inputs of the build script of the package the macro is
+/// called in: build scripts list the files (`.proto`, `.slint`, ...) the generated code depends
+/// on, and procedural macros of the package often read them too.
+fn track_build_script_inputs(env: &IndexMap<String, String>) {
+    let (Some(out_dir), Some(manifest_dir)) = (env.get("OUT_DIR"), env.get("CARGO_MANIFEST_DIR"))
+    else {
+        return;
+    };
+    for input in build_script_rerun_if_changed(Utf8Path::new(out_dir), Utf8Path::new(manifest_dir))
+    {
+        track_file(&input);
     }
 }

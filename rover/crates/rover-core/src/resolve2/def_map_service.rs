@@ -170,6 +170,9 @@ pub struct DefMapService {
     /// Merged map of [`CrateDefMap::missed_files`] for all crates.
     missed_files: DashMap<VfsPath, CratePersistentId>,
 
+    /// Merged map of [`CrateDefMap::tracked_files`] for all crates.
+    tracked_files: DashMap<VfsPath, SmallVec<[CratePersistentId; 2]>>,
+
     /// Used as an optimization in [`DefMapService::remove_stale_def_maps`].
     last_checked_top_sorted_crates: Mutex<Option<Weak<[CrateRef]>>>,
 
@@ -185,6 +188,7 @@ impl DefMapService {
             def_maps_build_lock: Mutex::new(()),
             file_id_to_crate_id: DashMap::default(),
             missed_files: DashMap::default(),
+            tracked_files: DashMap::default(),
             last_checked_top_sorted_crates: Mutex::new(None),
             all_def_maps_updated_stamp: AtomicI64::new(-1),
         }
@@ -197,6 +201,8 @@ impl DefMapService {
     ///   [`CrateDefMap::file_infos`].
     /// - File added: check whether `missed_files` contains the file path.
     /// - File deleted: check whether `file_id_to_crate_id` contains the file.
+    /// - External file changed: check whether `tracked_files` contains the file or one of its
+    ///   directories; the Rust structure is considered changed since macro expansions do.
     /// - Crate workspace changed: full recheck.
     ///
     /// [`CrateMetaData`]: crate::resolve2::CrateMetaData
@@ -208,9 +214,16 @@ impl DefMapService {
     fn setup_listeners(self: &Arc<Self>, db: &RoverDb) {
         let events = db.events();
         let vfs = db.vfs().clone();
+        let weak_db = db.try_service::<Weak<RoverDb>>();
         events.subscribe::<FilesChanged>({
             let service = self.clone();
-            move |event| service.handle_files_changed(&vfs, event)
+            move |event| {
+                if service.handle_files_changed(&vfs, event)
+                    && let Some(db) = weak_db.as_ref().and_then(|it| it.upgrade())
+                {
+                    db.revisions().rust_structure_tracker().increment();
+                }
+            }
         });
         events.subscribe::<RustPsiChanged>({
             let service = self.clone();
@@ -249,7 +262,17 @@ impl DefMapService {
             !crates.is_empty()
         });
         self.missed_files.retain(|_, it| *it != crate_);
+        self.tracked_files.retain(|_, crates| {
+            crates.retain(|it| *it != crate_);
+            !crates.is_empty()
+        });
         if let Some(def_map) = def_map {
+            for tracked_file in def_map.tracked_files.read().iter() {
+                let mut crates = self.tracked_files.entry(tracked_file.clone()).or_default();
+                if !crates.contains(&crate_) {
+                    crates.push(crate_);
+                }
+            }
             for &file_id in def_map.file_infos.read().keys() {
                 let mut crates = self.file_id_to_crate_id.entry(file_id).or_default();
                 if !crates.contains(&crate_) {
@@ -351,6 +374,10 @@ impl DefMapService {
             !crates.is_empty()
         });
         self.missed_files.retain(|_, it| !stale_crates.contains(it));
+        self.tracked_files.retain(|_, crates| {
+            crates.retain(|it| !stale_crates.contains(it));
+            !crates.is_empty()
+        });
     }
 
     pub fn set_all_def_maps_up_to_date(&self, db: &RoverDb) {
@@ -362,16 +389,44 @@ impl DefMapService {
         self.all_def_maps_updated_stamp.load(Ordering::Acquire) == structure_modification_count(db)
     }
 
-    /// Handles file addition, deletion and renaming (`DefMapPsiTreeChangeListener`).
-    fn handle_files_changed(&self, vfs: &Vfs, event: &FilesChanged) {
+    /// Handles file addition, deletion and renaming (`DefMapPsiTreeChangeListener`), and
+    /// changes of external files macro expansions depend on. Returns `true` if a tracked
+    /// external file changed.
+    fn handle_files_changed(&self, vfs: &Vfs, event: &FilesChanged) -> bool {
+        let mut tracked_file_changed = false;
         for &file_id in &event.deleted {
+            if let Some(path) = vfs.path(file_id) {
+                tracked_file_changed |= self.on_tracked_file_changed(&path);
+            }
             self.on_file_removed(file_id);
         }
         for &file_id in &event.changed {
             if let Some(path) = vfs.path(file_id) {
                 self.on_file_added(&path);
+                tracked_file_changed |= self.on_tracked_file_changed(&path);
             }
         }
+        tracked_file_changed
+    }
+
+    /// Schedules the rebuild of the def maps whose macro expansions depend on `path` (or on a
+    /// directory containing it).
+    fn on_tracked_file_changed(&self, path: &VfsPath) -> bool {
+        if self.tracked_files.is_empty() {
+            return false;
+        }
+        let mut crates: SmallVec<[CratePersistentId; 2]> = SmallVec::new();
+        let mut current = Some(path.clone());
+        while let Some(path) = current {
+            if let Some(tracking) = self.tracked_files.get(&path) {
+                crates.extend(tracking.iter().copied());
+            }
+            current = path.parent();
+        }
+        for &crate_ in &crates {
+            self.get_def_map_holder(crate_).set_should_rebuild(true);
+        }
+        !crates.is_empty()
     }
 
     fn handle_rust_psi_changed(&self, event: &RustPsiChanged) {

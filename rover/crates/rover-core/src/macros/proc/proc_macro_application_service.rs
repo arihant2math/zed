@@ -9,7 +9,7 @@ use rover_cargo::toolchain::rs_toolchain_base::RsToolchainBase;
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::proc_macro_server_pool::ProcMacroServerPool;
+use super::proc_macro_server_pool::{ProcMacroServerPool, ProtocolFormat};
 
 /// The id of a toolchain distribution. Rover always runs next to the toolchain (WSL and remote
 /// toolchains are handled by running Rover itself remotely), so it is always local.
@@ -26,6 +26,7 @@ pub struct ProcMacroApplicationService {
 struct DistributionIdAndExpanderPath {
     distribution_id: String,
     needs_version_check: bool,
+    protocol: ProtocolFormat,
     proc_macro_expander_path: PathBuf,
 }
 
@@ -42,6 +43,7 @@ impl ProcMacroApplicationService {
         &self,
         toolchain: &Arc<dyn RsToolchainBase>,
         needs_version_check: bool,
+        protocol: ProtocolFormat,
         proc_macro_expander_path: &Path,
     ) -> Option<Arc<ProcMacroServerPool>> {
         if !ProcMacroApplicationService::is_any_enabled() {
@@ -50,14 +52,16 @@ impl ProcMacroApplicationService {
         let key = DistributionIdAndExpanderPath {
             distribution_id: distribution_id(&**toolchain).to_owned(),
             needs_version_check,
+            protocol,
             proc_macro_expander_path: proc_macro_expander_path.to_path_buf(),
         };
         let mut servers = self.servers.lock();
         let server = servers.entry(key).or_insert_with(|| {
-            Arc::new(ProcMacroServerPool::new(
+            Arc::new(ProcMacroServerPool::new_with_protocol(
                 toolchain.clone(),
                 needs_version_check,
                 proc_macro_expander_path.to_path_buf(),
+                protocol,
             ))
         });
         Some(server.clone())

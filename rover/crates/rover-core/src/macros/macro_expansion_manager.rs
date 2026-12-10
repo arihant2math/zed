@@ -92,6 +92,12 @@ pub const MACRO_LOG: &str = "org.rust.macros";
 
 const CORRUPTION_MARKER_NAME: &str = "corruption.marker";
 
+/// The expansion storages of projects that were not opened for this long are deleted.
+const MAX_STORAGE_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+/// The expansion storages of the least recently opened projects are deleted beyond this total
+/// size.
+const MAX_TOTAL_STORAGE_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+
 const RS_EXPANSION_RESULT: CacheNs = CacheNs::new("org.rust.lang.core.macros.RS_EXPANSION_RESULT");
 const GET_EXPANDED_FROM_KEY: CacheNs = CacheNs::new("GET_EXPANDED_FROM_KEY");
 const GET_INCLUDED_FROM_KEY: CacheNs = CacheNs::new("GET_INCLUDED_FROM_KEY");
@@ -306,7 +312,9 @@ impl MacroExpansionManager {
         let including_file = call
             .find_including_file(db)
             .ok_or(GetMacroExpansionError::IncludingFileNotFound)?;
-        if self.get_included_from(db, &including_file).as_ref() != Some(call) {
+        if self.get_included_from(db, &including_file).as_ref() != Some(call)
+            && !is_additional_include_site(db, &including_file, call)
+        {
             return Err(GetMacroExpansionError::FileIncludedIntoMultiplePlaces);
         }
         let elements = including_file.stub_children_of_type::<AnyRsExpandedElement>(db);
@@ -576,9 +584,62 @@ fn update_dirs(project_dir_name: Option<&str>) -> Dirs {
             base_project_dir.display()
         );
     }
+    let data_file = base_project_dir.join(format!("{project_dir_name}.dat"));
+    evict_stale_storages(
+        &base_project_dir,
+        &data_file,
+        SystemTime::now(),
+        MAX_STORAGE_AGE,
+        MAX_TOTAL_STORAGE_SIZE,
+    );
     Dirs {
-        data_file: base_project_dir.join(format!("{project_dir_name}.dat")),
+        data_file,
         project_dir_name,
+    }
+}
+
+/// Deletes the expansion storages (`<project>.dat` files in `base_dir`) of other projects
+/// than the one of `current` that were not saved for `max_age`, and then the least recently
+/// saved ones until all storages take at most `max_total_size` bytes, so that the storages
+/// of projects that are not opened anymore do not pile up.
+fn evict_stale_storages(
+    base_dir: &Path,
+    current: &Path,
+    now: SystemTime,
+    max_age: Duration,
+    max_total_size: u64,
+) {
+    let Ok(entries) = std::fs::read_dir(base_dir) else {
+        return;
+    };
+    let mut storages: Vec<(PathBuf, SystemTime, u64)> = entries
+        .flatten()
+        .filter(|entry| {
+            let path = entry.path();
+            path.extension().is_some_and(|it| it == "dat") && path != current
+        })
+        .filter_map(|entry| {
+            let metadata = entry.metadata().ok()?;
+            metadata.is_file().then(|| {
+                (
+                    entry.path(),
+                    metadata.modified().unwrap_or(UNIX_EPOCH),
+                    metadata.len(),
+                )
+            })
+        })
+        .collect();
+    // The most recently saved first
+    storages.sort_by(|a, b| b.1.cmp(&a.1));
+    let mut total_size = std::fs::metadata(current).map_or(0, |it| it.len());
+    for (path, modified, size) in storages {
+        let is_stale = now.duration_since(modified).is_ok_and(|age| age > max_age);
+        if is_stale || total_size + size > max_total_size {
+            tracing::debug!(target: MACRO_LOG, "Deleting stale macro expansion storage {}", path.display());
+            delete_file_if_exists(&path);
+        } else {
+            total_size += size;
+        }
     }
 }
 
@@ -1936,6 +1997,31 @@ fn is_included_by_include_macro(db: &RoverDb, file: &RsFile) -> bool {
     .unwrap_or(false)
 }
 
+/// Whether `call` is an `include!` macro call including `file` other than the one `file` is
+/// resolved in (see [`MacroExpansionManager::get_included_from`]). The items of a file
+/// included into several modules are visible in each of them.
+fn is_additional_include_site(db: &RoverDb, file: &RsFile, call: &PsiNode<RsMacroCall>) -> bool {
+    let Some(file_id) = file.file_id() else {
+        return false;
+    };
+    let Some(info) = call
+        .containing_mod(db)
+        .and_then(|mod_| get_mod_info(db, &mod_.into()))
+    else {
+        return false;
+    };
+    let Some(macro_index) =
+        info.get_macro_index(db, &AnyRsElement::MacroCall(call.clone()), &info.crate_)
+    else {
+        return false;
+    };
+    info.def_map
+        .file_infos
+        .read()
+        .get(&file_id)
+        .is_some_and(|file_info| file_info.all_include_macro_indices.contains(&macro_index))
+}
+
 /// The only inclusion point, or the inclusion point of the crate with the least id.
 fn pick_single_inclusion_point(points: &[FileInclusionPoint]) -> Option<&FileInclusionPoint> {
     points.iter().min_by_key(|point| point.mod_data.crate_)
@@ -2207,6 +2293,35 @@ mod tests {
             None
         );
         assert_eq!(crate_and_expansion_name("/a/b/c"), None);
+    }
+
+    #[test]
+    fn stale_expansion_storages_are_evicted() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path();
+        let now = SystemTime::now();
+        let day = Duration::from_secs(24 * 60 * 60);
+        let storage = |name: &str, size: usize, age_days: u32| {
+            let path = base.join(name);
+            std::fs::write(&path, vec![0u8; size]).unwrap();
+            let file = std::fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(now - day * age_days).unwrap();
+            path
+        };
+        let current = storage("current.dat", 10, 100);
+        let old = storage("old.dat", 10, 40);
+        let recent = storage("recent.dat", 10, 1);
+        let older_recent = storage("older-recent.dat", 10, 2);
+        let oldest_recent = storage("oldest-recent.dat", 10, 3);
+        let other = storage("corruption.marker", 10, 100);
+
+        evict_stale_storages(base, &current, now, day * 30, 35);
+
+        let exists = |path: &Path| path.exists();
+        assert!(exists(&current) && exists(&other));
+        assert!(!exists(&old), "too old");
+        assert!(exists(&recent) && exists(&older_recent));
+        assert!(!exists(&oldest_recent), "over the size limit");
     }
 
     #[test]

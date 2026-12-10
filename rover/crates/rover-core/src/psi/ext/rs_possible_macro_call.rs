@@ -347,6 +347,13 @@ fn check_expansion_result(
     };
 
     let expanded_from = expanded_element.expanded_or_included_from(db);
+    if expanded_from.as_ref() != Some(call)
+        && let AnyRsPossibleMacroCall::MacroCall(macro_call) = call
+        && macro_call.macro_name(db) == "include"
+    {
+        // A file included into several modules is resolved in the context of one of them
+        return;
+    }
     debug_assert!(
         expanded_from.as_ref() == Some(call),
         "macro.expansion.expandedFrom != macro; macro: `{call:?}`, expandedFrom: `{expanded_from:?}`"

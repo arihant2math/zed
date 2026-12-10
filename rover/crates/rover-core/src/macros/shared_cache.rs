@@ -17,6 +17,9 @@ use rover_db::stubs::StubTree;
 use rover_db::{AppliedChange, ChangeError, RoverDb};
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
+use crate::macros::expansion_dependencies::{
+    ExpansionDependencies, current_call_site, record_dependencies,
+};
 use crate::macros::macro_expansion_file_system::{
     MacroExpansionFileSystem, MacroExpansionVfsBatch, expansion_name_to_path,
     macro_expansion_content_root,
@@ -137,6 +140,8 @@ pub type CachedExpansion<E> = Result<Arc<ExpansionResultOk>, E>;
 pub struct MacroExpansionSharedCache<E> {
     expansions: DashMap<HashCode, Slot<CachedExpansion<E>>, FxBuildHasher>,
     stubs: DashMap<HashCode, Slot<Option<Arc<StubTree>>>, FxBuildHasher>,
+    /// The external inputs of the expansions that have any, see [`ExpansionDependencies`].
+    dependencies: DashMap<HashCode, Arc<ExpansionDependencies>, FxBuildHasher>,
     /// Incremented by every garbage collection.
     generation: AtomicU64,
     persistent: RwLock<Option<Arc<PersistentCache>>>,
@@ -172,6 +177,7 @@ impl<E> Default for MacroExpansionSharedCache<E> {
         MacroExpansionSharedCache {
             expansions: DashMap::default(),
             stubs: DashMap::default(),
+            dependencies: DashMap::default(),
             generation: AtomicU64::new(0),
             persistent: RwLock::new(None),
             metrics: LoadMetricsRecorder::default(),
@@ -291,21 +297,51 @@ where
                 Ok(_) => true,
                 Err(error) => error.can_cache_error(),
             };
-            if reusable {
+            if reusable && self.are_dependencies_up_to_date(mix_hash) {
                 return existing.use_in(self.generation());
             }
         } else if let Some(expansion) = self.load_persistent_expansion(mix_hash) {
             return Ok(expansion);
         }
         let start = Instant::now();
-        let value = expand().map(|(text, ranges)| Arc::new(ExpansionResultOk::new(text, ranges)));
+        let (value, dependencies) = record_dependencies(None, expand);
+        let value = value.map(|(text, ranges)| Arc::new(ExpansionResultOk::new(text, ranges)));
         self.metrics.computed(start);
-        if let Ok(expansion) = &value {
-            self.store_persistent_expansion(mix_hash, expansion);
+        // The stub of a previous expansion with the same hash may be stale
+        self.stubs.remove(&mix_hash);
+        if dependencies.is_empty() {
+            self.dependencies.remove(&mix_hash);
+            if let Ok(expansion) = &value {
+                self.store_persistent_expansion(mix_hash, expansion);
+            }
+        } else {
+            self.dependencies.insert(mix_hash, Arc::new(dependencies));
         }
         self.expansions
             .insert(mix_hash, Slot::new(value.clone(), self.generation()));
         value
+    }
+
+    /// Whether the external inputs of the cached expansion with `mix_hash` did not change
+    /// (see [`ExpansionDependencies::is_up_to_date`]) for the macro call being expanded on this
+    /// thread.
+    fn are_dependencies_up_to_date(&self, mix_hash: HashCode) -> bool {
+        self.dependencies
+            .get(&mix_hash)
+            .is_none_or(|dependencies| dependencies.is_up_to_date(current_call_site().as_deref()))
+    }
+
+    /// The external inputs of the cached expansion with `hash`, if it has any.
+    pub fn dependencies(&self, hash: HashCode) -> Option<Arc<ExpansionDependencies>> {
+        self.dependencies.get(&hash).map(|it| it.clone())
+    }
+
+    /// Drops the cached expansion with `hash` and its stub, so that the macro is expanded
+    /// again. Needed for procedural macros that keep state between invocations.
+    pub fn invalidate(&self, hash: HashCode) {
+        self.expansions.remove(&hash);
+        self.stubs.remove(&hash);
+        self.dependencies.remove(&hash);
     }
 
     pub fn get_expansion_if_cached(&self, hash: HashCode) -> Option<CachedExpansion<E>> {
@@ -351,13 +387,17 @@ where
         if let Some(existing) = self.stubs.get(&hash) {
             return existing.use_in(self.generation());
         }
-        let stub = match self.load_persistent_stub(hash) {
+        // Expansions with external inputs are not persisted, nor are their stubs
+        let persist = !self.dependencies.contains_key(&hash);
+        let stub = match self.load_persistent_stub(hash).filter(|_| persist) {
             Some(stub) => stub,
             None => {
                 let start = Instant::now();
                 let stub = build_stub();
                 self.metrics.computed(start);
-                self.store_persistent_stub(hash, stub.as_deref());
+                if persist {
+                    self.store_persistent_stub(hash, stub.as_deref());
+                }
                 stub
             }
         };
@@ -391,6 +431,7 @@ where
     pub fn clear(&self) {
         self.expansions.clear();
         self.stubs.clear();
+        self.dependencies.clear();
     }
 
     /// Drops the expansions and stubs that are neither `live` nor used since the previous
@@ -406,6 +447,8 @@ where
         self.expansions
             .retain(|hash, slot| keep(hash, &slot.used_in));
         self.stubs.retain(|hash, slot| keep(hash, &slot.used_in));
+        self.dependencies
+            .retain(|hash, _| self.expansions.contains_key(hash));
     }
 
     fn generation(&self) -> u64 {
@@ -642,6 +685,9 @@ mod tests {
     use rover_base::openapiext::TestmarkPred;
 
     use super::*;
+    use crate::macros::expansion_dependencies::{
+        ProcMacroCallSite, track_call_site, track_file, with_call_site,
+    };
     use crate::macros::macro_expansion_file_system::expansion_name_to_path;
     use crate::macros::range_map::MappedTextRange;
 
@@ -754,6 +800,83 @@ mod tests {
     }
 
     #[test]
+    fn expansions_depending_on_changed_external_files_are_recomputed() {
+        let dir = tempfile::tempdir().unwrap();
+        let proto = camino::Utf8PathBuf::from_path_buf(dir.path().join("api.proto")).unwrap();
+        std::fs::write(&proto, "message A {}").unwrap();
+        let cache = MacroExpansionSharedCache::<TestError>::new();
+        let hash = HashCode::compute("tonic");
+        let expand = |text: &str| {
+            let text = text.to_owned();
+            let proto = proto.clone();
+            move || {
+                track_file(&proto);
+                expansion(&text)
+            }
+        };
+
+        let first = cache.cached_expand(hash, expand("struct A;")).unwrap();
+        let stub = cache.cached_build_stub(hash, || None);
+        assert!(stub.is_none());
+        assert_eq!(
+            cache
+                .dependencies(hash)
+                .unwrap()
+                .files()
+                .collect::<Vec<_>>(),
+            [proto.as_path()]
+        );
+        assert_eq!(
+            cache.cached_expand(hash, expand("unused")).unwrap().text,
+            first.text
+        );
+
+        std::fs::write(&proto, "message A { int32 b = 1; }").unwrap();
+        let second = cache
+            .cached_expand(hash, expand("struct A { b: i32 }"))
+            .unwrap();
+        assert_eq!(second.text, "struct A { b: i32 }");
+        assert_eq!(
+            cache.cached_expand(hash, expand("unused")).unwrap().text,
+            second.text
+        );
+
+        cache.invalidate(hash);
+        assert!(cache.get_expansion_if_cached(hash).is_none());
+        assert!(cache.dependencies(hash).is_none());
+    }
+
+    #[test]
+    fn expansions_depending_on_the_call_site_are_recomputed_when_it_moves() {
+        let cache = MacroExpansionSharedCache::<TestError>::new();
+        let hash = HashCode::compute("location");
+        let site = |body_offset| {
+            Some(Arc::new(ProcMacroCallSite {
+                path: camino::Utf8PathBuf::from("/src/main.rs"),
+                text: Arc::from("location!(x); location!(x);"),
+                body_offset,
+            }))
+        };
+        let expand = |text: &'static str| {
+            move || {
+                track_call_site();
+                expansion(text)
+            }
+        };
+        let at = |body_offset, text| {
+            with_call_site(site(body_offset), || {
+                cache.cached_expand(hash, expand(text))
+            })
+            .unwrap()
+            .text
+            .clone()
+        };
+        assert_eq!(at(10, "1:11"), "1:11");
+        assert_eq!(at(10, "unused"), "1:11");
+        assert_eq!(at(24, "1:25"), "1:25");
+    }
+
+    #[test]
     fn caches_stubs() {
         let cache = MacroExpansionSharedCache::<TestError>::new();
         let hash = HashCode::compute("stub");
@@ -830,6 +953,47 @@ mod tests {
         let metrics = warm.metrics();
         assert_eq!((metrics.computed, metrics.loaded), (1, 2));
         assert_eq!(cold.metrics().computed, 3);
+    }
+
+    #[test]
+    fn expansions_with_external_inputs_are_not_persisted() {
+        let dir = tempfile::tempdir().unwrap();
+        let proto = camino::Utf8PathBuf::from_path_buf(dir.path().join("api.proto")).unwrap();
+        std::fs::write(&proto, "message A {}").unwrap();
+        let open = || {
+            let cache = MacroExpansionSharedCache::<TestError>::new();
+            cache.attach_persistent(Some(Arc::new(PersistentCache::open(
+                dir.path(),
+                "macros",
+                HashCode::compute("rustc 1.0"),
+            ))));
+            cache
+        };
+        let hash = HashCode::compute("prost");
+        let expand = |text: &'static str| {
+            let proto = proto.clone();
+            move || {
+                track_file(&proto);
+                expansion(text)
+            }
+        };
+
+        let cold = open();
+        cold.cached_expand(hash, expand("struct A;")).unwrap();
+        cold.cached_build_stub(hash, || None);
+        cold.persistent().unwrap().save().unwrap();
+
+        std::fs::write(&proto, "message A { int32 b = 1; }").unwrap();
+        let warm = open();
+        let built = AtomicUsize::new(0);
+        let (_, expansion) = warm
+            .create_expansion_stub(hash, expand("struct A { b: i32 }"), |_| {
+                built.fetch_add(1, Ordering::Relaxed);
+                None
+            })
+            .unwrap();
+        assert_eq!(expansion.text, "struct A { b: i32 }");
+        assert_eq!(built.load(Ordering::Relaxed), 1);
     }
 
     #[test]

@@ -27,8 +27,8 @@ use crate::resolve2::crate_def_map::{
     CrateDefMap, FileId, MacroIndex, ModData, PerNs, RESOLVE_LOG, VisItem, Visibility,
 };
 use crate::resolve2::def_collector::{
-    DeclMacro2DefInfo, DeclMacroDefInfo, Import, MacroCallInfo, MacroCallInfoBase, MacroDefInfo,
-    ProcMacroCallInfo, ProcMacroCallInfoAttrInfo,
+    DeclMacro2DefInfo, DeclMacroDefInfo, Import, MacroCallInfo, MacroCallInfoBase, MacroCallSite,
+    MacroDefInfo, ProcMacroCallInfo, ProcMacroCallInfoAttrInfo,
 };
 use crate::resolve2::facade_build_def_map::CollectorContext;
 use crate::resolve2::file_modification_tracker::HashCalculator;
@@ -275,6 +275,23 @@ impl<'a, 'c> ModCollector<'a, 'c> {
         for impl_ in &call.original_impls {
             self.collect_impl(impl_);
         }
+    }
+
+    /// The location of a macro call whose body starts at `body_offset` in the collected scope,
+    /// if the scope is a file (or a module in a file) rather than a macro expansion.
+    fn call_site(&self, body_offset: i32) -> Option<MacroCallSite> {
+        if self.dollar_crate_helper.is_some() || self.mod_data.is_block {
+            return None;
+        }
+        let file_id = match self.include_macro_file {
+            Some(file_id) => file_id,
+            None if self.context.macro_depth == 0 => self.mod_data.file_id?,
+            None => return None,
+        };
+        Some(MacroCallSite {
+            file_id,
+            body_offset: u32::try_from(body_offset).ok()?,
+        })
     }
 
     /// Impls of hanging modules and blocks are not part of the crate.
@@ -743,6 +760,7 @@ impl ModVisitor for ModCollector<'_, '_> {
             containing_file_id: self.include_macro_file.or(self.mod_data.file_id),
             depth: self.context.macro_depth,
             dollar_crate_map,
+            call_site: self.call_site(call.body_start_offset_in_expansion),
         };
         self.context
             .context
@@ -802,7 +820,7 @@ impl ModVisitor for ModCollector<'_, '_> {
         } else {
             Vec::new()
         };
-        let info = ProcMacroCallInfo::new(
+        let mut info = ProcMacroCallInfo::new(
             self.mod_data.clone(),
             macro_index,
             attrs,
@@ -815,6 +833,7 @@ impl ModVisitor for ModCollector<'_, '_> {
             original_item,
             original_impls,
         );
+        info.call_site = self.call_site(call.body_start_offset_in_expansion);
         self.context
             .context
             .macro_calls

@@ -11,6 +11,8 @@ pub mod decl;
 pub mod errors;
 pub mod docs_lowering;
 pub use self::docs_lowering::*;
+pub mod expansion_dependencies;
+pub use self::expansion_dependencies::*;
 pub mod expanded_macro_storage;
 pub use self::expanded_macro_storage::*;
 pub mod macro_call_body;

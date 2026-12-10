@@ -13,6 +13,7 @@ use rover_base::experiments::FeatureOverrides;
 use rover_base::openapiext::utils::{UtilsVirtualFileExt, is_unit_test_mode};
 use rover_base::stdext::HashCode;
 use rover_base::text::TextSize;
+use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::{Edition, ProcMacroArtifact};
 use rover_db::RoverDb;
 use rover_db::stubs::StubTree;
@@ -25,11 +26,12 @@ use smol_str::SmolStr;
 use crate::crate_::{CratePersistentId, CrateRef};
 use crate::macros::errors::MacroExpansionError;
 use crate::macros::expanded_macro_storage::MACRO_STORAGE_VERSION;
+use crate::macros::expansion_dependencies::{ProcMacroCallSite, with_call_site};
 use crate::macros::macro_expander::MacroExpander;
 use crate::macros::macro_expansion_manager::{
     MacroExpansionMode, MacroExpansionScope, macro_expansion_manager,
 };
-use crate::macros::proc::ProcMacroApplicationService;
+use crate::macros::proc::{ProcMacroApplicationService, is_server_process_alive};
 use crate::macros::rs_macro_call_data_with_hash::RsMacroCallDataWithHash;
 use crate::macros::rs_macro_data::RsMacroData;
 use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
@@ -90,6 +92,9 @@ pub struct DefCollector<'a> {
     should_expand_macros: bool,
 
     recursion_limit: i32,
+
+    /// The files included by the expanded `include!` macro calls.
+    included_files: FxHashMap<MacroIndex, FileId>,
 }
 
 struct ExpansionInput {
@@ -132,6 +137,7 @@ impl<'a> DefCollector<'a> {
             macro_mix_hash_to_order: FxHashMap::default(),
             should_expand_macros,
             recursion_limit: def_map.recursion_limit(),
+            included_files: FxHashMap::default(),
         }
     }
 
@@ -559,7 +565,7 @@ impl<'a> DefCollector<'a> {
         if macros.is_empty() {
             return;
         }
-        let batches = split_in_batches(macros, 100);
+        let batches = split_in_ordered_batches(macros);
 
         let result: Vec<Vec<ExpansionOutput>> = match self.pool {
             Some(pool) => {
@@ -591,44 +597,122 @@ impl<'a> DefCollector<'a> {
     }
 
     fn expand_macros_in_batch(&self, batch: Vec<ExpansionInput>) -> Vec<ExpansionOutput> {
+        self.invalidate_stateful_expansions(&batch);
         batch
             .into_iter()
             .filter_map(|ExpansionInput { call, def }| self.expand_macro(call, def))
             .collect()
     }
 
-    fn expand_macro(&self, call: MacroCallInfo, def: MacroDefInfo) -> Option<ExpansionOutput> {
-        let def_data = RsMacroDataWithHash::from_def_info(&def, false).ok()?;
+    /// Procedural macros may keep state between invocations: e.g. `#[enum_dispatch]` on a
+    /// trait records the trait for `#[enum_dispatch]` on an enum, `#[napi]` on a struct for
+    /// `#[napi]` on its impls. All calls of a proc macro library are sent to the same server
+    /// process, which keeps the state. But if a call has to be expanded while other attribute
+    /// macro calls of the library (`batch` holds the calls of a library in the source order,
+    /// see [`split_in_ordered_batches`]) are cached from a process that is gone, the new
+    /// process has not seen them, so all of them are expanded again.
+    fn invalidate_stateful_expansions(&self, batch: &[ExpansionInput]) {
+        let hashes: Vec<HashCode> = batch
+            .iter()
+            .filter(|it| {
+                matches!(it.def, MacroDefInfo::Proc(_))
+                    && it.call.body.kind() == RsProcMacroKind::Attribute
+            })
+            .filter_map(|it| self.mix_hash(&it.call, &it.def))
+            .collect();
+        if hashes.len() < 2 {
+            return;
+        }
+        let cache = &self.macro_expander_shared;
+        let (cached, to_expand): (Vec<HashCode>, Vec<HashCode>) = hashes
+            .iter()
+            .partition(|hash| cache.get_expansion_if_cached(**hash).is_some());
+        let state_is_lost = !to_expand.is_empty()
+            && cached.iter().any(|hash| {
+                cache
+                    .dependencies(*hash)
+                    .and_then(|it| it.server_process())
+                    .is_none_or(|process| !is_server_process_alive(process))
+            });
+        if !state_is_lost {
+            return;
+        }
+        for hash in cached {
+            cache.invalidate(hash);
+        }
+    }
+
+    fn mix_hash(&self, call: &MacroCallInfo, def: &MacroDefInfo) -> Option<HashCode> {
+        self.macro_data(call, def).map(|(_, _, mix_hash)| mix_hash)
+    }
+
+    fn macro_data(
+        &self,
+        call: &MacroCallInfo,
+        def: &MacroDefInfo,
+    ) -> Option<(
+        RsMacroDataWithHash<RsMacroData>,
+        RsMacroCallDataWithHash,
+        HashCode,
+    )> {
+        let def_data = RsMacroDataWithHash::from_def_info(def, false).ok()?;
         let env = self.def_map.meta_data.env.clone();
         let call_data = RsMacroCallDataWithHash::new(
             RsMacroCallData::new(call.body.clone(), env),
             call.body_hash,
         );
         let mix_hash = def_data.mix_hash_in_crate(self.db, &call_data, &*self.context.crate_)?;
+        Some((def_data, call_data, mix_hash))
+    }
 
-        if matches!(def_data.data, RsMacroData::Proc(_))
-            && matches!(
-                call_data.data.macro_body,
-                MacroCallBody::FunctionLike { .. }
-            )
+    /// The file of `call` as seen by a procedural macro (`Span::local_file()`).
+    fn proc_macro_call_site(&self, call: &MacroCallInfo) -> Option<Arc<ProcMacroCallSite>> {
+        let site = call.call_site?;
+        let path = self.db.file_path(site.file_id)?.as_local()?.to_owned();
+        let text = self.db.file_text(site.file_id)?;
+        Some(Arc::new(ProcMacroCallSite {
+            path,
+            text,
+            body_offset: site.body_offset,
+        }))
+    }
+
+    fn expand_macro(&self, call: MacroCallInfo, def: MacroDefInfo) -> Option<ExpansionOutput> {
+        let (def_data, call_data, mix_hash) = self.macro_data(&call, &def)?;
+        let call_site = match def_data.data {
+            RsMacroData::Proc(_) => self.proc_macro_call_site(&call),
+            _ => None,
+        };
+        with_call_site(call_site, || {
+            self.expand_macro_with(call, def, &def_data.data, &call_data.data, mix_hash)
+        })
+    }
+
+    fn expand_macro_with(
+        &self,
+        call: MacroCallInfo,
+        def: MacroDefInfo,
+        def_data: &RsMacroData,
+        call_data: &RsMacroCallData,
+        mix_hash: HashCode,
+    ) -> Option<ExpansionOutput> {
+        if matches!(def_data, RsMacroData::Proc(_))
+            && matches!(call_data.macro_body, MacroCallBody::FunctionLike { .. })
             && !ProcMacroApplicationService::is_function_like_enabled()
         {
             return None;
         }
 
         let expansion = if call.containing_mod.is_block {
-            self.expand_macro_in_block(&call_data.data, &def_data.data, mix_hash)
+            self.expand_macro_in_block(call_data, def_data, mix_hash)
                 .map(|(expanded_file, expansion)| (Some(expanded_file), expansion))
         } else {
             self.macro_expander_shared
                 .create_expansion_stub(
                     mix_hash,
                     || {
-                        self.macro_expander.expand_macro_as_text_with_err(
-                            self.db,
-                            &def_data.data,
-                            &call_data.data,
-                        )
+                        self.macro_expander
+                            .expand_macro_as_text_with_err(self.db, def_data, call_data)
                     },
                     |text| {
                         let file = RsPsiFactory::new().create_file(text);
@@ -699,6 +783,12 @@ impl<'a> DefCollector<'a> {
         // mapping in order to propagate a proper error in
         // `get_reason_why_expansion_file_not_found`.
         self.record_expansion_file_name(&call, mix_hash);
+        if let Some(dependencies) = self.macro_expander_shared.dependencies(mix_hash) {
+            self.def_map
+                .tracked_files
+                .write()
+                .extend(dependencies.files().map(VfsPath::new_local));
+        }
         let (Some(expanded_file), Some(expansion)) = (expanded_file, expansion) else {
             return;
         };
@@ -767,6 +857,14 @@ impl<'a> DefCollector<'a> {
         let including_file = parent_directory.find_file_by_maybe_relative_path(include_path);
         let including_rs_file =
             including_file.and_then(|file| RsFile::from_file_id(db, file.file_id()));
+        if let Some(including_file) = &including_file {
+            let file_id = including_file.file_id();
+            if self.is_recursive_include(call, file_id) {
+                return;
+            }
+            self.included_files
+                .insert(call.macro_index.clone(), file_id);
+        }
         if let Some(including_rs_file) = including_rs_file {
             let scope = AnyRsItemsOwner::from(AnyRsMod::from(including_rs_file));
             let Some(mut context) = self.get_mod_collector_context_for_expanded_elements(call)
@@ -794,6 +892,20 @@ impl<'a> DefCollector<'a> {
                 including_file.file_id(),
             );
         }
+    }
+
+    /// Whether `call` is (transitively) inside the file it includes. Such an inclusion would
+    /// recurse until the recursion limit, so it is not expanded.
+    fn is_recursive_include(&self, call: &MacroCallInfo, included_file: FileId) -> bool {
+        if call.containing_file_id == Some(included_file) {
+            return true;
+        }
+        let indices = &call.macro_index.indices;
+        (1..indices.len()).any(|len| {
+            self.included_files
+                .get(&MacroIndex::new(&indices[..len]))
+                .is_some_and(|&file| file == included_file)
+        })
     }
 
     fn get_mod_collector_context_for_expanded_elements(
@@ -1193,6 +1305,8 @@ pub struct ProcMacroCallInfo {
     pub original_impls: Vec<SmolStr>,
 
     pub expanded_as_identity: bool,
+
+    pub call_site: Option<MacroCallSite>,
 }
 
 #[derive(Debug, Clone)]
@@ -1265,6 +1379,7 @@ impl ProcMacroCallInfo {
             original_item,
             original_impls,
             expanded_as_identity: false,
+            call_site: None,
         }
     }
 
@@ -1291,6 +1406,7 @@ impl ProcMacroCallInfo {
             containing_file_id: None,
             depth: self.depth,
             dollar_crate_map: self.dollar_crate_map.clone(),
+            call_site: self.call_site,
         })
     }
 
@@ -1349,6 +1465,16 @@ pub struct MacroCallInfo {
     /// `src_offset` - [`CratePersistentId`];
     /// `dst_offset` - index of `MACRO_DOLLAR_CRATE_IDENTIFIER` in [`MacroCallInfo::body`].
     pub dollar_crate_map: DollarCrateMap,
+    /// `None` if the call is in a macro expansion.
+    pub call_site: Option<MacroCallSite>,
+}
+
+/// The location of a macro call outside macro expansions: the file and the offset of the call
+/// body in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MacroCallSite {
+    pub file_id: FileId,
+    pub body_offset: u32,
 }
 
 impl fmt::Display for MacroCallInfo {
@@ -1435,6 +1561,36 @@ fn in_place_remove_if<T>(
         }
     }
     removed
+}
+
+/// Splits the macro calls to expand in parallel. The calls of each procedural macro library
+/// form a batch of their own, sorted in the source order: the proc macro server expands them
+/// one by one in the same process (see `ProcMacroServerPool`), so that procedural macros
+/// that keep state between invocations see them in the order the compiler does.
+fn split_in_ordered_batches(macros: Vec<ExpansionInput>) -> Vec<Vec<ExpansionInput>> {
+    let mut proc_macro_batches: IndexMap<std::path::PathBuf, Vec<ExpansionInput>> =
+        IndexMap::default();
+    let mut other = Vec::new();
+    for input in macros {
+        let lib = match &input.def {
+            MacroDefInfo::Proc(def) => def.proc_macro_artifact.as_ref().map(|it| it.path.clone()),
+            _ => None,
+        };
+        match lib {
+            Some(lib) => proc_macro_batches.entry(lib).or_default().push(input),
+            None => other.push(input),
+        }
+    }
+    let mut batches = if other.is_empty() {
+        Vec::new()
+    } else {
+        split_in_batches(other, 100)
+    };
+    for (_, mut batch) in proc_macro_batches {
+        batch.sort_by(|a, b| a.call.macro_index.cmp(&b.call.macro_index));
+        batches.push(batch);
+    }
+    batches
 }
 
 fn split_in_batches<T>(list: Vec<T>, batch_size: usize) -> Vec<Vec<T>> {
