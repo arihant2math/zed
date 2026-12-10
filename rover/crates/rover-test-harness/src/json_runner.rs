@@ -10,6 +10,7 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
+use rover_core::macros::decl::FragmentKind;
 use rover_core::types::ty::{TyFloat, TyInteger, TyPrimitive};
 use rover_ide::framework::InlayHintKind;
 use rover_ide::refactoring::inline_value::InlineValueMode;
@@ -1848,6 +1849,23 @@ fn primitive_type_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsup
     Ok(())
 }
 
+/// `RsFragmentSpecifierCompletionTest.checkContains(text)` and `checkNotContains(text)`: the
+/// completion variants contain all or none of the fragment specifiers (`FragmentKind.kinds`).
+fn fragment_specifier_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let kinds: Vec<&str> = FragmentKind::kinds().collect();
+    let base = completion_base(ctx);
+    match ctx.call.callee.as_str() {
+        "checkContains" => base.check_contains_completion(&kinds, ctx.call.string(0)?),
+        "checkNotContains" => base.check_not_contains_completion(&kinds, ctx.call.string(0)?),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no fragment specifier completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `RsLambdaExprCompletionTest.doTest(before, after)` and
 /// `doTestWithTemplate(before, toType, after)`: completes the lambda variant `|| {}` with `\n`.
 fn lambda_expr_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -3206,6 +3224,13 @@ impl CorpusRunner {
             "checkCompletionWithLiveTemplate",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
+        }
+        for callee in ["checkContains", "checkNotContains"] {
+            runner.register(
+                "RsFragmentSpecifierCompletionTest",
+                callee,
+                fragment_specifier_completion_driver,
+            );
         }
         runner.register(
             "RsImplForCompletionTest",
