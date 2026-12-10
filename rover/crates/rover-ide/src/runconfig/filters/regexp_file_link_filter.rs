@@ -99,10 +99,35 @@ impl RegexpFileLinkFilter {
             )
         };
         self.find_absolute_file(db, &full_path)
+            .or_else(|| self.find_in_other_registry(db, &full_path))
             .map(|file| ResolvedPath {
                 file,
                 kind: ResolvedPathKind::CargoDependency,
             })
+    }
+
+    /// Cargo names registry directories `<host>-<hash of the registry URL and Cargo version>`, so
+    /// the backtrace of a binary built by another Cargo refers to a directory that does not exist
+    /// here. Looks the file up in the registry directories of the same host instead.
+    fn find_in_other_registry(&self, db: &RoverDb, full_path: &str) -> Option<VfsPath> {
+        let (sources, rest) = full_path.split_once("/registry/src/")?;
+        let (registry, relative) = rest.split_once('/')?;
+        let (host, hash) = registry.rsplit_once('-')?;
+        if hash.len() != 16 || !hash.bytes().all(|it| it.is_ascii_hexdigit()) {
+            return None;
+        }
+        let sources_dir = db.vfs().find_file(
+            &self
+                .cargo_project_directory
+                .join(&format!("{sources}/registry/src")),
+        )?;
+        let prefix = format!("{host}-");
+        sources_dir
+            .children()
+            .into_iter()
+            .filter(|it| it.name().starts_with(&prefix) && it.name() != registry)
+            .find_map(|it| it.find_file_by_relative_path(relative))
+            .map(|file| file.path())
     }
 
     fn resolve_stdlib_path(&self, db: &RoverDb, path: &str) -> Option<ResolvedPath> {
