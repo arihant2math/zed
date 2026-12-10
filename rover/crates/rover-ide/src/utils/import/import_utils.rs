@@ -537,6 +537,11 @@ fn insert_before_first_item(
     let indent = first_item.as_ref().map(line_indent).unwrap_or_default();
     let mut new = vec![item.into(), newline.clone().into()];
     if !is_doctest_injection_tree(&syntax) {
+        // The formatter keeps no blank lines between `{` and the inserted item.
+        if let Some(whitespace) = first_item.as_ref().and_then(blank_lines_after_lbrace) {
+            let normalized = RsPsiFactory::new().create_whitespace(&format!("\n{indent}"));
+            editor.replace(whitespace, normalized);
+        }
         new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
     } else if !indent.is_empty() {
         new[1] = RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into();
@@ -557,6 +562,16 @@ fn insert_before_first_item(
             }
         }
     }
+}
+
+/// The whitespace between `{` and `node` if it contains blank lines.
+fn blank_lines_after_lbrace(node: &SyntaxNode) -> Option<SyntaxToken> {
+    let whitespace = node.prev_sibling_or_token()?.into_token()?;
+    let lbrace = whitespace.prev_sibling_or_token()?.into_token()?;
+    (whitespace.kind() == SyntaxKind::WHITE_SPACE.raw()
+        && lbrace.kind() == SyntaxKind::LBRACE.raw()
+        && whitespace.text().matches('\n').count() > 1)
+        .then_some(whitespace)
 }
 
 /// The indentation of the line `node` starts on, empty if it isn't the first thing on the line.
