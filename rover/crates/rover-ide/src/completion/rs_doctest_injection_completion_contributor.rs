@@ -144,6 +144,7 @@ impl InjectedCompletion {
                 offset,
                 completion_type: parameters.completion_type,
                 invocation_count: parameters.invocation_count,
+                out_of_scope_items_limit: parameters.out_of_scope_items_limit,
             },
             host: InjectionHost {
                 file_id: host_file,
