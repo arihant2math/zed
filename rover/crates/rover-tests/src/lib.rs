@@ -36,6 +36,8 @@ mod ide;
 #[cfg(test)]
 mod false_positive_regression_tests;
 #[cfg(test)]
+mod hang_regression_tests;
+#[cfg(test)]
 mod inline_const_tests;
 #[cfg(test)]
 mod lint_expect_tests;

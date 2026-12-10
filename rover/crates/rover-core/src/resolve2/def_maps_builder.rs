@@ -6,6 +6,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
+use rover_base::cancel::{
+    CancellationToken, check_canceled_current, current_cancellation_token, with_cancellation_token,
+};
 use rover_base::experiments::FeatureOverrides;
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -18,6 +21,10 @@ use crate::resolve2::shared_def_maps::SharedDefMaps;
 
 /// Builds [`CrateDefMap`]s for `crates` in parallel using `pool` and with respect to the
 /// dependency graph.
+///
+/// The tasks running on `pool` observe the cancellation token of the thread that created the
+/// builder, so a write cancelling the reader stops all of them and releases
+/// `DefMapService::def_maps_build_lock` without waiting for the remaining crates.
 pub struct DefMapsBuilder<'a> {
     db: &'a RoverDb,
     def_map_service: &'a DefMapService,
@@ -25,6 +32,7 @@ pub struct DefMapsBuilder<'a> {
     crates: &'a [CrateRef],
     pool: Option<&'a rayon::ThreadPool>,
     pool_for_macros: Option<&'a rayon::ThreadPool>,
+    cancellation_token: CancellationToken,
 
     /// Values - the number of dependencies for which the [`CrateDefMap`] is not built yet.
     remaining_dependencies_counts: FxHashMap<CrateRef, AtomicUsize>,
@@ -66,6 +74,7 @@ impl<'a> DefMapsBuilder<'a> {
             crates,
             pool,
             pool_for_macros,
+            cancellation_token: current_cancellation_token(),
             remaining_dependencies_counts,
             built_def_maps: def_maps.into_iter().collect(),
             remaining_number_crates: AtomicUsize::new(crates.len()),
@@ -98,9 +107,11 @@ impl<'a> DefMapsBuilder<'a> {
         // task scheduling must be after all `count == 0` checks
         pool.scope(|scope| {
             overrides.scope(|| {
-                for crate_ in crates_without_dependencies {
-                    self.build_def_map_async(scope, crate_);
-                }
+                with_cancellation_token(self.cancellation_token.clone(), || {
+                    for crate_ in crates_without_dependencies {
+                        self.build_def_map_async(scope, crate_);
+                    }
+                })
             })
         });
     }
@@ -111,7 +122,11 @@ impl<'a> DefMapsBuilder<'a> {
             Some(pool_for_macros) => {
                 let overrides = FeatureOverrides::current();
                 invoke_without_helping_other_fork_join_pools(pool_for_macros, || {
-                    overrides.scope(|| self.do_build_sync())
+                    overrides.scope(|| {
+                        with_cancellation_token(self.cancellation_token.clone(), || {
+                            self.do_build_sync()
+                        })
+                    })
                 });
             }
         }
@@ -130,22 +145,28 @@ impl<'a> DefMapsBuilder<'a> {
         let overrides = FeatureOverrides::current();
         scope.spawn(move |scope| {
             overrides.scope(|| {
-                let result = catch_unwind(AssertUnwindSafe(|| {
-                    debug_assert!(!self.tasks_times.contains_key(&crate_));
-                    let start = Instant::now();
-                    self.do_build_def_map(&crate_);
-                    self.tasks_times.insert(crate_.clone(), start.elapsed());
-                }));
-                if let Err(payload) = result {
-                    self.failed.store(true, Ordering::SeqCst);
-                    resume_unwind(payload);
-                }
-                self.on_crate_finished(scope, &crate_);
+                with_cancellation_token(self.cancellation_token.clone(), || {
+                    if self.failed.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let result = catch_unwind(AssertUnwindSafe(|| {
+                        debug_assert!(!self.tasks_times.contains_key(&crate_));
+                        let start = Instant::now();
+                        self.do_build_def_map(&crate_);
+                        self.tasks_times.insert(crate_.clone(), start.elapsed());
+                    }));
+                    if let Err(payload) = result {
+                        self.failed.store(true, Ordering::SeqCst);
+                        resume_unwind(payload);
+                    }
+                    self.on_crate_finished(scope, &crate_);
+                })
             })
         });
     }
 
     fn do_build_def_map(&self, crate_: &CrateRef) {
+        check_canceled_current();
         let Some(crate_id) = crate_.id() else {
             return;
         };

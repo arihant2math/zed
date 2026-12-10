@@ -2,6 +2,7 @@
 
 use std::mem;
 
+use rover_base::cancel::check_canceled_current;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsConstant, RsFunction, RsMatchExpr};
 use rustc_hash::FxHashMap;
@@ -396,6 +397,7 @@ impl<'db> MirBuilder<'db> {
         expr: &ThirExpr,
         place: &MirPlace,
     ) -> MirBuildResult<BlockAnd<()>> {
+        check_canceled_current();
         let source = self.source_info(&expr.span);
         match &expr.kind {
             ThirExprKind::Unary { .. }

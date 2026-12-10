@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use rover_base::cancel::check_canceled_current;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstChildren, AstNode};
@@ -80,6 +81,7 @@ impl<'db> MirrorContext<'db> {
         expr: &PsiNode<RsExpr>,
         span: MirSpan,
     ) -> Result<ThirExpr, ThirError> {
+        check_canceled_current();
         let mirrored = self.mirror_unadjusted(expr, span.clone())?;
         let adjustments = expr.adjustments(self.db);
         self.complete_mirroring(&element_of(expr), mirrored, &adjustments, span)

@@ -72,7 +72,9 @@ impl DefMapService {
             return def_maps_of(&holders);
         }
 
-        let _lock = self.lock_def_maps_build();
+        let Some(_lock) = self.lock_def_maps_build() else {
+            return def_maps_of(&holders);
+        };
         if holders.iter().all(|holder| holder.has_latest_stamp(db)) {
             return def_maps_of(&holders);
         }
@@ -118,7 +120,9 @@ impl DefMapService {
             );
             return existing_def_maps(db, self, root_crate_ids);
         }
-        let _lock = self.lock_def_maps_build();
+        let Some(_lock) = self.lock_def_maps_build() else {
+            return existing_def_maps(db, self, root_crate_ids);
+        };
         let result = DefMapUpdater::new(db, root_crate_ids, self, multithread).run();
         if root_crate_ids.is_none() {
             self.set_all_def_maps_up_to_date(db);
@@ -126,12 +130,16 @@ impl DefMapService {
         result
     }
 
-    /// Acquires [`DefMapService::def_maps_build_lock`], checking for cancellation while waiting.
-    fn lock_def_maps_build(&self) -> DefMapsBuildLockGuard<'_> {
-        debug_assert!(
-            !HOLDS_DEF_MAPS_BUILD_LOCK.with(Cell::get),
-            "Can't use resolve while building CrateDefMap"
-        );
+    /// Acquires [`DefMapService::def_maps_build_lock`], checking for cancellation while waiting,
+    /// so that a reader waiting for another reader's update never blocks a writer.
+    ///
+    /// Returns `None` if the current thread already holds the lock: waiting would never end.
+    fn lock_def_maps_build(&self) -> Option<DefMapsBuildLockGuard<'_>> {
+        if HOLDS_DEF_MAPS_BUILD_LOCK.with(Cell::get) {
+            tracing::error!(target: RESOLVE_LOG, "Can't use resolve while building CrateDefMap");
+            debug_assert!(false, "Can't use resolve while building CrateDefMap");
+            return None;
+        }
         let guard = loop {
             if let Some(guard) = self.def_maps_build_lock.try_lock_for(LOCK_POLL_INTERVAL) {
                 break guard;
@@ -139,7 +147,7 @@ impl DefMapService {
             check_canceled_current();
         };
         HOLDS_DEF_MAPS_BUILD_LOCK.with(|holds| holds.set(true));
-        DefMapsBuildLockGuard { _guard: guard }
+        Some(DefMapsBuildLockGuard { _guard: guard })
     }
 }
 
@@ -178,8 +186,7 @@ fn def_maps_for_crates(
 
 pub fn force_rebuild_def_map_for_all_crates(db: &RoverDb, multithread: bool) {
     let def_map_service = db.def_map_service();
-    {
-        let _lock = def_map_service.def_maps_build_lock.lock();
+    if let Some(_lock) = def_map_service.lock_def_maps_build() {
         def_map_service.schedule_rebuild_all_def_maps();
     }
     def_map_service.do_update_def_map_for_all_crates(db, multithread, None);
@@ -187,8 +194,7 @@ pub fn force_rebuild_def_map_for_all_crates(db: &RoverDb, multithread: bool) {
 
 pub fn force_rebuild_def_map_for_crate(db: &RoverDb, crate_id: CratePersistentId) {
     let def_map_service = db.def_map_service();
-    {
-        let _lock = def_map_service.def_maps_build_lock.lock();
+    if let Some(_lock) = def_map_service.lock_def_maps_build() {
         def_map_service.schedule_rebuild_def_map(crate_id);
     }
     def_map_service.do_update_def_map_for_all_crates(db, false, Some(&[crate_id]));

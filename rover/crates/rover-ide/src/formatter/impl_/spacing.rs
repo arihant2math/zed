@@ -372,7 +372,7 @@ impl<'a> SpacingContext<'a> {
             && self.element_type1 == EXCL
         {
             return Some(
-                if psi2.text().starts_with('{') || self.element_type2 == IDENTIFIER {
+                if starts_with_lbrace(psi2) || self.element_type2 == IDENTIFIER {
                     Spacing::create_spacing(1, 1, 0, false, 0)
                 } else {
                     Spacing::create_spacing(0, 0, 0, false, 0)
@@ -524,4 +524,17 @@ fn last_leaf(element: SyntaxElement) -> Option<SyntaxElement> {
 fn is_white_space_with_line_break(element: Option<&SyntaxElement>) -> bool {
     element
         .is_some_and(|element| element.kind() == WHITE_SPACE.raw() && element.text().contains('\n'))
+}
+
+/// Whether the text of `element` starts with `{`, without building the text of the whole
+/// element: the arguments of a macro call can span thousands of lines.
+fn starts_with_lbrace(element: &SyntaxElement) -> bool {
+    match element {
+        SyntaxElement::Token(token) => token.text().starts_with('{'),
+        SyntaxElement::Node(node) => node
+            .descendants_with_tokens()
+            .filter_map(SyntaxElement::into_token)
+            .find(|token| !token.text().is_empty())
+            .is_some_and(|token| token.text().starts_with('{')),
+    }
 }

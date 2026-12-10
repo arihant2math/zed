@@ -1,11 +1,12 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve/ImplLookup.kt
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::fmt;
 use std::hash::Hash;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use rover_base::cancel::check_canceled_current;
 use rover_base::openapiext::test_assert;
 use rover_base::stdext::collections::CollectionsIteratorExt;
 use rover_cargo::project::workspace::PackageOrigin;
@@ -43,7 +44,7 @@ use crate::resolve::rs_impl_index_and_type_alias_cache::RsImplIndexAndTypeAliasC
 use crate::resolve2::crate_impls::{ImplsDefMap, impls_def_maps};
 use crate::types::bound_element::BoundElement;
 use crate::types::consts::const_::{
-    ArithmeticOp, Const, CtConstParameter, CtInferVar, FreshCtInferVar,
+    ArithmeticOp, Const, ConstKind, CtConstParameter, CtInferVar, FreshCtInferVar,
 };
 use crate::types::extensions::{ExtensionsPsiElementExt, ExtensionsRsTypeReferenceExt};
 use crate::types::infer::{
@@ -61,6 +62,12 @@ use crate::types::ty_fingerprint::TyFingerprint;
 use crate::utils::evaluation::ThreeValuedLogic;
 
 pub const DEFAULT_RECURSION_LIMIT: usize = 128;
+
+/// The maximum number of uncached trait selections performed on behalf of one outermost
+/// selection. Exceeding it is treated like exceeding [`DEFAULT_RECURSION_LIMIT`]: type-level
+/// arithmetic (`typenum`, `generic-array`) and overlapping impls distinguished only by where
+/// clauses can otherwise branch exponentially within the recursion limit.
+pub const MAX_SELECTION_STEPS: usize = 1024;
 
 const IMPLS_FROM_NESTED_MACROS: CacheNs = CacheNs::new("IMPLS_FROM_NESTED_MACROS_KEY");
 
@@ -441,6 +448,9 @@ struct ImplLookupData<'db> {
     context: Option<AnyRsElement>,
     options: TypeInferenceOptions,
     trait_selection_cache: RefCell<FxHashMap<TraitRef, SelectionResult<SelectionCandidate>>>,
+    /// The freshened trait refs whose selection is in progress, outermost first.
+    selection_stack: RefCell<Vec<TraitRef>>,
+    selection_state: Cell<SelectionState>,
     find_impls_and_traits_cache: RefCell<FxHashMap<Ty, Rc<[TraitImplSource]>>>,
     index_cache: Arc<RsImplIndexAndTypeAliasCache>,
     impls_def_maps: OnceCell<Vec<ImplsDefMap>>,
@@ -469,6 +479,28 @@ struct AsyncFnAssocTypes {
     future_trait: PsiNode<RsTraitItem>,
     /// `Future::Output`.
     future_output: PsiNode<RsTypeAlias>,
+}
+
+/// The progress of the outermost trait selection in progress.
+#[derive(Debug, Clone, Copy, Default)]
+struct SelectionState {
+    /// The number of uncached selections performed so far.
+    steps: usize,
+    /// Set when [`MAX_SELECTION_STEPS`] is exceeded; all further nested selections fail.
+    exhausted: bool,
+    /// The outermost index of [`ImplLookupData::selection_stack`] that a cycle was detected
+    /// against. Results computed above it assumed the cycle fails and are only provisional.
+    cycle_head: Option<usize>,
+}
+
+/// Pops the innermost entry of [`ImplLookupData::selection_stack`] when dropped, also when the
+/// selection unwinds on cancellation.
+struct SelectionStackGuard<'a>(&'a RefCell<Vec<TraitRef>>);
+
+impl Drop for SelectionStackGuard<'_> {
+    fn drop(&mut self) {
+        self.0.borrow_mut().pop();
+    }
 }
 
 /// Filters out the impls that can't be used during the type inference of const bodies inside
@@ -541,6 +573,97 @@ fn distinct<T: Eq + Hash + Clone>(items: impl IntoIterator<Item = T>) -> Vec<T> 
         .collect()
 }
 
+/// A cheap conservative approximation of `combine_types(formal, actual)` that needs neither an
+/// inference context nor normalization: `false` only if the types can't be unified whatever
+/// the type parameters, projections and inference variables in them turn out to be.
+fn may_unify_types(formal: &Ty, actual: &Ty) -> bool {
+    let is_wildcard = |ty: &Ty| {
+        matches!(
+            ty.kind(),
+            TyKind::Unknown
+                | TyKind::Never
+                | TyKind::TypeParameter(_)
+                | TyKind::Projection(_)
+                | TyKind::Infer(_)
+                | TyKind::FreshInfer(_)
+                | TyKind::Placeholder(_)
+                | TyKind::Anon(_)
+                | TyKind::TraitObject(_)
+        )
+    };
+    if formal.ptr_eq(actual) || is_wildcard(formal) || is_wildcard(actual) {
+        return true;
+    }
+    match (formal.kind(), actual.kind()) {
+        (TyKind::Unit(_), TyKind::Unit(_))
+        | (TyKind::Bool(_), TyKind::Bool(_))
+        | (TyKind::Char(_), TyKind::Char(_))
+        | (TyKind::Str(_), TyKind::Str(_)) => true,
+        (TyKind::Integer(kind1, _), TyKind::Integer(kind2, _)) => kind1 == kind2,
+        (TyKind::Float(kind1, _), TyKind::Float(kind2, _)) => kind1 == kind2,
+        (TyKind::Adt(adt1), TyKind::Adt(adt2)) => {
+            adt1.item == adt2.item
+                && may_unify_all(&adt1.type_arguments, &adt2.type_arguments, may_unify_types)
+                && may_unify_all(
+                    &adt1.const_arguments,
+                    &adt2.const_arguments,
+                    may_unify_consts,
+                )
+        }
+        (TyKind::Tuple(tuple1), TyKind::Tuple(tuple2)) => {
+            tuple1.types.len() == tuple2.types.len()
+                && may_unify_all(&tuple1.types, &tuple2.types, may_unify_types)
+        }
+        (TyKind::Array(array1), TyKind::Array(array2)) => {
+            may_unify_types(&array1.base, &array2.base)
+                && may_unify_consts(&array1.const_, &array2.const_)
+        }
+        (TyKind::Slice(slice1), TyKind::Slice(slice2)) => {
+            may_unify_types(&slice1.element_type, &slice2.element_type)
+        }
+        (TyKind::Reference(ref1), TyKind::Reference(ref2)) => {
+            ref1.mutability == ref2.mutability
+                && may_unify_types(&ref1.referenced, &ref2.referenced)
+        }
+        (TyKind::Pointer(ptr1), TyKind::Pointer(ptr2)) => {
+            ptr1.mutability == ptr2.mutability
+                && may_unify_types(&ptr1.referenced, &ptr2.referenced)
+        }
+        (
+            TyKind::FunctionDef(_) | TyKind::FunctionPointer(_) | TyKind::Closure(_),
+            TyKind::FunctionDef(_) | TyKind::FunctionPointer(_) | TyKind::Closure(_),
+        ) => true,
+        _ => false,
+    }
+}
+
+/// The const counterpart of [`may_unify_types`]: only two distinct evaluated values never unify.
+fn may_unify_consts(formal: &Const, actual: &Const) -> bool {
+    match (formal.kind(), actual.kind()) {
+        (ConstKind::Value(_), ConstKind::Value(_)) => formal == actual,
+        _ => true,
+    }
+}
+
+fn may_unify_all<T>(formal: &[T], actual: &[T], may_unify: impl Fn(&T, &T) -> bool) -> bool {
+    formal
+        .iter()
+        .zip(actual)
+        .all(|(formal, actual)| may_unify(formal, actual))
+}
+
+/// [`may_unify_types`] for the values bound to the same parameters in both substitutions.
+fn may_unify_substs(formal: &Substitution, actual: &Substitution) -> bool {
+    formal
+        .zip_type_values(actual)
+        .iter()
+        .all(|(formal, actual)| may_unify_types(formal, actual))
+        && formal
+            .zip_const_values(actual)
+            .iter()
+            .all(|(formal, actual)| may_unify_consts(formal, actual))
+}
+
 impl<'db> ImplLookup<'db> {
     pub fn new(
         db: &'db RoverDb,
@@ -564,6 +687,8 @@ impl<'db> ImplLookup<'db> {
             context,
             options,
             trait_selection_cache: RefCell::default(),
+            selection_stack: RefCell::default(),
+            selection_state: Cell::default(),
             find_impls_and_traits_cache: RefCell::default(),
             index_cache: RsImplIndexAndTypeAliasCache::get_instance(db),
             impls_def_maps: OnceCell::new(),
@@ -1035,6 +1160,10 @@ impl<'db> ImplLookup<'db> {
             }
         }
 
+        if !may_unify_types(ty2, ty1) {
+            return false;
+        }
+
         let ctx = self.ctx();
         let subst = Substitution::new(
             generics_for_ty2
@@ -1144,11 +1273,64 @@ impl<'db> ImplLookup<'db> {
         if let Some(cached) = self.0.trait_selection_cache.borrow().get(&key) {
             return cached.clone();
         }
+
+        let data = &*self.0;
+        let index = data.selection_stack.borrow().len();
+        // The trait ref is entered once more before the cycle is cut, so that a cycle through
+        // the normalization of a projection is reported by the projection cache
+        let cycle_start = {
+            let stack = data.selection_stack.borrow();
+            let mut occurrences = stack
+                .iter()
+                .enumerate()
+                .filter(|(_, it)| **it == key)
+                .map(|(index, _)| index);
+            occurrences.next().filter(|_| occurrences.next().is_some())
+        };
+        if let Some(head) = cycle_start {
+            // An inductive cycle: the trait ref holds only if it can be proven without
+            // assuming itself. A cycle through inference variables can't be decided yet
+            let mut state = data.selection_state.get();
+            state.cycle_head = Some(state.cycle_head.map_or(head, |it| it.min(head)));
+            data.selection_state.set(state);
+            return if ref_.needs_infer() {
+                SelectionResult::Ambiguous(Vec::new())
+            } else {
+                SelectionResult::Err
+            };
+        }
+
+        let mut state = if index == 0 {
+            SelectionState::default()
+        } else {
+            data.selection_state.get()
+        };
+        state.steps += 1;
+        state.exhausted |= state.steps > MAX_SELECTION_STEPS;
+        data.selection_state.set(state);
+        if state.exhausted {
+            TypeInferenceMarks::TRAIT_SELECTION_OVERFLOW.hit();
+            return SelectionResult::Err;
+        }
+        check_canceled_current();
+
+        data.selection_stack.borrow_mut().push(key.clone());
+        let guard = SelectionStackGuard(&data.selection_stack);
         let result = self.select_candidate(ref_, recursion_depth);
-        self.0
-            .trait_selection_cache
-            .borrow_mut()
-            .insert(key, result.clone());
+        drop(guard);
+
+        let mut state = data.selection_state.get();
+        let is_provisional = state.cycle_head.is_some_and(|head| head < index);
+        if !is_provisional {
+            state.cycle_head = None;
+            data.selection_state.set(state);
+        }
+        // Once the budget is exhausted, only the outermost result is final
+        if !is_provisional && (!state.exhausted || index == 0) {
+            data.trait_selection_cache
+                .borrow_mut()
+                .insert(key, result.clone());
+        }
         result
     }
 
@@ -1170,7 +1352,7 @@ impl<'db> ImplLookup<'db> {
             _ => {}
         }
 
-        let candidate_set = self.assemble_candidates(ref_);
+        let candidate_set = self.assemble_candidates(ref_, recursion_depth);
 
         if candidate_set.ambiguous {
             return SelectionResult::Ambiguous(Vec::new());
@@ -1367,13 +1549,17 @@ impl<'db> ImplLookup<'db> {
     }
 
     // https://github.com/rust-lang/rust/blob/3a90bedb332d/compiler/rustc_trait_selection/src/traits/select/candidate_assembly.rs#L242
-    fn assemble_candidates(&self, ref_: &TraitRef) -> SelectionCandidateSet {
+    fn assemble_candidates(
+        &self,
+        ref_: &TraitRef,
+        recursion_depth: usize,
+    ) -> SelectionCandidateSet {
         let db = self.0.db;
         let items = &self.0.items;
         let mut candidates = SelectionCandidateSet::default();
         let trait_ = &ref_.trait_.element;
         if is_item(items.copy(db), trait_) {
-            self.assemble_candidates_from_impls(ref_, &mut candidates);
+            self.assemble_candidates_from_impls(ref_, &mut candidates, recursion_depth);
             self.assemble_builtin_bound_candidates(
                 self.copy_clone_conditions(&ref_.self_ty),
                 &mut candidates,
@@ -1397,7 +1583,7 @@ impl<'db> ImplLookup<'db> {
                 );
             }
             self.assemble_fn_pointer_candidates(ref_, &mut candidates);
-            self.assemble_candidates_from_impls(ref_, &mut candidates);
+            self.assemble_candidates_from_impls(ref_, &mut candidates, recursion_depth);
             self.assemble_candidates_from_object_ty(ref_, &mut candidates);
         }
 
@@ -1639,9 +1825,10 @@ impl<'db> ImplLookup<'db> {
         &self,
         ref_: &TraitRef,
         candidates: &mut SelectionCandidateSet,
+        recursion_depth: usize,
     ) {
         self.assemble_derived_candidates(ref_, candidates);
-        self.process_candidates_from_impls(ref_, &mut |it| {
+        self.process_candidates_from_impls(ref_, recursion_depth, &mut |it| {
             candidates.list.push(it);
             false
         });
@@ -1650,10 +1837,11 @@ impl<'db> ImplLookup<'db> {
     fn process_candidates_from_impls(
         &self,
         ref_: &TraitRef,
+        recursion_depth: usize,
         processor: &mut dyn FnMut(SelectionCandidate) -> bool,
     ) -> bool {
         self.process_ty_fingerprints_with_aliases(&ref_.self_ty, &mut |tyf| {
-            self.assemble_impl_candidates_without_aliases(ref_, tyf, processor)
+            self.assemble_impl_candidates_without_aliases(ref_, tyf, recursion_depth, processor)
         })
     }
 
@@ -1661,10 +1849,11 @@ impl<'db> ImplLookup<'db> {
         &self,
         ref_: &TraitRef,
         tyf: &TyFingerprint,
+        recursion_depth: usize,
         processor: &mut dyn FnMut(SelectionCandidate) -> bool,
     ) -> bool {
         self.find_potential_impls(tyf).iter().any(|it| {
-            self.try_select_candidate(it, ref_)
+            self.try_select_candidate(it, ref_, recursion_depth)
                 .is_some_and(&mut *processor)
         })
     }
@@ -1673,6 +1862,7 @@ impl<'db> ImplLookup<'db> {
         &self,
         cached_impl: &RsCachedImplItem,
         ref_: &TraitRef,
+        recursion_depth: usize,
     ) -> Option<SelectionCandidate> {
         let db = self.0.db;
         let formal_trait_ref = cached_impl.implemented_trait(db)?;
@@ -1680,6 +1870,13 @@ impl<'db> ImplLookup<'db> {
             return None;
         }
         let (formal_self_ty, generics, const_generics) = cached_impl.type_and_generics(db)?;
+        // Normalizing the impl header can trigger nested selections, so the impls that
+        // structurally can't match are rejected first
+        if !may_unify_types(formal_self_ty, &ref_.self_ty)
+            || !may_unify_substs(&formal_trait_ref.subst, &ref_.trait_.subst)
+        {
+            return None;
+        }
         let ctx = self.ctx();
         let probe = ctx.probe(|| {
             let (_, impl_trait_ref, _) = prepare_subst_and_trait_ref_raw(
@@ -1689,7 +1886,7 @@ impl<'db> ImplLookup<'db> {
                 const_generics,
                 formal_self_ty,
                 &formal_trait_ref,
-                0,
+                recursion_depth + 1,
             );
             ctx.combine_trait_refs(&impl_trait_ref, ref_)
         });

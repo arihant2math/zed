@@ -23,7 +23,8 @@ pub struct RsTrailingCommaFormatProcessor;
 /// Tracks the range being reformatted while the processor edits the text inside of it.
 struct PostFormatProcessorHelper {
     result_text_range: Option<TextRange>,
-    /// The offsets in the original text of the edits made so far and their length deltas.
+    /// The offsets in the original text of the edits made so far, in increasing order, and the
+    /// total length delta of the edits up to and including each of them.
     edits: Vec<(TextSize, i64)>,
 }
 
@@ -35,6 +36,10 @@ impl PostFormatProcessorHelper {
         }
     }
 
+    fn total_shift(&self) -> i64 {
+        self.edits.last().map_or(0, |&(_, shift)| shift)
+    }
+
     /// Elements are visited after their descendants, so all the edits made so far are located
     /// before the end of the element or inside of it.
     fn is_element_fully_in_range(&self, element: &SyntaxNode) -> bool {
@@ -42,15 +47,14 @@ impl PostFormatProcessorHelper {
             return true;
         };
         let element_range = element.text_range();
-        let shift_before_start: i64 = self
+        let edits_before_start = self
             .edits
-            .iter()
-            .filter(|(offset, _)| *offset < element_range.start())
-            .map(|(_, delta)| delta)
-            .sum();
-        let total_shift: i64 = self.edits.iter().map(|(_, delta)| delta).sum();
+            .partition_point(|(offset, _)| *offset < element_range.start());
+        let shift_before_start = edits_before_start
+            .checked_sub(1)
+            .map_or(0, |last| self.edits[last].1);
         let start = i64::from(element_range.start().raw()) + shift_before_start;
-        let end = i64::from(element_range.end().raw()) + total_shift;
+        let end = i64::from(element_range.end().raw()) + self.total_shift();
         i64::from(range.start().raw()) <= start && end <= i64::from(range.end().raw())
     }
 
@@ -61,7 +65,9 @@ impl PostFormatProcessorHelper {
         new_text_length: u32,
     ) {
         let delta = i64::from(new_text_length) - i64::from(old_text_length);
-        self.edits.push((offset, delta));
+        debug_assert!(self.edits.last().is_none_or(|&(last, _)| last <= offset));
+        let shift = self.total_shift() + delta;
+        self.edits.push((offset, shift));
         if let Some(range) = self.result_text_range {
             self.result_text_range = Some(range.grown(delta));
         }
@@ -69,6 +75,29 @@ impl PostFormatProcessorHelper {
 
     fn is_multiline(element: &SyntaxNode) -> bool {
         element.text().contains('\n')
+    }
+}
+
+/// The line breaks of a tree, to check whether its nodes span multiple lines without building
+/// their text: lists nest, so doing it for every list would take quadratic time.
+struct LineBreaks(Vec<TextSize>);
+
+impl LineBreaks {
+    fn new(root: &SyntaxNode) -> LineBreaks {
+        let start = root.text_range().start();
+        let offsets = root
+            .text()
+            .match_indices('\n')
+            .map(|(offset, _)| start + TextSize::from(offset as u32))
+            .collect();
+        LineBreaks(offsets)
+    }
+
+    fn contains_line_break(&self, range: TextRange) -> bool {
+        let first_after_start = self.0.partition_point(|&offset| offset < range.start());
+        self.0
+            .get(first_after_start)
+            .is_some_and(|&offset| offset < range.end())
     }
 }
 
@@ -100,6 +129,7 @@ impl RsTrailingCommaFormatProcessor {
             return (helper, TextEdit::default());
         }
 
+        let line_breaks = LineBreaks::new(source);
         let mut editor = SyntaxEditor::new(source.clone());
         for event in source.preorder() {
             let WalkEvent::Leave(element) = event else {
@@ -117,9 +147,11 @@ impl RsTrailingCommaFormatProcessor {
                 continue;
             }
             let offset = element.text_range().end();
-            if comma_list.remove_trailing_comma(&element, &mut editor) {
-                helper.update_result_range(offset, 1, 0);
-            } else if comma_list.add_trailing_comma_for_element(&element, &mut editor) {
+            if !line_breaks.contains_line_break(element.text_range()) {
+                if remove_trailing_comma_in_single_line_list(&comma_list, &element, &mut editor) {
+                    helper.update_result_range(offset, 1, 0);
+                }
+            } else if add_trailing_comma_in_multiline_list(&comma_list, &element, &mut editor) {
                 helper.update_result_range(offset, 0, 1);
             }
         }
@@ -147,66 +179,13 @@ impl CommaList {
 
 impl RsTrailingCommaFormatProcessorExt for CommaList {
     fn remove_trailing_comma(&self, list: &SyntaxNode, editor: &mut SyntaxEditor) -> bool {
-        if PostFormatProcessorHelper::is_multiline(list) {
-            return false;
-        }
-        let Some(rbrace) = self.closing_brace_of(list) else {
-            return false;
-        };
-        let Some(comma) = rbrace.get_prev_non_comment_sibling() else {
-            return false;
-        };
-        if comma.kind() == SyntaxKind::COMMA.raw() {
-            editor.delete(comma);
-            true
-        } else {
-            false
-        }
+        !PostFormatProcessorHelper::is_multiline(list)
+            && remove_trailing_comma_in_single_line_list(self, list, editor)
     }
 
     fn add_trailing_comma_for_element(&self, list: &SyntaxNode, editor: &mut SyntaxEditor) -> bool {
-        if !PostFormatProcessorHelper::is_multiline(list) {
-            return false;
-        }
-        let Some(rbrace) = self.closing_brace_of(list) else {
-            return false;
-        };
-
-        let Some(last_element) = rbrace.get_prev_non_comment_sibling() else {
-            return false;
-        };
-        if !self.is_element(&last_element) {
-            return false;
-        }
-
-        let trailing_space_has_newline = iter::successors(
-            last_element.next_sibling_or_token(),
-            SyntaxElement::next_sibling_or_token,
-        )
-        .take_while(|it| *it != rbrace)
-        .any(|it| it.text().contains('\n'));
-        if !trailing_space_has_newline {
-            return false;
-        }
-
-        let is_single_item = list
-            .first_child_or_token()
-            .and_then(|first| first.get_next_non_comment_sibling())
-            .as_ref()
-            == Some(&last_element);
-        if is_single_item {
-            // allow trailing comma only for struct block fields with a single item
-            let in_struct = RsBlockFields::can_cast(list.kind())
-                && list
-                    .parent()
-                    .is_some_and(|parent| RsStructItem::can_cast(parent.kind()));
-            if !in_struct {
-                return false;
-            }
-        }
-
-        editor.insert_after(last_element, RsPsiFactory::new().create_comma());
-        true
+        PostFormatProcessorHelper::is_multiline(list)
+            && add_trailing_comma_in_multiline_list(self, list, editor)
     }
 
     fn is_on_same_line_as_last_element(&self, list: &SyntaxNode, element: &SyntaxElement) -> bool {
@@ -237,4 +216,69 @@ impl RsTrailingCommaFormatProcessorExt for CommaList {
             .filter(|token| between.contains_range(token.text_range()))
             .any(|token| token.text().contains('\n'))
     }
+}
+
+fn remove_trailing_comma_in_single_line_list(
+    comma_list: &CommaList,
+    list: &SyntaxNode,
+    editor: &mut SyntaxEditor,
+) -> bool {
+    let Some(rbrace) = comma_list.closing_brace_of(list) else {
+        return false;
+    };
+    let Some(comma) = rbrace.get_prev_non_comment_sibling() else {
+        return false;
+    };
+    if comma.kind() == SyntaxKind::COMMA.raw() {
+        editor.delete(comma);
+        true
+    } else {
+        false
+    }
+}
+
+fn add_trailing_comma_in_multiline_list(
+    comma_list: &CommaList,
+    list: &SyntaxNode,
+    editor: &mut SyntaxEditor,
+) -> bool {
+    let Some(rbrace) = comma_list.closing_brace_of(list) else {
+        return false;
+    };
+
+    let Some(last_element) = rbrace.get_prev_non_comment_sibling() else {
+        return false;
+    };
+    if !comma_list.is_element(&last_element) {
+        return false;
+    }
+
+    let trailing_space_has_newline = iter::successors(
+        last_element.next_sibling_or_token(),
+        SyntaxElement::next_sibling_or_token,
+    )
+    .take_while(|it| *it != rbrace)
+    .any(|it| it.text().contains('\n'));
+    if !trailing_space_has_newline {
+        return false;
+    }
+
+    let is_single_item = list
+        .first_child_or_token()
+        .and_then(|first| first.get_next_non_comment_sibling())
+        .as_ref()
+        == Some(&last_element);
+    if is_single_item {
+        // allow trailing comma only for struct block fields with a single item
+        let in_struct = RsBlockFields::can_cast(list.kind())
+            && list
+                .parent()
+                .is_some_and(|parent| RsStructItem::can_cast(parent.kind()));
+        if !in_struct {
+            return false;
+        }
+    }
+
+    editor.insert_after(last_element, RsPsiFactory::new().create_comma());
+    true
 }

@@ -1,8 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/typing/RsEnterInStringLiteralHandler.kt
 
-use std::sync::LazyLock;
-
-use regex::Regex;
 use rover_base::text::TextSize;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
@@ -13,9 +10,6 @@ use crate::typing::rs_quote_handler::RsQuoteHandler;
 use crate::typing::utils::{
     EnterHandlerResult, HighlighterIterator, STRING_LITERAL_ESCAPES, is_valid_inner_offset,
 };
-
-static UNESCAPED_NEWLINE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"[^\\]\n").expect("invariant: valid regex"));
 
 /// Continues a single-line string literal on the next line with a trailing `\` when Enter is
 /// pressed inside it, and keeps the contents of raw literals unindented.
@@ -71,7 +65,7 @@ impl RsEnterInStringLiteralHandler {
             // and can be used to format multiline text. So if there is at least one such
             // newline, don't try to be smart.
             let token_text = &editor.text()[iterator.range()];
-            if UNESCAPED_NEWLINE.is_match(token_text) {
+            if has_unescaped_newline(token_text) {
                 return EnterHandlerResult::Continue;
             }
 
@@ -87,4 +81,11 @@ impl RsEnterInStringLiteralHandler {
             EnterHandlerResult::Continue
         }
     }
+}
+
+/// Whether `text` contains a line break that doesn't follow a backslash.
+fn has_unescaped_newline(text: &str) -> bool {
+    text.as_bytes()
+        .windows(2)
+        .any(|pair| pair[0] != b'\\' && pair[1] == b'\n')
 }
