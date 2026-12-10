@@ -18,7 +18,7 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
-use rover_cargo::project::workspace::Edition;
+use rover_cargo::project::workspace::{Edition, FeatureState, PackageOrigin};
 use rover_core::import::ImportCandidate;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
@@ -60,7 +60,8 @@ use crate::markers::{
 };
 use crate::test_wrapping::TestWrapping;
 use crate::util::{
-    assert_same_elements, assert_same_lines, equals_ignore_whitespaces, kotlin_lines, trim_indent,
+    assert_same_elements, assert_same_lines, equals_ignore_whitespaces, kotlin_lines,
+    single_project, trim_indent, workspace_or_fail,
 };
 
 /// Generates a test base struct holding an [`RsTestBase`] and forwarding its builder methods.
@@ -4724,6 +4725,58 @@ impl RsLineMarkerProviderTestBase {
         });
     }
 
+    /// `CargoFeatureLineMarkerProviderTest.doTest(featureName, source)`: `doTestByFileTree` on a
+    /// workspace package with the manifest `source` and an optional dependency `foo`, then the
+    /// navigation handler of the first `Toggle feature `featureName`` marker must flip the state
+    /// of the feature in the workspace package.
+    #[track_caller]
+    pub fn do_cargo_feature_toggle_test(&self, feature_name: &str, source: &str) {
+        let tree = file_tree(|b| {
+            b.toml("Cargo.toml", source);
+            b.dir("src", |b| {
+                b.rust("lib.rs", "");
+            });
+            b.dir("foo", |b| {
+                b.toml(
+                    "Cargo.toml",
+                    r#"
+                    [package]
+                    name = "foo"
+                    version = "0.1.0"
+                    authors = []
+                "#,
+                );
+                b.dir("src", |b| {
+                    b.rust("lib.rs", "");
+                });
+            });
+        });
+        self.base.run(|fixture| {
+            fixture.create_file_tree(&tree);
+            fixture.configure_from_temp_project_file("Cargo.toml");
+            Self::check(fixture);
+
+            let before_state = workspace_feature_state(fixture, feature_name);
+            let tooltip = format!("Toggle feature `{feature_name}`");
+            let markers = expect_hook(
+                fixture
+                    .hooks()
+                    .line_markers(fixture.db(), fixture.file_id()),
+            );
+            let index = markers
+                .iter()
+                .position(|it| it.tooltip.as_deref().is_some_and(|it| it.contains(&tooltip)))
+                .unwrap_or_else(|| panic!("no line marker with the tooltip `{tooltip}`"));
+            expect_hook(fixture.hooks().invoke_line_marker_navigation_handler(
+                fixture.db(),
+                fixture.file_id(),
+                index,
+            ));
+            let after_state = workspace_feature_state(fixture, feature_name);
+            assert_eq!(!before_state, after_state);
+        });
+    }
+
     /// `CargoExecutableRunLineMarkerContributorTest.doTest(filePath, text)`: `text` saved as is
     /// to `file_path` in the project directory, then `doTestFromFile`.
     #[track_caller]
@@ -4734,6 +4787,24 @@ impl RsLineMarkerProviderTestBase {
             Self::check(fixture);
         });
     }
+}
+
+/// The state of `feature_name` in the workspace package of the single Cargo project.
+#[track_caller]
+fn workspace_feature_state(fixture: &TestFixture, feature_name: &str) -> FeatureState {
+    let cargo_project = single_project(fixture.cargo_projects().service().as_ref());
+    let workspace = workspace_or_fail(&cargo_project);
+    let mut packages = workspace
+        .packages()
+        .filter(|it| it.origin() == PackageOrigin::Workspace);
+    let pkg = match (packages.next(), packages.next()) {
+        (Some(pkg), None) => pkg,
+        _ => panic!("Expected a single workspace package"),
+    };
+    pkg.feature_state()
+        .get(feature_name)
+        .copied()
+        .unwrap_or_else(|| panic!("Key {feature_name} is missing in the map."))
 }
 
 test_base!(

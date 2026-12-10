@@ -2126,6 +2126,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_from_file(call.string(0)?, call.string(1)?)
         }
+        "doTest" if class_is("CargoFeatureLineMarkerProviderTest") => {
+            RsLineMarkerProviderTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_cargo_feature_toggle_test(call.string(0)?, call.string(1)?)
+        }
         "doTest" if class_is("RsMethodLineSeparatorProviderTest") => {
             let show_method_separator = match call
                 .named("showMethodSeparator")
@@ -3135,6 +3141,11 @@ impl CorpusRunner {
         );
         runner.register(
             "CargoExecutableRunLineMarkerContributorTest",
+            "doTest",
+            editing_driver,
+        );
+        runner.register(
+            "CargoFeatureLineMarkerProviderTest",
             "doTest",
             editing_driver,
         );

@@ -50,7 +50,10 @@ use rover_test_harness::hooks::{
     CodeVisionLens, DocLinkContext, HookError, HookResult, ParameterInfoHandlerKind,
 };
 use rover_test_harness::markers::HintMarker;
-use rover_toml::toml::{CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider};
+use rover_toml::toml::{
+    CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider,
+    CargoFeatureNavigationHandler, ToggleFeatureAction,
+};
 
 use super::resolve::{
     adjust_offset, element_at_caret, element_at_marker, find_target_element,
@@ -95,8 +98,44 @@ pub fn method_line_separators(
 pub fn line_marker_browser_urls(db: &RoverDb, file: FileId) -> HookResult<Vec<Option<String>>> {
     Ok(line_markers_with_handlers(db, file)?
         .into_iter()
-        .map(|(_, handler)| handler.map(|GutterIconNavigationHandler::OpenUrl(url)| url))
+        .map(|(_, handler)| match handler {
+            Some(NavigationHandler::Gutter(GutterIconNavigationHandler::OpenUrl(url))) => Some(url),
+            _ => None,
+        })
         .collect())
+}
+
+/// Invokes the navigation handler of the marker at `index` of [`line_markers`] on its anchor.
+pub fn invoke_line_marker_navigation_handler(
+    db: &RoverDb,
+    file: FileId,
+    index: usize,
+) -> HookResult<()> {
+    let markers = line_markers_with_handlers(db, file)?;
+    let Some((marker, handler)) = markers.into_iter().nth(index) else {
+        return Err(HookError::Failed(format!("no line marker #{index}")));
+    };
+    let handler = handler
+        .ok_or_else(|| HookError::Failed("the line marker has no navigation handler".to_owned()))?;
+    let root = match db.parse_toml_file(file) {
+        Some(toml) => toml.syntax().clone(),
+        None => root(db, file)?,
+    };
+    let element = root.covering_element(marker.range);
+    match handler {
+        NavigationHandler::Gutter(GutterIconNavigationHandler::OpenUrl(_))
+        | NavigationHandler::CargoFeature(CargoFeatureNavigationHandler::OpenSettings) => {}
+        NavigationHandler::CargoFeature(CargoFeatureNavigationHandler::ToggleFeature) => {
+            ToggleFeatureAction.navigate(db, &element);
+        }
+    }
+    Ok(())
+}
+
+/// The click handler of a line marker.
+enum NavigationHandler {
+    Gutter(GutterIconNavigationHandler),
+    CargoFeature(CargoFeatureNavigationHandler),
 }
 
 /// The line markers of `file` in document order, with the browser navigation handlers of
@@ -104,7 +143,7 @@ pub fn line_marker_browser_urls(db: &RoverDb, file: FileId) -> HookResult<Vec<Op
 fn line_markers_with_handlers(
     db: &RoverDb,
     file: FileId,
-) -> HookResult<Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)>> {
+) -> HookResult<Vec<(LineMarkerInfo, Option<NavigationHandler>)>> {
     let mut markers = match db.parse_toml_file(file) {
         Some(toml) => toml_line_markers(db, toml.syntax()),
         None => rust_line_markers(db, &root(db, file)?),
@@ -116,18 +155,18 @@ fn line_markers_with_handlers(
 fn toml_line_markers(
     db: &RoverDb,
     root: &SyntaxNode,
-) -> Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)> {
+) -> Vec<(LineMarkerInfo, Option<NavigationHandler>)> {
     let elements: Vec<SyntaxElement> = root.descendants_with_tokens().collect();
     let mut markers: Vec<_> = CargoCrateDocLineMarkerProvider
         .collect_slow_line_markers(db, &elements)
         .into_iter()
-        .map(|it| (it.info, it.nav_handler))
+        .map(|it| (it.info, it.nav_handler.map(NavigationHandler::Gutter)))
         .collect();
     markers.extend(
         CargoFeatureLineMarkerProvider
             .collect_slow_line_markers(db, &elements)
             .into_iter()
-            .map(|it| (it.info, None)),
+            .map(|it| (it.info, it.nav_handler.map(NavigationHandler::CargoFeature))),
     );
     markers
 }
@@ -135,13 +174,13 @@ fn toml_line_markers(
 fn rust_line_markers(
     db: &RoverDb,
     root: &SyntaxNode,
-) -> Vec<(LineMarkerInfo, Option<GutterIconNavigationHandler>)> {
+) -> Vec<(LineMarkerInfo, Option<NavigationHandler>)> {
     let elements: Vec<SyntaxElement> = root.descendants_with_tokens().collect();
     let trait_items = RsTraitItemImplLineMarkerProvider::default();
     let mut markers = Vec::new();
     for element in &elements {
         if let Some(marker) = RsCrateDocLineMarkerProvider.get_line_marker_info(db, element) {
-            markers.push((marker.info, marker.nav_handler));
+            markers.push((marker.info, marker.nav_handler.map(NavigationHandler::Gutter)));
         }
         if let Some(marker) = trait_items.collect_navigation_markers(db, element) {
             markers.push((marker, None));
@@ -170,7 +209,7 @@ fn rust_line_markers(
         .into_iter()
         .chain(RsRecursiveCallLineMarkerProvider.collect_slow_line_markers(db, &elements))
     {
-        markers.push((marker.info, marker.nav_handler));
+        markers.push((marker.info, marker.nav_handler.map(NavigationHandler::Gutter)));
     }
     markers
 }

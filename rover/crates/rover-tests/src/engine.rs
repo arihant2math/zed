@@ -643,6 +643,15 @@ impl TestEngineHooks for RoverEngine {
         presentation::line_marker_browser_urls(db, file)
     }
 
+    fn invoke_line_marker_navigation_handler(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        index: usize,
+    ) -> HookResult<()> {
+        presentation::invoke_line_marker_navigation_handler(db, file, index)
+    }
+
     fn inlay_hints(
         &self,
         db: &RoverDb,

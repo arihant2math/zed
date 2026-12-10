@@ -1252,6 +1252,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("line_marker_browser_urls"))
     }
 
+    /// Invokes the navigation handler of the marker at `index` of
+    /// [`TestEngineHooks::line_markers`] on the element the marker is anchored at,
+    /// `LineMarkerInfo.invokeNavigationHandler(element)`. Fails if the marker has no handler.
+    fn invoke_line_marker_navigation_handler(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _index: usize,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("invoke_line_marker_navigation_handler"))
+    }
+
     /// The inlay hints of a file rendered like IntelliJ's `LinearOrderInlayRenderer.toString()`,
     /// e.g. `[:  i32]`.
     fn inlay_hints(
