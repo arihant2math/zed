@@ -403,7 +403,8 @@ fn format_decl_macro_error(
 
 /// The testmark of a Kotlin testmark object path like `TypeInferenceMarks.MethodPickDerefOrder`
 /// or `MacroExpansionManager.Testmarks.TooDeepExpansion`: the engine names testmarks either by
-/// the Kotlin object and mark, or by the mark alone.
+/// the Kotlin object and mark, or by the mark alone. A mark referenced through an import (like
+/// `OuterImplTestMark`) resolves to the only engine testmark whose name ends with it.
 pub fn testmark(kotlin: &str) -> Option<&'static Testmark> {
     static TESTMARKS: LazyLock<FxHashMap<&'static str, &'static Testmark>> = LazyLock::new(|| {
         TESTMARK_NAMES
@@ -423,7 +424,19 @@ pub fn testmark(kotlin: &str) -> Option<&'static Testmark> {
             candidates.push(parts[start..].join("."));
         }
     }
-    candidates
+    if let Some(testmark) = candidates
         .iter()
         .find_map(|it| TESTMARKS.get(it.as_str()).copied())
+    {
+        return Some(testmark);
+    }
+    candidates.iter().find_map(|candidate| {
+        let suffix = format!(".{candidate}");
+        let mut matching = TESTMARKS
+            .iter()
+            .filter(|(name, _)| name.ends_with(&suffix))
+            .map(|(_, testmark)| *testmark);
+        let testmark = matching.next()?;
+        matching.next().is_none().then_some(testmark)
+    })
 }
