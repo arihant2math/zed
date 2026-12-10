@@ -1901,6 +1901,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_by_text(call.string(0)?)
         }
+        "doTest" if class_is("CargoExecutableRunLineMarkerContributorTest") => {
+            RsLineMarkerProviderTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_from_file(call.string(0)?, call.string(1)?)
+        }
         "doTestByText" if class_is("RsLineMarkerProviderTestBase") => {
             RsLineMarkerProviderTestBase::new()
                 .with_config(config)
@@ -2753,6 +2759,11 @@ impl CorpusRunner {
         runner.register(
             "RsLineMarkerProviderTestBase",
             "doTestByText",
+            editing_driver,
+        );
+        runner.register(
+            "CargoExecutableRunLineMarkerContributorTest",
+            "doTest",
             editing_driver,
         );
         for callee in ["doTest", "doCustomUrlTest"] {

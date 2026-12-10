@@ -4281,6 +4281,17 @@ impl RsLineMarkerProviderTestBase {
             Self::check(fixture);
         });
     }
+
+    /// `CargoExecutableRunLineMarkerContributorTest.doTest(filePath, text)`: `text` saved as is
+    /// to `file_path` in the project directory, then `doTestFromFile`.
+    #[track_caller]
+    pub fn do_test_from_file(&self, file_path: &str, text: &str) {
+        self.base.run(|fixture| {
+            fixture.write_file(file_path, text);
+            fixture.configure_from_temp_project_file(file_path);
+            Self::check(fixture);
+        });
+    }
 }
 
 test_base!(
