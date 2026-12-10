@@ -1587,7 +1587,7 @@ impl<'b> FormattingModel<'b> {
         }
     }
 
-    fn indent_value(&self, node: usize, target_start: TextSize) -> IndentData {
+    fn indent_value(&self, node: usize, target_start: Option<TextSize>) -> IndentData {
         let options = &self.settings.indent_options;
         let indent = self.nodes[node].indent;
         match indent.kind {
@@ -1597,7 +1597,7 @@ impl<'b> FormattingModel<'b> {
                 let parent_start = self.nodes[node]
                     .parent
                     .map(|parent| self.nodes[parent].range.start());
-                if parent_start != Some(start) && start == target_start {
+                if parent_start != Some(start) && Some(start) == target_start {
                     IndentData::new(options.continuation_indent_size as i32, 0)
                 } else {
                     IndentData::default()
@@ -1624,8 +1624,8 @@ impl<'b> FormattingModel<'b> {
         let node = self.leaves[leaf];
         let start = self.nodes[node].range.start();
         match self.nodes[node].parent {
-            Some(parent) => self.child_offset(parent, node, start, layout),
-            None => self.indent_value(node, start),
+            Some(parent) => self.child_offset(parent, node, Some(start), layout),
+            None => self.indent_value(node, Some(start)),
         }
     }
 
@@ -1635,7 +1635,7 @@ impl<'b> FormattingModel<'b> {
         &self,
         parent: usize,
         child: usize,
-        target_start: TextSize,
+        target_start: Option<TextSize>,
         layout: &mut Layout,
     ) -> IndentData {
         let child_node = &self.nodes[child];
@@ -1656,13 +1656,14 @@ impl<'b> FormattingModel<'b> {
                         .copied()
                         .find(|&it| {
                             let it_start = self.nodes[it].range.start();
-                            it_start != parent_node.range.start() && it_start < target_start
+                            it_start != parent_node.range.start()
+                                && target_start.is_some_and(|target| it_start < target)
                         })
                         .unwrap_or(parent)
                 });
                 return self.symbols_before(anchor, layout);
             }
-            let indent = self.indent_value(child, parent_node.range.start());
+            let indent = self.indent_value(child, Some(parent_node.range.start()));
             if child_node.indent.enforce_children_relative_to_me {
                 return indent + self.symbols_before(child, layout);
             }
@@ -1697,7 +1698,8 @@ impl<'b> FormattingModel<'b> {
         }
 
         let grand_parent = parent_node.parent;
-        if parent_node.range.start() == target_start || !self.starts_new_line(parent, layout) {
+        if Some(parent_node.range.start()) == target_start || !self.starts_new_line(parent, layout)
+        {
             return match grand_parent {
                 Some(grand_parent) => {
                     child_indent + self.child_offset(grand_parent, parent, target_start, layout)
@@ -1787,78 +1789,190 @@ impl<'b> FormattingModel<'b> {
         result
     }
 
-    /// The indent of a new line inserted at `offset`, IntelliJ's line indent computation from
-    /// [`Block::child_attributes`].
+    /// The indent of a new line inserted at `offset`, IntelliJ's `FormatProcessor.getIndentAt`.
     pub fn indent_for_new_line_at(&self, offset: TextSize) -> IndentData {
-        let layout = self.layout(None, &Decisions::new(self)).0;
-        let Some(mut parent) = (0..self.nodes.len()).rfind(|&node| {
-            let range = self.nodes[node].range;
-            let contains =
-                offset < range.end() || offset == range.end() && self.block(node).is_incomplete();
-            range.start() < offset && contains && !self.nodes[node].children.is_empty()
-        }) else {
+        let mut layout = self.layout(None, &Decisions::new(self)).0;
+        let Some(last_leaf) = self.leaves.len().checked_sub(1) else {
             return IndentData::default();
         };
-        let mut index = self.nodes[parent]
-            .children
-            .iter()
-            .take_while(|&&child| self.nodes[child].range.end() <= offset)
-            .count();
-        loop {
-            let attributes = self.child_attributes(parent, index);
-            match attributes.delegate {
-                Some(ChildAttributesDelegate::PrevChild) if index > 0 => {
-                    let child = self.nodes[parent].children[index - 1];
-                    if self.nodes[child].children.is_empty() {
-                        break;
-                    }
-                    parent = child;
-                    index = self.nodes[child].children.len();
-                }
-                Some(ChildAttributesDelegate::NextChild)
-                    if index < self.nodes[parent].children.len() =>
-                {
-                    let child = self.nodes[parent].children[index];
-                    if self.nodes[child].children.is_empty() {
-                        break;
-                    }
-                    parent = child;
-                    index = 0;
-                }
-                _ => {
-                    if let Some(alignment) = &attributes.alignment {
-                        let aligned = self.nodes[parent].children.iter().copied().find(|&child| {
-                            self.nodes[child]
-                                .block
-                                .as_ref()
-                                .and_then(|block| block.alignment())
-                                .as_ref()
-                                == Some(alignment)
-                        });
-                        if let Some(aligned) = aligned {
-                            return self.symbols_before(aligned, &layout);
-                        }
-                    }
-                    let base = layout.line_indents[self.nodes[parent].first_leaf];
-                    let child_indent = match attributes.child_indent.map(|it| it.kind) {
-                        Some(IndentKind::Normal) => {
-                            IndentData::new(self.settings.indent_options.indent_size as i32, 0)
-                        }
-                        Some(IndentKind::Continuation) => IndentData::new(
-                            self.settings.indent_options.continuation_indent_size as i32,
-                            0,
-                        ),
-                        Some(IndentKind::Spaces(spaces)) => IndentData::new(spaces, 0),
-                        Some(IndentKind::Label) => {
-                            IndentData::new(self.settings.indent_options.label_indent_size, 0)
-                        }
-                        _ => IndentData::default(),
-                    };
-                    return base + child_indent;
+        let current = (0..self.leaves.len())
+            .find(|&leaf| self.leaf_range(leaf).start() >= offset)
+            .unwrap_or(last_leaf);
+        let parent = match self.leaf_parent_for(offset, current) {
+            Some(parent) => parent,
+            None => {
+                let previous = current
+                    .checked_sub(1)
+                    .and_then(|previous| self.leaf_parent_for(offset, previous));
+                match previous {
+                    Some(parent) => parent,
+                    None => return IndentData::default(),
                 }
             }
+        };
+        let index = self.new_child_position(parent, offset);
+        let Some((parent, attributes, index)) = self.child_attributes_info(parent, index) else {
+            return IndentData::default();
+        };
+        if let Some(alignment) = &attributes.alignment {
+            let anchor = self
+                .alignment_keys
+                .iter()
+                .position(|&key| key == alignment.key())
+                .and_then(|alignment| layout.alignment_anchors[alignment])
+                .filter(|&anchor| self.nodes[anchor].range.start() < offset);
+            if let Some(anchor) = anchor {
+                return self.symbols_before(anchor, &layout);
+            }
         }
-        layout.line_indents[self.nodes[parent].first_leaf]
+        self.calculate_child_offset(parent, attributes.child_indent, index, &mut layout)
+    }
+
+    /// The innermost block around `offset` a new child is added to, IntelliJ's
+    /// `FormatProcessor.getParentFor` for a leaf.
+    fn leaf_parent_for(&self, offset: TextSize, leaf: usize) -> Option<usize> {
+        match self.previous_incomplete_block(leaf, offset) {
+            Some(previous) => Some(self.last_nested_composite_for_same_range(previous)),
+            None => std::iter::successors(Some(self.leaves[leaf]), |&node| self.nodes[node].parent)
+                .find(|&node| {
+                    let range = self.nodes[node].range;
+                    range.start() < offset && range.end() >= offset
+                }),
+        }
+    }
+
+    /// The incomplete block before `offset` a new child continues, if any.
+    fn previous_incomplete_block(&self, leaf: usize, offset: TextSize) -> Option<usize> {
+        let mut current = self.leaves[leaf];
+        while let Some(parent) = self.nodes[current]
+            .parent
+            .filter(|&parent| self.nodes[parent].range.start() > offset)
+        {
+            current = parent;
+        }
+        self.nodes[current].parent?;
+        if self.nodes[current].range.end() <= offset {
+            while !self.block(current).is_incomplete()
+                && let Some(parent) = self.nodes[current]
+                    .parent
+                    .filter(|&parent| self.nodes[parent].range.end() <= offset)
+            {
+                current = parent;
+            }
+            if self.block(current).is_incomplete() {
+                return Some(current);
+            }
+        }
+        let parent = self.nodes[current].parent?;
+        let siblings = &self.nodes[parent].children;
+        let index = siblings.iter().position(|&it| it == current)?;
+        let mut result = siblings[index.checked_sub(1)?];
+        if !self.block(result).is_incomplete() {
+            return None;
+        }
+        while let Some(last) = self.last_child_of(result)
+            && self.block(last).is_incomplete()
+        {
+            result = last;
+        }
+        Some(result)
+    }
+
+    fn last_child_of(&self, node: usize) -> Option<usize> {
+        let node = self.last_nested_composite_for_same_range(node);
+        self.nodes[node].children.last().copied()
+    }
+
+    /// The innermost composite block sharing the range of `node` through single children.
+    fn last_nested_composite_for_same_range(&self, node: usize) -> usize {
+        let range = self.nodes[node].range;
+        let mut result = node;
+        while let [child] = self.nodes[result].children[..]
+            && self.nodes[child].range == range
+            && !self.nodes[child].children.is_empty()
+        {
+            result = child;
+        }
+        result
+    }
+
+    /// The index a child inserted at `offset` gets among the children of `parent`.
+    fn new_child_position(&self, parent: usize, offset: TextSize) -> usize {
+        let children = &self.nodes[self.last_nested_composite_for_same_range(parent)].children;
+        children
+            .iter()
+            .position(|&child| self.nodes[child].range.start() >= offset)
+            .unwrap_or(children.len())
+    }
+
+    /// Resolves the delegation of [`ChildAttributes`] to the previous or next child, IntelliJ's
+    /// `FormatProcessor.getChildAttributesInfo`.
+    fn child_attributes_info(
+        &self,
+        mut node: usize,
+        mut index: usize,
+    ) -> Option<(usize, ChildAttributes, usize)> {
+        loop {
+            let attributes = self.child_attributes(node, index);
+            let children = &self.nodes[node].children;
+            match attributes.delegate {
+                Some(ChildAttributesDelegate::PrevChild) => {
+                    node = if children.is_empty() {
+                        self.leaves[self.nodes[node].first_leaf.checked_sub(1)?]
+                    } else {
+                        *children.get(index.checked_sub(1)?)?
+                    };
+                    index = self.nodes[node].children.len();
+                }
+                Some(ChildAttributesDelegate::NextChild) => {
+                    node = if children.is_empty() {
+                        *self.leaves.get(self.nodes[node].last_leaf + 1)?
+                    } else {
+                        *children.get(index)?
+                    };
+                    index = 0;
+                }
+                None => return Some((node, attributes, index)),
+            }
+        }
+    }
+
+    /// The indent of a new child of `parent` at `index`, IntelliJ's
+    /// `AbstractBlockWrapper.calculateChildOffset`.
+    fn calculate_child_offset(
+        &self,
+        parent: usize,
+        child_indent: Option<Indent>,
+        index: usize,
+        layout: &mut Layout,
+    ) -> IndentData {
+        let options = &self.settings.indent_options;
+        let child_indent = child_indent.unwrap_or(Indent::continuation_without_first());
+        let indent = match child_indent.kind {
+            IndentKind::Continuation => IndentData::new(options.continuation_indent_size as i32, 0),
+            IndentKind::ContinuationWithoutFirst if index != 0 => {
+                IndentData::new(options.continuation_indent_size as i32, 0)
+            }
+            IndentKind::ContinuationWithoutFirst | IndentKind::None => IndentData::default(),
+            IndentKind::Label => IndentData::new(options.label_indent_size, 0),
+            IndentKind::Spaces(spaces) => IndentData::new(spaces, 0),
+            IndentKind::OutdentNormal => IndentData::new(-(options.indent_size as i32), 0),
+            IndentKind::OutdentSpaces(spaces) => IndentData::new(0, -spaces),
+            IndentKind::Normal => IndentData::new(options.indent_size as i32, 0),
+        };
+        if child_indent.relative_to_direct_parent {
+            let column = layout.start_columns[self.nodes[parent].first_leaf];
+            return IndentData::new(indent.indent_spaces + column, indent.spaces);
+        }
+        match self.nodes[parent].parent {
+            Some(grand_parent)
+                if !(layout.can_use_first_child_indent[parent]
+                    && self.starts_new_line(parent, layout)) =>
+            {
+                indent + self.child_offset(grand_parent, parent, None, layout)
+            }
+            _ => indent + self.white_space_indent(parent, layout),
+        }
     }
 
     fn child_attributes(&self, node: usize, index: usize) -> ChildAttributes {
