@@ -4206,6 +4206,35 @@ impl RsTypingTestBase {
         });
     }
 
+    /// `RsEnterInLineCommentHandlerTest.doDoctestTestByText(before, after)`: types a newline
+    /// into an inline `lib.rs` whose caret must be in a doctest injection.
+    #[track_caller]
+    pub fn do_doctest_test_by_text(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            let mut injected = false;
+            check_by_text(
+                fixture,
+                &trim_indent(before),
+                &trim_indent(after),
+                "lib.rs",
+                |fixture| {
+                    let caret = fixture.caret_offset();
+                    injected = expect_hook(
+                        fixture
+                            .hooks()
+                            .injected_fragments(fixture.db(), fixture.file_id()),
+                    )
+                    .iter()
+                    .any(|range| range.contains_inclusive(caret));
+                    let hooks = fixture.hooks().clone();
+                    fixture
+                        .with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, "\n")));
+                },
+            );
+            assert!(injected, "No doctest injection found");
+        });
+    }
+
     /// `doTest(c)`: types `c` into the golden file of the test `test_name` in `data_path`.
     #[track_caller]
     pub fn do_test_by_file(&self, data_path: &str, test_name: &str, c: char) {

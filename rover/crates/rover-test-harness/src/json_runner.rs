@@ -2239,6 +2239,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_match(call.string(0)?, call.string(1)?),
+        "doDoctestTestByText" if class_is("RsEnterInLineCommentHandlerTest") => {
+            RsTypingTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_doctest_test_by_text(call.string(0)?, call.string(1)?)
+        }
         "doTest" if class_is("RsEnterInStringLiteralHandlerTest") => RsTypingTestBase::new()
             .with_config(config)
             .named(name)
@@ -3320,6 +3326,11 @@ impl CorpusRunner {
         runner.register(
             "RsEnterInStringLiteralHandlerTest",
             "doTest",
+            editing_driver,
+        );
+        runner.register(
+            "RsEnterInLineCommentHandlerTest",
+            "doDoctestTestByText",
             editing_driver,
         );
         runner.register("RsBraceMatcherTest", "doTest", editing_driver);
