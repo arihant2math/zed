@@ -316,6 +316,35 @@ fn insert_use_item(
     );
 }
 
+/// Inserts `use_items`, sorted, into `owner`, which must have no `use` and `extern crate` items.
+/// It is the result of inserting them one by one into `owner` with
+/// [`ImportUtilsRsItemsOwnerExt::insert_use_item_rs_use_item`], for imports of different names
+/// that can't be inserted one by one since the previous insertions are not visible to the next
+/// ones.
+pub fn insert_use_items_into_empty_scope(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    owner: &(impl RsItemsOwner + ?Sized),
+    psi_factory: &RsPsiFactory,
+    use_items: Vec<PsiNode<RsUseItem>>,
+) {
+    let mut wrappers: Vec<UseItemWrapper> = use_items
+        .into_iter()
+        .map(|use_item| UseItemWrapper::new(db, use_item))
+        .collect();
+    wrappers.sort();
+    insert_all_before_first_item(
+        db,
+        editor,
+        owner,
+        wrappers
+            .iter()
+            .map(|wrapper| wrapper.use_item.syntax(db).into())
+            .collect(),
+        psi_factory.create_newline(),
+    );
+}
+
 pub trait ImportUtilsRsItemsOwnerExt: RsItemsOwner {
     /// Inserts the `use` item importing `use_path` in the sorted place among the uses of the
     /// owner, grouping it with the other uses of the same parent path.
@@ -525,6 +554,18 @@ fn insert_before_first_item(
     item: impl Into<SyntaxElement>,
     newline: SyntaxToken,
 ) {
+    insert_all_before_first_item(db, editor, owner, vec![item.into()], newline);
+}
+
+/// Inserts `items`, each on its own line, before the first item of `owner`, or at the end of
+/// its content if it has none.
+fn insert_all_before_first_item(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    owner: &(impl RsItemsOwner + ?Sized),
+    items: Vec<SyntaxElement>,
+    newline: SyntaxToken,
+) {
     // The whitespace the platform adds between an inserted element and its anchor is missing
     // in injected files.
     let syntax = owner.syntax(db);
@@ -535,7 +576,14 @@ fn insert_before_first_item(
         owner.first_item(db).map(|first_item| first_item.syntax(db))
     };
     let indent = first_item.as_ref().map(line_indent).unwrap_or_default();
-    let mut new = vec![item.into(), newline.clone().into()];
+    let mut new = Vec::with_capacity(items.len() * 2 + 1);
+    for (i, item) in items.into_iter().enumerate() {
+        if i > 0 {
+            new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+        }
+        new.push(item);
+    }
+    new.push(newline.clone().into());
     if !is_doctest_injection_tree(&syntax) {
         // The formatter keeps no blank lines between `{` and the inserted item.
         if let Some(whitespace) = first_item.as_ref().and_then(blank_lines_after_lbrace) {
@@ -544,7 +592,8 @@ fn insert_before_first_item(
         }
         new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
     } else if !indent.is_empty() {
-        new[1] = RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into();
+        let last = new.len() - 1;
+        new[last] = RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into();
     }
     let anchor = if first_item.is_none() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)

@@ -4,7 +4,7 @@ use indexmap::{IndexMap, IndexSet};
 use rover_base::ids::FileId;
 use rover_core::psi::element::{AnyRsElement, AnyRsMod, PsiElement, PsiNode, RsElement};
 use rover_core::psi::ext::{
-    AnyRsQualifiedNamedElement, RsElementExt, RsPathExt, RsReferenceElement,
+    AnyRsItemsOwner, AnyRsQualifiedNamedElement, RsItemsOwner, RsElementExt, RsPathExt, RsReferenceElement,
     RsReferenceElementBase, RsUseGroupExt,
 };
 use rover_core::psi::rs_code_fragment_factory::RsCodeFragmentFactory;
@@ -14,14 +14,19 @@ use rover_db::RoverDb;
 use rover_db::edit::{PsiTransaction, PsiTransactionError};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::{RsPatIdent, RsPath, RsUseGroup, RsUseItem, RsUseSpeck};
+use rover_syntax::generated::nodes::{RsExternCrateItem, RsPatIdent, RsPath, RsUseGroup, RsUseItem, RsUseSpeck};
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::{FxBuildHasher, FxHashSet};
 
-use super::{RsMoveReferenceInfo, RsMoveUtil, add_import};
+use super::{RsMoveReferenceInfo, RsMoveUtil, add_import, import_scope};
 use crate::refactoring::RsImportOptimizer;
-use crate::utils::import::ImportUtilsRsItemsOwnerExt;
+use crate::utils::import::{ImportUtilsRsItemsOwnerExt, insert_use_items_into_empty_scope};
+
+struct PendingImports {
+    scope: AnyRsItemsOwner,
+    use_items: Vec<PsiNode<RsUseItem>>,
+}
 
 /// Replaces the old paths of references with their new paths, adding imports where needed.
 pub struct RsMoveRetargetReferencesProcessor<'db> {
@@ -31,6 +36,10 @@ pub struct RsMoveRetargetReferencesProcessor<'db> {
     psi_factory: RsPsiFactory,
     code_fragment_factory: RsCodeFragmentFactory<'db>,
     files_to_optimize_imports: IndexSet<RsFile, FxBuildHasher>,
+    /// The imports added by the pending edits, as the edits don't see each other.
+    pending_imports: FxHashSet<(SyntaxNode, String, Option<String>)>,
+    /// The imports of the scopes without `use` items, to be inserted together.
+    pending_imports_into_empty_scopes: IndexMap<SyntaxNode, PendingImports, FxBuildHasher>,
 }
 
 impl<'db> RsMoveRetargetReferencesProcessor<'db> {
@@ -50,6 +59,8 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             psi_factory: RsPsiFactory::new(),
             code_fragment_factory: RsCodeFragmentFactory::new(db),
             files_to_optimize_imports,
+            pending_imports: FxHashSet::default(),
+            pending_imports_into_empty_scopes: IndexMap::default(),
         }
     }
 
@@ -64,6 +75,8 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
                 reference.is_inside_use_directive(db) || reference.force_replace_directly
             });
 
+        self.pending_imports.clear();
+        self.pending_imports_into_empty_scopes.clear();
         let mut editors: IndexMap<FileId, SyntaxEditor, FxBuildHasher> = IndexMap::default();
         for reference in references_directly {
             let Some(editor) = editor_for(db, &mut editors, reference) else {
@@ -84,6 +97,19 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
             if !success {
                 self.retarget_reference_directly(editor, reference);
             }
+        }
+        for (scope, imports) in std::mem::take(&mut self.pending_imports_into_empty_scopes) {
+            let Some(editor) = scope.file_id().and_then(|file_id| editors.get_mut(&file_id))
+            else {
+                continue;
+            };
+            insert_use_items_into_empty_scope(
+                db,
+                editor,
+                &imports.scope,
+                &self.psi_factory,
+                imports.use_items,
+            );
         }
         for (_, editor) in editors {
             transaction.add_syntax_edit(editor)?;
@@ -480,7 +506,30 @@ impl<'db> RsMoveRetargetReferencesProcessor<'db> {
         use_path: &str,
         alias: Option<&str>,
     ) {
-        add_import(self.db, editor, &self.psi_factory, context, use_path, alias);
+        let db = self.db;
+        if let Some(scope) = import_scope(db, context) {
+            let key = (scope.syntax(db), use_path.to_owned(), alias.map(str::to_owned));
+            if !self.pending_imports.insert(key) {
+                return;
+            }
+            let is_empty = scope.children_of_type::<PsiNode<RsUseItem>>(db).is_empty()
+                && scope
+                    .children_of_type::<PsiNode<RsExternCrateItem>>(db)
+                    .is_empty();
+            if is_empty && use_path.contains("::") {
+                let use_item = PsiNode::new(self.psi_factory.create_use_item(use_path, "", alias));
+                self.pending_imports_into_empty_scopes
+                    .entry(scope.syntax(db))
+                    .or_insert_with(|| PendingImports {
+                        scope,
+                        use_items: Vec::new(),
+                    })
+                    .use_items
+                    .push(use_item);
+                return;
+            }
+        }
+        add_import(db, editor, &self.psi_factory, context, use_path, alias);
         if let Some(file) = context
             .containing_file(self.db)
             .and_then(|file| file.as_file().cloned())

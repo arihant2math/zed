@@ -5,7 +5,7 @@ use rover_core::psi::element::{
     AnyRsElement, AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
 use rover_core::psi::ext::{
-    AnyRsFieldDecl, AnyRsQualifiedNamedElement, PathKind, RsElementExt, RsMod, RsModExt, RsPathExt,
+    AnyRsFieldDecl, AnyRsItemsOwner, AnyRsQualifiedNamedElement, PathKind, RsElementExt, RsMod, RsModExt, RsPathExt,
     RsQualifiedNamedElement, RsQualifiedNamedElementExt, RsReferenceElement,
     RsReferenceElementBase, RsVisibilityRsVisibleExt, common_parent_mod,
 };
@@ -524,12 +524,9 @@ pub fn add_import(
     if !use_path.contains("::") {
         return;
     }
-    let block_scope = context
-        .ancestors_of_type::<PsiNode<RsBlock>>(db)
-        .find(|block| block.child_of_type::<PsiNode<RsUseItem>>(db).is_some());
     debug_assert!(context.cast::<AnyRsMod>().is_none());
     let use_item = PsiNode::new(psi_factory.create_use_item(use_path, "", alias));
-    match block_scope {
+    match import_block_scope(db, context) {
         Some(block) => block.insert_use_item_rs_use_item(db, editor, psi_factory, &use_item),
         None => {
             if let Some(containing_mod) = context.containing_mod(db) {
@@ -537,6 +534,20 @@ pub fn add_import(
             }
         }
     }
+}
+
+/// The scope [`add_import`] inserts the import for `context` into.
+pub fn import_scope(db: &RoverDb, context: &AnyRsElement) -> Option<AnyRsItemsOwner> {
+    match import_block_scope(db, context) {
+        Some(block) => Some(AnyRsItemsOwner::Block(block)),
+        None => context.containing_mod(db)?.cast::<AnyRsItemsOwner>(),
+    }
+}
+
+fn import_block_scope(db: &RoverDb, context: &AnyRsElement) -> Option<PsiNode<RsBlock>> {
+    context
+        .ancestors_of_type::<PsiNode<RsBlock>>(db)
+        .find(|block| block.child_of_type::<PsiNode<RsUseItem>>(db).is_some())
 }
 
 fn resolve_path(db: &RoverDb, path: &PsiNode<RsPath>) -> Option<AnyRsElement> {
