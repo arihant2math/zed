@@ -1,0 +1,451 @@
+{
+ "totals": {
+  "clap": 73,
+  "ripgrep": 80,
+  "rustlings": 10,
+  "serde": 101,
+  "tokio": 182
+ },
+ "groups": [
+  {
+   "code": "",
+   "message": "Unresolved reference: `_`",
+   "total": 268,
+   "files": 48,
+   "projects": {
+    "clap": 31,
+    "ripgrep": 47,
+    "rustlings": 4,
+    "serde": 43,
+    "tokio": 143
+   },
+   "top_names": [
+    [
+     "tracing",
+     28
+    ],
+    [
+     "self",
+     24
+    ],
+    [
+     "HistogramConfiguration",
+     15
+    ],
+    [
+     "windows",
+     8
+    ],
+    [
+     "cfg_attr",
+     8
+    ],
+    [
+     "all",
+     8
+    ],
+    [
+     "deny",
+     8
+    ],
+    [
+     "winapi_util",
+     7
+    ]
+   ],
+   "examples": [
+    "clap/clap_builder/src/builder/arg.rs:2380: ///         .action(ArgAction::Set)",
+    "ripgrep/crates/cli/src/hostname.rs:19: use winapi_util::sysinfo::{ComputerNameKind, get_computer_name};",
+    "rustlings/build.rs:7: let _ = std::fs::copy(\"dev/Cargo.toml\", \"dev-Cargo.toml\");",
+    "serde/serde/src/private/ser.rs:76: Unsupported::Enum => formatter.write_str(\"an enum\"),",
+    "tokio/examples/named-pipe-multi-client.rs:9: use windows_sys::Win32::Foundation::ERROR_PIPE_BUSY;"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "mismatched types",
+   "total": 50,
+   "files": 22,
+   "projects": {
+    "clap": 10,
+    "ripgrep": 16,
+    "rustlings": 1,
+    "serde": 21,
+    "tokio": 2
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_builder/src/output/usage.rs:305: if required_groups_members.contains(arg.get_id()) {",
+    "ripgrep/crates/cli/src/decompress.rs:403: /// # Ok::<(), Box<dyn std::error::Error>>(())",
+    "rustlings/src/watch.rs:167: rustix::termios::LocalModes::ICANON | rustix::termios::LocalModes::ECHO;",
+    "serde/serde/src/private/de.rs:248: Content::ByteBuf(b) => Content::ByteBuf(b.clone()),",
+    "tokio/tokio/tests/net_unix_pipe.rs:507: let (rx_fd, tx_fd) = nix::unistd::pipe2(OFlag::O_CLOEXEC | OFlag::O_NONBLOCK)?;"
+   ]
+  },
+  {
+   "code": "",
+   "message": "No such field",
+   "total": 35,
+   "files": 7,
+   "projects": {
+    "ripgrep": 4,
+    "tokio": 31
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/ignore/src/walk.rs:353: metadata: md,",
+    "tokio/tokio/src/runtime/builder.rs:342: before_poll: None,"
+   ]
+  },
+  {
+   "code": "E0603",
+   "message": "Function `_` is private",
+   "total": 22,
+   "files": 2,
+   "projects": {
+    "clap": 22
+   },
+   "top_names": [
+    [
+     "assert_matches",
+     9
+    ],
+    [
+     "load_runtime",
+     3
+    ],
+    [
+     "register_example",
+     1
+    ],
+    [
+     "basic_command",
+     1
+    ],
+    [
+     "feature_sample_command",
+     1
+    ],
+    [
+     "special_commands_command",
+     1
+    ],
+    [
+     "quoting_command",
+     1
+    ],
+    [
+     "aliases_command",
+     1
+    ]
+   ],
+   "examples": [
+    "clap/clap_complete_nushell/tests/completion.rs:11: common::register_example::<completest_nu::NuRuntimeBuilder>(\"static\", \"test\");"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "`_` doesn't implement `_` (required by {:?})",
+   "total": 8,
+   "files": 3,
+   "projects": {
+    "clap": 3,
+    "ripgrep": 5
+   },
+   "top_names": [
+    [
+     "Option<&Path>",
+     6
+    ],
+    [
+     "Option<&OsStr>",
+     1
+    ],
+    [
+     "&Option<&OsStr>",
+     1
+    ]
+   ],
+   "examples": [
+    "clap/clap_builder/src/parser/parser.rs:1028: attached_value,",
+    "ripgrep/crates/searcher/src/searcher/mod.rs:740: log::trace!(\"{:?}: searching using generic reader\", path);"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'[' expected, got '!'",
+   "total": 8,
+   "files": 3,
+   "projects": {
+    "serde": 8
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:153: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'(', '+', ',', '-', <operator>, '[' or '}' expected, got '=>'",
+   "total": 8,
+   "files": 3,
+   "projects": {
+    "serde": 8
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Use of moved value",
+   "total": 7,
+   "files": 3,
+   "projects": {
+    "clap": 6,
+    "rustlings": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_complete/src/engine/complete.rs:45: let current_state = next_state;",
+    "rustlings/src/watch.rs:144: match run_watch(app_state, notify_exercise_names)? {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Cannot move",
+   "total": 6,
+   "files": 3,
+   "projects": {
+    "ripgrep": 4,
+    "rustlings": 2
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/printer/src/json.rs:712: let msg = jsont::Message::Begin(jsont::Begin { path: self.path });",
+    "rustlings/src/exercise.rs:233: self.dir"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'!', '(', '::', '=>', if, '{' or '|' expected, got '.'",
+   "total": 5,
+   "files": 2,
+   "projects": {
+    "serde": 5
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got ','",
+   "total": 5,
+   "files": 2,
+   "projects": {
+    "serde": 5
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "E0747",
+   "message": "Constant provided when a type was expected",
+   "total": 4,
+   "files": 1,
+   "projects": {
+    "ripgrep": 4
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/core/flags/defs.rs:7968: pub(super) fn usize(v: &OsStr) -> anyhow::Result<usize> {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'syn'",
+   "total": 4,
+   "files": 2,
+   "projects": {
+    "serde": 4
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:153: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "E0004",
+   "message": "Match must be exhaustive",
+   "total": 3,
+   "files": 2,
+   "projects": {
+    "rustlings": 1,
+    "tokio": 2
+   },
+   "top_names": [],
+   "examples": [
+    "rustlings/src/list.rs:27: match event::read().context(\"Failed to read terminal event\")? {",
+    "tokio/tokio/src/runtime/blocking/schedule.rs:23: match &handle.inner {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "')', ',', '@' or '|' expected, got '.'",
+   "total": 3,
+   "files": 2,
+   "projects": {
+    "serde": 3
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Use of possibly uninitialized variable",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "clap": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_mangen/src/lib.rs:273: (args, args_with_heading) = args_with_heading"
+   ]
+  },
+  {
+   "code": "",
+   "message": "<pattern> expected, got '}'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "rustlings": 1
+   },
+   "top_names": [],
+   "examples": [
+    "rustlings/tests/test_exercises/exercises/compilation_failure.rs:2: let"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'Type'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:109: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'GenericArgument'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:180: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'TypeParamBound'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:209: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'WherePredicate'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:232: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 2 parameters but 3 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [],
+   "examples": [
+    "tokio/tokio/src/runtime/task/core.rs:264: #[cfg(all(tokio_unstable, feature = \"tracing\"))]"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 4 parameters but 5 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [],
+   "examples": [
+    "tokio/tokio/src/runtime/task/core.rs:315: #[cfg(tokio_unstable)]"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "the trait bound `_` is not satisfied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [
+    [
+     "Symbol: PartialEq<Symbol>",
+     1
+    ]
+   ],
+   "examples": [
+    "tokio/tokio/src/runtime/task/trace/symbol.rs:63: impl Eq for Symbol {}"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Cannot borrow immutable local variable `_` as mutable",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [
+    [
+     "release",
+     1
+    ]
+   ],
+   "examples": [
+    "tokio/tokio/tests/task_blocking.rs:273: release.send(()).unwrap();"
+   ]
+  }
+ ]
+}

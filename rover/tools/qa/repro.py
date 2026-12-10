@@ -8,6 +8,7 @@ is removed before opening; completion, hover and go-to-definition are requested 
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -23,13 +24,14 @@ def main():
     parser.add_argument("--binary", default="rover-lsp")
     parser.add_argument("--log-dir", default="/tmp")
     parser.add_argument("--items", type=int, default=15)
+    parser.add_argument("--init-options", default="{}", help="JSON initializationOptions for rover")
     parser.add_argument("--expect", action="append", default=[], help="report the rank of this completion label")
     parser.add_argument("project")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
     project = os.path.realpath(args.project)
     s = Session(args.server, project, args.binary, args.log_dir, "repro")
-    s.initialize({"checkOnSave": False} if args.server == "ra" else {})
+    s.initialize({"checkOnSave": False} if args.server == "ra" else json.loads(args.init_options))
     s.pump(120, lambda: s.ready_at is not None)
     s.pump(2)
     for rel in args.files:

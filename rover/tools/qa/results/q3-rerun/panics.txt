@@ -1,0 +1,50 @@
+### 3x at crates/rover-core/src/mir/schemas/mir_place.rs:73:22 (tokio: 3)
+message: deref projection of non-dereferenceable ty
+    <rover_core::mir::schemas::mir_place::MirPlaceTy>::projection_ty
+    <rover_core::mir::schemas::mir_place::MirPlace>::ty_from
+    <rover_core::mir::mir_builder::MirBuilder>::consume_by_copy_or_move
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::to_operand
+    <rover_core::mir::mir_builder::MirBuilder>::to_operand
+    <rover_core::mir::mir_builder::MirBuilder>::to_rvalue
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::to_operand
+    <rover_core::mir::mir_builder::MirBuilder>::to_call_operand
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::statement_expr
+    <rover_core::mir::mir_builder::MirBuilder>::statement_expr
+    <rover_core::mir::mir_builder::MirBuilder>::in_scope
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::build_function
+    <rover_core::mir::mir_builder::MirBuilder>::build_rs_function
+
+### 2x at crates/rover-core/src/mir/schemas/mir_place.rs:80:22 (ripgrep: 1, tokio: 1)
+message: index projection of non-indexable ty
+    <rover_core::mir::schemas::mir_place::MirPlaceTy>::projection_ty
+    <rover_core::mir::schemas::mir_place::MirPlace>::ty_from
+    <rover_core::mir::mir_builder::MirBuilder>::consume_by_copy_or_move
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::to_operand
+    <rover_core::mir::mir_builder::MirBuilder>::to_call_operand
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::expr_to_place
+    <rover_core::mir::mir_builder::MirBuilder>::expr_to_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_read_only_place
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::to_operand
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::to_temp
+    <rover_core::mir::mir_builder::MirBuilder>::statement_expr
+    <rover_core::mir::mir_builder::MirBuilder>::statement_expr
+    <rover_core::mir::mir_builder::MirBuilder>::in_scope
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+    <rover_core::mir::mir_builder::MirBuilder>::expr_into_place
+

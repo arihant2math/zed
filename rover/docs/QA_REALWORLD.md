@@ -768,3 +768,291 @@ cd rover/tools/qa/repro/proc_macro_crate && python3 ../../repro.py --binary rove
 New reproduction files: `repro/diagnostics/src/{cfg_expr_attr,copy_and_borrow,borrow_q,unsized_refs}.rs`
 (all compile with `cargo check --all-targets`), `repro/completion/src/complete_self_assoc.rs`,
 `repro/proc_macro_crate/`.
+
+---
+
+# Q3 final re-run (2026-12-10)
+
+Same projects, commits (ripgrep `3e85c6c`, serde `0233d41`, tokio `b1ad429`, rustlings `e636ebe`, clap
+`275db34`), seeds and sampled positions (306 positions, 19 grep-truth) as §2, same harness and flags as Q1/Q2;
+`rustlings-sol` regenerated from rustlings. Server: release `rover-lsp` of worktree HEAD `653ad4a6a2` (after the
+whole swarm, including RW6 completion latency and memory, R-050 default Cargo features, R-022 MIR borrow checker,
+R-062/R-064/R-065 incremental/caching/hang work) against rust-analyzer 1.100.1. Nothing was fixed or patched:
+unlike Q2, `cargo build --release -p rover-lsp` builds at HEAD as is. Raw aggregates:
+`rover/tools/qa/results/q3-rerun/` (`summary.json`, `diagnostics.json`, `panics.txt`) and
+`rover/tools/qa/results/q3-rerun/all-features/` (the supplementary run below).
+
+Caveats:
+
+- **Default configuration changed since Q2.** R-050 made rover enable only the `default` Cargo features of
+  workspace members (Q1/Q2 enabled all of them: `cargo metadata --all-features` was reflected in `cfg(feature = ..)`).
+  The headline run is the out-of-the-box configuration (so `cfg(feature = "x")` code of non-default features is
+  *disabled*). To keep the comparison with Q2 meaningful the whole run was repeated with the initialization option
+  `{"cargo": {"features": "all"}}` (rover only; added as `qa.py run --init-options` and `repro.py --init-options`);
+  its numbers are in the last column of the tables as "all features".
+- The machine was shared (load average 12–18 during the run). rust-analyzer was much faster than in Q2 this time (ready
+  3.0–4.9 s vs 6.4–11.5 s), so absolute seconds are not comparable with Q2; compare ratios to rust-analyzer in the
+  same run. Rover keeps persistent stdlib/macro caches in `~/.cache/rover` (R-064); the runs used a warm cache. One
+  cold-cache check (`XDG_CACHE_HOME` empty, ripgrep) reached ready in 2.8 s, i.e. within the noise.
+- One of the errors counted is not a false positive: rustlings'
+  `tests/test_exercises/exercises/compilation_failure.rs` (deliberately broken, 1 parser error), as in Q2.
+- Zero `panicked` lines in Q2; five in Q3 (all in the new MIR builder, Q3.4).
+
+## Q3.1 Headline: before / after
+
+| Metric | Q1 rover | Q2 rover | **Q3 rover** (default features) | Q3 rover (all features) | rust-analyzer (Q1 / Q2 / **Q3**) |
+|---|---|---|---|---|---|
+| Error diagnostics on 717 files that `cargo check` accepts | 19,709 | 399 | **637** (+60% vs Q2, −97% vs Q1) | 446 (+12% vs Q2) | – |
+| Files with ≥1 false error | 511 / 717 (71%) | 71 (10%) | **93 (13%)** | 78 (11%) | – |
+| – of which inside code rover itself marks `Conditionally disabled` | – | 223 (56%) | **443 (70%)** | 243 (54%) | – |
+| Completion: expected item offered (298 positions) | 58.4% | 94.6% | **94.3%** (95.0% after retry) | 94.3% | 88.6 / 88.6 / **88.6%** |
+| – method / path / ident | 55.9 / 58.8 / 60.6% | 95.1 / 93.1 / 95.7% | **95.1 / 93.1 / 94.7%** | 95.1 / 93.1 / 94.7% | 94.1 / 86.3 / 85.1% |
+| Completion requests failing with a panic | 46 (15%) | 0 | **0** | 0 | 0 |
+| Completion requests cancelled by a change | 2 | 2 | **2** | 2 | 0 |
+| Completion latency median / p95 | 82 / 1,790 ms | 120 / 537 ms | **37 / 125 ms** | 38 / 139 ms | 16 / 72 → 21 / 129 → **14 / 76 ms** |
+| – method median / p90 / max | 72 ms / – / – | 198 / 402 / 6,515 ms | **56 / 113 / 442 ms** | – | Q3: 17 / 40 / 387 ms |
+| – path median / p90 / max | 46 ms / – / – | 82 / 297 / 1,708 ms | **24 / 70 / 148 ms** | – | Q3: 10 / 34 / 201 ms |
+| – ident median / p90 / max | 705 ms / 2.0 s / 3.2 s | 107 / 265 / 1,644 ms | **30 / 93 / 496 ms** | – | Q3: 18 / 59 / 420 ms |
+| Completion items median (ident Q1: 7,680) | – | 92 | **96** | – | 59 |
+| Completion payload median / largest | 4.7 MB (ident) / 9,212 KiB | 37 / 227 KiB | **40 / 227 KiB** | – | 57 / 438 KiB |
+| Go-to-definition: a target returned (306 positions) | 81.7% | 94.8% | **94.4%** | 94.8% | 90.2 / 90.2 / **90.2%** |
+| Hover present | 81.7% | 94.8% (1 `<unknown>`) | **94.4%** (1 `<unknown>`) | – | 91.5% |
+| Definition agrees with rust-analyzer where both answer | 229 / 236 (97.0%) | 266 / 275 (96.7%) | **266 / 275 (96.7%)** | – | – |
+| Definitions only rust-analyzer returns / only rover returns | 40 / 14 | 1 / 15 | **1 / 14** | – | |
+| Definition vs grep truth (19 positions) | 18 / 19 | 18 / 19 | **18 / 19** | – | 17 / 19 |
+| Completion: only rover hits / only rust-analyzer hits | 18 / 108 | 22 / 4 | **22 / 5** | – | |
+| Peak RSS, largest project | 10.2 GiB (tokio) | 5.7 GiB (clap) | **5.3 GiB (clap)** | 5.3 GiB (clap) | 1.9 / 1.9 / **1.9 GiB** (tokio) |
+| Peak RSS, tokio | 10.2 GiB | 4.2 GiB | **3.9 GiB** | 3.9 GiB | 1.9 GiB |
+| Server crashes | 0 | 0 | **0** | 0 | 0 |
+| Panics logged (any) | 1,346 | 0 | **5** (MIR builder, 2 families) | 5 | 0 |
+| – stale-PSI panics (`does not exist in the current file version`) | 1,346 | 0 | **0** | 0 | |
+| Rover diagnostics per file, median | 0.12 s | 0.19 s | **0.067 s** | 0.07 s | – |
+| Hover median latency | – | 6 ms | **3 ms** | – | 10 ms |
+
+Per project (`rover / rust-analyzer`; Q2 values in brackets, Q1 in braces where the metric exists):
+
+| | ripgrep | serde | tokio | rustlings | rustlings-sol | clap |
+|---|---|---|---|---|---|---|
+| rover error diagnostics, default features | 119 [73] {3,405} | 110 [107] {7,922} | 185 [156] {2,251} | 10 [10] {525} | 0 [0] {133} | 213 [53] {5,473} |
+| – all features | 80 | 101 | 182 | 10 | 0 | 73 |
+| files with ≥1 error (default / all features) | 25 / 24 of 102 [18] | 12 / 12 of 89 [13] | 27 / 24 of 200 [24] | 6 / 6 of 31 [6] | 0 of 95 [0] | 23 / 12 of 200 [10] |
+| ready (s) | 5.4 / 3.0 [14.3 / 11.5] | 1.8 / 2.9 [10.3 / 7.9] | 7.1 / 4.9 [24.3 / 11.0] | 3.3 / 3.2 [8.1 / 8.2] | 1.5 / 2.8 [7.0 / 6.4] | 19.3 / 3.6 [26.7 / 6.6] |
+| root-file diagnostics after ready (s) | 10.4 [27.3] | 6.3 [20.3] | 13.5 [53.1] | 8.1 [14.8] | 5.5 [13.8] | 25.2 [34.0] |
+| first diagnostics (s) | 0.13 [0.73] | 0.06 [0.12] | 0.10 [0.27] | 0.06 [0.12] | 0.02 [0.02] | 0.04 [0.07] |
+| RSS at ready (MiB) | 2,378 / 1,048 [2,588] | 2,087 / 913 [2,332] | 3,405 / 1,457 [3,878] | 2,696 / 954 [2,872] | 1,992 / 778 [2,073] | 4,357 / 1,188 [4,333] |
+| RSS after the diagnostics pass (MiB) | 2,777 [2,971] | 3,075 [3,584] | 3,801 [4,188] | 2,787 [2,969] | 2,081 [2,258] | 5,159 [5,484] |
+| peak RSS (MiB) | 2,903 / 1,389 [3,148 / 1,393] | 3,333 / 1,294 [3,838 / 1,296] | 3,964 / 1,920 [4,334 / 1,922] | 2,827 / 1,168 [3,016 / 1,180] | 2,105 / 925 [2,282 / 935] | 5,391 / 1,492 [5,787 / 1,494] |
+| completion hit % | 96 / 86 [96] | 88 / 92 [90] | 89.6 / 77.1 [90] | 100 / 100 [100] | 100 / 98 [100] | 92 / 78 [92] |
+| – method / path / ident | 94 / 94 / 100 | 94 / 82 / 88 | 82 / 94 / 93 | 100 / 100 / 100 | 100 / 100 / 100 | 100 / 88 / 88 |
+| completion median / p95 (ms) | 30 / 90 vs 18 / 62 [212 / 826] | 41 / 157 vs 17 / 175 [134 / 646] | 63 / 148 vs 27 / 54 [186 / 453] | 29 / 112 vs 13 / 71 [82 / 248] | 18 / 49 vs 10 / 19 [59 / 174] | 63 / 442 vs 13 / 386 [141 / 1,489] |
+| largest completion payload (KiB) | 160 | 122 | 227 | 144 | 116 | 136 |
+| hover / definition present % | 96 / 96 [98] | 88 / 88 [88] | 90 / 90 [90] | 98 / 98 [98] | 100 / 100 [100] | 94 / 94 [94] |
+| diagnostics per file, median (s) | 0.12 [0.48] | 0.10 [0.24] | 0.07 [0.20] | 0.09 [0.19] | 0.02 [0.04] | 0.08 [0.21] |
+
+Readout:
+
+- **Performance and memory improved clearly (RW6 and the caching work):** completion median 120 → 37 ms
+  (method 198 → 56 ms, p95 537 → 125 ms, worst case 6.5 s → 0.5 s), median diagnostics per file 0.19 → 0.07 s, time to
+  ready 0.5–1.8× rust-analyzer on five of six projects (Q2: 1.0–2.2× on the same five), root-file diagnostics
+  after ready 5–25 s (Q2: 14–53 s). Peak RSS is down another 6–13% (clap 5.8 → 5.4 GiB, serde 3.8 → 3.3 GiB, tokio
+  4.3 → 4.0 GiB; Q1: 10.2 GiB on tokio), but still **2.1–3.6× rust-analyzer's** (clap 3.6×, serde 2.6×,
+  rustlings 2.4×, sol 2.3×, tokio 2.1×, ripgrep 2.1×), and rover still grows during the diagnostics pass
+  (serde 2.1 → 3.1 GiB, clap 4.4 → 5.2 GiB, tokio 3.4 → 3.8 GiB).
+- **clap is the outlier for load time:** 19.3 s to ready vs rust-analyzer's 3.6 s (5.4×; Q2 4.0×), and 25 s until the
+  root file's diagnostics reflect the loaded project.
+- **Completion and navigation quality is flat vs Q2:** hit rate 94.3% (Q2 94.6%: one more miss, serde `end`/clap `raw`
+  class), goto 94.4%, identical agreement with rust-analyzer. Both still beat rust-analyzer (88.6% / 90.2%).
+- **False errors went up vs Q2 (399 → 637, +60%)**, entirely because of problem 1 below: the default is now "only
+  default Cargo features", so more code is disabled, and error inspections still run in disabled code. With all
+  features the run is at 446 (+47 vs Q2), mostly doc-test and borrow-checker diagnostics that Q2 did not itemize (Q3.2). Rover
+  is still clean on rustlings-sol (0 errors on 95 files) and rustlings (10).
+
+## Q3.2 Remaining false-positive diagnostics (637; 446 with all features)
+
+Grouped by diagnostic (`results/q3-rerun/diagnostics.json`; "all feat." in the last column):
+
+| # | Q2 → Q3 | all feat. | Files | Diagnostic | Cause |
+|---|---|---|---|---|---|
+| 1 | 227 → **467** | 268 | 64 | `Unresolved reference` | 402 inside cfg-disabled ranges (by project, all `Unresolved`: clap 182, tokio 144, ripgrep 86, serde 51, rustlings 4; mostly code gated on non-default features: clap `unstable-shell-tests`/`unstable-ext`/`env`, ripgrep `pcre2`, plus windows/`tracing`/`tokio_unstable` as before), 26 in doc comments (below), 39 elsewhere (serde_derive cascade of H, serde `test_suite`, clap `CompleteEnv`, tokio `Self` in disabled impls) |
+| 2 | 41 → **51** | 50 | 23 | `E0308 mismatched types` | (counts approximate) `.clone()`/`.to_owned()` of `&Vec`/`&Box` 8 (J1), `Borrow<Q>` `&Id` vs `&str` 9 (J2), serde_derive visitors cascade of H 15, serde `at_most_one` `Option<Option<..>>` 4, serde `Impossible<..>` 2, bitflags `\|` 3 (L), doc-test `# Ok::<(), Box<dyn Error>>(())` 9 (new, Q3.2 D1) |
+| 3 | 35 → **35** | 35 | 7 | `No such field` | cfg-disabled field initializers (tokio 31, ripgrep 4) |
+| 4 | 22 → **18** | 22 | 1 | `E0603 Function `_` is private` | clap `tests/common.rs` (G); 4 fewer in the default run because the tests using it are in disabled code |
+| 5 | 38 → **38** | 38 | 5 | parser errors | inner attributes in `match` bodies (serde_derive 37 + 1 deliberate rustlings fixture) |
+| 6 | 15 → **7** | 7 | 4 | `Cannot move` (6), `Use of moved value` (1) | `Option<&Path>`/`Option<&str>` not `Copy` (J3) |
+| 7 | 8 → **5** | 8 | 1 | `E0277 `Option<&Path>` doesn't implement `Debug`` | `&T: Debug` for unsized `T` (J3) |
+| 8 | 4 → **4** | 4 | 1 | `E0747` | fn named like a primitive (I) |
+| 9 | – → **3** | 0 | 3 | `E0277 the trait bound `_` is not satisfied` | `X: Display`/`Stream`/`PartialEq` unsatisfied for impls that sit in a **module disabled by cfg** (tokio-stream wrappers, tokio `trace::symbol`): items of disabled files are analyzed without their sibling impls |
+| 10 | – → **3** | 3 | 2 | `E0004 Match must be exhaustive` | matches over cfg-dependent enums (tokio `Handle::inner`), rustlings `crossterm::Event` |
+| 11 | – → **2** | 2 | 2 | `E0061` | cfg on call arguments (tokio `task/core.rs`) |
+| 12 | – → **3** | 3 | 2 | `Use of moved value` + `Use of possibly uninitialized variable` (clap `mangen`), `Cannot borrow immutable local` (tokio `release.send(())`) | destructuring assignment, new (D2 below); the tokio one is not reduced |
+| 13 | – → **1** | 0 | 1 | `E0046 Not all trait items implemented` (28 missing) | serde_core `NeverDeserializer` `impl` in a `cfg(feature = "unstable")` item: `forward_to_deserialize_any!` is not expanded in disabled code |
+
+The Q2 classification by *start inside a range rover marks as `Conditionally disabled code`* gives **443 of 637 (70%)** now
+(Q2: 223 of 399) and **243 of 446** with all features. Per project (default features): clap 183, tokio 150, ripgrep 90,
+serde 16, rustlings 4. The additional ≈ 200 vs all features are code gated on non-default features
+(`unstable-*`, `env`, `pcre2`, `sync`, ...). Another 30 errors are in `///`/`//!` doc comments outside such ranges
+(58 in total, 50 with all features).
+
+Cause analysis of what is new since Q2:
+
+**D0 (amplified). Error inspections still run inside cfg-disabled code.** Unchanged defect, bigger exposure
+since R-050. Minimal reproduction `rover/tools/qa/repro/q3` (`src/features.rs`, `src/gated.rs`; compiles clean with
+`cargo check --all-targets` and `--all-features`):
+
+```rust
+// Cargo.toml: [features] extra = []      src/lib.rs: #[cfg(feature = "extra")] pub mod gated;
+pub fn value() -> u8 {
+    #[cfg(feature = "extra")]
+    { extra() }                          // Unresolved reference: `extra` (default features)
+    #[cfg(not(feature = "extra"))]
+    { 0 }
+}
+// gated.rs (a whole file behind the cfg)
+impl fmt::Display for Lagged { .. }
+impl std::error::Error for Lagged {}     // E0277 the trait bound `Lagged: Display` is not satisfied
+```
+
+`repro.py --binary rover-lsp --init-options '{"cargo":{"features":"all"}}' . src/gated.rs` gives 0 diagnostics.
+The disabled file's `impl Display` is not part of the def map, but the file is still checked; the three tokio
+`E0277` (group 9: tokio-stream wrappers, `trace::symbol`) and the serde `E0046` (group 13) are this. Suspected: same as Q2 D (`rover-ide` annotator and
+inference walker skipping cfg-disabled items, now including files that are `mod`-declared behind a cfg).
+
+**D1. Doc-test injection reports errors the compiler never sees (26 in tokio, 28 in clap (20 with all features), 4 + 5 in ripgrep).**
+Three distinct causes, all in `src/doctest.rs` of the repro:
+
+```rust
+/// ```
+/// let n = open("a");
+/// # Ok::<(), Box<dyn std::error::Error>>(())    // E0308 expected `()`, found `Result<(), <unknown>>`
+/// ```
+pub fn open(_name: &str) -> u32 { 1 }
+
+/// ```
+/// # #[cfg(unix)] {                              // whole block "Conditionally disabled code" on Linux
+/// let s = OsString::from_vec(vec![b'H', b'i']);
+/// let mut itr = s.as_encoded_bytes().iter();    // Unresolved reference: `s`, `itr`, `Some`
+/// # }
+/// ```
+pub fn raw() {}
+```
+
+(a) The trailing `Ok::<(), E>(())` hidden line makes the injected `main` return `()`; rustdoc wraps the body in
+`fn main() -> Result<(), E>` when it sees it (9 errors, ripgrep). (b) `# #[cfg(unix)] {` is evaluated with a cfg set
+that lacks `unix` (the same `cfg(unix)` in ordinary code is enabled), so the block is marked disabled while the
+statements around it are analyzed as enabled (16 in clap `arg_matches.rs`, `get_raw`). (c) Doc comments of
+cfg-disabled items (tokio `cfg_unstable!` enum variants, `UnhandledPanic`) are still injected and checked (26 in
+`runtime/builder.rs`). Suspected: `rover-ide` `rs_doctest_injection*` (wrapper generation, cfg set of the injected
+file, ownership of the doc by a disabled item).
+
+**D2. Destructuring assignment in a loop** (R-022; `src/destructuring_assign.rs`, clap `clap_mangen/src/lib.rs:273`):
+
+```rust
+pub fn split(mut rest: Vec<u8>, keys: &[u8]) -> usize {
+    let mut total = 0;
+    for k in keys {
+        let evens;
+        (evens, rest) = rest.into_iter().partition::<Vec<u8>, _>(|&a| a == *k);
+        // Use of moved value / Use of possibly uninitialized variable
+        total += evens.len();
+    }
+    total
+}
+```
+
+`rest` is re-assigned by the same statement that moves it, and `evens` is initialized by the tuple pattern; neither is
+recognized. Suspected: `rover-core::mir` lowering of an assignment with a tuple/destructuring left-hand side.
+
+Unchanged from Q2 (same reductions): H inner attributes in match bodies (`match_inner_attr.rs`, 83 errors
+in serde_derive = 13% of all), G `tests/common.rs`, I fn named like a
+primitive, J1 `&Vec`/`&Box` `.clone()` (`copy_and_borrow.rs`, `clone_ref_binding.rs`), J2 `Borrow<Q>` (`borrow_q.rs`),
+J3 `&T` for unsized `T` (`unsized_refs.rs`), L bitflags `|`. Fixed since Q2: K, `proc_macro` crate
+(`repro/proc_macro_crate`: 0 diagnostics; serde_derive has no `proc_macro` error left).
+
+## Q3.3 Completion and go-to-definition
+
+Rover misses 17 scored completion positions (Q2: 16) plus 2 cancelled by a change (ripgrep `tests/input.rs:130`, serde
+`test_enum_untagged.rs:300`; rust-analyzer finds both). 14 of the misses are shared with rust-analyzer: macro token trees
+(serde_derive `quote!` ×4, clap `arg!` ×2), cfg-disabled code or optional dependencies (ripgrep `pathutil.rs` `is_hidden`,
+tokio `semaphore.rs` `Span`), cfg-gated types (tokio `time_alt/tests.rs`, `fs/file/tests.rs`); pattern binding sites
+(serde `enum_untagged.rs`, tokio `idle_notified_set.rs`, rustlings `notify_event.rs`, rustlings-sol `conversions4.rs`) are
+excluded from the score for both servers.
+Rover-only misses (rust-analyzer finds the item) are the same three as in Q2:
+
+| Position | Cause |
+|---|---|
+| serde `serde_core/src/ser/impls.rs:309` `state.end()` | trait method brought in by a `use` *inside the function body* |
+| tokio `tokio-stream/tests/stream_fused.rs:227` `is_terminated` (also the only definition rover lacks) | method on a `Chain<..>` of generic adapters |
+| clap `builder/range.rs:171` `Self::raw(..)` | inherent `pub(crate)` fn after `Self::` inside `impl Trait for Ty` (only `from` offered) |
+
+All Q2 completion reproductions are unchanged (`complete_self_assoc.rs`: `from` only; `complete_expr.rs`: `Some`/`None`/`Ok`
+at ranks 30/28/29 behind `pub`, `pub(crate)`, `async`, `const`, `enum`, `extern`, `fn`, ...; but now 124 items in 7 ms instead
+of 52 ms). Go-to-definition: the 9 disagreements with rust-analyzer are the same trait-declaration-vs-impl cases.
+
+## Q3.4 Crash signatures
+
+No process exit, no stale-PSI panic (`edit_roundtrip.py src/stale_stub.rs 7 8 2`: 0 diagnostics, 0 panics). New: 5 panics
+in the MIR builder, in 2 families, caught per inspection (the borrow-check result of the affected function is lost; no error is
+reported to the user). Found by opening each tokio/ripgrep file in turn
+(`ripgrep crates/searcher/src/lines.rs`, tokio `tokio-util/src/time/delay_queue.rs`, `tokio/src/sync/broadcast.rs`);
+they reproduce on every open of such a file.
+
+| Count | Location | Message | Trigger |
+|---|---|---|---|
+| 3 | `rover-core/src/mir/schemas/mir_place.rs:73` (`projection_ty`) ← `MirPlace::ty_from` ← `MirBuilder::consume_by_copy_or_move` | `deref projection of non-dereferenceable ty` | a Copy field read through an overloaded `Deref` used as a call argument: `take(arc.rx)`, `take(guard.rx)` |
+| 2 | `mir_place.rs:80` (same path) | `index projection of non-indexable ty` | a Copy field of an element of an overloaded `Index`: `take(vec[0].a)` (ripgrep `lines.rs` `loc(t, lines[0].start, lines[0].end)`, `lines: Vec<Range<usize>>`) |
+
+Minimal reproductions (`repro/q3/src/mir_deref.rs`, `mir_index.rs`; both compile; run with `RUST_BACKTRACE=1`
+and read the stderr log of `repro.py`):
+
+```rust
+fn take(a: usize) -> usize { a }
+pub struct Tail { pub rx: usize }
+pub fn shared(a: std::sync::Arc<Tail>) -> usize { take(a.rx) }   // panic: deref projection of non-dereferenceable ty
+pub struct P { pub a: usize }
+pub fn first(v: Vec<P>) -> usize { take(v[0].a) }                 // panic: index projection of non-indexable ty
+```
+
+`take(v[0].a)` on a slice `&[P]` and `take((*b).rx)` on a `Box` are fine: only places whose projection goes through an
+overloaded `Deref`/`Index` (`Arc`, `MutexGuard`, `Vec`) panic. Suspected: `MirBuilder::consume_by_copy_or_move`
+building the place type from the unadjusted base type (no adjustment to the overloaded-deref result).
+
+## Q3.5 Updated prioritized problem list
+
+Status of the Q2 list (§Q2.5): #6 time-to-useful-diagnostics/latency is **much improved** (completion p95 537 → 125 ms,
+diagnostics per file 0.19 → 0.07 s, ready ≤1.8× rust-analyzer except clap); #7 memory **slightly improved** (−6…−13%) but
+still 2.1–3.6× rust-analyzer; #8 `proc_macro` crate **fixed**; #1–#5, #9–#12 are **open**; two new problems appeared (cfg
+doc-test injection and MIR panics/borrowck).
+
+| # | Problem | Impact (this run) | Suspected subsystem | Evidence |
+|---|---|---|---|---|
+| 1 | Error inspections, inference and doc-test injection run inside cfg-disabled code: arms, blocks, statements, field initializers, call arguments, whole disabled items and **whole `mod` files behind a cfg**; with the new default-features-only mode, large amounts of feature-gated code are disabled | **443 of 637 errors (70%)**; 243 of 446 with all features; every clap/tokio/ripgrep file that touches optional features | `rover-ide` annotator/inspection framework, `rover-core::types::infer` walker, name resolution for disabled elements, `rs_doctest_injection*` | §Q2.2 D, Q3.2 D0, `repro/diagnostics/src/cfg_*.rs`, `repro/q3/src/{features,gated}.rs` |
+| 2 | Inner attributes in `match` bodies not parsed | 83 errors (parser + cascade, 13%) in serde_derive; broken highlighting for the rest of each match | `rover-syntax` match-arm-list grammar | §Q2.2 H, `match_inner_attr.rs` |
+| 3 | Method probing / impl selection with defaulted or unresolved type parameters: `&Vec`/`&Box` `.clone()`, `Borrow<Q>`, bitflags `\|`, `Option<Option<..>>` from generic `at_most_one` | ≈26 errors, silent wrong types elsewhere | `rover-core::types::infer` method probe, `resolve::impl_lookup` | J1, J2, L, `copy_and_borrow.rs`, `borrow_q.rs` |
+| 4 | Doc-test injection: hidden `# Ok::<(), E>(())` return, `# #[cfg(unix)] {` evaluated with a cfg set lacking `unix`, docs of cfg-disabled items | 58 errors in doc comments (30 outside disabled ranges); new in the Q3 itemization | `rover-ide` doctest injection contributor | Q3.2 D1, `repro/q3/src/doctest.rs` |
+| 5 | MIR builder panics on Copy field reads through overloaded `Deref`/`Index` used as call arguments (`f(arc.x)`, `f(v[i].x)`) | 5 panics; the borrow-check result of the affected function is silently lost (these are very common code shapes) | `rover-core::mir::mir_builder` (`consume_by_copy_or_move`), `mir_place` | Q3.4, `repro/q3/src/mir_{deref,index}.rs` |
+| 6 | `&T` `Copy`/`Debug` for unsized `T` (`Option<&Path>`, `Option<&str>`) and move-checker false positives (incl. destructuring assignment of a moved local in a loop) | 13 + 2 errors | `rover-core::resolve::impl_lookup`, `rover-core::mir` assignment lowering | J3, `unsized_refs.rs`, Q3.2 D2 |
+| 7 | Files owned by the wrong crate (`tests/common.rs`) | 18–22 `E0603` | `rover-core::crate_`, `rover-cargo` target discovery | G, `tests/it.rs` |
+| 8 | Memory: peak 2.1–5.4 GiB (rust-analyzer 0.9–1.9 GiB, 2.1–3.6×); RSS keeps growing after ready (+0.1–1.0 GiB during the diagnostics pass) | an editor session on a mid-size workspace costs 3–5 GiB | `rover-db` revision GC and cache retention | §Q3.1 |
+| 9 | Load time of macro-heavy workspaces: clap ready 19.3 s vs 3.6 s (5.4×), root-file diagnostics 25 s after start | slow first impression on clap-like crates only; other projects ≤1.8× | `rover-lsp::engine::project` loading, def-map construction with many macros | §Q3.1 |
+| 10 | Completion gaps and ranking: `Self::` assoc fns in trait impls, trait methods imported by a fn-body `use`, `Chain::is_terminated`; keywords ranked above `Some`/`None`/`Ok`/`Err` | 3 rover-only misses; ranking worse than rust-analyzer | `rover-ide` completion providers, `rover-core::resolve` scoped imports | Q3.3, `complete_self_assoc.rs`, `complete_expr.rs` |
+| 11 | Function named like a primitive resolves generic argument to the function | 4 `E0747` | `rover-core::resolve` namespace selection | I, `fn_named_like_type.rs` |
+| 12 | Requests cancelled by background macro expansion | 2 of 306 completions | `rover-lsp` cancellation | §3 |
+| 13 | Residual, not reduced: `E0004` on cfg-dependent enums, `Self::ASSOC` in array lengths (serde `test_self.rs`), `use serde_derive::..` of a proc-macro dev-dependency, tokio `release.send(())` borrow error | ≈10 errors | not reduced | `diagnostics.json` |
+
+Items 1–4 account for roughly 85% of the 637 errors (1: 443, incl. most doc-test errors in disabled items; 2: 83; 3: ≈26;
+4: ≈30 outside disabled ranges; the groups overlap slightly). Fixing 1 alone brings the run to roughly 190 errors, i.e. below Q2.
+
+## Q3.6 Repeating the Q3 run
+
+```
+rover/tools/qa/run_all.sh /tmp/qa-q3                  # clones, builds, runs everything, ~25 min
+python3 rover/tools/qa/qa.py run --server rover --binary /tmp/qa-q3/rover-lsp --project NAME --name NAME \
+    --entry FILE --positions /tmp/qa-q3/out/NAME.positions.json --log-dir DIR --out OUT.json --diagnostics \
+    --init-options '{"cargo":{"features":"all"}}'      # the all-features variant (rover only)
+cd rover/tools/qa/repro/q3 && python3 ../../repro.py --binary rover-lsp . src/*.rs
+cd rover/tools/qa/repro/q3 && RUST_BACKTRACE=1 python3 ../../repro.py --binary rover-lsp . src/mir_deref.rs src/mir_index.rs
+```
+
+New reproduction crate: `repro/q3` (`src/{cfg_unix,features,gated,doctest,destructuring_assign,mir_deref,mir_index}.rs`; the crate
+has the features `extra` and `unstable`, and compiles with `cargo check --all-targets [--all-features]` and
+`cargo test --doc`). `cfg_unix.rs` is a control: `cfg(unix)` is enabled in ordinary code and only wrong inside doc tests.

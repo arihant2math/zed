@@ -1,0 +1,17 @@
+[workspace]
+
+[package]
+name = "rover-qa-q3"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+extra = []
+unstable = []
+
+[lints.rust]
+dead_code = "allow"
+unused = "allow"
+unexpected_cfgs = "allow"

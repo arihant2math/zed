@@ -516,7 +516,7 @@ def run(args):
         positions = json.load(f)
     target_dir = os.path.join(os.path.dirname(project), "target-" + args.name)
     s = Session(args.server, project, args.binary, args.log_dir, args.name, target_dir)
-    init_options = {"checkOnSave": False} if args.server == "ra" else {}
+    init_options = {"checkOnSave": False} if args.server == "ra" else json.loads(args.init_options)
     result = {"server": args.server, "project": args.name, "project_root": project, "positions": [], "files": []}
     result["initialize_s"] = round(s.initialize(init_options), 3)
 
@@ -801,6 +801,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--log-dir", required=True)
     p.add_argument("--diagnostics", action="store_true")
+    p.add_argument("--init-options", default="{}", help="JSON initializationOptions for rover")
     p.add_argument("--max-files", type=int, default=0)
     p.add_argument("--ready-timeout", type=float, default=600)
     p.add_argument("--settle-after-ready", type=float, default=5)
