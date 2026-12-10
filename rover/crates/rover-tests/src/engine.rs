@@ -802,6 +802,14 @@ impl TestEngineHooks for RoverEngine {
         presentation::implementation_view_text(db, editor)
     }
 
+    fn goto_implementation_targets(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+    ) -> HookResult<Vec<String>> {
+        navigation::goto_implementation_targets(db, editor)
+    }
+
     fn documentation_urls(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
         presentation::documentation_urls(db, editor)
     }

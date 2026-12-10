@@ -1451,6 +1451,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("implementation_view_text"))
     }
 
+    /// `CodeInsightTestUtil.gotoImplementation` at the caret: the targets `GotoImplementationHandler`
+    /// finds once its background search completes, each rendered like
+    /// `GotoTargetHandler.GotoData.getComparingObject` as its presentable, container and
+    /// location texts joined by spaces.
+    fn goto_implementation_targets(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+    ) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("goto_implementation_targets"))
+    }
+
     /// `RsDocumentationProvider.getUrlFor` of the documentation target at the caret: the URLs
     /// of its external documentation.
     fn documentation_urls(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<String>> {
