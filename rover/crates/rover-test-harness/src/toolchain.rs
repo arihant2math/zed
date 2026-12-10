@@ -25,11 +25,12 @@ use rover_cargo::toolchain::{RsToolchainBase, RustChannel};
 use rover_db::index::SourceRootKind;
 use rover_db::{Change, RoverDb};
 use rover_ide::framework::{Annotation, HighlightSeverity};
+use rover_ide::typing::paste::Transferable;
 use smol_str::SmolStr;
 use tempfile::TempDir;
 
 use crate::descriptors::ProjectDescriptor;
-use crate::file_tree::{FileTree, FileTreeBuilder, TestProject, file_tree};
+use crate::file_tree::{FileTree, FileTreeBuilder, TestProject, file_tree, file_tree_from_text};
 use crate::fixture::{RsTestBase, TestFixture, check_testmarks};
 use crate::harness::{HighlightFlags, annotation_to_marker};
 use crate::hooks::{HighlightRequest, expect_hook};
@@ -38,6 +39,7 @@ use crate::kotlin_dsl::file_tree_from_kotlin;
 use crate::markers::{
     HighlightCheck, HighlightMarker, STANDARD_HIGHLIGHT_TAGS, extract_carets, parse_highlighting,
 };
+use crate::util::trim_indent;
 use crate::stdlib_cache::{TestToolchain, test_toolchain};
 
 /// The toolchain tests run Cargo with, `RustupTestFixture.toolchain`.
@@ -636,5 +638,25 @@ pub fn toolchain_annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupp
             .unwrap_or(defaults.ignore_extra_highlighting),
     };
     test_base.check_tree(flags, &tree);
+    Ok(())
+}
+
+/// `RsConvertJsonToStructCopyPasteToolchainTest.doCopyPasteTest(before, after, toPaste)`: pastes
+/// JSON at the caret of a project loaded by Cargo, so whether `serde` is a dependency comes from
+/// the real manifest.
+pub fn convert_json_to_struct_copy_paste_driver(
+    ctx: &DriverContext<'_>,
+) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let (before, after, to_paste) = (call.string(0)?, call.string(1)?, call.string(2)?);
+    let tree = file_tree_from_text(before);
+    RsWithToolchainTestBase::new(ctx.base()).run(|f| {
+        let project = f.create(&tree);
+        let contents = Transferable::new(Some(to_paste.to_owned()));
+        f.configure_from_temp_project_file(project.file_with_caret());
+        let hooks = f.hooks().clone();
+        f.with_editor(|db, editor| expect_hook(hooks.paste(db, editor, &contents)));
+        assert_eq!(trim_indent(after), f.file_text());
+    });
     Ok(())
 }

@@ -3100,6 +3100,11 @@ impl CorpusRunner {
             );
         }
         runner.register(
+            "RsConvertJsonToStructCopyPasteToolchainTest",
+            "doCopyPasteTest",
+            crate::toolchain::convert_json_to_struct_copy_paste_driver,
+        );
+        runner.register(
             "RsAddImportOnCopyPasteTest",
             "doCopyPasteTest",
             add_import_on_copy_paste_driver,
