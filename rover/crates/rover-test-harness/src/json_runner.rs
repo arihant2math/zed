@@ -1618,6 +1618,21 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(1)?,
             call.string(2)?,
         ),
+        "checkCompletion"
+            if call.defined_in.as_deref() == Some("RsKeywordCompletionContributorTest")
+                && matches!(call.positional().first(), Some(Arg::Call { .. })) =>
+        {
+            let before = call.string(1)?;
+            let after = call.string(2)?;
+            for lookup_string in variants(0)? {
+                base.check_completion(
+                    lookup_string,
+                    before,
+                    &after.replace("/*lookup*/", lookup_string),
+                    '\n',
+                );
+            }
+        }
         "checkCompletion" => {
             let completion_char = match call
                 .named("completionChar")
