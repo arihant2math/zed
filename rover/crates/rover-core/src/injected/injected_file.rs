@@ -150,6 +150,21 @@ impl InjectedFile {
             .reduce(|left, right| left.cover(right))
     }
 
+    /// The parts of `range` of the injected file that come from the host, IntelliJ's
+    /// `InjectedLanguageManager.intersectWithAllEditableFragments`: empty intersections only
+    /// count when there is no other one.
+    pub fn intersect_with_all_editable_fragments(&self, range: TextRange) -> Vec<TextRange> {
+        let intersections: Vec<TextRange> = self
+            .fragments()
+            .filter_map(|(injected, _)| injected.intersect(range))
+            .collect();
+        if intersections.iter().any(|it| !it.is_empty()) {
+            intersections.into_iter().filter(|it| !it.is_empty()).collect()
+        } else {
+            intersections.last().copied().into_iter().collect()
+        }
+    }
+
     /// The offset of the injected file shown at `offset` of the host file, IntelliJ's
     /// `DocumentWindow.hostToInjected`. `None` if `offset` is not inside a part of the host
     /// that is injected.
@@ -285,6 +300,23 @@ fn common_prefix_len(a: &str, b: &str) -> usize {
         .zip(b.chars())
         .find(|((_, a), b)| a != b)
         .map_or(a.len().min(b.len()), |((index, _), _)| index)
+}
+
+/// The current root of the tree that `root` is a root of: the tree of the physical file, or the
+/// file injected into the same host element of it, like IntelliJ keeps PSI valid across
+/// modifications.
+pub fn current_root(db: &RoverDb, root: &SyntaxNode) -> Option<SyntaxNode> {
+    if let Some(file_id) = root.file_id() {
+        return db.rust_syntax(file_id);
+    }
+    let injected = InjectedFile::of_root(root)?;
+    let host_root = db.rust_syntax(injected.host_file()?)?;
+    // Modifications of an injected file change the host element without moving its start
+    let host_start = injected.host().text_range().start();
+    injected_files(db, &host_root)
+        .into_iter()
+        .find(|it| it.host().text_range().start() == host_start)
+        .map(|it| it.root)
 }
 
 /// The Rust files injected into the doc comments of the physical file with the tree `root`,

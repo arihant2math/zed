@@ -2,6 +2,7 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::injected::current_root;
 use rover_core::psi::element::{PsiElement, PsiNode, RsElement, RsNode};
 use rover_core::psi::ext::RsElementExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -56,9 +57,7 @@ impl RsQuickFixBase for FillFunctionArgumentsFix {
         let Some(parent) = arguments.parent(db) else {
             return;
         };
-        let Some(file_id) = arguments.syntax(db).file_id() else {
-            return;
-        };
+        let root = arguments.syntax(db).root();
 
         let Some(required_parameter_count) = arguments
             .get_function_call_context(db)
@@ -135,7 +134,7 @@ impl RsQuickFixBase for FillFunctionArgumentsFix {
             return;
         }
 
-        let Some(inserted_arguments) = db.rust_syntax(file_id).and_then(|root| {
+        let Some(inserted_arguments) = current_root(db, &root).and_then(|root| {
             let element = root.covering_element(range);
             let node = element.as_node().cloned().or_else(|| element.parent())?;
             node.ancestors()

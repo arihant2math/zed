@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/utils/template/RsTemplateBuilder.kt
 
 use rover_base::text::{TextRange, TextSize};
+use rover_core::injected::InjectedFile;
 use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
@@ -98,7 +99,7 @@ impl<'a> RsTemplateBuilder<'a> {
     /// `None` if the range cannot be mapped to it.
     fn psi_to_range_marker(
         &mut self,
-        _db: &RoverDb,
+        db: &RoverDb,
         element: &impl PsiElement,
         range_within_element: Option<TextRange>,
     ) -> Option<RangeMarkerId> {
@@ -117,6 +118,10 @@ impl<'a> RsTemplateBuilder<'a> {
                 return None;
             };
             mapped.src_range().shift_right(body_offset)
+        } else if element.psi().file_id().is_none()
+            && let Some(injected) = InjectedFile::of_root(&element.syntax(db).root())
+        {
+            injected.injected_to_host(absolute_range)?
         } else {
             absolute_range
         };

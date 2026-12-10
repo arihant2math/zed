@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/AddTypeFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::{TextRange, TextSize};
+use rover_core::injected::current_root;
 use rover_core::presentation::type_rendering::TypeRenderingExt;
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -58,12 +60,16 @@ impl RsQuickFixBase for AddTypeFix {
             return;
         };
 
+        let root = parent.root();
+        let colon = factory.create_colon();
+        let inserted_len = TextSize::of(colon.text()) + type_.syntax().text_range().len();
+        let inserted_in_tree = TextRange::at(element.text_range().end(), inserted_len);
+
         let mut editor = SyntaxEditor::new(parent.clone());
         editor.insert_all_after(
             element.clone(),
             vec![
-                SyntaxElement::Token(factory.create_colon()),
-                SyntaxElement::Token(factory.create_whitespace(" ")),
+                SyntaxElement::Token(colon),
                 SyntaxElement::Node(type_.syntax().clone()),
             ],
         );
@@ -74,29 +80,31 @@ impl RsQuickFixBase for AddTypeFix {
                 return;
             }
         };
-        let Some(inserted) = committed.inserted.first() else {
-            return;
+        let range = match committed.inserted.first() {
+            Some(&inserted) => {
+                let marker = ctx
+                    .editor()
+                    .map(|editor| editor.create_range_marker(inserted));
+                if let Err(error) = reformat_ranges(ctx, committed.file_id, &committed.inserted) {
+                    tracing::error!("cannot reformat the added type: {error}");
+                }
+                let Some(editor) = ctx.editor() else {
+                    return;
+                };
+                let range = marker.and_then(|marker| {
+                    let range = editor.marker_range(marker);
+                    editor.dispose_range_marker(marker);
+                    range
+                });
+                range.unwrap_or(inserted)
+            }
+            // The code of an injected file is not reformatted
+            None => inserted_in_tree,
         };
-        let file_id = committed.file_id;
-        let marker = ctx
-            .editor()
-            .map(|editor| editor.create_range_marker(*inserted));
-        if let Err(error) = reformat_ranges(ctx, file_id, &committed.inserted) {
-            tracing::error!("cannot reformat the added type: {error}");
-        }
-
-        let Some(marker) = marker else {
-            return;
-        };
-        let range = ctx
-            .editor()
-            .and_then(|editor| editor.marker_range(marker))
-            .unwrap_or(*inserted);
         let Some(editor) = ctx.editor() else {
             return;
         };
-        editor.dispose_range_marker(marker);
-        let Some(root) = db.rust_syntax(file_id) else {
+        let Some(root) = current_root(db, &root) else {
             return;
         };
         let parent = match root.covering_element(range) {

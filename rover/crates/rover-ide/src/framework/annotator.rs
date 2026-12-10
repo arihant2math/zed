@@ -9,9 +9,9 @@ use std::sync::Arc;
 use rover_base::colors::RsColor;
 use rover_base::ids::{FileId, TreeId};
 use rover_base::openapiext::is_unit_test_mode;
-use rover_base::text::TextRange;
+use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
-use rover_core::injected::injected_files;
+use rover_core::injected::{InjectedFile, injected_files};
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_db::RoverDb;
 use rover_syntax::ptr::NodeKey;
@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
 use crate::annotator::RsMacroExpansionHighlightingPassFactory;
-use crate::framework::action::LocalQuickFix;
+use crate::framework::action::{ActionContext, LocalQuickFix};
 
 /// The severity of an annotation, IntelliJ's `HighlightSeverity`, ordered from the weakest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -873,7 +873,8 @@ pub trait LocalInspection: Send + Sync {
 
 /// Runs `annotators` over every element of the tree of `root`. In a session mapping macro
 /// expansions to their calls, the bodies of the macro calls of a file are also highlighted by
-/// their expansions, like the daemon does.
+/// their expansions, like the daemon does. The files injected into the tree are annotated too,
+/// their annotations being reported at the corresponding ranges of the host file.
 pub fn annotate_tree(
     db: &RoverDb,
     root: &SyntaxNode,
@@ -881,12 +882,7 @@ pub fn annotate_tree(
     holder: &mut AnnotationHolder,
 ) {
     holder.session.tree_id = root.tree_id();
-    for element in root.descendants_with_tokens() {
-        holder.set_current_element(element.text_range());
-        for annotator in annotators {
-            annotator.annotate(db, &element, holder);
-        }
-    }
+    annotate_elements(db, root, annotators, holder);
     if holder.session.expansion_mapper.is_some()
         && let Some(file_id) = root.file_id()
         && let Some(mut pass) = RsMacroExpansionHighlightingPassFactory::default()
@@ -894,6 +890,116 @@ pub fn annotate_tree(
     {
         pass.do_collect_information(db);
         holder.annotations.extend(pass.into_results());
+    }
+    let injected_files = injected_files(db, root);
+    if injected_files.is_empty() {
+        return;
+    }
+    let host_text = root.text();
+    for injected in injected_files {
+        let session = AnnotationSession {
+            file_id: holder.session.file_id,
+            tree_id: injected.root().tree_id(),
+            is_on_the_fly: holder.session.is_on_the_fly,
+            user_data: UserDataMap::new(),
+            expansion_mapper: holder.session.expansion_mapper.clone(),
+        };
+        let mut injected_holder = AnnotationHolder::new(session);
+        annotate_elements(db, injected.root(), annotators, &mut injected_holder);
+        for annotation in injected_holder.into_annotations() {
+            holder
+                .annotations
+                .extend(patch_injected_annotation(&injected, annotation, &host_text));
+        }
+    }
+}
+
+fn annotate_elements(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    annotators: &[&dyn Annotator],
+    holder: &mut AnnotationHolder,
+) {
+    for element in root.descendants_with_tokens() {
+        holder.set_current_element(element.text_range());
+        for annotator in annotators {
+            annotator.annotate(db, &element, holder);
+        }
+    }
+}
+
+/// The annotations of the host file showing `annotation` of `injected`, one per part of it
+/// that comes from the host, IntelliJ's `AnnotatorRunner.addPatchedInfos`.
+fn patch_injected_annotation(
+    injected: &InjectedFile,
+    mut annotation: Annotation,
+    host_text: &str,
+) -> Vec<Annotation> {
+    let host_ranges: Vec<TextRange> = injected
+        .intersect_with_all_editable_fragments(annotation.range)
+        .into_iter()
+        .filter_map(|range| injected.injected_to_host(range))
+        .collect();
+    let fixes: Vec<Arc<dyn LocalQuickFix>> =
+        annotation.fixes.drain(..).map(Arc::from).collect();
+    host_ranges
+        .into_iter()
+        .map(|mut range| {
+            let mut after_end_of_line = annotation.after_end_of_line;
+            if after_end_of_line {
+                // An injected highlight after the end of a line that is not the end of a
+                // host line highlights the character after the injected fragment instead
+                let rest = &host_text[usize::from(range.end())..];
+                if let Some(next) = rest.chars().next().filter(|&c| c != '\n') {
+                    after_end_of_line = false;
+                    range = TextRange::new(range.start(), range.end() + TextSize::new(next.len_utf8() as u32));
+                }
+            }
+            Annotation {
+                range,
+                severity: annotation.severity,
+                message: annotation.message.clone(),
+                tooltip: annotation.tooltip.clone(),
+                highlight_kind: annotation.highlight_kind,
+                text_attributes: annotation.text_attributes,
+                error_code: annotation.error_code.clone(),
+                after_end_of_line,
+                needs_update_on_typing: annotation.needs_update_on_typing,
+                fixes: fixes
+                    .iter()
+                    .map(|fix| Box::new(SharedFix(fix.clone())) as Box<dyn LocalQuickFix>)
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// A fix offered by several annotations.
+struct SharedFix(Arc<dyn LocalQuickFix>);
+
+impl LocalQuickFix for SharedFix {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+
+    fn family_name(&self) -> String {
+        self.0.family_name()
+    }
+
+    fn apply(&self, ctx: &mut ActionContext<'_>) {
+        self.0.apply(ctx)
+    }
+
+    fn starts_in_write_action(&self) -> bool {
+        self.0.starts_in_write_action()
+    }
+
+    fn available_in_batch_mode(&self) -> bool {
+        self.0.available_in_batch_mode()
+    }
+
+    fn supports_macros(&self) -> bool {
+        self.0.supports_macros()
     }
 }
 
