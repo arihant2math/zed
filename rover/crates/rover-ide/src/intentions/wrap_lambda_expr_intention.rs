@@ -79,10 +79,14 @@ impl RsElementBaseIntentionAction for WrapLambdaExprIntention {
             return;
         };
 
-        let tail_start = db
+        if let Err(error) = reformat(ctx, file_id, range) {
+            tracing::error!("cannot reformat the lambda body: {error}");
+        }
+        let tail_start = ctx
+            .db
             .rust_syntax(file_id)
             .and_then(|root| root.token_at_offset(start).right_biased())
-            .and_then(|token| RsBlockExpr::cast(token.parent()?))
+            .and_then(|token| token.parent_ancestors().find_map(RsBlockExpr::cast))
             .and_then(|block_expr| block_expr.block())
             .and_then(|block| PsiNode::new(block).syntax_tail_stmt(db))
             .map(|tail| tail.text_range().start());
@@ -91,9 +95,6 @@ impl RsElementBaseIntentionAction for WrapLambdaExprIntention {
             && let Ok(offset) = u32::try_from(i64::from(tail_start.raw()) + relative)
         {
             editor.move_caret_to_offset(TextSize::new(offset));
-        }
-        if let Err(error) = reformat(ctx, file_id, range) {
-            tracing::error!("cannot reformat the lambda body: {error}");
         }
     }
 }
