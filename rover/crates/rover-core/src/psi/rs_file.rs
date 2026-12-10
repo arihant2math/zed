@@ -68,11 +68,21 @@ impl RsFile {
         self.0.file_id()
     }
 
+    /// The path of the file, IntelliJ's `virtualFile.path`. A file injected into a doc comment
+    /// has the in-memory path `/<name of the host file>`, like its `VirtualFileWindow`.
     pub fn path(&self, db: &RoverDb) -> Option<VfsPath> {
-        db.file_path(self.file_id()?)
+        if let Some(file_id) = self.file_id() {
+            return db.file_path(file_id);
+        }
+        let root = self.0.as_ast()?;
+        let TreeOrigin::Doctest { host_file, .. } = root.syntax().origin() else {
+            return None;
+        };
+        let host_path = db.file_path(*host_file)?;
+        Some(VfsPath::new_memory(&format!("/{}", host_path.name())))
     }
 
-    /// The name of the file, `None` for in-memory files.
+    /// The name of the file, `None` for in-memory files other than doctest injections.
     pub fn name(&self, db: &RoverDb) -> Option<String> {
         self.path(db).map(|path| path.name().to_owned())
     }
