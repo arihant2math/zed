@@ -810,6 +810,12 @@ impl CompletionResultSet {
         });
     }
 
+    /// Adds an item collected by another result set, with the matcher and sorter it was added
+    /// with.
+    pub fn add_result(&mut self, result: CompletionResult) {
+        self.sink.borrow_mut().results.push(result);
+    }
+
     pub fn add_all_elements(&mut self, elements: impl IntoIterator<Item = LookupElement>) {
         for element in elements {
             self.add_element(element);

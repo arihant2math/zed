@@ -34,6 +34,8 @@ pub mod rs_crate_type_attr_completion_provider;
 pub use self::rs_crate_type_attr_completion_provider::*;
 pub mod rs_derive_completion_provider;
 pub use self::rs_derive_completion_provider::*;
+pub mod rs_doctest_injection_completion_contributor;
+pub use self::rs_doctest_injection_completion_contributor::*;
 pub mod rs_extern_abi_completion_provider;
 pub use self::rs_extern_abi_completion_provider::*;
 pub mod rs_fn_main_completion_provider;
@@ -93,9 +95,14 @@ pub mod variants_collector {
 /// The completion contributors for Rust files, in the order they run.
 pub static ALL_COMPLETION_PROVIDERS: LazyLock<Vec<Arc<dyn CompletionContributor>>> =
     LazyLock::new(|| {
-        vec![
+        let contributors: Vec<Arc<dyn CompletionContributor>> = vec![
             Arc::new(RsKeywordCompletionContributor::new()),
             Arc::new(RsCompletionContributor::new()),
             Arc::new(LegacyCompletionContributor),
-        ]
+        ];
+        let mut all: Vec<Arc<dyn CompletionContributor>> = vec![Arc::new(
+            RsDoctestInjectionCompletionContributor::new(contributors.clone()),
+        )];
+        all.extend(contributors);
+        all
     });

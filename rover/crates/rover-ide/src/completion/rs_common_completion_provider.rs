@@ -1448,6 +1448,11 @@ fn import_at_inserted_element(context: &mut InsertionContext<'_>, candidate: &Im
         tracing::error!("failed to insert the import: {error}");
         return;
     }
+    // The code of an injected file is not reformatted: the indentation of its lines depends on
+    // the host.
+    if context.editor.injection_host().is_some() {
+        return;
+    }
     let settings = db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
         Arc::new(CodeStyleSettings::new(
             CommonCodeStyleSettings::default(),

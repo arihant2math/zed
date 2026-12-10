@@ -213,6 +213,14 @@ pub struct MacroExpansionEditorContext {
     pub original_editor: Editor,
 }
 
+/// The host of the text an [`Editor`] edits when the text is a doctest injected into the
+/// documentation comment of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InjectionHost {
+    pub file_id: FileId,
+    pub range: TextRange,
+}
+
 /// A headless editor of one document.
 pub struct Editor {
     document: Document,
@@ -223,6 +231,7 @@ pub struct Editor {
     template: Option<TemplateState>,
     error_hints: Vec<ErrorHint>,
     macro_expansion: Option<Box<MacroExpansionEditorContext>>,
+    injection_host: Option<InjectionHost>,
 }
 
 impl Editor {
@@ -240,6 +249,7 @@ impl Editor {
             template: None,
             error_hints: Vec::new(),
             macro_expansion: None,
+            injection_host: None,
         };
         editor.caret = editor.create_range_marker(TextRange::empty(TextSize::ZERO));
         editor
@@ -263,6 +273,19 @@ impl Editor {
             original_editor,
         }));
         editor
+    }
+
+    /// An editor of the text of a doctest injected into `host`. It is not backed by a file:
+    /// [`Editor::commit`] keeps the modifications as pending, to be applied to the host.
+    pub fn new_injected(host: InjectionHost, text: impl Into<String>) -> Editor {
+        let mut editor = Editor::new(FileId(u32::MAX), text);
+        editor.injection_host = Some(host);
+        editor
+    }
+
+    /// The host of the text if this editor edits an injected doctest.
+    pub fn injection_host(&self) -> Option<InjectionHost> {
+        self.injection_host
     }
 
     pub fn file_id(&self) -> FileId {
@@ -456,6 +479,9 @@ impl Editor {
 
     /// Commits the modifications of the document to its file.
     pub fn commit(&mut self, db: &RoverDb) -> Result<AppliedChange, ChangeError> {
+        if self.injection_host.is_some() {
+            return Ok(AppliedChange::default());
+        }
         let applied = db.commit_document(&self.document)?;
         self.take_pending_edit();
         Ok(applied)

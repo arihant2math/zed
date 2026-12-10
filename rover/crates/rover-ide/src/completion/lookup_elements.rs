@@ -4,6 +4,7 @@ use std::iter;
 use std::sync::{Arc, LazyLock};
 
 use rover_base::icons::{RsIcon, RsIcons};
+use rover_base::ids::TreeId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::TextSize;
 use rover_base::user_data::Key;
@@ -997,6 +998,17 @@ impl LookupElementsInsertionContextExt for InsertionContext<'_> {
 /// file if the document is committed, a detached tree of the text otherwise.
 fn current_syntax(context: &InsertionContext<'_>) -> SyntaxNode {
     let document = context.document();
+    if let Some(host) = context.editor.injection_host() {
+        return parse_file_with_origin(
+            document.text(),
+            TreeOrigin::Doctest {
+                tree_id: TreeId::next_ephemeral(),
+                host_file: host.file_id,
+                host_range: host.range,
+            },
+        )
+        .syntax_node();
+    }
     if !document.is_modified()
         && let Some(root) = context.db.rust_syntax(document.file_id())
         && root.text_range().len() == document.len()

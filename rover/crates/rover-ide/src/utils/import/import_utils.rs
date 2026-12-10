@@ -7,7 +7,7 @@ use rover_core::crate_::Crate;
 use rover_core::import::{
     COMPARATOR_FOR_SPECKS_IN_USE_GROUP, ImportCandidate, ImportInfo, UseItemWrapper,
 };
-use rover_core::injected::RsDoctestLanguageInjectorRsElementExt;
+use rover_core::injected::{RsDoctestLanguageInjectorRsElementExt, is_doctest_injection_tree};
 use rover_core::psi::element::{
     AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode, set_tree_context,
 };
@@ -456,8 +456,13 @@ fn insert_before_first_item(
     item: impl Into<SyntaxElement>,
     newline: SyntaxToken,
 ) {
-    let new = vec![item.into(), newline.clone().into(), newline.into()];
+    // The whitespace the platform adds between an inserted element and its anchor is missing
+    // in injected files.
     let syntax = owner.syntax(db);
+    let mut new = vec![item.into(), newline.clone().into()];
+    if !is_doctest_injection_tree(&syntax) {
+        new.push(newline.into());
+    }
     let anchor = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
     } else {
