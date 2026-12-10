@@ -11,6 +11,7 @@ use rover_syntax::generated::nodes::RsStructLiteral;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::remove_generic_arguments::apply_and_reformat_changes;
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -85,7 +86,7 @@ impl AddStructFieldsLiteralIntention {
             editor.delete(base_struct);
         }
         editor.delete(dotdot);
-        if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+        if let Err(error) = apply_and_reformat_changes(ctx, editor) {
             tracing::error!("cannot remove `..` from a struct literal: {error}");
         }
     }
