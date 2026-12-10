@@ -350,6 +350,82 @@ pub fn corpus_subclasses(class: &str) -> Vec<CorpusFile> {
         .collect()
 }
 
+/// The header of a class declared in a corpus file, the test class of the file or another one.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CorpusClass {
+    pub class: String,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub base_classes: Vec<String>,
+    #[serde(default)]
+    pub base_class_args: Vec<Arg>,
+}
+
+/// The headers of all classes declared in a corpus file.
+#[derive(Deserialize)]
+struct CorpusFileClasses {
+    #[serde(default, deserialize_with = "null_as_default")]
+    class: String,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    base_classes: Vec<String>,
+    #[serde(default)]
+    base_class_args: Vec<Arg>,
+    #[serde(default)]
+    other_classes: Vec<CorpusClass>,
+}
+
+impl CorpusFileClasses {
+    #[track_caller]
+    fn load(path: &Path) -> CorpusFileClasses {
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+        serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("cannot parse {}: {error}", path.display()))
+    }
+
+    fn into_classes(self) -> impl Iterator<Item = CorpusClass> {
+        let main = CorpusClass {
+            class: self.class,
+            kind: self.kind,
+            base_classes: self.base_classes,
+            base_class_args: self.base_class_args,
+        };
+        std::iter::once(main)
+            .filter(|it| !it.class.is_empty())
+            .chain(self.other_classes)
+    }
+}
+
+/// The classes of the corpus that JUnit runs and that extend `base`, directly or not, declared
+/// as the test class of their file or besides it, each with the arguments passed to the
+/// constructor of `base`, through the abstract classes between them, e.g. `IterPostfixTemplate::class`
+/// for `ForPostFixTemplateTest : IterPostFixTemplateTestBase("for")` and
+/// `IterPostFixTemplateTestBase(key) : RsPostfixTemplateTest(IterPostfixTemplate::class, key)`.
+pub fn corpus_subclasses_with_base_args(base: &str) -> Vec<(CorpusClass, Vec<Arg>)> {
+    let classes: Vec<CorpusClass> = corpus_files()
+        .iter()
+        .flat_map(|path| CorpusFileClasses::load(path).into_classes())
+        .collect();
+    let by_name: FxHashMap<&str, &CorpusClass> =
+        classes.iter().map(|it| (it.class.as_str(), it)).collect();
+    let base_args = |class: &CorpusClass| -> Option<Vec<Arg>> {
+        let index = class.base_classes.iter().position(|it| it == base)?;
+        let declaring = match index.checked_sub(1) {
+            Some(subclass) => by_name.get(class.base_classes[subclass].as_str())?,
+            None => class,
+        };
+        Some(declaring.base_class_args.clone())
+    };
+    classes
+        .iter()
+        .filter(|it| it.kind.as_deref() == Some("class"))
+        .filter_map(|it| Some((it.clone(), base_args(it)?)))
+        .collect()
+}
+
 /// Why a test method cannot run from the corpus.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsupported(pub String);
@@ -4083,6 +4159,25 @@ mod tests {
         }
         assert!(methods > 11_000, "{methods}");
         assert!(literal > 10_000, "{literal}");
+    }
+
+    #[test]
+    fn base_args_through_abstract_classes() {
+        let tests = corpus_subclasses_with_base_args("RsPostfixTemplateTest");
+        let expected = [
+            ("LetPostfixTemplateTest", "LetPostfixTemplate"),
+            ("ForPostFixTemplateTest", "IterPostfixTemplate"),
+            ("SublistPostfixTemplateTest", "SlicePostfixTemplate"),
+        ];
+        for (class, template) in expected {
+            let (_, args) = tests
+                .iter()
+                .find(|(test, _)| test.class == class)
+                .unwrap_or_else(|| panic!("no `{class}`"));
+            assert_eq!(args.first().and_then(Arg::symbol_name), Some(template));
+        }
+        let kinds = tests.iter().map(|(test, _)| test.kind.as_deref());
+        assert!(kinds.into_iter().all(|kind| kind == Some("class")));
     }
 
     #[test]
