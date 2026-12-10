@@ -25,6 +25,8 @@ use rover_syntax::parser::parse_file;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{HookError, HookResult};
 
+mod selection_quoting;
+
 fn failed(message: impl std::fmt::Display) -> HookError {
     HookError::Failed(message.to_string())
 }
@@ -207,9 +209,13 @@ fn update_template_mirrors(editor: &mut Editor) -> HookResult<()> {
     editor.type_text("").map_err(edit_failed)
 }
 
-/// `TypedHandler.execute` for one char with the Rust typed handler delegates
-/// (`RsRawLiteralHashesInserter`, `RsAngleBraceTypedHandler`, `RsTypedHandler`).
+/// `TypedHandler.execute` for one char with the platform's `SelectionQuotingTypedHandler` and
+/// the Rust typed handler delegates (`RsRawLiteralHashesInserter`, `RsAngleBraceTypedHandler`,
+/// `RsTypedHandler`).
 fn type_char(db: &RoverDb, editor: &mut Editor, c: char) -> HookResult<()> {
+    if selection_quoting::before_selection_removed(editor, c)? {
+        return Ok(());
+    }
     delete_selected_text(editor)?;
     let mut angle_brace_handler = RsAngleBraceTypedHandler::default();
 

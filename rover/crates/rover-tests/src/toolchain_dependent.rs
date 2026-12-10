@@ -48,6 +48,12 @@ const TESTS: &[(&str, &str, &str, &str)] = &[
         "1.72",
         "Clippy to also report `unwrap()` on `Some` values (`unnecessary_literal_unwrap`)",
     ),
+    (
+        "ApplySuggestionFixTest",
+        "test multi-fix suggestion",
+        "1.89",
+        "Clippy to report `unnecessary_wraps` on the signature of the function, not on its body",
+    ),
 ];
 
 pub fn register(runner: &mut CorpusRunner) {

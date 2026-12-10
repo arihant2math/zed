@@ -49,6 +49,23 @@ impl RealProjectInfo {
         }
     }
 
+    /// Whether the project is cloned into [`real_projects_dir`].
+    pub fn is_cloned(&self) -> bool {
+        real_projects_dir().join(&self.path).is_dir()
+    }
+
+    /// Why a test on the project cannot run: the project is not cloned.
+    pub fn skip_reason(&self) -> Option<String> {
+        (!self.is_cloned()).then(|| {
+            format!(
+                "the real project `{}` is not cloned: git clone {} {}",
+                self.name,
+                self.repository,
+                real_projects_dir().join(&self.name).display()
+            )
+        })
+    }
+
     pub fn rustc() -> RealProjectInfo {
         RealProjectInfo {
             exclude: [
