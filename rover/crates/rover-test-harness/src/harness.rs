@@ -130,6 +130,22 @@ pub fn check_by_text(
     fixture.check_result(&replace_caret_marker(after));
 }
 
+/// `checkByFile { action }`: configures the golden file `<name>.rs` of `data_path`, runs
+/// `action` and checks the editor against `<name>_after.rs`, ignoring trailing whitespace.
+#[track_caller]
+pub fn check_by_file(
+    fixture: &mut TestFixture,
+    data_path: &str,
+    test_name: &str,
+    action: impl FnOnce(&mut TestFixture),
+) {
+    let case = GoldenDir::new(data_path).case(test_name);
+    let after = GoldenDir::new(data_path).case(&format!("{}_after", case.name()));
+    fixture.configure_by_text_named(&format!("{}.rs", case.name()), &case.load("rs"));
+    action(fixture);
+    fixture.check_result_stripping_trailing_spaces(&after.load("rs"));
+}
+
 /// `checkByTextWithLiveTemplate(before, after, toType) { action }`: like [`check_by_text`], but
 /// `action` must start a live template, which typing `to_type` finishes.
 #[track_caller]
@@ -4187,6 +4203,21 @@ impl RsTypingTestBase {
                     });
                 },
             );
+        });
+    }
+
+    /// `doTest(c)`: types `c` into the golden file of the test `test_name` in `data_path`.
+    #[track_caller]
+    pub fn do_test_by_file(&self, data_path: &str, test_name: &str, c: char) {
+        self.base.run(|fixture| {
+            check_by_file(fixture, data_path, test_name, |fixture| {
+                let hooks = fixture.hooks().clone();
+                fixture.run_for_each_caret(|fixture| {
+                    fixture.with_editor(|db, editor| {
+                        expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                    })
+                });
+            });
         });
     }
 

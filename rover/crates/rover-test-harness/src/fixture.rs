@@ -1189,6 +1189,35 @@ impl TestFixture {
     /// and selection when `expected` has markers.
     #[track_caller]
     pub fn check_result(&mut self, expected: &str) {
+        let (expected, actual) = self.rendered_result(expected);
+        assert!(
+            expected == actual,
+            "text differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
+        );
+    }
+
+    /// `myFixture.checkResultByFile(path, ignoreTrailingWhitespace = true)` with the contents
+    /// `expected` of the file: like [`TestFixture::check_result`], but strips the whitespace at
+    /// the ends of lines that doesn't precede a caret.
+    #[track_caller]
+    pub fn check_result_stripping_trailing_spaces(&mut self, expected: &str) {
+        let strip = |text: &str| {
+            text.split('\n')
+                .map(str::trim_end)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let (expected, actual) = self.rendered_result(expected);
+        let (expected, actual) = (strip(&expected), strip(&actual));
+        assert!(
+            expected == actual,
+            "text differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
+        );
+    }
+
+    /// The expected and the actual editor text, both with the caret and selection markers
+    /// `expected` has.
+    fn rendered_result(&mut self, expected: &str) -> (String, String) {
         self.commit_editor();
         let expected = convert_line_separators(&replace_caret_marker(expected));
         let extracted = extract_carets(&expected);
@@ -1213,11 +1242,7 @@ impl TestFixture {
                     })
                     .collect::<Vec<_>>(),
             );
-            assert!(
-                expected == actual,
-                "text differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
-            );
-            return;
+            return (expected, actual);
         }
         let has_caret = has_caret_marker(&expected);
         let has_selection = extracted.selection().is_some();
@@ -1233,10 +1258,7 @@ impl TestFixture {
             }],
         );
         let actual = self.editor_text_with_carets(has_caret, has_selection);
-        assert!(
-            expected == actual,
-            "text differs\n--- expected\n{expected}\n--- actual\n{actual}\n---"
-        );
+        (expected, actual)
     }
 
     /// `myFixture.checkResult(path, text, stripTrailingSpaces = true)`.
