@@ -952,6 +952,19 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("apply_intention"))
     }
 
+    /// `CodeInsightTestFixtureImpl.instantiateAndRun(file, editor, [], canChangeDocument =
+    /// true)`: highlights the file of `editor`, then lets `ShowAutoImportPass` import the only
+    /// candidates of the unresolved references with quick fixes away from the caret when
+    /// `RsCodeInsightSettings.addUnambiguousImportsOnTheFly` is on.
+    fn highlight_allowing_modifications(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _request: &HighlightRequest,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("highlight_allowing_modifications"))
+    }
+
     /// Whether the intention `intention` (class name) is available at the caret.
     fn is_intention_available(
         &self,

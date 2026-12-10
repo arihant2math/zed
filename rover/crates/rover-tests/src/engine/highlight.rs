@@ -12,6 +12,7 @@ use rover_core::injected::{
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::AnyRsPossibleMacroCall;
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
+use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_ide::actions::macro_expansion::MacroExpansionViewDetails;
 use rover_ide::annotator::annotator_base::EnabledAnnotators;
@@ -25,6 +26,7 @@ use rover_ide::framework::{
     find_applicable_intention, find_element_at, inspect_tree,
 };
 use rover_ide::inspections::RsUnresolvedReferenceInspection;
+use rover_ide::inspections::import::RsReferenceImporter;
 use rover_ide::intentions::{RsElementBaseIntentionAction, RsShowMacroExpansionIntentionBase};
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
 use rover_syntax::ast_traits::AstNode;
@@ -788,6 +790,37 @@ pub fn apply_intention(
     }
     commit(&mut ctx)?;
     Ok(None)
+}
+
+/// Highlighting followed by `ShowAutoImportPass` with `canChangeFileSilently`: the importer
+/// computes the imports at the start of every highlight with quick fixes that doesn't contain
+/// the caret, then all of them are applied.
+pub fn highlight_allowing_modifications(
+    db: &RoverDb,
+    editor: &mut Editor,
+    request: &HighlightRequest,
+) -> HookResult<()> {
+    let file_id = editor.file_id();
+    let caret = editor.caret_offset();
+    let annotations = highlight(db, file_id, request)?;
+    let Some(file) = RsFileBase::from_file_id(db, file_id) else {
+        return Ok(());
+    };
+    let importer = RsReferenceImporter;
+    if !importer.is_add_unambiguous_imports_on_the_fly_enabled(db, &file) {
+        return Ok(());
+    }
+    let actions: Vec<_> = annotations
+        .iter()
+        .filter(|it| !it.fixes.is_empty() && !it.range.contains_inclusive(caret))
+        .filter_map(|it| {
+            importer.compute_auto_import_at_offset(db, &file, it.range.start(), false)
+        })
+        .collect();
+    for action in actions {
+        action(&mut ActionContext::new(db).with_editor(editor));
+    }
+    Ok(())
 }
 
 pub fn is_intention_available(db: &RoverDb, editor: &Editor, intention: &str) -> HookResult<bool> {

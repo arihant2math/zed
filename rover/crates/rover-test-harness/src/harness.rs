@@ -2630,6 +2630,29 @@ impl RsAnnotationTestBase {
         });
     }
 
+    /// `RsReferenceImporterTest.doTest(before, after, enabled)`: with
+    /// `addUnambiguousImportsOnTheFly = enabled`, highlights `before` twice allowing
+    /// modifications and checks that the text became `after`.
+    #[track_caller]
+    pub fn check_unambiguous_imports_on_the_fly(&self, before: &str, after: &str, enabled: bool) {
+        self.base.run(|fixture| {
+            fixture
+                .code_insight_settings()
+                .write()
+                .add_unambiguous_imports_on_the_fly = enabled;
+            fixture.configure_by_text(before);
+            let request = self.request(fixture);
+            let hooks = fixture.hooks().clone();
+            for _ in 0..2 {
+                fixture.with_editor(|db, editor| {
+                    expect_hook(hooks.highlight_allowing_modifications(db, editor, &request))
+                });
+            }
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
     /// `checkByCodeFragment(context, fragment, fragmentConstructor, checkWarn, checkInfo,
     /// checkWeakWarn)`: the highlighting markup of a code fragment made by `constructor` in the
     /// context of the element at the caret of `context`.

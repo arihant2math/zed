@@ -391,6 +391,15 @@ impl TestEngineHooks for RoverEngine {
         highlight::apply_intention(db, editor, request, name)
     }
 
+    fn highlight_allowing_modifications(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        request: &HighlightRequest,
+    ) -> HookResult<()> {
+        highlight::highlight_allowing_modifications(db, editor, request)
+    }
+
     fn is_intention_available(
         &self,
         db: &RoverDb,

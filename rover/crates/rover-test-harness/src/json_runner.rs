@@ -1040,6 +1040,32 @@ fn unresolved_reference_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupporte
     Ok(())
 }
 
+/// `RsReferenceImporterTest.doTest(before, after, enabled)` and `doTestNotChanged(code,
+/// enabled)`, which is `doTest(code, code, enabled)`.
+fn reference_importer_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let (before, after, enabled_index) = match call.callee.as_str() {
+        "doTest" => (call.string(0)?, call.string(1)?, 2),
+        "doTestNotChanged" => (call.string(0)?, call.string(0)?, 1),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no `RsReferenceImporterTest` driver for `{other}`"
+            )));
+        }
+    };
+    let enabled = match call
+        .named("enabled")
+        .or_else(|| call.positional().get(enabled_index).copied())
+    {
+        Some(arg) => arg
+            .as_bool()
+            .ok_or_else(|| Unsupported::new(format!("non-literal `enabled`: {arg:?}")))?,
+        None => true,
+    };
+    annotation_base(ctx).check_unambiguous_imports_on_the_fly(before, after, enabled);
+    Ok(())
+}
+
 /// `RsDocHighlightingAnnotatorTest.checkHighlightingStrict`:
 /// `annotationFixture.checkHighlighting(text, ignoreExtraHighlighting = false)`.
 fn highlighting_strict_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -3114,6 +3140,9 @@ impl CorpusRunner {
         }
         for callee in ["checkFixByText", "checkFixIsUnavailable"] {
             runner.register("RemoveDbgFixesTest", callee, remove_dbg_fixes_driver);
+        }
+        for callee in ["doTest", "doTestNotChanged"] {
+            runner.register("RsReferenceImporterTest", callee, reference_importer_driver);
         }
         runner.register("RsSSRTestBase", "doTest", ssr_driver);
         runner.register("DoctestFixTest", "doTest", doctest_fix_driver);
