@@ -6,6 +6,7 @@ use regex::Regex;
 use rover_base::cancel::check_canceled_current;
 use rover_base::openapiext::testmark::Testmark;
 use rover_base::openapiext::utils::is_unit_test_mode;
+use rover_cargo::project::workspace::Edition;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::builder::PsiBuilder;
@@ -19,7 +20,9 @@ use rover_syntax::parser::create_adapted_rust_psi_builder;
 use rover_syntax::parser::rust_parser_util::collapsed_token_type;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::token_set::TokenSet;
-use rover_syntax::token_type::{RS_COMMENTS, RS_LITERALS, RS_REGULAR_COMMENTS, token_set_of};
+use rover_syntax::token_type::{
+    RS_COMMENTS, RS_IDENTIFIER_TOKENS, RS_LITERALS, RS_REGULAR_COMMENTS, token_set_of,
+};
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
@@ -72,9 +75,11 @@ pub struct MacroSubstitution {
 }
 
 impl MacroSubstitution {
-    fn get_var(&self, name: &str, nesting: &mut [NestingState]) -> VarLookupResult {
+    /// Walks the value of `name` down the repetitions being substituted, marking them as driven
+    /// by `name`.
+    fn walk(&self, name: &str, nesting: &mut [NestingState]) -> VarWalk<'_> {
         let Some(mut value) = self.variables.get(name) else {
-            return VarLookupResult::None;
+            return VarWalk::None;
         };
         for state in nesting.iter_mut() {
             state.hit = true;
@@ -84,20 +89,82 @@ impl MacroSubstitution {
                     Some(nested) => nested,
                     None => {
                         state.at_the_end = true;
-                        return VarLookupResult::Error;
+                        return VarWalk::End;
                     }
                 },
                 MetaVarValue::EmptyGroup => {
                     state.at_the_end = true;
-                    return VarLookupResult::Error;
+                    return VarWalk::End;
                 }
             };
         }
-        match value {
-            MetaVarValue::Fragment(fragment) => VarLookupResult::Ok(fragment.clone()),
-            MetaVarValue::Group(_) | MetaVarValue::EmptyGroup => VarLookupResult::Error,
+        VarWalk::Ok(value)
+    }
+
+    fn get_var(&self, name: &str, nesting: &mut [NestingState]) -> VarLookupResult {
+        match self.walk(name, nesting) {
+            VarWalk::Ok(MetaVarValue::Fragment(fragment)) => VarLookupResult::Ok(fragment.clone()),
+            VarWalk::Ok(MetaVarValue::Group(_) | MetaVarValue::EmptyGroup) | VarWalk::End => {
+                VarLookupResult::Error
+            }
+            VarWalk::None => VarLookupResult::None,
         }
     }
+
+    /// `${count($name, depth)}`: the number of repetitions of `name` inside the current
+    /// repetition, `depth` levels above the innermost one.
+    fn count(
+        &self,
+        name: &str,
+        depth: usize,
+        nesting: &mut [NestingState],
+    ) -> Result<usize, MetaVarExprError> {
+        let value = self.variables.get(name).ok_or(MetaVarExprError::Invalid)?;
+        let max_depth = value
+            .depth()
+            .saturating_sub(1)
+            .saturating_sub(nesting.len());
+        if depth > max_depth {
+            return Err(MetaVarExprError::Invalid);
+        }
+        match self.walk(name, nesting) {
+            VarWalk::Ok(MetaVarValue::Fragment(_)) | VarWalk::None => {
+                Err(MetaVarExprError::Invalid)
+            }
+            VarWalk::Ok(value) => Ok(value.count(depth, max_depth)),
+            VarWalk::End => Err(MetaVarExprError::RepetitionEnd),
+        }
+    }
+
+    /// The number of iterations of the repetition with `contents` nested in the `outer`
+    /// repetitions, determined by the first meta variable repeated by it.
+    fn repetition_len(&self, contents: &SyntaxNode, outer: &[NestingState]) -> Option<usize> {
+        contents
+            .descendants()
+            .filter_map(RsMacroReference::cast)
+            .filter_map(|reference| reference.meta_var_identifier())
+            .find_map(|identifier| {
+                let mut value = self.variables.get(identifier.syntax().text().as_str())?;
+                for state in outer {
+                    value = match value {
+                        MetaVarValue::Fragment(_) => return None,
+                        MetaVarValue::Group(nested) => nested.get(state.idx)?,
+                        MetaVarValue::EmptyGroup => return Some(0),
+                    };
+                }
+                match value {
+                    MetaVarValue::Fragment(_) => None,
+                    MetaVarValue::Group(nested) => Some(nested.len()),
+                    MetaVarValue::EmptyGroup => Some(0),
+                }
+            })
+    }
+}
+
+enum VarWalk<'a> {
+    Ok(&'a MetaVarValue),
+    None,
+    End,
 }
 
 enum VarLookupResult {
@@ -123,11 +190,39 @@ pub struct MetaVarValueFragment {
     pub offset_in_call_body: Option<u32>,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+impl MetaVarValue {
+    /// The number of repetitions the value is nested in.
+    fn depth(&self) -> usize {
+        match self {
+            MetaVarValue::Fragment(_) => 0,
+            MetaVarValue::Group(nested) => {
+                1 + nested.iter().map(MetaVarValue::depth).max().unwrap_or(0)
+            }
+            MetaVarValue::EmptyGroup => 1,
+        }
+    }
+
+    fn count(&self, depth: usize, max_depth: usize) -> usize {
+        match self {
+            MetaVarValue::Fragment(_) => 1,
+            MetaVarValue::Group(nested) if depth == max_depth => nested.len(),
+            MetaVarValue::Group(nested) => nested
+                .iter()
+                .map(|value| value.count(depth + 1, max_depth))
+                .sum(),
+            MetaVarValue::EmptyGroup => 0,
+        }
+    }
+}
+
+/// The state of a repetition `$(...)*` being substituted. `contents` is the repeated part of the
+/// macro expansion.
+#[derive(Debug, Clone, Default)]
 struct NestingState {
     idx: usize,
     hit: bool,
     at_the_end: bool,
+    contents: Option<SyntaxNode>,
 }
 
 /// Expansions longer than this are rejected.
@@ -142,7 +237,7 @@ const USELESS_PARENS_EXPRS: TokenSet = token_set_of(&[
 pub struct DeclMacroExpander;
 
 impl DeclMacroExpander {
-    pub const EXPANDER_VERSION: i32 = 20;
+    pub const EXPANDER_VERSION: i32 = 21;
 
     pub fn new() -> DeclMacroExpander {
         DeclMacroExpander
@@ -167,7 +262,7 @@ impl DeclMacroExpander {
 
         let mut errors = Vec::new();
         for case in macro_body.macro_case_list() {
-            match macro_case_pattern(&case).match_(&mut macro_call_body) {
+            match macro_case_pattern(&case).match_(&mut macro_call_body, def.edition) {
                 Ok(subst) => {
                     return Ok(MatchedPattern {
                         case,
@@ -214,12 +309,37 @@ impl DeclMacroExpander {
             return false;
         }
 
-        for child in root.children_with_tokens() {
+        let children: Vec<SyntaxElement> = root.children_with_tokens().collect();
+        let mut i = 0;
+        while let Some(child) = children.get(i) {
+            i += 1;
             let kind = child.kind();
             if RS_REGULAR_COMMENTS.contains(kind) {
                 continue;
             }
-            match (SyntaxKind::from_raw(kind), &child) {
+            match (SyntaxKind::from_raw(kind), child) {
+                (Some(DOLLAR), SyntaxElement::Token(_)) => {
+                    let next = children[i..]
+                        .iter()
+                        .position(is_significant)
+                        .map(|offset| i + offset);
+                    let Some(next) = next else {
+                        sb.safe_append_str(&child.text());
+                        continue;
+                    };
+                    match self.substitute_dollar_sequence(
+                        sb,
+                        ranges,
+                        &children[next],
+                        subst,
+                        nesting,
+                    ) {
+                        DollarSequence::Substituted => i = next + 1,
+                        DollarSequence::NotSpecial => sb.safe_append_str(&child.text()),
+                        DollarSequence::RepetitionEnd => return true,
+                        DollarSequence::Invalid => return false,
+                    }
+                }
                 (Some(MACRO_EXPANSION | MACRO_EXPANSION_CONTENTS), SyntaxElement::Node(node)) => {
                     if !self.substitute_macro_into(sb, ranges, node, subst, nesting) {
                         return false;
@@ -274,7 +394,10 @@ impl DeclMacroExpander {
                     let Some(contents) = group.macro_expansion_contents() else {
                         continue;
                     };
-                    nesting.push(NestingState::default());
+                    nesting.push(NestingState {
+                        contents: Some(contents.syntax().clone()),
+                        ..NestingState::default()
+                    });
                     let separator = group
                         .macro_expansion_group_separator()
                         .map(|separator| separator.syntax().text())
@@ -316,6 +439,75 @@ impl DeclMacroExpander {
             }
         }
         true
+    }
+
+    /// Substitutes the `$` escape sequence `$$`, or the meta variable expression `${...}`, whose
+    /// part after the first `$` is `next`.
+    fn substitute_dollar_sequence(
+        &self,
+        sb: &mut MacroStringBuilder,
+        ranges: &mut Vec<MappedTextRange>,
+        next: &SyntaxElement,
+        subst: &MacroSubstitution,
+        nesting: &mut Vec<NestingState>,
+    ) -> DollarSequence {
+        match (SyntaxKind::from_raw(next.kind()), next) {
+            (Some(DOLLAR), SyntaxElement::Token(_)) => {
+                sb.safe_append_str("$");
+                DollarSequence::Substituted
+            }
+            (Some(MACRO_REFERENCE), SyntaxElement::Node(node)) => {
+                let Some(identifier) =
+                    RsMacroReference::cast(node.clone()).and_then(|it| it.meta_var_identifier())
+                else {
+                    return DollarSequence::Invalid;
+                };
+                sb.safe_append_str("$");
+                sb.append(&identifier.syntax().text());
+                DollarSequence::Substituted
+            }
+            (Some(MACRO_EXPANSION_REFERENCE_GROUP), SyntaxElement::Node(node)) => {
+                sb.safe_append_str("$");
+                for element in node.children_with_tokens().skip(1) {
+                    match element {
+                        SyntaxElement::Node(contents)
+                            if contents.kind() == MACRO_EXPANSION_CONTENTS.raw() =>
+                        {
+                            if !self.substitute_macro_into(sb, ranges, &contents, subst, nesting) {
+                                return DollarSequence::Invalid;
+                            }
+                        }
+                        element if is_significant(&element) => sb.safe_append_str(&element.text()),
+                        _ => {}
+                    }
+                }
+                DollarSequence::Substituted
+            }
+            (Some(MACRO_EXPANSION), SyntaxElement::Node(node))
+                if node
+                    .first_child_or_token()
+                    .is_some_and(|it| it.kind() == LBRACE.raw()) =>
+            {
+                let Some(expr) = MetaVarExpr::parse(node) else {
+                    MacroExpansionMarks::INVALID_META_VAR_EXPR.hit();
+                    return DollarSequence::Invalid;
+                };
+                match expr.evaluate(subst, nesting) {
+                    Ok(text) => {
+                        if !text.is_empty() {
+                            sb.safe_append_str(&text);
+                        }
+                        DollarSequence::Substituted
+                    }
+                    Err(MetaVarExprError::RepetitionEnd) => DollarSequence::RepetitionEnd,
+                    Err(MetaVarExprError::Invalid) => {
+                        MacroExpansionMarks::INVALID_META_VAR_EXPR.hit();
+                        DollarSequence::Invalid
+                    }
+                }
+            }
+            _ => DollarSequence::NotSpecial,
+        }
     }
 
     fn check_ranges(&self, call: &RsMacroCallData, expanded_text: &str, ranges: &RangeMap) {
@@ -377,6 +569,237 @@ impl MacroExpander<RsDeclMacroData, DeclMacroExpansionError> for DeclMacroExpand
 
         Ok((text, ranges))
     }
+}
+
+enum DollarSequence {
+    Substituted,
+    NotSpecial,
+    RepetitionEnd,
+    Invalid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MetaVarExprError {
+    /// A meta variable of the expression has no more values in the current repetition.
+    RepetitionEnd,
+    Invalid,
+}
+
+/// A meta variable expression `${...}` of a macro expansion (RFC 3086).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum MetaVarExpr {
+    Count { name: String, depth: usize },
+    Ignore(String),
+    Index(usize),
+    Len(usize),
+    Concat(Vec<ConcatElement>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ConcatElement {
+    Ident(String),
+    Literal(String),
+    Var(String),
+}
+
+impl MetaVarExpr {
+    /// Parses the `{...}` part of `${...}`.
+    fn parse(braces: &SyntaxNode) -> Option<MetaVarExpr> {
+        let [name, args] =
+            <[SyntaxElement; 2]>::try_from(delimited_contents(braces, LBRACE, RBRACE)?).ok()?;
+        if name.kind() != IDENTIFIER.raw() {
+            return None;
+        }
+        let args = delimited_contents(args.as_node()?, LPAREN, RPAREN)?;
+        let args = if args.is_empty() {
+            Vec::new()
+        } else {
+            args.split(|it| it.kind() == COMMA.raw())
+                .map(|arg| match arg {
+                    [arg] => Some(arg.clone()),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()?
+        };
+        let expr = match (name.text().as_str(), args.as_slice()) {
+            ("count", [var]) => MetaVarExpr::Count {
+                name: meta_var_name(var)?,
+                depth: 0,
+            },
+            ("count", [var, depth]) => MetaVarExpr::Count {
+                name: meta_var_name(var)?,
+                depth: depth_literal(depth)?,
+            },
+            ("ignore", [var]) => MetaVarExpr::Ignore(meta_var_name(var)?),
+            ("index", []) => MetaVarExpr::Index(0),
+            ("index", [depth]) => MetaVarExpr::Index(depth_literal(depth)?),
+            ("len", []) => MetaVarExpr::Len(0),
+            ("len", [depth]) => MetaVarExpr::Len(depth_literal(depth)?),
+            ("concat", elements) if elements.len() >= 2 => MetaVarExpr::Concat(
+                elements
+                    .iter()
+                    .map(ConcatElement::parse)
+                    .collect::<Option<_>>()?,
+            ),
+            _ => return None,
+        };
+        Some(expr)
+    }
+
+    fn evaluate(
+        &self,
+        subst: &MacroSubstitution,
+        nesting: &mut [NestingState],
+    ) -> Result<String, MetaVarExprError> {
+        match self {
+            MetaVarExpr::Count { name, depth } => {
+                Ok(subst.count(name, *depth, nesting)?.to_string())
+            }
+            MetaVarExpr::Ignore(name) => match subst.walk(name, nesting) {
+                VarWalk::Ok(_) => Ok(String::new()),
+                VarWalk::End => Err(MetaVarExprError::RepetitionEnd),
+                VarWalk::None => Err(MetaVarExprError::Invalid),
+            },
+            MetaVarExpr::Index(depth) => {
+                let state = repetition_at_depth(nesting, *depth)?;
+                Ok(nesting[state].idx.to_string())
+            }
+            MetaVarExpr::Len(depth) => {
+                let state = repetition_at_depth(nesting, *depth)?;
+                let contents = nesting[state]
+                    .contents
+                    .as_ref()
+                    .ok_or(MetaVarExprError::Invalid)?;
+                subst
+                    .repetition_len(contents, &nesting[..state])
+                    .map(|len| len.to_string())
+                    .ok_or(MetaVarExprError::Invalid)
+            }
+            MetaVarExpr::Concat(elements) => {
+                let mut result = String::new();
+                for element in elements {
+                    let part = match element {
+                        ConcatElement::Ident(text) => Some(text.clone()),
+                        ConcatElement::Literal(text) => literal_value(text),
+                        ConcatElement::Var(name) => match subst.get_var(name, nesting) {
+                            VarLookupResult::Ok(fragment) => concat_fragment_value(&fragment.value),
+                            VarLookupResult::Error => {
+                                return Err(MetaVarExprError::RepetitionEnd);
+                            }
+                            VarLookupResult::None => None,
+                        },
+                    };
+                    result.push_str(&part.ok_or(MetaVarExprError::Invalid)?);
+                }
+                if is_identifier(&result) {
+                    Ok(result)
+                } else {
+                    Err(MetaVarExprError::Invalid)
+                }
+            }
+        }
+    }
+}
+
+impl ConcatElement {
+    fn parse(element: &SyntaxElement) -> Option<ConcatElement> {
+        match element {
+            SyntaxElement::Node(_) => meta_var_name(element).map(ConcatElement::Var),
+            SyntaxElement::Token(token) if RS_IDENTIFIER_TOKENS.contains(token.kind()) => {
+                Some(ConcatElement::Ident(token.text().to_owned()))
+            }
+            SyntaxElement::Token(token) if RS_LITERALS.contains(token.kind()) => {
+                Some(ConcatElement::Literal(token.text().to_owned()))
+            }
+            SyntaxElement::Token(_) => None,
+        }
+    }
+}
+
+/// The significant elements between the delimiters `open` and `close` of `node`.
+fn delimited_contents(
+    node: &SyntaxNode,
+    open: SyntaxKind,
+    close: SyntaxKind,
+) -> Option<Vec<SyntaxElement>> {
+    let mut elements = Vec::new();
+    for element in node.children_with_tokens().filter(is_significant) {
+        match element {
+            SyntaxElement::Node(contents) if contents.kind() == MACRO_EXPANSION_CONTENTS.raw() => {
+                elements.extend(contents.children_with_tokens().filter(is_significant));
+            }
+            element => elements.push(element),
+        }
+    }
+    if elements.first()?.kind() != open.raw() || elements.last()?.kind() != close.raw() {
+        return None;
+    }
+    if elements.len() < 2 {
+        return None;
+    }
+    elements.pop();
+    elements.remove(0);
+    Some(elements)
+}
+
+fn meta_var_name(element: &SyntaxElement) -> Option<String> {
+    let reference = RsMacroReference::cast(element.as_node()?.clone())?;
+    Some(reference.meta_var_identifier()?.syntax().text())
+}
+
+fn depth_literal(element: &SyntaxElement) -> Option<usize> {
+    if element.kind() != INTEGER_LITERAL.raw() {
+        return None;
+    }
+    element.text().parse().ok()
+}
+
+/// The index in `nesting` of the repetition `depth` levels above the innermost one.
+fn repetition_at_depth(nesting: &[NestingState], depth: usize) -> Result<usize, MetaVarExprError> {
+    nesting
+        .len()
+        .checked_sub(depth + 1)
+        .ok_or(MetaVarExprError::Invalid)
+}
+
+/// The value of a string, character or integer literal as a part of `${concat(...)}`.
+fn literal_value(text: &str) -> Option<String> {
+    let unquoted = text
+        .strip_prefix('"')
+        .and_then(|it| it.strip_suffix('"'))
+        .or_else(|| text.strip_prefix('\'').and_then(|it| it.strip_suffix('\'')));
+    match unquoted {
+        Some(value) if !value.contains('\\') => Some(value.to_owned()),
+        Some(_) => None,
+        None if !text.is_empty() && text.bytes().all(|it| it.is_ascii_digit()) => {
+            Some(text.to_owned())
+        }
+        None => None,
+    }
+}
+
+fn concat_fragment_value(value: &str) -> Option<String> {
+    let value = value.trim();
+    let identifier = value.strip_prefix("r#").unwrap_or(value);
+    if is_identifier(identifier) {
+        Some(identifier.to_owned())
+    } else {
+        literal_value(value)
+    }
+}
+
+fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    text != "_"
+        && (first == '_' || first.is_alphabetic())
+        && chars.all(|c| c == '_' || c.is_alphanumeric())
+}
+
+fn is_significant(element: &SyntaxElement) -> bool {
+    element.kind() != WHITE_SPACE.raw() && !RS_COMMENTS.contains(element.kind())
 }
 
 #[derive(Debug, Clone)]
@@ -508,8 +931,12 @@ impl MacroPattern {
         &self.pattern
     }
 
-    pub fn match_(&self, macro_call_body: &mut PsiBuilder) -> MacroMatchingResult {
-        let result = self.match_partial(macro_call_body)?;
+    pub fn match_(
+        &self,
+        macro_call_body: &mut PsiBuilder,
+        edition: Edition,
+    ) -> MacroMatchingResult {
+        let result = self.match_partial(macro_call_body, edition)?;
         if !macro_call_body.eof() {
             MacroExpansionMarks::FAIL_MATCH_PATTERN_BY_EXTRA_INPUT.hit();
             return err(MacroMatchingError::extra_input, macro_call_body);
@@ -521,7 +948,11 @@ impl MacroPattern {
         self.pattern.is_empty()
     }
 
-    fn match_partial(&self, macro_call_body: &mut PsiBuilder) -> MacroMatchingResult {
+    fn match_partial(
+        &self,
+        macro_call_body: &mut PsiBuilder,
+        edition: Edition,
+    ) -> MacroMatchingResult {
         check_canceled_current();
         let mut map = FxHashMap::default();
 
@@ -546,7 +977,7 @@ impl MacroPattern {
                     };
 
                     let last_offset = macro_call_body.current_offset();
-                    let parsed = kind.parse(macro_call_body);
+                    let parsed = kind.parse_in_edition(macro_call_body, edition);
                     if !parsed
                         || (last_offset == macro_call_body.current_offset()
                             && kind != FragmentKind::Vis)
@@ -578,7 +1009,7 @@ impl MacroPattern {
                     let Some(group) = RsMacroBindingGroup::cast(node.clone()) else {
                         return err(MacroMatchingError::pattern_syntax, macro_call_body);
                     };
-                    let nesteds = self.match_group(&group, macro_call_body)?;
+                    let nesteds = self.match_group(&group, macro_call_body, edition)?;
                     for (i, nested) in nesteds.iter().enumerate() {
                         for (key, value) in &nested.variables {
                             let entry = map
@@ -637,6 +1068,7 @@ impl MacroPattern {
         &self,
         group: &RsMacroBindingGroup,
         macro_call_body: &mut PsiBuilder,
+        edition: Edition,
     ) -> GroupMatchingResult {
         let mut groups = Vec::new();
         let Some(contents) = group.macro_pattern_contents() else {
@@ -660,7 +1092,7 @@ impl MacroPattern {
             }
 
             let last_offset = macro_call_body.current_offset();
-            match pattern.match_partial(macro_call_body) {
+            match pattern.match_partial(macro_call_body, edition) {
                 Ok(subst) => {
                     if macro_call_body.current_offset() == last_offset {
                         MacroExpansionMarks::GROUP_MATCHED_EMPTY_TT.hit();
@@ -748,8 +1180,7 @@ fn flatten(nodes: impl Iterator<Item = SyntaxElement>) -> Vec<SyntaxElement> {
 }
 
 fn children_skip_whitespace_and_comments(node: &SyntaxNode) -> impl Iterator<Item = SyntaxElement> {
-    node.children_with_tokens()
-        .filter(|it| it.kind() != WHITE_SPACE.raw() && !RS_COMMENTS.contains(it.kind()))
+    node.children_with_tokens().filter(is_significant)
 }
 
 fn macro_case_pattern(case: &RsMacroCase) -> MacroPattern {
@@ -814,11 +1245,14 @@ impl MacroExpansionMarks {
     pub const SUBST_META_VAR_NOT_FOUND: Testmark =
         Testmark::new("MacroExpansionMarks.SubstMetaVarNotFound");
     pub const DOCS_LOWERING: Testmark = Testmark::new("MacroExpansionMarks.DocsLowering");
+    pub const INVALID_META_VAR_EXPR: Testmark =
+        Testmark::new("MacroExpansionMarks.InvalidMetaVarExpr");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::psi::rs_psi_factory::RsPsiFactory;
 
     fn fragment(value: &str, offset: u32) -> MetaVarValueFragment {
         MetaVarValueFragment {
@@ -872,6 +1306,148 @@ mod tests {
             VarLookupResult::Error
         ));
         assert!(matches!(subst.get_var("x", &mut []), VarLookupResult::None));
+    }
+
+    fn meta_var_exprs(expansion: &str) -> Vec<Option<MetaVarExpr>> {
+        let body = RsPsiFactory::new()
+            .create_macro_body(&format!("{{ () => {{ {expansion} }} }}"))
+            .expect("valid macro body");
+        let contents = body
+            .syntax()
+            .descendants()
+            .find(|it| it.kind() == MACRO_EXPANSION_CONTENTS.raw())
+            .expect("expansion");
+        let children: Vec<SyntaxElement> = contents
+            .children_with_tokens()
+            .filter(is_significant)
+            .collect();
+        children
+            .windows(2)
+            .filter(|pair| pair[0].kind() == DOLLAR.raw())
+            .map(|pair| MetaVarExpr::parse(pair[1].as_node()?))
+            .collect()
+    }
+
+    #[test]
+    fn parse_meta_var_exprs() {
+        assert_eq!(
+            meta_var_exprs(
+                "${count($x)} ${count($x, 1)} ${ignore($y)} ${index()} ${index(2)} ${len()} \
+                 ${len(1)} ${concat(a, $x, \"b\", 1)}"
+            ),
+            vec![
+                Some(MetaVarExpr::Count {
+                    name: "x".to_owned(),
+                    depth: 0
+                }),
+                Some(MetaVarExpr::Count {
+                    name: "x".to_owned(),
+                    depth: 1
+                }),
+                Some(MetaVarExpr::Ignore("y".to_owned())),
+                Some(MetaVarExpr::Index(0)),
+                Some(MetaVarExpr::Index(2)),
+                Some(MetaVarExpr::Len(0)),
+                Some(MetaVarExpr::Len(1)),
+                Some(MetaVarExpr::Concat(vec![
+                    ConcatElement::Ident("a".to_owned()),
+                    ConcatElement::Var("x".to_owned()),
+                    ConcatElement::Literal("\"b\"".to_owned()),
+                    ConcatElement::Literal("1".to_owned()),
+                ])),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_invalid_meta_var_exprs() {
+        assert_eq!(
+            meta_var_exprs(
+                "${count()} ${count(x)} ${count($x, $y)} ${index($x)} ${len(1, 2)} \
+                 ${concat(a)} ${concat(a, -)} ${concat(a,, b)} ${foo($x)} ${count}"
+            ),
+            vec![None; 10]
+        );
+    }
+
+    #[test]
+    fn count_and_repetition_len() {
+        let ident = |name: &str| MetaVarValue::Fragment(fragment(name, 0));
+        let mut variables = FxHashMap::default();
+        variables.insert(
+            SmolStr::new("x"),
+            MetaVarValue::Group(vec![
+                MetaVarValue::Group(vec![ident("a"), ident("b"), ident("c")]),
+                MetaVarValue::EmptyGroup,
+                MetaVarValue::Group(vec![ident("d")]),
+            ]),
+        );
+        let subst = MacroSubstitution { variables };
+
+        assert_eq!(subst.count("x", 0, &mut []), Ok(4));
+        assert_eq!(subst.count("x", 1, &mut []), Ok(3));
+        assert_eq!(subst.count("x", 2, &mut []), Err(MetaVarExprError::Invalid));
+        assert_eq!(subst.count("y", 0, &mut []), Err(MetaVarExprError::Invalid));
+
+        let mut nesting = [NestingState::default()];
+        assert_eq!(subst.count("x", 0, &mut nesting), Ok(3));
+        assert!(nesting[0].hit);
+        assert_eq!(
+            subst.count("x", 1, &mut nesting),
+            Err(MetaVarExprError::Invalid)
+        );
+        nesting[0].idx = 1;
+        assert_eq!(subst.count("x", 0, &mut nesting), Ok(0));
+        nesting[0].idx = 3;
+        assert_eq!(
+            subst.count("x", 0, &mut nesting),
+            Err(MetaVarExprError::RepetitionEnd)
+        );
+        assert!(nesting[0].at_the_end);
+
+        let mut nesting = [NestingState::default(), NestingState::default()];
+        assert_eq!(
+            subst.count("x", 0, &mut nesting),
+            Err(MetaVarExprError::Invalid)
+        );
+
+        let body = RsPsiFactory::new()
+            .create_macro_body("{ () => { $($($x)*)* } }")
+            .expect("valid macro body");
+        let inner = body
+            .syntax()
+            .descendants()
+            .filter_map(RsMacroExpansionReferenceGroup::cast)
+            .nth(1)
+            .and_then(|group| group.macro_expansion_contents())
+            .expect("inner repetition");
+        let outer = |idx| {
+            [NestingState {
+                idx,
+                ..NestingState::default()
+            }]
+        };
+        assert_eq!(subst.repetition_len(inner.syntax(), &outer(0)), Some(3));
+        assert_eq!(subst.repetition_len(inner.syntax(), &outer(1)), Some(0));
+        assert_eq!(subst.repetition_len(inner.syntax(), &outer(2)), Some(1));
+        assert_eq!(subst.repetition_len(inner.syntax(), &outer(3)), None);
+    }
+
+    #[test]
+    fn concat_values() {
+        assert_eq!(literal_value("\"abc\""), Some("abc".to_owned()));
+        assert_eq!(literal_value("'c'"), Some("c".to_owned()));
+        assert_eq!(literal_value("42"), Some("42".to_owned()));
+        assert_eq!(literal_value("\"a\\nb\""), None);
+        assert_eq!(literal_value("1.5"), None);
+        assert_eq!(concat_fragment_value("r#type"), Some("type".to_owned()));
+        assert_eq!(concat_fragment_value("\"x\""), Some("x".to_owned()));
+        assert!(is_identifier("run_alpha"));
+        assert!(is_identifier("_a1"));
+        assert!(!is_identifier("_"));
+        assert!(!is_identifier("1a"));
+        assert!(!is_identifier("a-b"));
+        assert!(!is_identifier(""));
     }
 
     #[test]

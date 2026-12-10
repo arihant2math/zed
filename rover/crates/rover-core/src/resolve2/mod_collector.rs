@@ -788,6 +788,7 @@ impl ModVisitor for ModCollector<'_, '_> {
             def.has_macro_export,
             def.has_local_inner_macros,
             def.has_rustc_builtin_macro,
+            self.context.def_map.meta_data.edition,
         ));
         self.mod_data
             .add_legacy_macro(def.name.clone(), MacroDefInfo::Decl(def_info.clone()));
@@ -812,6 +813,7 @@ impl ModVisitor for ModCollector<'_, '_> {
                 def.body.clone(),
                 def.body_hash,
                 def.has_rustc_builtin_macro,
+                self.context.def_map.meta_data.edition,
             )),
         );
 

@@ -19,6 +19,8 @@ mod ide;
 mod inline_const_tests;
 #[cfg(test)]
 mod lint_expect_tests;
+#[cfg(test)]
+mod macro_metavar_expr_tests;
 mod performance_tests;
 mod psi_util;
 #[cfg(test)]

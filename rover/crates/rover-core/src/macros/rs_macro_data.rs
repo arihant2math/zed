@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::{Arc, LazyLock};
 
 use rover_base::stdext::HashCode;
+use rover_cargo::project::workspace::Edition;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMacroBody;
 use smol_str::SmolStr;
@@ -12,7 +13,7 @@ pub use crate::macros::proc::RsProcMacroData;
 
 use crate::macros::builtin::BuiltinMacroExpander;
 use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
-use crate::psi::ext::{AnyRsMacroDefinitionBase, RsMacroDefinitionBase};
+use crate::psi::ext::{AnyRsMacroDefinitionBase, RsElementExt, RsMacroDefinitionBase};
 
 /// The definition of a macro of any kind, as needed to expand calls of the macro.
 #[derive(Debug, Clone)]
@@ -74,18 +75,33 @@ impl MacroDefinitionData for RsBuiltinMacroData {
 type LazyMacroBody = LazyLock<Option<RsMacroBody>, Box<dyn FnOnce() -> Option<RsMacroBody> + Send>>;
 
 /// A `macro_rules!` or `macro` 2.0 definition. The body is parsed lazily: thanks to the macro
-/// expansion cache it is usually not needed at all.
+/// expansion cache it is usually not needed at all. `edition` is the edition of the crate the
+/// macro is defined in: it determines what fragment specifiers like `expr` match.
 #[derive(Clone)]
 pub struct RsDeclMacroData {
     macro_body: Arc<LazyMacroBody>,
+    pub edition: Edition,
 }
 
 impl RsDeclMacroData {
     pub fn new(
         macro_body: impl FnOnce() -> Option<RsMacroBody> + Send + 'static,
+        edition: Edition,
     ) -> RsDeclMacroData {
         RsDeclMacroData {
             macro_body: Arc::new(LazyLock::new(Box::new(macro_body))),
+            edition,
+        }
+    }
+
+    /// The hash of a definition with the body hash `body_hash` defined in `edition`. Fragment
+    /// specifiers only change their meaning with edition 2024 (`expr`), so the hashes of older
+    /// editions are left as is.
+    pub fn mix_edition_hash(body_hash: HashCode, edition: Edition) -> HashCode {
+        if edition >= Edition::Edition2024 {
+            HashCode::mix(body_hash, HashCode::compute(Edition::Edition2024.presentation()))
+        } else {
+            body_hash
         }
     }
 
@@ -94,7 +110,8 @@ impl RsDeclMacroData {
         let macro_body = def
             .macro_body_stubbed(db)
             .and_then(|body| body.try_syntax_node(db));
-        RsDeclMacroData::new(move || macro_body)
+        let edition = def.containing_crate(db).edition();
+        RsDeclMacroData::new(move || macro_body, edition)
     }
 
     pub fn macro_body(&self) -> Option<&RsMacroBody> {
@@ -104,7 +121,9 @@ impl RsDeclMacroData {
 
 impl fmt::Debug for RsDeclMacroData {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RsDeclMacroData").finish_non_exhaustive()
+        f.debug_struct("RsDeclMacroData")
+            .field("edition", &self.edition)
+            .finish_non_exhaustive()
     }
 }
 

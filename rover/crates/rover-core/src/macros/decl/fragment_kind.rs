@@ -2,9 +2,10 @@
 
 use std::fmt;
 
+use rover_cargo::project::workspace::Edition;
 use rover_syntax::builder::PsiBuilder;
 use rover_syntax::generated::SyntaxKind::{
-    FLOAT_LITERAL, INTEGER_LITERAL, MINUS, QUOTE_IDENTIFIER, TT,
+    CONST, FLOAT_LITERAL, INTEGER_LITERAL, MINUS, QUOTE_IDENTIFIER, TT, UNDERSCORE,
 };
 use rover_syntax::parser::generated_parser;
 use rover_syntax::parser::rust_parser_util;
@@ -71,13 +72,23 @@ impl FragmentKind {
         }
     }
 
-    /// Parses a fragment of this kind at the current position of `builder`.
+    /// Parses a fragment of this kind at the current position of `builder` with the semantics of
+    /// the latest edition.
     pub fn parse(self, builder: &mut PsiBuilder) -> bool {
+        self.parse_in_edition(builder, Edition::LATEST)
+    }
+
+    /// Parses a fragment of this kind at the current position of `builder` as a macro defined in
+    /// `edition` does. Before edition 2024, `expr` means `expr_2021`.
+    pub fn parse_in_edition(self, builder: &mut PsiBuilder, edition: Edition) -> bool {
         builder.clear_frame();
         match self {
             FragmentKind::Ident => parse_identifier(builder),
             FragmentKind::Path => generated_parser::type_path_generic_args_no_type_qual(builder, 0),
-            FragmentKind::Expr | FragmentKind::Expr2021 => generated_parser::expr(builder, 0, -1),
+            FragmentKind::Expr if edition >= Edition::Edition2024 => {
+                generated_parser::expr(builder, 0, -1)
+            }
+            FragmentKind::Expr | FragmentKind::Expr2021 => parse_expr_2021(builder),
             FragmentKind::Ty => generated_parser::type_reference(builder, 0),
             // TODO `generated_parser::pat(builder, 0)` on 2021 edition
             FragmentKind::Pat => rust_parser_util::parse_simple_pat(builder),
@@ -116,6 +127,14 @@ fn parse_identifier(b: &mut PsiBuilder) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+/// `expr_2021` doesn't match `const { .. }` blocks and `_` expressions.
+fn parse_expr_2021(b: &mut PsiBuilder) -> bool {
+    match b.token_type() {
+        Some(kind) if kind == CONST.raw() || kind == UNDERSCORE.raw() => false,
+        _ => generated_parser::expr(b, 0, -1),
     }
 }
 

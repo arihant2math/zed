@@ -13,7 +13,7 @@ use rover_base::experiments::FeatureOverrides;
 use rover_base::openapiext::utils::{UtilsVirtualFileExt, is_unit_test_mode};
 use rover_base::stdext::HashCode;
 use rover_base::text::TextSize;
-use rover_cargo::project::workspace::ProcMacroArtifact;
+use rover_cargo::project::workspace::{Edition, ProcMacroArtifact};
 use rover_db::RoverDb;
 use rover_db::stubs::StubTree;
 use rover_syntax::ast_traits::AstNode;
@@ -1052,6 +1052,7 @@ pub struct DeclMacroDefInfo {
     pub has_macro_export: bool,
     pub has_local_inner_macros: bool,
     pub has_rustc_builtin_macro: bool,
+    pub edition: Edition,
     body: OnceLock<Option<RsMacroBody>>,
 }
 
@@ -1066,6 +1067,7 @@ impl DeclMacroDefInfo {
         has_macro_export: bool,
         has_local_inner_macros: bool,
         has_rustc_builtin_macro: bool,
+        edition: Edition,
     ) -> DeclMacroDefInfo {
         DeclMacroDefInfo {
             crate_,
@@ -1076,6 +1078,7 @@ impl DeclMacroDefInfo {
             has_macro_export,
             has_local_inner_macros,
             has_rustc_builtin_macro,
+            edition,
             body: OnceLock::new(),
         }
     }
@@ -1095,6 +1098,7 @@ pub struct DeclMacro2DefInfo {
     body_text: String,
     pub body_hash: HashCode,
     pub has_rustc_builtin_macro: bool,
+    pub edition: Edition,
     body: OnceLock<Option<RsMacroBody>>,
 }
 
@@ -1105,6 +1109,7 @@ impl DeclMacro2DefInfo {
         body_text: String,
         body_hash: HashCode,
         has_rustc_builtin_macro: bool,
+        edition: Edition,
     ) -> DeclMacro2DefInfo {
         DeclMacro2DefInfo {
             crate_,
@@ -1112,6 +1117,7 @@ impl DeclMacro2DefInfo {
             body_text,
             body_hash,
             has_rustc_builtin_macro,
+            edition,
             body: OnceLock::new(),
         }
     }

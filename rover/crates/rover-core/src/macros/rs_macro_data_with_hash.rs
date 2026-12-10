@@ -68,11 +68,11 @@ impl RsMacroDataWithHash<RsMacroData> {
                             .into_macro_data(),
                     )
                 } else {
-                    let body_hash = def.body_hash(db);
-                    Some(RsMacroDataWithHash::new(
-                        RsDeclMacroData::from_def(db, &def).into(),
-                        body_hash,
-                    ))
+                    let data = RsDeclMacroData::from_def(db, &def);
+                    let body_hash = def
+                        .body_hash(db)
+                        .map(|hash| RsDeclMacroData::mix_edition_hash(hash, data.edition));
+                    Some(RsMacroDataWithHash::new(data.into(), body_hash))
                 }
             }
             AnyRsNamedElement::Function(function) if function.is_proc_macro_def(db) => {
@@ -103,10 +103,11 @@ impl RsMacroDataWithHash<RsMacroData> {
                         .into_macro_data())
                 } else {
                     let def = Arc::clone(def);
-                    let body_hash = Some(def.body_hash);
+                    let edition = def.edition;
+                    let body_hash = RsDeclMacroData::mix_edition_hash(def.body_hash, edition);
                     Ok(RsMacroDataWithHash::new(
-                        RsDeclMacroData::new(move || def.body()).into(),
-                        body_hash,
+                        RsDeclMacroData::new(move || def.body(), edition).into(),
+                        Some(body_hash),
                     ))
                 }
             }
@@ -117,10 +118,11 @@ impl RsMacroDataWithHash<RsMacroData> {
                         .into_macro_data())
                 } else {
                     let def = Arc::clone(def);
-                    let body_hash = Some(def.body_hash);
+                    let edition = def.edition;
+                    let body_hash = RsDeclMacroData::mix_edition_hash(def.body_hash, edition);
                     Ok(RsMacroDataWithHash::new(
-                        RsDeclMacroData::new(move || def.body()).into(),
-                        body_hash,
+                        RsDeclMacroData::new(move || def.body(), edition).into(),
+                        Some(body_hash),
                     ))
                 }
             }
