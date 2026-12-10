@@ -121,6 +121,7 @@ known_features! {
     box_syntax => "box_syntax",
     const_fn_trait_bound => "const_fn_trait_bound",
     const_generics_defaults => "const_generics_defaults",
+    const_refs_to_static => "const_refs_to_static",
     const_trait_impl => "const_trait_impl",
     crate_in_paths => "crate_in_paths",
     c_unwind => "c_unwind",

@@ -16,6 +16,8 @@ mod ide;
 mod lint_expect_tests;
 mod performance_tests;
 mod psi_util;
+#[cfg(test)]
+mod raw_borrow_and_const_tests;
 mod runconfig;
 mod slow_tests;
 mod toml;

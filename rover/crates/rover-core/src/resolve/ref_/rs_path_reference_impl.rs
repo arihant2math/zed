@@ -822,7 +822,7 @@ pub fn path_psi_subst(
                     Value::RequiredAbsent => Value::RequiredAbsent,
                     Value::OptionalAbsent => Value::OptionalAbsent,
                     Value::Present(TypeOrConstArg::Type(TypeValue::InAngles(value)))
-                        if value.kind() == PATH_TYPE =>
+                        if matches!(value.kind(), PATH_TYPE | INFER_TYPE) =>
                     {
                         match AnyRsElement::from_psi_node(value.upcast()) {
                             Some(value) => Value::Present(value),

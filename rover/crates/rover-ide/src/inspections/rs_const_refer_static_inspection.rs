@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/RsConstReferStaticInspection.kt
 
 use rover_base::bundle::RsBundle;
+use rover_core::lang_core::compiler_feature::{CompilerFeature, FeatureAvailability};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{RsConstContextKind, RsConstantExt, RsExprExt, RsReferenceElement};
 use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
@@ -78,6 +79,11 @@ fn check_path_in_const_context(
         return;
     };
     if constant.is_const(db) {
+        return;
+    }
+    if CompilerFeature::const_refs_to_static().availability(db, path)
+        == FeatureAvailability::Available
+    {
         return;
     }
     let Some(element) = AnyRsElement::from_psi_node(path.upcast()) else {

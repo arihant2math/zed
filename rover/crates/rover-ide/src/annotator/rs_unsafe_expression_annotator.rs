@@ -5,9 +5,9 @@ use rover_base::colors::RsColor;
 use rover_base::text::TextRange;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{
-    CfgUtilsExt, RsConstantExt, RsConstantKind, RsExprExt, RsExprRsBinaryExprExt, RsFunctionExt,
-    RsMacroCallExt, RsMacroDefinitionBase, RsMethodCallExt, RsPathExt, RsReferenceElement,
-    RsStructItemExt, RsStructKind,
+    CfgUtilsExt, RsConstantExt, RsConstantKind, RsElementExt, RsExprExt, RsExprRsBinaryExprExt,
+    RsFunctionExt, RsMacroCallExt, RsMacroDefinitionBase, RsMethodCallExt, RsPathExt,
+    RsReferenceElement, RsStructItemExt, RsStructKind, RsUnaryExprExt,
 };
 use rover_core::resolve::ref_::RsReference;
 use rover_core::types::consts::const_::{AssignmentOp, BinaryOperator};
@@ -18,7 +18,7 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsBinaryExpr, RsCallExpr, RsConstant, RsDotExpr, RsExpr, RsForeignModItem, RsFunction,
-    RsMacroExpr, RsPathExpr, RsUnaryExpr,
+    RsMacroExpr, RsParenExpr, RsPathExpr, RsUnaryExpr,
 };
 use rover_syntax::red::SyntaxElement;
 
@@ -31,6 +31,10 @@ use crate::framework::annotator::{
 };
 
 const UNSAFE_MACRO_LIST: &[&str] = &["asm"];
+
+/// Since this version taking a raw pointer to a mutable or extern static or to a dereferenced
+/// raw pointer is safe.
+const SAFE_RAW_BORROW_VERSION: (u64, u64, u64) = (1, 82, 0);
 
 /// Highlights unsafe operations inside unsafe contexts and reports them outside of them: calls
 /// of unsafe functions, uses of mutable and extern statics, union field accesses, raw pointer
@@ -114,6 +118,9 @@ impl RsUnsafeExpressionAnnotator {
         let Some(rs_expr) = expr.cast::<RsExpr>() else {
             return;
         };
+        if is_safely_raw_borrowed(db, &rs_expr) {
+            return;
+        }
         if rs_expr.is_in_unsafe_context(db) {
             let Some(range) = expr
                 .path(db)
@@ -263,6 +270,9 @@ impl RsUnsafeExpressionAnnotator {
         let Some(rs_expr) = element.cast::<RsExpr>() else {
             return;
         };
+        if is_safely_raw_borrowed(db, &rs_expr) {
+            return;
+        }
 
         if rs_expr.is_in_unsafe_context(db) {
             create_unsafe_annotation(
@@ -342,6 +352,29 @@ impl AnnotatorBase for RsUnsafeExpressionAnnotator {
             self.check_macro_expr(db, &PsiNode::new(macro_expr), &mut holder);
         }
     }
+}
+
+/// Whether `place` is the (possibly parenthesized) operand of `&raw const` or `&raw mut`, where
+/// using a mutable or extern static or dereferencing a raw pointer is not an unsafe operation.
+fn is_safely_raw_borrowed(db: &RoverDb, place: &PsiNode<RsExpr>) -> bool {
+    let mut parent = place.parent(db);
+    while let Some(paren) = parent.as_ref().and_then(|it| it.cast::<RsParenExpr>()) {
+        parent = paren.parent(db);
+    }
+    let Some(borrow) = parent.and_then(|it| it.cast::<RsUnaryExpr>()) else {
+        return false;
+    };
+    if borrow.raw(db).is_none() {
+        return false;
+    }
+    let Some(version) = borrow
+        .cargo_project(db)
+        .and_then(|project| project.rustc_info()?.version.clone())
+    else {
+        return true;
+    };
+    let version = &version.semver;
+    (version.major, version.minor, version.patch) >= SAFE_RAW_BORROW_VERSION
 }
 
 fn create_unsafe_annotation(

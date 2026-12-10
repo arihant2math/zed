@@ -11,7 +11,7 @@ use rover_syntax::generated::nodes::{
 use rustc_hash::FxHashMap;
 
 use crate::macros::MacroExpansionKind;
-use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsElement};
+use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
 use crate::psi::ext::{
     AnyRsGenericDeclaration, AnyRsGenericParameter, AnyRsTypeDeclarationElement, RsAbstractableExt,
     RsArrayTypeExt, RsFnPointerTypeExt, RsGenericDeclarationExt, RsPathExt, RsPolyboundExt,
@@ -22,7 +22,7 @@ use crate::resolve::RsPathResolveResult;
 use crate::resolve::known_items::KnownItemsRsElementExt;
 use crate::resolve::ref_::{RsPathReferenceImpl, path_psi_subst};
 use crate::types::bound_element::BoundElement;
-use crate::types::consts::const_::{Const, ConstKind, CtConstParameter};
+use crate::types::consts::const_::{Const, ConstKind, CtConstParameter, CtInferVar};
 use crate::types::extensions::ExtensionsRsTypeReferenceExt;
 use crate::types::infer::fold::FoldExt;
 use crate::types::regions::region::{ReEarlyBound, Region};
@@ -241,6 +241,9 @@ impl<'db> TyLowering<'db> {
                     Ty::from(TySlice::new(component_type))
                 } else {
                     let const_ = match type_.expr(db) {
+                        Some(expr) if is_inferred_const_arg(&expr.upcast()) => {
+                            Const::from(CtInferVar::new(None))
+                        }
                         Some(expr) => expr.evaluate(
                             db,
                             &Ty::integer(TyInteger::USize),
@@ -447,6 +450,9 @@ impl<'db> TyLowering<'db> {
             let value = match psi_value {
                 Value::OptionalAbsent => Const::from(param.clone()),
                 Value::RequiredAbsent => Const::unknown(),
+                Value::Present(value) if is_inferred_const_arg(&value.psi()) => {
+                    Const::from(CtInferVar::new(None))
+                }
                 Value::Present(value) => value.to_const(db, &expected_ty(), Some(resolver)),
                 Value::DefaultValue(value) => value
                     .to_const(db, &expected_ty(), Some(resolver))
@@ -489,6 +495,14 @@ impl<'db> TyLowering<'db> {
             .instantiate_path_generics(path, element, subst, resolver, true)
             .fold_ty_placeholder_with_ty_infer()
     }
+}
+
+/// `_` as an array length or a const generic argument, inferred like a `_` type.
+fn is_inferred_const_arg(arg: &PsiNode<RsNode>) -> bool {
+    matches!(
+        arg.kind(),
+        SyntaxKind::UNDERSCORE_EXPR | SyntaxKind::INFER_TYPE
+    )
 }
 
 pub trait TyLoweringExt {
