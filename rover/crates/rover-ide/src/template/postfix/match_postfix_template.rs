@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/template/postfix/MatchPostfixTemplate.kt
 
 use rover_base::ids::FileId;
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::check_match::CheckMatchUtilsRsMatchExprExt;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
@@ -17,7 +18,8 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::{AddRemainingArmsFix, AddWildcardArmFix, RsQuickFixBase};
 use crate::framework::editor::{
-    InlineTemplate, RangeMarker, RangeMarkerId, TemplateExpression, TemplateSegment,
+    InlineTemplate, RangeMarker, RangeMarkerId, TemplateExpression, TemplateResult,
+    TemplateSegment,
 };
 use crate::framework::{ActionContext, Editor};
 use crate::template::postfix::{
@@ -52,7 +54,8 @@ impl PostfixTemplateWithExpressionSelector for MatchPostfixTemplate {
     }
 
     /// Replaces the expression with a `match` built by the processor for its type, normalizes
-    /// the arms and lets the user fill the placeholders.
+    /// the arms and lets the user fill the placeholders. Unit tests get the finished template,
+    /// like `TemplateManagerImpl.shouldSkipInTests`.
     fn expand_for_choose_expression(
         &self,
         ctx: &mut ActionContext<'_>,
@@ -101,6 +104,11 @@ impl PostfixTemplateWithExpressionSelector for MatchPostfixTemplate {
             let to_be_replaced =
                 processor.get_elements_to_replace(ctx.db, &PsiNode::new(match_body));
             fill_arms_placeholders(ctx, to_be_replaced, &match_expr);
+            if is_unit_test_mode()
+                && let Some(editor) = ctx.editor()
+            {
+                editor.finish_template(TemplateResult::Finished);
+            }
         }
         tracked.dispose(ctx);
     }
@@ -372,7 +380,6 @@ mod tests {
     use rover_db::Change;
 
     use super::*;
-    use crate::framework::editor::TemplateResult;
 
     fn match_expr(db: &RoverDb, text: &str) -> (FileId, PsiNode<RsMatchExpr>) {
         let path = VfsPath::new_memory("/main.rs");
