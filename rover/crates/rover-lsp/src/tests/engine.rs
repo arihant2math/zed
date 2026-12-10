@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::TestClient;
 use crate::convert;
-use crate::engine::RoverEngine;
+use crate::engine::{RoverEngine, completion};
 use crate::transport::{Message, error_code};
 
 /// Loading the project and resolving the standard library take a while in debug builds.
@@ -545,6 +545,35 @@ fn completes_members_and_imports_out_of_scope_items() {
         imported.starts_with("use crate::shapes::Circle;\nuse crate::Square;\n"),
         "{imported}"
     );
+    session.close(&uri);
+}
+
+#[test]
+fn completes_out_of_scope_items_once_a_prefix_is_typed() {
+    let mut session = session();
+    let text = "fn make() -> f64 {\n    let square_side = 2.0;\n    \n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+
+    let completion = session.result("textDocument/completion", at(&uri, text, "    \n}", 4));
+    assert_eq!(completion["isIncomplete"], true);
+    let items = completion["items"].as_array().unwrap();
+    assert!(items.len() <= completion::MAX_ITEMS, "{}", items.len());
+    assert!(items.iter().any(|item| item["label"] == "square_side"));
+    assert!(items.iter().all(|item| item["label"] != "Square"));
+
+    let text = "fn make() -> f64 {\n    let square_side = 2.0;\n    Sq\n}\n";
+    session.close(&uri);
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let completion = session.result("textDocument/completion", at(&uri, text, "Sq\n", 2));
+    let labels: Vec<&str> = completion["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["label"].as_str().unwrap())
+        .collect();
+    let rank = |label| labels.iter().position(|it| *it == label);
+    assert!(rank("Square").is_some(), "{labels:?}");
+    assert!(rank("square_side") < rank("Square"), "{labels:?}");
     session.close(&uri);
 }
 

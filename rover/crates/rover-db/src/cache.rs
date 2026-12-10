@@ -5,7 +5,7 @@ use std::fmt;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::ops::BitOr;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
 
 use dashmap::DashMap;
@@ -171,11 +171,15 @@ impl BitOr for Deps {
 }
 
 /// Bounds the number of cached values; once a bound is exceeded, the least recently used
-/// quarter of the values is dropped.
+/// quarter of the values (or of the ephemeral trees with values) is dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CacheConfig {
     pub max_global_entries: usize,
     pub max_entries_per_tree: usize,
+    /// Ephemeral trees (copies of files made for completion, code fragments, trees of the PSI
+    /// factory and of macro expansions) are never changed, so nothing drops their values when
+    /// they are not used anymore unless their owner does it with [`CacheStorage::drop_tree`].
+    pub max_ephemeral_trees: usize,
 }
 
 impl Default for CacheConfig {
@@ -183,6 +187,7 @@ impl Default for CacheConfig {
         CacheConfig {
             max_global_entries: 100_000,
             max_entries_per_tree: 50_000,
+            max_ephemeral_trees: 1024,
         }
     }
 }
@@ -211,6 +216,7 @@ struct CacheEntry {
 #[derive(Default)]
 struct FileCaches {
     entries: FxHashMap<CacheKey, CacheEntry>,
+    last_access: AtomicU64,
 }
 
 /// `CachedValue` storage: one partition per tree for node and tree scoped keys, so that a
@@ -220,6 +226,8 @@ struct FileCaches {
 pub struct CacheStorage {
     trees: DashMap<TreeId, FileCaches, FxBuildHasher>,
     global: DashMap<CacheKey, CacheEntry, FxBuildHasher>,
+    /// The number of partitions of ephemeral trees, see [`CacheConfig::max_ephemeral_trees`].
+    ephemeral_trees: AtomicUsize,
     clock: AtomicU64,
     config: RwLock<CacheConfig>,
 }
@@ -315,7 +323,7 @@ impl CacheStorage {
     where
         T: Clone + Send + Sync + 'static,
     {
-        let read = |entry: &CacheEntry| -> Option<T> {
+        let read = |entry: &CacheEntry, partition_access: Option<&AtomicU64>| -> Option<T> {
             if entry.stamp != stamp(revisions, key, entry.deps) {
                 return None;
             }
@@ -323,12 +331,19 @@ impl CacheStorage {
                 tracing::error!("cached value {:?} is read as {}", key.ns, type_name::<T>());
                 return None;
             };
-            entry.last_access.store(self.tick(), Ordering::Relaxed);
+            let tick = self.tick();
+            entry.last_access.store(tick, Ordering::Relaxed);
+            if let Some(access) = partition_access {
+                access.store(tick, Ordering::Relaxed);
+            }
             Some(value.clone())
         };
         match key.owner.tree_id() {
-            Some(tree_id) => read(self.trees.get(&tree_id)?.entries.get(key)?),
-            None => read(&*self.global.get(key)?),
+            Some(tree_id) => {
+                let caches = self.trees.get(&tree_id)?;
+                read(caches.entries.get(key)?, Some(&caches.last_access))
+            }
+            None => read(&*self.global.get(key)?, None),
         }
     }
 
@@ -350,10 +365,25 @@ impl CacheStorage {
         let config = self.config();
         match key.owner.tree_id() {
             Some(tree_id) => {
-                let mut caches = self.trees.entry(tree_id).or_default();
-                caches.entries.insert(key, entry);
-                if caches.entries.len() > config.max_entries_per_tree {
-                    evict_least_recently_used(&mut caches.entries, config.max_entries_per_tree);
+                let mut is_new_ephemeral_tree = false;
+                {
+                    let mut caches = self.trees.entry(tree_id).or_insert_with(|| {
+                        is_new_ephemeral_tree = !tree_id.is_physical();
+                        FileCaches::default()
+                    });
+                    caches
+                        .last_access
+                        .store(entry.last_access.load(Ordering::Relaxed), Ordering::Relaxed);
+                    caches.entries.insert(key, entry);
+                    if caches.entries.len() > config.max_entries_per_tree {
+                        evict_least_recently_used(&mut caches.entries, config.max_entries_per_tree);
+                    }
+                }
+                if is_new_ephemeral_tree
+                    && self.ephemeral_trees.fetch_add(1, Ordering::Relaxed)
+                        >= config.max_ephemeral_trees
+                {
+                    self.evict_ephemeral_trees(config.max_ephemeral_trees);
                 }
             }
             None => {
@@ -381,13 +411,37 @@ impl CacheStorage {
         }
     }
 
+    fn evict_ephemeral_trees(&self, max_trees: usize) {
+        let mut accesses: Vec<(u64, TreeId)> = self
+            .trees
+            .iter()
+            .filter(|caches| !caches.key().is_physical())
+            .map(|caches| (caches.last_access.load(Ordering::Relaxed), *caches.key()))
+            .collect();
+        let excess = accesses.len().saturating_sub(eviction_target(max_trees));
+        if excess > 0 {
+            accesses.select_nth_unstable_by_key(excess - 1, |(access, _)| *access);
+            for (_, tree_id) in &accesses[..excess] {
+                self.trees.remove(tree_id);
+            }
+        }
+        self.ephemeral_trees
+            .store(accesses.len() - excess, Ordering::Relaxed);
+    }
+
     fn tick(&self) -> u64 {
         self.clock.fetch_add(1, Ordering::Relaxed)
     }
 
     /// Drops all values owned by nodes of `tree_id` or by the tree itself.
     pub fn drop_tree(&self, tree_id: TreeId) {
-        self.trees.remove(&tree_id);
+        if self.trees.remove(&tree_id).is_some() && !tree_id.is_physical() {
+            let _ =
+                self.ephemeral_trees
+                    .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                        Some(count.saturating_sub(1))
+                    });
+        }
     }
 
     /// Drops the values of the tree of `relocation` like [`CacheStorage::drop_tree`], except
@@ -444,6 +498,7 @@ impl CacheStorage {
     pub fn clear(&self) {
         self.trees.clear();
         self.global.clear();
+        self.ephemeral_trees.store(0, Ordering::Relaxed);
     }
 
     pub fn tree_entry_count(&self, tree_id: TreeId) -> usize {
@@ -454,6 +509,13 @@ impl CacheStorage {
 
     pub fn tree_count(&self) -> usize {
         self.trees.len()
+    }
+
+    pub fn ephemeral_tree_count(&self) -> usize {
+        self.trees
+            .iter()
+            .filter(|caches| !caches.key().is_physical())
+            .count()
     }
 
     pub fn global_entry_count(&self) -> usize {
@@ -704,6 +766,7 @@ mod tests {
         storage.set_config(CacheConfig {
             max_global_entries: 8,
             max_entries_per_tree: 4,
+            ..CacheConfig::default()
         });
         let hot = CacheKey::project(NS);
         storage.get_or_compute(&revisions, hot, Deps::NONE, || 0u64);
@@ -724,6 +787,53 @@ mod tests {
             );
         }
         assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(1))), 3);
+    }
+
+    #[test]
+    fn ephemeral_trees_are_bounded() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        storage.set_config(CacheConfig {
+            max_ephemeral_trees: 8,
+            ..CacheConfig::default()
+        });
+        let key = |tree_id: TreeId| {
+            CacheKey::new(
+                NS,
+                NodeKey::new(
+                    tree_id,
+                    SyntaxNodePtr {
+                        raw_kind: RawSyntaxKind(1),
+                        range: TextRange::new(TextSize::new(0), TextSize::new(1)),
+                    },
+                ),
+            )
+        };
+        let physical = TreeId::from_file(FileId(1));
+        storage.get_or_compute(&revisions, key(physical), Deps::NONE, || 0);
+        let hot = TreeId::next_ephemeral();
+        storage.get_or_compute(&revisions, key(hot), Deps::NONE, || 0);
+        let mut trees = Vec::new();
+        for value in 1..=100 {
+            assert_eq!(storage.get::<i32>(&revisions, &key(hot)), Some(0));
+            let tree_id = TreeId::next_ephemeral();
+            storage.get_or_compute(&revisions, key(tree_id), Deps::NONE, || value);
+            trees.push(tree_id);
+            assert!(storage.ephemeral_tree_count() <= 8);
+        }
+        assert_eq!(storage.get::<i32>(&revisions, &key(hot)), Some(0));
+        assert_eq!(storage.get::<i32>(&revisions, &key(trees[99])), Some(100));
+        assert_eq!(storage.get::<i32>(&revisions, &key(trees[0])), None);
+        assert_eq!(storage.get::<i32>(&revisions, &key(physical)), Some(0));
+
+        storage.drop_tree(trees[99]);
+        storage.drop_tree(hot);
+        let remaining = storage.ephemeral_tree_count();
+        for _ in 0..8 - remaining {
+            let tree_id = TreeId::next_ephemeral();
+            storage.get_or_compute(&revisions, key(tree_id), Deps::NONE, || 0);
+        }
+        assert_eq!(storage.ephemeral_tree_count(), 8);
     }
 
     #[test]

@@ -439,6 +439,7 @@ fn completion_contributors_run_matching_providers() {
         offset: offset(14),
         completion_type: CompletionType::Basic,
         invocation_count: 1,
+        out_of_scope_items_limit: None,
     };
     assert!(!parameters.is_auto_popup());
     let results = collect_completions(&db, &[&contributor], &parameters, "lo");

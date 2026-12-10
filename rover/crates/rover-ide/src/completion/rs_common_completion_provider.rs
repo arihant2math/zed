@@ -173,7 +173,9 @@ impl CompletionProvider for RsCommonCompletionProvider {
         if let Some(path) = path
             && code_insight_settings(db).suggest_out_of_scope_items
         {
-            if context.is_simple_path && !path.is_inside_doc_link(db) {
+            let limit = parameters.out_of_scope_items_limit;
+            let is_prefix_required = limit.is_some() && result.prefix_matcher().prefix().is_empty();
+            if context.is_simple_path && !path.is_inside_doc_link(db) && !is_prefix_required {
                 RsCommonCompletionProvider::add_completions_for_out_of_scope_items(
                     db,
                     position,
@@ -181,6 +183,7 @@ impl CompletionProvider for RsCommonCompletionProvider {
                     result,
                     &processed_path_elements,
                     context.expected_ty.as_ref(),
+                    limit.unwrap_or(usize::MAX),
                 );
             }
 
@@ -509,6 +512,7 @@ impl RsCommonCompletionProvider {
         result: &mut CompletionResultSet,
         processed_path_elements: &MultiMap<SmolStr, AnyRsElement>,
         expected_ty: Option<&ExpectedType>,
+        limit: usize,
     ) {
         if let Some(original_root) = original_file_root(db, position) {
             // Forced if delegated from `RsPartialMacroArgumentCompletionProvider`
@@ -567,7 +571,8 @@ impl RsCommonCompletionProvider {
         let path_element = AnyRsElement::from(path.clone());
         let context_mod = path.containing_mod(db);
 
-        for candidate in &candidates {
+        // The candidates are sorted by how well they match the prefix
+        for candidate in candidates.iter().take(limit) {
             let item = AnyRsElement::from(candidate.item.clone());
             if let Some(context_mod) = &context_mod
                 && let Some(owner) = item.cast::<AnyRsOuterAttributeOwner>()

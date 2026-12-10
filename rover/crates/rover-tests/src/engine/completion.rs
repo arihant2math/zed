@@ -167,6 +167,7 @@ fn run_completion_in(
         offset,
         completion_type: CompletionType::Basic,
         invocation_count,
+        out_of_scope_items_limit: None,
     };
     let prefix = find_prefix(&position, offset);
     let contributors: Vec<&dyn CompletionContributor> =

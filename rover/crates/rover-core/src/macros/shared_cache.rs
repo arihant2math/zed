@@ -2,6 +2,7 @@
 
 use std::io::{self, Read, Write};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use dashmap::DashMap;
 use rover_base::ids::CratePersistentId;
@@ -122,9 +123,34 @@ pub type CachedExpansion<E> = Result<Arc<ExpansionResultOk>, E>;
 /// It is filled while `DefMap`s are built under a `DbSnapshot`, possibly from many threads at
 /// once, and never touches the VFS or the stub index: expansion files are materialized later,
 /// in a write phase, by [`MacroExpansionFlushPlan::flush_to_db`].
+///
+/// Unlike the persistent cache of IntelliJ Rust, it lives in memory, so expansions of macro
+/// calls that changed are dropped by [`Self::collect_garbage`].
 pub struct MacroExpansionSharedCache<E> {
-    expansions: DashMap<HashCode, CachedExpansion<E>, FxBuildHasher>,
-    stubs: DashMap<HashCode, Option<Arc<StubTree>>, FxBuildHasher>,
+    expansions: DashMap<HashCode, Slot<CachedExpansion<E>>, FxBuildHasher>,
+    stubs: DashMap<HashCode, Slot<Option<Arc<StubTree>>>, FxBuildHasher>,
+    /// Incremented by every garbage collection.
+    generation: AtomicU64,
+}
+
+/// A cached value and the last generation it was used in.
+struct Slot<T> {
+    value: T,
+    used_in: AtomicU64,
+}
+
+impl<T: Clone> Slot<T> {
+    fn new(value: T, generation: u64) -> Slot<T> {
+        Slot {
+            value,
+            used_in: AtomicU64::new(generation),
+        }
+    }
+
+    fn use_in(&self, generation: u64) -> T {
+        self.used_in.store(generation, Ordering::Relaxed);
+        self.value.clone()
+    }
 }
 
 impl<E> Default for MacroExpansionSharedCache<E> {
@@ -132,6 +158,7 @@ impl<E> Default for MacroExpansionSharedCache<E> {
         MacroExpansionSharedCache {
             expansions: DashMap::default(),
             stubs: DashMap::default(),
+            generation: AtomicU64::new(0),
         }
     }
 }
@@ -168,21 +195,24 @@ where
         expand: impl FnOnce() -> Result<(String, RangeMap), E>,
     ) -> CachedExpansion<E> {
         if let Some(existing) = self.expansions.get(&mix_hash) {
-            let reusable = match &*existing {
+            let reusable = match &existing.value {
                 Ok(_) => true,
                 Err(error) => error.can_cache_error(),
             };
             if reusable {
-                return existing.clone();
+                return existing.use_in(self.generation());
             }
         }
         let value = expand().map(|(text, ranges)| Arc::new(ExpansionResultOk::new(text, ranges)));
-        self.expansions.insert(mix_hash, value.clone());
+        self.expansions
+            .insert(mix_hash, Slot::new(value.clone(), self.generation()));
         value
     }
 
     pub fn get_expansion_if_cached(&self, hash: HashCode) -> Option<CachedExpansion<E>> {
-        self.expansions.get(&hash).map(|it| it.clone())
+        self.expansions
+            .get(&hash)
+            .map(|it| it.use_in(self.generation()))
     }
 
     /// The stub of the expansion with `hash`, built from the expansion text by `build_stub`
@@ -193,10 +223,11 @@ where
         build_stub: impl FnOnce() -> Option<Arc<StubTree>>,
     ) -> Option<Arc<StubTree>> {
         if let Some(existing) = self.stubs.get(&hash) {
-            return existing.clone();
+            return existing.use_in(self.generation());
         }
         let stub = build_stub();
-        self.stubs.insert(hash, stub.clone());
+        self.stubs
+            .insert(hash, Slot::new(stub.clone(), self.generation()));
         stub
     }
 
@@ -225,6 +256,25 @@ where
     pub fn clear(&self) {
         self.expansions.clear();
         self.stubs.clear();
+    }
+
+    /// Drops the expansions and stubs that are neither `live` nor used since the previous
+    /// collection. Called once the expansion files of the project are up to date: the
+    /// expansions of their macro calls are live, while expansions of edited macro calls are
+    /// garbage, as well as expansions of macro calls in function bodies that are not used
+    /// anymore.
+    pub fn collect_garbage(&self, live: impl Fn(HashCode) -> bool) {
+        let previous = self.generation.fetch_add(1, Ordering::Relaxed);
+        let keep = |hash: &HashCode, used_in: &AtomicU64| {
+            used_in.load(Ordering::Relaxed) >= previous || live(*hash)
+        };
+        self.expansions
+            .retain(|hash, slot| keep(hash, &slot.used_in));
+        self.stubs.retain(|hash, slot| keep(hash, &slot.used_in));
+    }
+
+    fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Relaxed)
     }
 }
 
@@ -589,6 +639,37 @@ mod tests {
         assert_eq!(built.load(Ordering::Relaxed), 1);
         cache.clear();
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn garbage_collection_drops_unused_expansions() {
+        let cache = MacroExpansionSharedCache::<TestError>::new();
+        let [live, used, edited] = ["live", "used", "edited"].map(HashCode::compute);
+        for hash in [live, used, edited] {
+            cache
+                .cached_expand(hash, || expansion("struct S;"))
+                .unwrap();
+            cache.cached_build_stub(hash, || None);
+        }
+        // Everything was used since the last collection
+        cache.collect_garbage(|hash| hash == live);
+        assert_eq!(cache.len(), 3);
+
+        cache.cached_expand(used, || expansion("other")).unwrap();
+        cache.collect_garbage(|hash| hash == live);
+        assert_eq!(cache.len(), 2);
+        assert!(cache.get_expansion_if_cached(edited).is_none());
+        assert!(cache.get_expansion_if_cached(used).is_some());
+
+        cache.collect_garbage(|_| false);
+        cache.collect_garbage(|_| false);
+        assert!(cache.is_empty());
+        let rebuilt = AtomicUsize::new(0);
+        cache.cached_build_stub(live, || {
+            rebuilt.fetch_add(1, Ordering::Relaxed);
+            None
+        });
+        assert_eq!(rebuilt.load(Ordering::Relaxed), 1);
     }
 
     #[test]

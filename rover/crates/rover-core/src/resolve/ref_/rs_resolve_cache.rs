@@ -154,7 +154,7 @@ impl RsResolveCache {
                     (LOCAL_CACHE_KEY2, Deps::RUST_STRUCTURE)
                 };
                 let key = CacheKey::new(ns, owner.node_key()).with_discriminator(local_revision);
-                db.cached(key, deps, create_map)
+                db.cached(key, deps, create_local_map)
             }
             ResolveCacheDependency::RustStructure => self.rust_structure_dependent_cache(),
             ResolveCacheDependency::AnyPsiChange => self.any_psi_change_dependent_cache(),
@@ -236,7 +236,22 @@ fn get_or_create_map(slot: &Mutex<Option<Arc<ResolveMap>>>) -> Arc<ResolveMap> {
 }
 
 fn create_map() -> Arc<ResolveMap> {
-    Arc::new(DashMap::with_capacity_and_hasher(100, FxBuildHasher))
+    Arc::new(DashMap::with_hasher(FxBuildHasher))
+}
+
+/// The shards of a map of the references of a single [`RsModificationTrackerOwner`].
+///
+/// There is a map per function body (per revision of the body), and few threads use one at a
+/// time, so they must stay small: a map with the default sharding (four shards per core) takes
+/// up to hundreds of kilobytes before the first value is inserted.
+const LOCAL_MAP_SHARDS: usize = 4;
+
+fn create_local_map() -> Arc<ResolveMap> {
+    Arc::new(DashMap::with_capacity_and_hasher_and_shard_amount(
+        0,
+        FxBuildHasher,
+        LOCAL_MAP_SHARDS,
+    ))
 }
 
 const LOCAL_CACHE_KEY: CacheNs = CacheNs::new("LOCAL_CACHE_KEY");
@@ -268,3 +283,13 @@ const REFERENCE_ELEMENT_KINDS: TokenSet = TokenSet::EMPTY
     .with(SyntaxKind::MACRO_REFERENCE.raw())
     .with(SyntaxKind::MACRO_BODY_IDENT.raw())
     .with(SyntaxKind::MACRO_BODY_QUOTE_IDENT.raw());
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_maps_allocate_nothing_up_front() {
+        assert_eq!(create_local_map().capacity(), 0);
+    }
+}

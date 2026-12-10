@@ -9,9 +9,10 @@ use rover_base::cancel::{CancellationToken, check_canceled};
 use rover_base::ids::CratePersistentId;
 use rover_base::mod_tracker::AtomicModificationCounter;
 use rover_base::openapiext::Testmark;
+use rover_base::stdext::HashCode;
 use rover_base::task_queue::{RsTask, TaskType};
 use rover_db::RoverDb;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::macros::errors::MacroExpansionError;
 use crate::macros::macro_expansion_file_system::MacroExpansionFileSystem;
@@ -19,7 +20,7 @@ use crate::macros::macro_expansion_manager::MACRO_LOG;
 use crate::macros::macro_expansion_task_listener::MacroExpansionTaskFinished;
 use crate::macros::shared_cache::{
     CrateExpansionFiles, ExpansionErrorCachePolicy, MacroExpansionFlushPlan,
-    MacroExpansionSharedCache,
+    MacroExpansionSharedCache, extract_mix_hash_from_expansion_name,
 };
 use crate::resolve2::CrateDefMap;
 use crate::resolve2::def_map_service::DefMapServiceExt;
@@ -128,6 +129,13 @@ impl MacroExpansionTask {
             return;
         }
         *self.last_updated_macros_at.lock() = last_updated_macros_at;
+
+        let live: FxHashSet<HashCode> = expansion_files
+            .iter()
+            .flat_map(|it| &it.expansion_names)
+            .filter_map(|name| extract_mix_hash_from_expansion_name(name))
+            .collect();
+        cache.collect_garbage(|hash| live.contains(&hash));
 
         if fs.modification_tracker().get() != mod_count {
             self.modification_tracker.increment();

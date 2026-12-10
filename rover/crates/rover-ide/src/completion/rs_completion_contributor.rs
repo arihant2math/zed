@@ -16,7 +16,9 @@ use crate::completion::rs_build_script_cargo_instruction_completion_provider::Rs
 use crate::completion::rs_cfg_attribute_completion_provider::RsCfgAttributeCompletionProvider;
 use crate::completion::rs_cfg_panic_completion_provider::RsCfgPanicCompletionProvider;
 use crate::completion::rs_chrono_format_completion_provider::RsChronoFormatCompletionProvider;
-use crate::completion::rs_common_completion_provider::RsCommonCompletionProvider;
+use crate::completion::rs_common_completion_provider::{
+    RsCommonCompletionProvider, RsImportLookupElement,
+};
 use crate::completion::rs_completion_provider::RsCompletionProvider;
 use crate::completion::rs_crate_type_attr_completion_provider::RsCrateTypeAttrCompletionProvider;
 use crate::completion::rs_derive_completion_provider::RsDeriveCompletionProvider;
@@ -49,6 +51,22 @@ use crate::framework::completion::{
     collect_completions, find_prefix,
 };
 use crate::framework::prefix_matcher::CamelHumpMatcher;
+
+/// Items in scope before the items that are imported on insertion, the part of the platform
+/// `proximity` weigher that applies to Rust: it only orders items the Rust weighers and the
+/// prefix matching consider equal.
+struct InScopeProximityWeigher;
+
+impl LookupElementWeigher for InScopeProximityWeigher {
+    fn id(&self) -> &str {
+        "proximity"
+    }
+
+    fn weigh(&self, element: &LookupElement, _matcher: &CamelHumpMatcher) -> f64 {
+        let needs_import = RsImportLookupElement::candidate_of(element).is_some();
+        f64::from(u8::from(needs_import))
+    }
+}
 
 /// The contributor of all Rust completions except keywords.
 pub struct RsCompletionContributor {
@@ -117,7 +135,9 @@ impl RsCompletionContributor {
         _parameters: &CompletionParameters,
         result: &CompletionResultSet,
     ) -> CompletionResultSet {
-        let mut sorter = CompletionSorter::default_sorter().without("liftShorter");
+        let mut sorter = CompletionSorter::default_sorter()
+            .without("liftShorter")
+            .weigh(Arc::new(InScopeProximityWeigher));
         for group in RS_COMPLETION_WEIGHERS_GROUPED.iter() {
             sorter = sorter.weigh_after(group.anchor, group.weighers.clone());
         }

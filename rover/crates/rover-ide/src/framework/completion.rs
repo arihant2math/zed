@@ -161,6 +161,11 @@ pub struct CompletionParameters {
     pub completion_type: CompletionType,
     /// How many times completion was invoked in a row; zero for auto-popup completion.
     pub invocation_count: u32,
+    /// If set, out-of-scope items (which are imported on insertion) are only offered once a
+    /// part of their name is typed, and only as many of the best matching ones. For clients
+    /// that request completion again for every typed character and show a bounded list, where
+    /// making items of every crate for a short prefix would only cost time.
+    pub out_of_scope_items_limit: Option<usize>,
 }
 
 impl CompletionParameters {

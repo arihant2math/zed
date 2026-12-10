@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use lsp_types as lsp;
 use rover_base::icons::IconKind;
-use rover_base::ids::FileId;
+use rover_base::ids::{FileId, TreeId};
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
@@ -43,6 +43,11 @@ struct ItemData {
     tail: Option<String>,
 }
 
+/// The most items of a completion list. Lists are sorted by relevance and always incomplete
+/// (the client asks again as more of the name is typed), so only the least relevant items of
+/// long lists are left out until the typed prefix narrows them down.
+pub(crate) const MAX_ITEMS: usize = 500;
+
 /// The items of one completion invocation.
 struct Completions {
     file_id: FileId,
@@ -50,6 +55,19 @@ struct Completions {
     /// Where the typed prefix starts; items replace the text from there to the caret.
     prefix_start: TextSize,
     results: Vec<CompletionResult>,
+}
+
+/// Drops the values cached for the nodes of the file copy completion runs on: every
+/// invocation makes a new copy, so nothing would use them again.
+struct TreeCachesGuard<'db> {
+    db: &'db RoverDb,
+    tree_id: TreeId,
+}
+
+impl Drop for TreeCachesGuard<'_> {
+    fn drop(&mut self) {
+        self.db.drop_tree_caches(self.tree_id);
+    }
 }
 
 fn contributors(db: &RoverDb, file_id: FileId) -> Vec<Arc<dyn CompletionContributor>> {
@@ -89,13 +107,17 @@ fn complete(db: &RoverDb, position: FilePosition, invocation_count: u32) -> Opti
         TextRange::new(init.start_offset, init.selection_end_offset),
         init.dummy_identifier.clone(),
     );
-    let copy: SyntaxNode = if is_toml {
-        parse_toml_file(&insertion.try_apply(&text).ok()?, file_id)
-            .syntax()
-            .clone()
+    let (copy, _copy_caches): (SyntaxNode, _) = if is_toml {
+        let copy = parse_toml_file(&insertion.try_apply(&text).ok()?, file_id);
+        (copy.syntax().clone(), None)
     } else {
         let file = RsFile::from_file_id(db, file_id)?;
-        file.copy_with_edit(db, insertion)?.psi_node().syntax(db)
+        let copy = file.copy_with_edit(db, insertion)?.psi_node().syntax(db);
+        let caches = TreeCachesGuard {
+            db,
+            tree_id: copy.tree_id(),
+        };
+        (copy, Some(caches))
     };
     let position = find_element_at(&copy, offset)?;
     let prefix = find_prefix(&position, offset);
@@ -105,6 +127,7 @@ fn complete(db: &RoverDb, position: FilePosition, invocation_count: u32) -> Opti
         offset,
         completion_type: CompletionType::Basic,
         invocation_count,
+        out_of_scope_items_limit: Some(MAX_ITEMS),
     };
     let contributors: Vec<&dyn CompletionContributor> =
         contributors.iter().map(|it| &**it).collect();
@@ -136,6 +159,7 @@ pub fn completion(
     let items = completions
         .results
         .iter()
+        .take(MAX_ITEMS)
         .enumerate()
         .map(|(index, result)| {
             let element = &result.element;
