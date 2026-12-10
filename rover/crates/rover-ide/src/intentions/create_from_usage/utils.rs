@@ -195,6 +195,13 @@ impl Tracker {
         let after = text[usize::from(range.end())..].trim_start_matches(WHITESPACE);
         let before_range = TextRange::new(TextSize::of(before), range.start());
         let after_range = TextRange::new(range.end(), TextSize::of(&*text) - TextSize::of(after));
+        let in_empty_braces = before.ends_with('{')
+            && after.starts_with('}')
+            && !text[before_range].contains('\n')
+            && !text[after_range].contains('\n');
+        if in_empty_braces {
+            return Some(());
+        }
         let mut indels = Vec::new();
         if !before.is_empty() && !text[before_range].contains('\n') {
             indels.push(Indel::replace(before_range, "\n".to_owned()));
