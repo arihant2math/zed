@@ -5,6 +5,7 @@
 
 pub mod corpus;
 pub mod descriptors;
+pub mod editor_highlighter;
 pub mod file_tree;
 pub mod fixture;
 pub mod golden;
