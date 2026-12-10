@@ -11,6 +11,8 @@ mod call_hierarchy_tests;
 mod cargo;
 #[cfg(test)]
 mod cargo_manifest_tests;
+#[cfg(test)]
+mod compiler_features_tests;
 mod core;
 #[cfg(test)]
 mod crate_def_map_impls_tests;

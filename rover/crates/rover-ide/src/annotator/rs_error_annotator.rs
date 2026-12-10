@@ -1890,8 +1890,14 @@ impl Checker<'_, '_> {
         let Some(yield_) = expr.syntax_node(self.db).yield_() else {
             return;
         };
+        let generators = CompilerFeature::generators();
+        let feature = if generators.availability(self.db, expr) == FeatureAvailability::Removed {
+            CompilerFeature::coroutines()
+        } else {
+            generators
+        };
         self.check_feature(
-            CompilerFeature::generators(),
+            feature,
             SyntaxElement::Token(yield_),
             &RsBundle::message("yield.syntax", &[]),
         );
@@ -3931,19 +3937,23 @@ impl Checker<'_, '_> {
             return;
         };
         match SUPPORTED_CALLING_CONVENTIONS.get(abi_name.as_str()) {
-            None => self.add(RsDiagnostic::new(
+            Some(None) => {}
+            Some(Some(feature))
+                if feature.availability(db, &lit_expr) != FeatureAvailability::Removed =>
+            {
+                self.check_feature(
+                    feature,
+                    node_element(&lit_expr, db),
+                    &RsBundle::message("0.abi", &[&abi_name]),
+                )
+            }
+            _ => self.add(RsDiagnostic::new(
                 lit_expr.node_key(),
                 RsDiagnosticKind::InvalidAbi {
                     element: lit_expr.clone(),
                     abi_name: abi_name.into(),
                 },
             )),
-            Some(Some(feature)) => self.check_feature(
-                feature,
-                node_element(&lit_expr, db),
-                &RsBundle::message("0.abi", &[&abi_name]),
-            ),
-            Some(None) => {}
         }
     }
 

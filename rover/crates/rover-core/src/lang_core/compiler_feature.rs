@@ -15,7 +15,7 @@ use smol_str::SmolStr;
 use crate::crate_::CrateExt;
 use crate::psi::element::{AnyRsElement, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
-    RsAttr, RsDocAndAttributeOwnerCfgEvaluatorExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
+    RsDocAndAttributeOwnerCfgEvaluatorExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
 };
 use crate::stubs::common::RsMetaItemPsiOrStub;
 use crate::stubs::index::RsFeatureIndex;
@@ -58,11 +58,11 @@ const COMPILER_FEATURES_PATH: &str = "compiler-info/compiler-features.json";
 static KNOWN_FEATURES: LazyLock<FxHashMap<SmolStr, CompilerFeature>> =
     LazyLock::new(read_features_from_resources);
 
-static LET_CHAINS_EDITION_2024: LazyLock<CompilerFeature> = LazyLock::new(|| {
+static LET_CHAINS_BEFORE_EDITION_2024: LazyLock<CompilerFeature> = LazyLock::new(|| {
     CompilerFeature::new(
         SmolStr::new_static("let_chains"),
-        FeatureState::Accepted,
-        Some(Version::new(1, 88, 0)),
+        FeatureState::Active,
+        Some(Version::new(1, 37, 0)),
     )
 });
 
@@ -125,9 +125,14 @@ known_features! {
     abi_amdgpu_kernel => "abi_amdgpu_kernel",
     abi_avr_interrupt => "abi_avr_interrupt",
     abi_c_cmse_nonsecure_call => "abi_c_cmse_nonsecure_call",
+    abi_cmse_nonsecure_call => "abi_cmse_nonsecure_call",
+    abi_custom => "abi_custom",
     abi_efiapi => "abi_efiapi",
+    abi_gpu_kernel => "abi_gpu_kernel",
     abi_msp430_interrupt => "abi_msp430_interrupt",
     abi_ptx => "abi_ptx",
+    abi_riscv_interrupt => "abi_riscv_interrupt",
+    abi_swift => "abi_swift",
     abi_thiscall => "abi_thiscall",
     abi_unadjusted => "abi_unadjusted",
     abi_vectorcall => "abi_vectorcall",
@@ -137,13 +142,17 @@ known_features! {
     associated_type_defaults => "associated_type_defaults",
     box_patterns => "box_patterns",
     box_syntax => "box_syntax",
+    c_str_literal => "c_str_literals",
+    c_unwind => "c_unwind",
+    c_variadic => "c_variadic",
+    cmse_nonsecure_entry => "cmse_nonsecure_entry",
+    const_closures => "const_closures",
     const_fn_trait_bound => "const_fn_trait_bound",
     const_generics_defaults => "const_generics_defaults",
     const_refs_to_static => "const_refs_to_static",
     const_trait_impl => "const_trait_impl",
+    coroutines => "coroutines",
     crate_in_paths => "crate_in_paths",
-    c_unwind => "c_unwind",
-    c_variadic => "c_variadic",
     decl_macro => "decl_macro",
     exclusive_range_pattern => "exclusive_range_pattern",
     extern_crate_self => "extern_crate_self",
@@ -151,6 +160,7 @@ known_features! {
     format_args_capture => "format_args_capture",
     generators => "generators",
     generic_associated_types => "generic_associated_types",
+    half_open_range_patterns => "half_open_range_patterns",
     if_let_guard => "if_let_guard",
     if_while_or_patterns => "if_while_or_patterns",
     inherent_associated_types => "inherent_associated_types",
@@ -159,8 +169,8 @@ known_features! {
     intrinsics => "intrinsics",
     irrefutable_let_patterns => "irrefutable_let_patterns",
     label_break_value => "label_break_value",
-    let_chains => "let_chains",
     let_else => "let_else",
+    link_llvm_intrinsics => "link_llvm_intrinsics",
     min_const_generics => "min_const_generics",
     non_modrs_mods => "non_modrs_mods",
     or_patterns => "or_patterns",
@@ -168,13 +178,13 @@ known_features! {
     platform_intrinsics => "platform_intrinsics",
     raw_ref_op => "raw_ref_op",
     return_position_impl_trait_in_trait => "return_position_impl_trait_in_trait",
+    rust_cold_cc => "rust_cold_cc",
+    rust_preserve_none_cc => "rust_preserve_none_cc",
+    rust_tail_cc => "rust_tail_cc",
     slice_patterns => "slice_patterns",
     start => "start",
     unboxed_closures => "unboxed_closures",
     wasm_abi => "wasm_abi",
-    half_open_range_patterns => "half_open_range_patterns",
-    const_closures => "const_closures",
-    c_str_literal => "c_str_literals",
 }
 
 impl CompilerFeature {
@@ -335,10 +345,16 @@ impl CompilerFeature {
         Some(RsDiagnostic::with_end_element(start, end, kind))
     }
 
-    /// `let_chains` as rustc applies it in edition 2024 and later, where it is stable since
-    /// Rust 1.88. Older editions keep the experimental [`CompilerFeature::let_chains`].
+    /// `let_chains` as rustc applies it to `let` chains in edition 2024 and later, where it is
+    /// stable since Rust 1.88.
     pub fn let_chains_edition_2024() -> &'static CompilerFeature {
-        &LET_CHAINS_EDITION_2024
+        CompilerFeature::get("let_chains")
+    }
+
+    /// `let_chains` as rustc applies it to `let` expressions in older editions and outside of
+    /// `if`/`while` conditions, where they are still unstable.
+    pub fn let_chains() -> &'static CompilerFeature {
+        &LET_CHAINS_BEFORE_EDITION_2024
     }
 
     /// `use<..>` bounds of return position `impl Trait`, stable since Rust 1.82.
@@ -420,5 +436,51 @@ mod tests {
         assert_eq!(let_else.since, Some(Version::new(1, 65, 0)));
         assert!(CompilerFeature::find("no_such_feature").is_none());
         assert_eq!(FeatureState::Incomplete.to_string(), "incomplete");
+    }
+
+    #[test]
+    fn features_stabilized_since_rust_1_72() {
+        for (name, since) in [
+            ("c_str_literals", (1, 77)),
+            ("async_fn_in_trait", (1, 75)),
+            ("return_position_impl_trait_in_trait", (1, 75)),
+            ("inline_const", (1, 79)),
+            ("diagnostic_namespace", (1, 78)),
+            ("associated_type_bounds", (1, 79)),
+            ("lint_reasons", (1, 81)),
+            ("raw_ref_op", (1, 82)),
+            ("precise_capturing", (1, 82)),
+            ("min_exhaustive_patterns", (1, 82)),
+            ("const_refs_to_static", (1, 83)),
+            ("const_mut_refs", (1, 83)),
+            ("expr_fragment_specifier_2024", (1, 83)),
+            ("unsafe_extern_blocks", (1, 82)),
+            ("unsafe_attributes", (1, 82)),
+            ("async_closure", (1, 85)),
+            ("trait_upcasting", (1, 86)),
+            ("let_chains", (1, 88)),
+            ("cfg_boolean_literals", (1, 88)),
+            ("generic_arg_infer", (1, 89)),
+            ("c_variadic", (1, 99)),
+            ("c_unwind", (1, 81)),
+            ("abi_thiscall", (1, 73)),
+        ] {
+            let feature = CompilerFeature::find(name).expect(name);
+            assert_eq!(feature.state, FeatureState::Accepted, "{name}");
+            assert_eq!(
+                feature.since,
+                Some(Version::new(since.0, since.1, 0)),
+                "{name}"
+            );
+        }
+        assert_eq!(
+            CompilerFeature::let_chains_edition_2024().state,
+            FeatureState::Accepted
+        );
+        assert_eq!(CompilerFeature::let_chains().state, FeatureState::Active);
+        assert_eq!(
+            CompilerFeature::find("platform_intrinsics").map(|it| it.state),
+            Some(FeatureState::Removed)
+        );
     }
 }

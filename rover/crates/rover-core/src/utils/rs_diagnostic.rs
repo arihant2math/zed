@@ -2528,15 +2528,21 @@ pub static SUPPORTED_CALLING_CONVENTIONS: LazyLock<
         ("C", None),
         ("C-unwind", Some(CompilerFeature::c_unwind())),
         ("cdecl", None),
+        ("cdecl-unwind", Some(CompilerFeature::c_unwind())),
         ("stdcall", None),
         ("stdcall-unwind", Some(CompilerFeature::c_unwind())),
         ("fastcall", None),
+        ("fastcall-unwind", Some(CompilerFeature::c_unwind())),
         ("vectorcall", Some(CompilerFeature::abi_vectorcall())),
+        ("vectorcall-unwind", Some(CompilerFeature::abi_vectorcall())),
         ("thiscall", Some(CompilerFeature::abi_thiscall())),
         ("thiscall-unwind", Some(CompilerFeature::c_unwind())),
         ("aapcs", None),
+        ("aapcs-unwind", Some(CompilerFeature::c_unwind())),
         ("win64", None),
+        ("win64-unwind", Some(CompilerFeature::c_unwind())),
         ("sysv64", None),
+        ("sysv64-unwind", Some(CompilerFeature::c_unwind())),
         ("ptx-kernel", Some(CompilerFeature::abi_ptx())),
         (
             "msp430-interrupt",
@@ -2544,6 +2550,7 @@ pub static SUPPORTED_CALLING_CONVENTIONS: LazyLock<
         ),
         ("x86-interrupt", Some(CompilerFeature::abi_x86_interrupt())),
         ("amdgpu-kernel", Some(CompilerFeature::abi_amdgpu_kernel())),
+        ("gpu-kernel", Some(CompilerFeature::abi_gpu_kernel())),
         ("efiapi", Some(CompilerFeature::abi_efiapi())),
         ("avr-interrupt", Some(CompilerFeature::abi_avr_interrupt())),
         (
@@ -2551,19 +2558,47 @@ pub static SUPPORTED_CALLING_CONVENTIONS: LazyLock<
             Some(CompilerFeature::abi_avr_interrupt()),
         ),
         (
+            "riscv-interrupt-m",
+            Some(CompilerFeature::abi_riscv_interrupt()),
+        ),
+        (
+            "riscv-interrupt-s",
+            Some(CompilerFeature::abi_riscv_interrupt()),
+        ),
+        (
             "C-cmse-nonsecure-call",
             Some(CompilerFeature::abi_c_cmse_nonsecure_call()),
+        ),
+        (
+            "cmse-nonsecure-call",
+            Some(CompilerFeature::abi_cmse_nonsecure_call()),
+        ),
+        (
+            "cmse-nonsecure-entry",
+            Some(CompilerFeature::cmse_nonsecure_entry()),
         ),
         ("wasm", Some(CompilerFeature::wasm_abi())),
         ("system", None),
         ("system-unwind", Some(CompilerFeature::c_unwind())),
         ("rust-intrinsic", Some(CompilerFeature::intrinsics())),
+        (
+            "llvm-intrinsic",
+            Some(CompilerFeature::link_llvm_intrinsics()),
+        ),
         ("rust-call", Some(CompilerFeature::unboxed_closures())),
         (
             "platform-intrinsic",
             Some(CompilerFeature::platform_intrinsics()),
         ),
+        ("rust-cold", Some(CompilerFeature::rust_cold_cc())),
+        (
+            "rust-preserve-none",
+            Some(CompilerFeature::rust_preserve_none_cc()),
+        ),
+        ("tail", Some(CompilerFeature::rust_tail_cc())),
         ("unadjusted", Some(CompilerFeature::abi_unadjusted())),
+        ("custom", Some(CompilerFeature::abi_custom())),
+        ("Swift", Some(CompilerFeature::abi_swift())),
     ]
     .into_iter()
     .collect()
