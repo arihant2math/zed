@@ -10,6 +10,7 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::Edition;
+use rover_core::types::ty::{TyFloat, TyInteger, TyPrimitive};
 use rover_ide::framework::InlayHintKind;
 use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_syntax::generated::SyntaxKind;
@@ -1833,6 +1834,20 @@ fn completion_in_dumb_mode_only_driver(ctx: &DriverContext<'_>) -> Result<(), Un
     Ok(())
 }
 
+/// `RsPrimitiveTypeCompletionTest.doTest(text)`: completion contains every integer and float
+/// type, `bool`, `str` and `char`.
+fn primitive_type_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let names: Vec<&str> = TyInteger::VALUES
+        .into_iter()
+        .map(TyPrimitive::Integer)
+        .chain(TyFloat::VALUES.into_iter().map(TyPrimitive::Float))
+        .chain([TyPrimitive::Bool, TyPrimitive::Str, TyPrimitive::Char])
+        .map(TyPrimitive::name)
+        .collect();
+    completion_base(ctx).check_contains_completion(&names, ctx.call.string(0)?);
+    Ok(())
+}
+
 /// `RsLambdaExprCompletionTest.doTest(before, after)` and
 /// `doTestWithTemplate(before, toType, after)`: completes the lambda variant `|| {}` with `\n`.
 fn lambda_expr_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -3180,6 +3195,11 @@ impl CorpusRunner {
             "RsImplForCompletionTest",
             "checkCompletionInDumbModeOnly",
             completion_in_dumb_mode_only_driver,
+        );
+        runner.register(
+            "RsPrimitiveTypeCompletionTest",
+            "doTest",
+            primitive_type_completion_driver,
         );
         for callee in ["doTest", "doTestWithTemplate"] {
             runner.register(
