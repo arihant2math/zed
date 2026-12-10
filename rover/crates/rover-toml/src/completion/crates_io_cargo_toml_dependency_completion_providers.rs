@@ -31,7 +31,13 @@ fn version_element(version: String, key_value: &TomlKeyValue) -> LookupElement {
 pub struct CratesIoCargoTomlDependencyCompletionProvider;
 
 impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlDependencyCompletionProvider {
-    fn complete_key(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet) {
+    fn complete_key(
+        &self,
+        db: &RoverDb,
+        _parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    ) {
         let Some(key) = single_key_segment(key_value) else {
             return;
         };
@@ -39,7 +45,13 @@ impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlDependencyCompletio
         result.add_all_elements(variants.iter().map(|it| LookupElement::create(it.dependency_line())));
     }
 
-    fn complete_value(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet) {
+    fn complete_value(
+        &self,
+        db: &RoverDb,
+        _parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    ) {
         let Some(key) = single_key_segment(key_value) else {
             return;
         };
@@ -108,7 +120,13 @@ fn header_element(key: &TomlKeySegment, variant: CrateDescription) -> LookupElem
 pub struct CratesIoCargoTomlSpecificDependencyVersionCompletionProvider;
 
 impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlSpecificDependencyVersionCompletionProvider {
-    fn complete_key(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet) {
+    fn complete_key(
+        &self,
+        db: &RoverDb,
+        _parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    ) {
         let key = if key_value.value().is_some() {
             "version".to_owned()
         } else {
@@ -123,7 +141,13 @@ impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlSpecificDependencyV
         result.add_element(LookupElement::create(key));
     }
 
-    fn complete_value(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet) {
+    fn complete_value(
+        &self,
+        db: &RoverDb,
+        _parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    ) {
         let Some(dependency_name_key) = key_value.get_dependency_key() else {
             return;
         };

@@ -815,6 +815,17 @@ impl CompletionResultSet {
         });
     }
 
+    /// Adds `element` without matching it against the prefix, for providers matching their items
+    /// with a matcher of their own, like a custom IntelliJ `PrefixMatcher`. The prefix of this
+    /// set is still the text the item replaces.
+    pub fn add_matched_element(&mut self, element: LookupElement) {
+        self.sink.borrow_mut().results.push(CompletionResult {
+            element,
+            matcher: self.matcher.clone(),
+            sorter: self.sorter.clone(),
+        });
+    }
+
     /// Adds an item collected by another result set, with the matcher and sorter it was added
     /// with.
     pub fn add_result(&mut self, result: CompletionResult) {

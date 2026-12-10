@@ -6,9 +6,7 @@ use std::sync::{Arc, LazyLock};
 use rover_base::experiments::RsExperiments;
 use rover_base::icons::RsIcons;
 use rover_base::openapiext::is_feature_enabled;
-use rover_base::text::TextSize;
-use rover_core::psi::completion_utils::original_element;
-use rover_core::psi::element::PsiNode;
+use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
 use rover_ide::completion::lookup_elements::LookupElementsInsertionContextExt;
 use rover_ide::framework::completion::{
@@ -37,10 +35,11 @@ impl TomlKeyValueCompletionProviderBase for LocalCargoTomlDependencyCompletionPr
     fn complete_key(
         &self,
         db: &RoverDb,
+        parameters: &CompletionParameters,
         key_value: &TomlKeyValue,
         result: &mut CompletionResultSet,
     ) {
-        let Some(prefix) = single_segment_original_text(db, key_value) else {
+        let Some(prefix) = single_segment_original_text(parameters, key_value) else {
             return;
         };
         let Ok(crate_names) = <dyn CratesLocalIndexService>::get_instance(db).get_all_crate_names()
@@ -51,26 +50,29 @@ impl TomlKeyValueCompletionProviderBase for LocalCargoTomlDependencyCompletionPr
         let insert_handler: Arc<dyn InsertHandler> =
             Arc::new(KeyInsertHandlerWithCompletion::default());
         let matcher = CargoDependenciesPrefixMatcher::new(prefix);
-        let elements = crate_names
-            .into_iter()
-            .filter(|crate_name| matcher.prefix_matches(crate_name))
-            .map(|crate_name| {
-                let priority = -(crate_name.len() as f64);
+        let mut result = result.with_prefix_matcher(matcher.prefix());
+        for crate_name in crate_names {
+            if !matcher.prefix_matches(&crate_name) {
+                continue;
+            }
+            let priority = -(crate_name.len() as f64);
+            result.add_matched_element(
                 LookupElement::create(crate_name)
                     .with_icon(RsIcons::CRATE)
                     .with_shared_insert_handler(insert_handler.clone())
-                    .with_priority(priority)
-            });
-        result.with_prefix_matcher("").add_all_elements(elements);
+                    .with_priority(priority),
+            );
+        }
     }
 
     fn complete_value(
         &self,
         db: &RoverDb,
+        parameters: &CompletionParameters,
         key_value: &TomlKeyValue,
         result: &mut CompletionResultSet,
     ) {
-        let Some(name) = single_segment_original_text(db, key_value) else {
+        let Some(name) = single_segment_original_text(parameters, key_value) else {
             return;
         };
         add_crate_version_completions(db, &name, key_value, result);
@@ -104,7 +106,7 @@ impl CompletionProvider for LocalCargoTomlSpecificDependencyHeaderCompletionProv
         let Some(key_segment) = parameters.position.parent().and_then(TomlKeySegment::cast) else {
             return;
         };
-        let Some(prefix) = original_text(db, &key_segment) else {
+        let Some(prefix) = original_text(parameters, &key_segment) else {
             return;
         };
         let Ok(crate_names) = <dyn CratesLocalIndexService>::get_instance(db).get_all_crate_names()
@@ -130,15 +132,17 @@ impl CompletionProvider for LocalCargoTomlSpecificDependencyHeaderCompletionProv
         );
 
         let matcher = CargoDependenciesPrefixMatcher::new(prefix);
-        let elements = crate_names
-            .into_iter()
-            .filter(|variant| matcher.prefix_matches(variant))
-            .map(|variant| {
+        let mut result = result.with_prefix_matcher(matcher.prefix());
+        for variant in crate_names {
+            if !matcher.prefix_matches(&variant) {
+                continue;
+            }
+            result.add_matched_element(
                 LookupElement::create(variant)
                     .with_icon(RsIcons::CRATE)
-                    .with_shared_insert_handler(insert_handler.clone())
-            });
-        result.with_prefix_matcher("").add_all_elements(elements);
+                    .with_shared_insert_handler(insert_handler.clone()),
+            );
+        }
     }
 }
 
@@ -153,6 +157,7 @@ impl TomlKeyValueCompletionProviderBase
     fn complete_key(
         &self,
         _db: &RoverDb,
+        _parameters: &CompletionParameters,
         _key_value: &TomlKeyValue,
         result: &mut CompletionResultSet,
     ) {
@@ -165,6 +170,7 @@ impl TomlKeyValueCompletionProviderBase
     fn complete_value(
         &self,
         db: &RoverDb,
+        _parameters: &CompletionParameters,
         key_value: &TomlKeyValue,
         result: &mut CompletionResultSet,
     ) {
@@ -325,19 +331,52 @@ fn insert_string(context: &mut InsertionContext<'_>, offset: TextSize, text: &st
     }
 }
 
+/// The node of the original file that `node`, a node of the file copy completion runs on, is a
+/// copy of, IntelliJ's `CompletionUtil.getOriginalElement`. `None` if it has no counterpart.
+fn original_node<N: AstNode>(parameters: &CompletionParameters, node: &N) -> Option<N> {
+    let original_file = &parameters.original_file;
+    let copy_len = i64::from(u32::from(node.syntax().root().text_range().len()));
+    let original_len = i64::from(u32::from(original_file.text_range().len()));
+    let shift = copy_len - original_len;
+    let offset = parameters.offset;
+    let translate = |copy_offset: TextSize| -> Option<TextSize> {
+        if copy_offset <= offset {
+            return Some(copy_offset);
+        }
+        let translated = u32::try_from(i64::from(u32::from(copy_offset)) - shift).ok()?;
+        Some(TextSize::new(translated).max(offset))
+    };
+    let range = node.syntax().text_range();
+    let (start, end) = (translate(range.start())?, translate(range.end())?);
+    if start >= end {
+        return None;
+    }
+    let range = TextRange::new(start, end);
+    original_file
+        .token_at_offset(start)
+        .right_biased()?
+        .parent_ancestors()
+        .take_while(|it| it.text_range().start() == start && it.text_range().end() <= end)
+        .find(|it| it.kind() == node.syntax().kind() && it.text_range() == range)
+        .and_then(N::cast)
+}
+
 /// The text of the original element of `segment`.
-fn original_text(db: &RoverDb, segment: &TomlKeySegment) -> Option<String> {
-    original_element(db, &PsiNode::new(segment.clone())).map(|original| original.text(db))
+fn original_text(parameters: &CompletionParameters, segment: &TomlKeySegment) -> Option<String> {
+    original_node(parameters, segment).map(|original| original.syntax().text().to_string())
 }
 
 /// The text of the original of the only segment of the key of `key_value`.
-fn single_segment_original_text(db: &RoverDb, key_value: &TomlKeyValue) -> Option<String> {
+fn single_segment_original_text(
+    parameters: &CompletionParameters,
+    key_value: &TomlKeyValue,
+) -> Option<String> {
     let mut segments = key_value.key()?.segments();
     let segment = segments.next()?;
     if segments.next().is_some() {
         return None;
     }
-    original_text(db, &segment)
+    original_text(parameters, &segment)
 }
 
 /// The dotted name of the key of `key_value`.

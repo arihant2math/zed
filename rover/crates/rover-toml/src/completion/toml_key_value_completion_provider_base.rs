@@ -14,9 +14,21 @@ use crate::toml::util::get_closest_key_value_ancestor;
 ///
 /// [`add_completions`]: TomlKeyValueCompletionProviderBase::add_completions
 pub trait TomlKeyValueCompletionProviderBase: Send + Sync {
-    fn complete_key(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet);
+    fn complete_key(
+        &self,
+        db: &RoverDb,
+        parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    );
 
-    fn complete_value(&self, db: &RoverDb, key_value: &TomlKeyValue, result: &mut CompletionResultSet);
+    fn complete_value(
+        &self,
+        db: &RoverDb,
+        parameters: &CompletionParameters,
+        key_value: &TomlKeyValue,
+        result: &mut CompletionResultSet,
+    );
 
     fn add_completions(
         &self,
@@ -38,12 +50,12 @@ pub trait TomlKeyValueCompletionProviderBase: Send + Sync {
                 tracing::error!("the pattern must not allow keys outside of key-values");
                 return;
             };
-            self.complete_key(db, &key_value, result);
+            self.complete_key(db, parameters, &key_value, result);
         } else {
             let Some(key_value) = get_closest_key_value_ancestor(&parameters.position_element()) else {
                 return;
             };
-            self.complete_value(db, &key_value, result);
+            self.complete_value(db, parameters, &key_value, result);
         }
     }
 }
