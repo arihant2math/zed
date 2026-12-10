@@ -7,11 +7,10 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsPath;
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
-use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
-use crate::utils::import::import_utils::ImportUtilsImportInfoExt;
+use crate::utils::import::import_utils::{ImportUtilsImportInfoExt, SyntaxEditors};
 
 /// Replaces a path with the path an item is imported by.
 #[derive(Debug, Clone)]
@@ -41,11 +40,15 @@ impl QualifyPathFix {
             return;
         };
 
-        let mut editor = SyntaxEditor::new(path.syntax(db));
-        import_info.insert_extern_crate_if_needed(db, &mut editor, path);
-        editor.replace(path.syntax(db), new_path.syntax().clone());
-        if let Err(error) = ctx.add_syntax_edit(editor) {
-            tracing::error!("cannot qualify the path to `{full_path}`: {error}");
+        let mut editors = SyntaxEditors::new();
+        editors
+            .editor(&path.syntax(db))
+            .replace(path.syntax(db), new_path.syntax().clone());
+        import_info.insert_extern_crate_if_needed(db, &mut editors, path);
+        for editor in editors {
+            if let Err(error) = ctx.add_syntax_edit(editor) {
+                tracing::error!("cannot qualify the path to `{full_path}`: {error}");
+            }
         }
     }
 }

@@ -26,7 +26,7 @@ use rover_syntax::ast_traits::{AstNode, support};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsExternCrateItem, RsFunction, RsModItem, RsUseItem};
 use rover_syntax::literal::escape_identifier_if_needed;
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::intentions::util::macros::intention_in_macro_util::IntentionInMacroUtil;
@@ -38,14 +38,82 @@ pub static AUTO_INJECTED_STD_CRATE: Testmark = Testmark::new("AutoInjectedStdCra
 pub static AUTO_INJECTED_CORE_CRATE: Testmark = Testmark::new("AutoInjectedCoreCrate");
 pub static DOCTEST_INJECTION_IMPORT: Testmark = Testmark::new("DoctestInjectionImport");
 
+/// The editors an import is performed with: the `use` item is inserted in the mod of the
+/// import context, the `extern crate` item in the crate root, which may be another file.
+pub trait ImportEditor {
+    /// The editor the `use` item is inserted into `node` with.
+    fn use_item_editor(&mut self, node: &SyntaxNode) -> &mut SyntaxEditor;
+
+    /// The editor of the tree `node` belongs to, `None` if that tree can't be edited.
+    fn editor_for(&mut self, node: &SyntaxNode) -> Option<&mut SyntaxEditor>;
+}
+
+/// A single editor edits only its own tree: an `extern crate` item needed in the crate root of
+/// another file is not inserted.
+impl ImportEditor for SyntaxEditor {
+    fn use_item_editor(&mut self, _node: &SyntaxNode) -> &mut SyntaxEditor {
+        self
+    }
+
+    fn editor_for(&mut self, node: &SyntaxNode) -> Option<&mut SyntaxEditor> {
+        self.root().is_in_same_tree(node).then_some(self)
+    }
+}
+
+/// The editors of several trees, one for each tree, created on demand.
+#[derive(Debug, Default)]
+pub struct SyntaxEditors {
+    editors: Vec<SyntaxEditor>,
+}
+
+impl SyntaxEditors {
+    pub fn new() -> SyntaxEditors {
+        SyntaxEditors::default()
+    }
+
+    pub fn editor(&mut self, node: &SyntaxNode) -> &mut SyntaxEditor {
+        let index = match self
+            .editors
+            .iter()
+            .position(|editor| editor.root().is_in_same_tree(node))
+        {
+            Some(index) => index,
+            None => {
+                self.editors.push(SyntaxEditor::new(node.clone()));
+                self.editors.len() - 1
+            }
+        };
+        &mut self.editors[index]
+    }
+}
+
+impl IntoIterator for SyntaxEditors {
+    type Item = SyntaxEditor;
+    type IntoIter = std::vec::IntoIter<SyntaxEditor>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.editors.into_iter()
+    }
+}
+
+impl ImportEditor for SyntaxEditors {
+    fn use_item_editor(&mut self, node: &SyntaxNode) -> &mut SyntaxEditor {
+        self.editor(node)
+    }
+
+    fn editor_for(&mut self, node: &SyntaxNode) -> Option<&mut SyntaxEditor> {
+        Some(self.editor(node))
+    }
+}
+
 pub trait ImportUtilsImportCandidateExt {
     /// Inserts a use declaration to the mod where `context` located for importing the selected
     /// candidate.
-    fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement);
+    fn import(&self, db: &RoverDb, editor: &mut impl ImportEditor, context: &impl RsElement);
 }
 
 impl ImportUtilsImportCandidateExt for ImportCandidate {
-    fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement) {
+    fn import(&self, db: &RoverDb, editor: &mut impl ImportEditor, context: &impl RsElement) {
         self.info.import(db, editor, context)
     }
 }
@@ -55,7 +123,7 @@ impl ImportUtilsImportCandidateExt for ImportCandidate {
 /// the parent path are imported by a single use item, grouped with an existing one if possible.
 pub fn import_candidates(
     db: &RoverDb,
-    editor: &mut SyntaxEditor,
+    editor: &mut impl ImportEditor,
     candidates: &[ImportCandidate],
     context: &impl RsElement,
 ) {
@@ -102,27 +170,27 @@ pub fn import_candidates(
 
 pub trait ImportUtilsImportInfoExt {
     /// Inserts a use declaration to the mod where `context` located for importing the item.
-    fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement);
+    fn import(&self, db: &RoverDb, editor: &mut impl ImportEditor, context: &impl RsElement);
 
     /// Inserts an `extern crate` item if the crate of importing element differs from the crate
     /// of `context`.
     fn insert_extern_crate_if_needed(
         &self,
         db: &RoverDb,
-        editor: &mut SyntaxEditor,
+        editor: &mut impl ImportEditor,
         context: &impl RsElement,
     );
 }
 
 impl ImportUtilsImportInfoExt for ImportInfo {
-    fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement) {
+    fn import(&self, db: &RoverDb, editor: &mut impl ImportEditor, context: &impl RsElement) {
         import_use_path(db, editor, self, context, self.use_path(), false);
     }
 
     fn insert_extern_crate_if_needed(
         &self,
         db: &RoverDb,
-        editor: &mut SyntaxEditor,
+        editor: &mut impl ImportEditor,
         context: &impl RsElement,
     ) {
         let ImportInfo::ExternCrateImportInfo(info) = self else {
@@ -143,6 +211,7 @@ impl ImportUtilsImportInfoExt for ImportInfo {
             AUTO_INJECTED_CORE_CRATE.hit();
         } else if info.need_insert_extern_crate_item
             && let Some(crate_root) = &crate_root
+            && let Some(editor) = editor.editor_for(&crate_root.syntax(db))
         {
             insert_extern_crate_item(
                 db,
@@ -159,7 +228,7 @@ impl ImportUtilsImportInfoExt for ImportInfo {
 /// `context` located. `use_path` may import several names of one parent path only if `grouped`.
 fn import_use_path(
     db: &RoverDb,
-    editor: &mut SyntaxEditor,
+    editor: &mut impl ImportEditor,
     info: &ImportInfo,
     context: &impl RsElement,
     use_path: &str,
@@ -197,7 +266,7 @@ fn import_use_path(
     let use_item = create_use_item(db, &insertion_scope_copy, &psi_factory, use_path);
     insert_use_item(
         db,
-        editor,
+        editor.use_item_editor(&insertion_scope_copy.syntax(db)),
         &insertion_scope_copy,
         &psi_factory,
         &use_item,

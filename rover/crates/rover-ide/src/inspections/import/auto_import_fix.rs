@@ -4,7 +4,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use parking_lot::RwLock;
 use rover_base::bundle::RsBundle;
-use rover_base::ids::TreeId;
 use rover_base::openapiext::Testmark;
 use rover_base::settings::RsCodeInsightSettings;
 use rover_base::text::{TextRange, TextSize};
@@ -25,13 +24,12 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsAssocTypeBinding, RsMethodCall, RsPatBinding, RsPath, RsPathExpr, RsTraitItem, RsUseSpeck,
 };
-use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::framework::{ActionContext, LocalQuickFix};
 use crate::inspections::import::ui::show_items_to_import_chooser;
 use crate::intentions::util::macros::intention_in_macro_util::IntentionInMacroUtil;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::{ImportUtilsImportCandidateExt, SyntaxEditors};
 
 /// Hit when the path of a `use` item is not imported.
 pub static PATH_IN_USE_ITEM: Testmark = Testmark::new("PathInUseItem");
@@ -85,7 +83,7 @@ impl AutoImportFix {
     /// not in a macro expansion imports it.
     pub fn apply_fix_batch(ctx: &mut ActionContext<'_>, fixes: &[&AutoImportFix]) {
         let db = ctx.db;
-        let mut editors: Vec<(TreeId, SyntaxEditor)> = Vec::new();
+        let mut editors = SyntaxEditors::new();
         for fix in fixes {
             let [candidate] = fix.context.candidates.as_slice() else {
                 continue;
@@ -95,18 +93,10 @@ impl AutoImportFix {
             if context.is_expanded_from_macro(db) {
                 continue;
             }
-            let root = context.syntax(db).root();
-            let tree_id = context.tree_id();
-            let index = match editors.iter().position(|(id, _)| *id == tree_id) {
-                Some(index) => index,
-                None => {
-                    editors.push((tree_id, SyntaxEditor::new(root)));
-                    editors.len() - 1
-                }
-            };
-            candidate.import(db, &mut editors[index].1, context);
+            editors.editor(&context.syntax(db));
+            candidate.import(db, &mut editors, context);
         }
-        for (_, editor) in editors {
+        for editor in editors {
             if let Err(error) = apply_and_reformat(ctx, editor) {
                 tracing::error!("cannot import items: {error}");
             }
@@ -281,11 +271,14 @@ fn import_candidate(
     context: &AnyRsElement,
 ) {
     let db = ctx.db;
-    let mut syntax_editor = SyntaxEditor::new(context.syntax(db).root());
-    candidate.import(db, &mut syntax_editor, context);
-    if let Err(error) = apply_and_reformat(ctx, syntax_editor) {
-        tracing::error!("cannot import {}: {error}", candidate.info.use_path());
-        return;
+    let mut editors = SyntaxEditors::new();
+    editors.editor(&context.syntax(db));
+    candidate.import(db, &mut editors, context);
+    for editor in editors {
+        if let Err(error) = apply_and_reformat(ctx, editor) {
+            tracing::error!("cannot import {}: {error}", candidate.info.use_path());
+            return;
+        }
     }
     if let Some(editor) = ctx.editor() {
         IntentionInMacroUtil::finish_action_in_macro_expansion_copy_editor(db, editor);
