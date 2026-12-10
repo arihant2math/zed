@@ -358,16 +358,6 @@ struct HtmlRenderer<'a> {
 }
 
 impl HtmlRenderer<'_> {
-    fn separate(&mut self) {
-        if !self.out.is_empty() && !self.out.ends_with('\n') {
-            self.out.push('\n');
-        }
-    }
-
-    fn end_block(&mut self) {
-        self.separate();
-    }
-
     fn event(&mut self, text: &str, event: Event<'_>, range: Range<usize>) {
         if let Some(image) = &mut self.image {
             match event {
@@ -419,10 +409,7 @@ impl HtmlRenderer<'_> {
             Event::Html(html) | Event::InlineHtml(html) => self.out.push_str(&html),
             Event::SoftBreak => self.out.push('\n'),
             Event::HardBreak => self.out.push_str("<br />"),
-            Event::Rule => {
-                self.separate();
-                self.out.push_str("<hr />");
-            }
+            Event::Rule => self.out.push_str("<hr />"),
             Event::TaskListMarker(checked) => {
                 self.out
                     .push_str("<input type=\"checkbox\" disabled=\"true\"");
@@ -437,12 +424,8 @@ impl HtmlRenderer<'_> {
 
     fn start(&mut self, text: &str, tag: Tag<'_>, range: Range<usize>) {
         match tag {
-            Tag::Paragraph if !self.inline_only => {
-                self.separate();
-                self.out.push_str("<p>");
-            }
+            Tag::Paragraph if !self.inline_only => self.out.push_str("<p>"),
             Tag::Heading { level, .. } => {
-                self.separate();
                 let level = level as usize;
                 // h1 and h2 are too large
                 let atx = text[range].trim_start().starts_with('#');
@@ -458,47 +441,31 @@ impl HtmlRenderer<'_> {
                 };
                 let _ = write!(self.out, "<{}>", self.heading_tag);
             }
-            Tag::BlockQuote(_) => {
-                self.separate();
-                self.out.push_str("<blockquote>");
-            }
+            Tag::BlockQuote(_) => self.out.push_str("<blockquote>"),
             Tag::CodeBlock(kind) => {
-                self.separate();
                 self.code_block = Some(CodeBlock {
                     fenced: matches!(kind, CodeBlockKind::Fenced(_)),
                     text: String::new(),
                 });
             }
-            Tag::HtmlBlock => self.separate(),
-            Tag::List(None) => {
-                self.separate();
-                self.out.push_str("<ul>");
-            }
-            Tag::List(Some(1)) => {
-                self.separate();
-                self.out.push_str("<ol>");
-            }
+            Tag::List(None) => self.out.push_str("<ul>"),
+            Tag::List(Some(1)) => self.out.push_str("<ol>"),
             Tag::List(Some(start)) => {
-                self.separate();
                 let _ = write!(self.out, "<ol start=\"{start}\">");
             }
-            Tag::Item => {
-                self.separate();
-                self.out.push_str("<li>");
-            }
+            Tag::Item => self.out.push_str("<li>"),
             Tag::Table(alignments) => {
-                self.separate();
                 self.table_alignments = alignments;
                 self.out.push_str("<table>");
             }
             Tag::TableHead => {
                 self.in_table_head = true;
                 self.table_cell = 0;
-                self.out.push_str("\n<thead>\n<tr>");
+                self.out.push_str("<thead><tr>");
             }
             Tag::TableRow => {
                 self.table_cell = 0;
-                self.out.push_str("\n<tr>");
+                self.out.push_str("<tr>");
             }
             Tag::TableCell => {
                 let tag = if self.in_table_head { "th" } else { "td" };
@@ -508,7 +475,7 @@ impl HtmlRenderer<'_> {
                     Some(Alignment::Right) => " align=\"right\"",
                     _ => "",
                 };
-                let _ = write!(self.out, "\n<{tag}{align}>");
+                let _ = write!(self.out, "<{tag}{align}>");
             }
             Tag::Emphasis => self.out.push_str("<em>"),
             Tag::Strong => self.out.push_str("<strong>"),
@@ -557,23 +524,15 @@ impl HtmlRenderer<'_> {
             TagEnd::Heading(_) => {
                 let _ = write!(self.out, "</{}>", self.heading_tag);
             }
-            TagEnd::BlockQuote(_) => {
-                self.end_block();
-                self.out.push_str("</blockquote>");
-            }
-            TagEnd::List(ordered) => {
-                self.end_block();
-                self.out.push_str(if ordered { "</ol>" } else { "</ul>" });
-            }
+            TagEnd::BlockQuote(_) => self.out.push_str("</blockquote>"),
+            TagEnd::List(ordered) => self.out.push_str(if ordered { "</ol>" } else { "</ul>" }),
             TagEnd::Item => self.out.push_str("</li>"),
-            TagEnd::Table => {
-                self.out.push_str("\n</tbody>\n</table>");
-            }
+            TagEnd::Table => self.out.push_str("</tbody></table>"),
             TagEnd::TableHead => {
                 self.in_table_head = false;
-                self.out.push_str("\n</tr>\n</thead>\n<tbody>");
+                self.out.push_str("</tr></thead><tbody>");
             }
-            TagEnd::TableRow => self.out.push_str("\n</tr>"),
+            TagEnd::TableRow => self.out.push_str("</tr>"),
             TagEnd::TableCell => {
                 let tag = if self.in_table_head { "th" } else { "td" };
                 let _ = write!(self.out, "</{tag}>");
@@ -1294,9 +1253,9 @@ mod tests {
     fn headers_are_shrunk() {
         assert_eq!(
             html("# a\n\n## b\n\n### c", None),
-            "<h2>a</h2>\n<h3>b</h3>\n<h3>c</h3>"
+            "<h2>a</h2><h3>b</h3><h3>c</h3>"
         );
-        assert_eq!(html("a\n=\n\nb\n-", None), "<h1>a</h1>\n<h2>b</h2>");
+        assert_eq!(html("a\n=\n\nb\n-", None), "<h1>a</h1><h2>b</h2>");
     }
 
     #[test]

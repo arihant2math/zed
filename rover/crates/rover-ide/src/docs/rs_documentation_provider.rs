@@ -265,7 +265,7 @@ impl RsDocumentationProvider {
             return;
         };
         let name = primitive.name();
-        let Some(mod_) = find_mod_item(db, &primitive_docs, |attributes| {
+        let Some(item) = find_doc_item(db, &primitive_docs, |attributes| {
             attributes.has_attribute_with_value(db, "rustc_doc_primitive", name)
                 // BACKCOMPAT: Rust 1.71. Before it, primitives were marked with
                 // `#[doc(primitive = "primitive_name")]`
@@ -281,7 +281,7 @@ impl RsDocumentationProvider {
             b(builder, |builder| builder.push_str(name));
         });
         let text =
-            mod_.documentation_as_html(db, &element.upcast(), RsDocRenderMode::QuickDocPopup);
+            item.documentation_as_html(db, &element.upcast(), RsDocRenderMode::QuickDocPopup);
         content(buffer, |buffer| {
             buffer.push_str(text.as_deref().unwrap_or_default())
         });
@@ -296,7 +296,7 @@ impl RsDocumentationProvider {
             return;
         };
         let keyword_name = element.text();
-        let Some(mod_) = find_mod_item(db, &keyword_docs, |attributes| {
+        let Some(item) = find_doc_item(db, &keyword_docs, |attributes| {
             attributes.has_attribute_with_key_value(db, "doc", "keyword", &keyword_name)
         }) else {
             return;
@@ -312,8 +312,8 @@ impl RsDocumentationProvider {
         // crate root page of `std`.
         let context = std_crate(db)
             .and_then(|crate_| crate_.root_mod(db))
-            .map_or_else(|| mod_.upcast(), |root| root.psi_node().upcast());
-        let text = mod_.documentation_as_html(db, &context, RsDocRenderMode::QuickDocPopup);
+            .map_or_else(|| item.psi(), |root| root.psi_node().upcast());
+        let text = item.documentation_as_html(db, &context, RsDocRenderMode::QuickDocPopup);
         content(buffer, |buffer| {
             buffer.push_str(text.as_deref().unwrap_or_default())
         });
@@ -480,12 +480,17 @@ impl RsDocumentationProvider {
         })
     }
 
-    /// The file `name` next to the crate root of `std`.
+    /// The file `name` next to the crate root of `std`, or of `core` where newer
+    /// toolchains keep it and `std` includes it from.
     fn find_file_in_std_crate(&self, db: &RoverDb, name: &str) -> Option<RsFile> {
-        let root_mod = std_crate(db)?.root_mod(db)?;
-        let vfs = db.vfs();
-        let file = vfs.file(root_mod.file_id()?)?.parent()?.find_child(name)?;
-        RsFile::from_file_id(db, file.file_id())
+        [AutoInjectedCrates::STD, AutoInjectedCrates::CORE]
+            .into_iter()
+            .find_map(|crate_name| {
+                let root_mod = stdlib_crate(db, crate_name)?.root_mod(db)?;
+                let vfs = db.vfs();
+                let file = vfs.file(root_mod.file_id()?)?.parent()?.find_child(name)?;
+                RsFile::from_file_id(db, file.file_id())
+            })
     }
 }
 
@@ -1200,25 +1205,30 @@ fn visibility(db: &RoverDb, element: &AnyRsDocAndAttributeOwner) -> Option<RsVis
         .map(|variant| variant.visibility(db))
 }
 
-fn find_mod_item(
+/// The top level item of `file` carrying the documentation of a primitive type or a keyword:
+/// a module, or `const _: () = ();` in newer toolchains.
+fn find_doc_item(
     db: &RoverDb,
     file: &RsFile,
     predicate: impl Fn(&QueryAttributes<PsiNode<RsMetaItem>>) -> bool,
-) -> Option<PsiNode<RsModItem>> {
-    file.psi_node()
-        .children_of_type::<PsiNode<RsModItem>>(db)
-        .into_iter()
-        .find(|mod_| predicate(&mod_.query_attributes(db)))
+) -> Option<AnyRsDocAndAttributeOwner> {
+    file.syntax_node(db)
+        .syntax()
+        .children()
+        .filter(|it| RsModItem::can_cast(it.kind()) || RsConstant::can_cast(it.kind()))
+        .filter_map(|it| AnyRsDocAndAttributeOwner::from_psi_node(PsiNode::new(RsNode::from(it))))
+        .find(|item| predicate(&item.query_attributes(db)))
 }
 
 fn std_crate(db: &RoverDb) -> Option<CrateRef> {
+    stdlib_crate(db, AutoInjectedCrates::STD)
+}
+
+fn stdlib_crate(db: &RoverDb, name: &str) -> Option<CrateRef> {
     db.crate_graph()
         .top_sorted_crates(db)
         .iter()
-        .find(|crate_| {
-            crate_.origin() == PackageOrigin::Stdlib
-                && crate_.norm_name() == AutoInjectedCrates::STD
-        })
+        .find(|crate_| crate_.origin() == PackageOrigin::Stdlib && crate_.norm_name() == name)
         .cloned()
 }
 
