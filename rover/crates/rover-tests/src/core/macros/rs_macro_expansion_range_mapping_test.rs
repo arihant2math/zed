@@ -27,6 +27,7 @@ pub fn register(runner: &mut CorpusRunner) {
         [test_expression]
     );
     runner.register(CLASS, "checkOffset", check_offset_driver);
+    runner.register(CLASS, "checkNotFound", check_not_found_driver);
 }
 
 type Refiner = fn(&RoverDb, &AnyRsElement) -> SyntaxElement;
@@ -42,29 +43,40 @@ fn select_name(db: &RoverDb, element: &AnyRsElement) -> SyntaxElement {
         .into()
 }
 
+fn refiner_arg(ctx: &DriverContext<'_>, method: &str) -> Result<Refiner, Unsupported> {
+    match ctx.call.positional().get(1) {
+        None => Ok(identity),
+        Some(Arg::Symbol { name }) if name == "SELECT_NAME" => Ok(select_name),
+        Some(other) => Err(Unsupported::new(format!(
+            "`{method}` refiner {other:?} is not supported"
+        ))),
+    }
+}
+
 /// `checkOffset(code, refiner)` with the refiner `{ it }` or `SELECT_NAME`.
 fn check_offset_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let code = ctx.call.string(0)?;
-    let refiner: Refiner = match ctx.call.positional().get(1) {
-        None => identity,
-        Some(Arg::Symbol { name }) if name == "SELECT_NAME" => select_name,
-        Some(other) => {
-            return Err(Unsupported::new(format!(
-                "`checkOffset` refiner {other:?} is not supported"
-            )));
-        }
-    };
+    let refiner = refiner_arg(ctx, "checkOffset")?;
     ctx.base()
         .run(|fixture| check_offset(fixture, code, refiner));
     Ok(())
 }
 
-fn check_offset(fixture: &mut TestFixture, code: &str, refiner: Refiner) {
-    assert!(
-        has_caret_marker(code),
-        "Please, add `/*caret*/` marker to\n{code}"
-    );
-    fixture.inline_main(code);
+/// `checkNotFound(code, refiner)` with the refiner `{ it }` or `SELECT_NAME`.
+fn check_not_found_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let code = ctx.call.string(0)?;
+    let refiner = refiner_arg(ctx, "checkNotFound")?;
+    ctx.base()
+        .run(|fixture| check_not_found(fixture, code, refiner));
+    Ok(())
+}
+
+/// Resolves the reference at `//^`, refines the result and returns it together with the element
+/// of the macro call body it was expanded from.
+fn resolve_in_expansion(
+    fixture: &TestFixture,
+    refiner: Refiner,
+) -> (SyntaxElement, Option<SyntaxToken>) {
     let db = fixture.db();
     let marker = fixture.find_marker("^");
     assert!(marker.data.is_empty(), "Did not expect marker data");
@@ -95,6 +107,26 @@ fn check_offset(fixture: &mut TestFixture, code: &str, refiner: Refiner) {
         ),
     };
     assert!(is_expanded_from_macro, "Must resolve to macro expansion");
+    (element_in_expansion, expanded_from)
+}
+
+fn check_not_found(fixture: &mut TestFixture, code: &str, refiner: Refiner) {
+    fixture.inline_main(code);
+    let (_, element_in_call_body) = resolve_in_expansion(fixture, refiner);
+    assert!(
+        element_in_call_body.is_none(),
+        "Expected no element expanded from, got: {element_in_call_body:?}"
+    );
+}
+
+fn check_offset(fixture: &mut TestFixture, code: &str, refiner: Refiner) {
+    assert!(
+        has_caret_marker(code),
+        "Please, add `/*caret*/` marker to\n{code}"
+    );
+    fixture.inline_main(code);
+    let (element_in_expansion, expanded_from) = resolve_in_expansion(fixture, refiner);
+    let db = fixture.db();
     let element_in_call_body = expanded_from.expect("Failed to find element expanded from");
     assert_eq!(
         fixture.caret_offset(),
