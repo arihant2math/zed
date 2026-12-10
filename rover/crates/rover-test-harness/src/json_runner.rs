@@ -1682,7 +1682,7 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     } else {
         let index = match call.callee.as_str() {
             "doAvailableTest" | "doAvailableTestWithLiveTemplate" => Some(3),
-            "doAvailableSymmetricTest" | "doTest" => None,
+            "doAvailableSymmetricTest" | "doTest" | "checkAutoImportVariantsByText" => None,
             _ => Some(1),
         };
         match call
@@ -1716,6 +1716,14 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(2)?,
         ),
         "doUnavailableTest" => base.do_unavailable_test(call.string(0)?),
+        "checkAutoImportVariantsByText" => {
+            let expected_elements = call
+                .positional()
+                .get(1)
+                .and_then(|it| it.as_strings())
+                .ok_or_else(|| Unsupported::new("the expected elements are not literal"))?;
+            base.check_auto_import_variants_by_text(call.string(0)?, &expected_elements)
+        }
         "doTest" if intention == "AddFmtStringArgumentIntention" => {
             let fragment_text = match call
                 .named("fragmentText")
@@ -3298,6 +3306,11 @@ impl CorpusRunner {
             intention_driver,
         );
         runner.register("ToggleFeatureIntentionTest", "doTest", intention_driver);
+        runner.register(
+            "AddImportForPatternIntentionTest",
+            "checkAutoImportVariantsByText",
+            intention_driver,
+        );
         for callee in [
             "doSingleCompletion",
             "doSingleCompletionByFileTree",

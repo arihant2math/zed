@@ -3443,6 +3443,22 @@ impl RsIntentionTestBase {
         }
     }
 
+    /// `AddImportForPatternIntentionTest.checkAutoImportVariantsByText(before,
+    /// expectedElements)`: the intention offers exactly the paths `expected_elements` to import
+    /// and, as none is chosen, leaves `before` unchanged.
+    #[track_caller]
+    pub fn check_auto_import_variants_by_text(&self, before: &str, expected_elements: &[&str]) {
+        self.base.run(|fixture| {
+            let before = trim_indent(before);
+            check_auto_import_with_multiple_choice(expected_elements, None, || {
+                fixture.inline_file(&before, &self.file_name);
+                self.launch(fixture);
+                fixture.unwrap_test_wrapping();
+                fixture.check_result(&replace_caret_marker(&before));
+            });
+        });
+    }
+
     /// `doAvailableSymmetricTest(before, after)`: the intention turns `before` into `after` and
     /// back, ignoring the caret in the results.
     #[track_caller]
