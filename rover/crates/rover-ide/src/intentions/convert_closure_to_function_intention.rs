@@ -140,9 +140,12 @@ impl RsElementBaseIntentionAction for ConvertClosureToFunctionIntention {
             _ => format!("{{ {} }}", lambda_expr.syntax().text()),
         };
 
-        let function = factory.create_function(&format!(
-            "fn {target_function_name}({parameters_text}) {return_text} {body}"
-        ));
+        let signature = format!("fn {target_function_name}({parameters_text})");
+        let function = factory.create_function(&if return_text.is_empty() {
+            format!("{signature} {body}")
+        } else {
+            format!("{signature} {return_text} {body}")
+        });
         let offset = let_syntax.syntax().text_range().start();
         let mut syntax_editor = SyntaxEditor::new(let_syntax.syntax().root());
         syntax_editor.replace(let_syntax.syntax().clone(), function.syntax().clone());
