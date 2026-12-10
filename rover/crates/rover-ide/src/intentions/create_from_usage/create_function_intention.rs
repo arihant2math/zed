@@ -34,7 +34,7 @@ use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::{
     ActionContext, CommonCodeStyleSettings, Editor, RsElementBaseIntentionAction, format_ranges,
 };
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 use crate::utils::template::EditorExtExt;
 use crate::utils::{GenericConstraints, PsiInsertionPlace};
 
@@ -552,7 +552,8 @@ impl CreateFunctionIntention {
         commit(ctx, file_id, edit)?;
 
         let text = db.file_text(file_id)?;
-        let edit = spacing_edit(&text, range)?;
+        let top_level = is_top_level(&db.rust_syntax(file_id)?, range);
+        let edit = spacing_edit(&text, range, top_level)?;
         let range = shift_range(&edit, range);
         commit(ctx, file_id, edit)?;
 
@@ -688,32 +689,46 @@ fn shift_range(edit: &TextEdit, range: TextRange) -> TextRange {
     )
 }
 
-/// Separates the item at `range` from the neighbouring items with blank lines.
-fn spacing_edit(text: &str, range: TextRange) -> Option<TextEdit> {
+/// Whether the item at `range` is an item of a module rather than of a block or an impl.
+fn is_top_level(root: &SyntaxNode, range: TextRange) -> bool {
+    let element = root.covering_element(range);
+    let Some(node) = element.as_node().cloned().or_else(|| element.parent()) else {
+        return false;
+    };
+    node.ancestors()
+        .find(|it| it.text_range() == range)
+        .and_then(|it| it.parent())
+        .is_some_and(|parent| AnyRsMod::can_cast(parent.kind()))
+}
+
+/// Puts the item at `range` on its own lines. Module items are separated from the neighbouring
+/// items with blank lines, other items with line breaks. Existing line breaks are kept, and so
+/// is the end of the file.
+fn spacing_edit(text: &str, range: TextRange, top_level: bool) -> Option<TextEdit> {
     const WHITESPACE: [char; 4] = [' ', '\t', '\n', '\r'];
     let start = usize::from(range.start());
     let end = usize::from(range.end());
+    let line_feeds = |whitespace: &str, min: usize| whitespace.matches('\n').count().max(min);
+    let mut indels = Vec::new();
 
     let before = text[..start].trim_end_matches(WHITESPACE);
-    let newlines_before = match before {
+    let min_before = match before {
         "" => 0,
-        _ if before.ends_with('{') => 1,
+        _ if before.ends_with('{') || !top_level => 1,
         _ => 2,
     };
-    let after = text[end..].trim_start_matches(WHITESPACE);
-    let newlines_after = if after.is_empty() || after.starts_with('}') {
-        1
-    } else {
-        2
-    };
-
     let before_range = TextRange::new(TextSize::of(before), range.start());
-    let after_range = TextRange::new(range.end(), TextSize::of(text) - TextSize::of(after));
-    TextEdit::from_indels(vec![
-        Indel::replace(before_range, "\n".repeat(newlines_before)),
-        Indel::replace(after_range, "\n".repeat(newlines_after)),
-    ])
-    .ok()
+    let newlines_before = line_feeds(&text[before.len()..start], min_before);
+    indels.push(Indel::replace(before_range, "\n".repeat(newlines_before)));
+
+    let after = text[end..].trim_start_matches(WHITESPACE);
+    if !after.is_empty() {
+        let min_after = if after.starts_with('}') || !top_level { 1 } else { 2 };
+        let after_range = TextRange::new(range.end(), TextSize::of(text) - TextSize::of(after));
+        let newlines_after = line_feeds(&text[end..text.len() - after.len()], min_after);
+        indels.push(Indel::replace(after_range, "\n".repeat(newlines_after)));
+    }
+    TextEdit::from_indels(indels).ok()
 }
 
 /// Imports the items the `types` refer to to the module of the inserted function.
@@ -724,15 +739,17 @@ fn import_types(
 ) -> Option<InsertedElement> {
     let db = ctx.db;
     let function = inserted.function(db)?;
-    let mut editor = SyntaxEditor::new(db.rust_syntax(inserted.file_id)?);
+    let mut candidates = Vec::new();
     RsImportHelper::import_type_references_from_tys(
         db,
         &function,
         types,
         true,
         true,
-        &mut |candidate| candidate.import(db, &mut editor, &function),
+        &mut |candidate| candidates.push(candidate.clone()),
     );
+    let mut editor = SyntaxEditor::new(db.rust_syntax(inserted.file_id)?);
+    import_candidates(db, &mut editor, &candidates, &function);
     let edit = match editor.finish() {
         Ok(edit) => edit.text_edit,
         Err(error) => {
@@ -767,19 +784,26 @@ mod tests {
     #[test]
     fn spacing_separates_items_with_blank_lines() {
         let text = "fn a() {}fn foo() {}fn b() {}";
-        let edit = spacing_edit(text, range(9, 20)).unwrap();
+        let edit = spacing_edit(text, range(9, 20), true).unwrap();
         assert_eq!(edit.apply(text), "fn a() {}\n\nfn foo() {}\n\nfn b() {}");
+    }
+
+    #[test]
+    fn spacing_separates_members_with_line_breaks() {
+        let text = "fn a() {}fn foo() {}\n\nfn b() {}";
+        let edit = spacing_edit(text, range(9, 20), false).unwrap();
+        assert_eq!(edit.apply(text), "fn a() {}\nfn foo() {}\n\nfn b() {}");
     }
 
     #[test]
     fn spacing_at_block_bounds() {
         let text = "impl S {\n    fn foo() {}}";
-        let edit = spacing_edit(text, range(13, 24)).unwrap();
+        let edit = spacing_edit(text, range(13, 24), false).unwrap();
         assert_eq!(edit.apply(text), "impl S {\nfn foo() {}\n}");
 
         let text = "fn a() {}\nfn foo() {}";
-        let edit = spacing_edit(text, range(10, 21)).unwrap();
-        assert_eq!(edit.apply(text), "fn a() {}\n\nfn foo() {}\n");
+        let edit = spacing_edit(text, range(10, 21), true).unwrap();
+        assert_eq!(edit.apply(text), "fn a() {}\n\nfn foo() {}");
     }
 
     #[test]
