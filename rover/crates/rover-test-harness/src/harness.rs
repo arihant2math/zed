@@ -56,7 +56,9 @@ use crate::markers::{
     replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
-use crate::util::{assert_same_elements, assert_same_lines, kotlin_lines, trim_indent};
+use crate::util::{
+    assert_same_elements, assert_same_lines, equals_ignore_whitespaces, kotlin_lines, trim_indent,
+};
 
 /// Generates a test base struct holding an [`RsTestBase`] and forwarding its builder methods.
 macro_rules! test_base {
@@ -1023,13 +1025,6 @@ fn check_macro_expansion(
             trim_indent(expected)
         );
     }
-}
-
-/// `StringUtil.equalsIgnoreWhitespaces`.
-fn equals_ignore_whitespaces(a: &str, b: &str) -> bool {
-    a.chars()
-        .filter(|it| !it.is_whitespace())
-        .eq(b.chars().filter(|it| !it.is_whitespace()))
 }
 
 test_base!(

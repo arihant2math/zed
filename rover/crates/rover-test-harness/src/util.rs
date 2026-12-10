@@ -128,6 +128,13 @@ pub fn trim_indent(text: &str) -> String {
     kept.join("\n")
 }
 
+/// `StringUtil.equalsIgnoreWhitespaces`.
+pub fn equals_ignore_whitespaces(a: &str, b: &str) -> bool {
+    a.chars()
+        .filter(|it| !it.is_whitespace())
+        .eq(b.chars().filter(|it| !it.is_whitespace()))
+}
+
 /// Kotlin's `String.trimMargin()` with the `|` margin prefix.
 pub fn trim_margin(text: &str) -> String {
     let lines = kotlin_lines(text);
