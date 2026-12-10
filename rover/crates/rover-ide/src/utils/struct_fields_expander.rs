@@ -381,9 +381,9 @@ fn delete_pat_rest(editor: &mut SyntaxEditor, pat_rest: &RsPatRest) {
             .as_ref()
             .is_some_and(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
     };
-    let previous = rest.prev_sibling_or_token();
-    if is_whitespace(&previous) && is_whitespace(&rest.next_sibling_or_token()) {
-        editor.delete(previous.expect("invariant: checked to be whitespace"));
+    let next = rest.next_sibling_or_token();
+    if is_whitespace(&rest.prev_sibling_or_token()) && is_whitespace(&next) {
+        editor.delete(next.expect("invariant: checked to be whitespace"));
     }
     editor.delete(rest);
 }
