@@ -234,6 +234,10 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "Cargo.RustfmtCargoProject" => rustfmt_cargo_project(db, editor),
         "EditorDelete" => delete_at_caret(db, editor),
         "ExpandLiveTemplateByTab" => super::live_templates::expand_by_tab(db, editor).map(drop),
+        "BraceOrQuoteOut" => {
+            super::tab_out::brace_or_quote_out(db, editor);
+            Ok(())
+        }
         "EditorRight" => {
             move_caret_right(editor);
             Ok(())
@@ -307,6 +311,10 @@ pub fn is_editor_action_enabled(
 ) -> HookResult<bool> {
     let handler: &dyn RefactoringHandler = match action_id {
         "ExpandLiveTemplateByTab" => return super::live_templates::can_expand_by_tab(db, editor),
+        "BraceOrQuoteOut" => {
+            let caret = editor.caret_offset();
+            return Ok(super::tab_out::has_scope_ending_at(db, editor, caret));
+        }
         "ImplementMethods" => &ImplementMembersHandler,
         _ => refactoring_action(action_id).ok_or_else(|| {
             HookError::Unsupported(format!("editor action `{action_id}` is not supported"))

@@ -32,6 +32,7 @@ mod select_word;
 mod ssr;
 mod stubs;
 mod suggested_refactoring;
+mod tab_out;
 mod text_occurrences;
 mod todo;
 mod toml_unresolved_reference;
@@ -409,7 +410,9 @@ impl TestEngineHooks for RoverEngine {
         invocation_count: u32,
         auto_insert_single: bool,
     ) -> HookResult<CompletionOutcome> {
-        completion::complete(db, editor, invocation_count, auto_insert_single)
+        tab_out::track_changes(db, editor, |editor| {
+            completion::complete(db, editor, invocation_count, auto_insert_single)
+        })
     }
 
     fn select_completion(
@@ -419,7 +422,9 @@ impl TestEngineHooks for RoverEngine {
         lookup_string: &str,
         completion_char: char,
     ) -> HookResult<()> {
-        completion::select_completion(db, editor, lookup_string, completion_char)
+        tab_out::track_changes(db, editor, |editor| {
+            completion::select_completion(db, editor, lookup_string, completion_char)
+        })
     }
 
     fn complete_in_console(

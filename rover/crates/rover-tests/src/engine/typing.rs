@@ -154,20 +154,24 @@ pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()
     }
     for c in text.chars() {
         commit(db, editor)?;
-        match c {
-            '\t' if editor.template_state().is_some() => {
-                editor.template_next_tab();
-                continue;
-            }
-            '\t' if super::live_templates::expand_by_tab(db, editor)? => continue,
-            '\n' => enter(db, editor)?,
-            '\u{8}' => backspace(db, editor)?,
-            '\t' => tab(editor)?,
-            _ => type_char(db, editor, c)?,
-        }
-        update_template_mirrors(editor)?;
+        super::tab_out::track_changes(db, editor, |editor| type_one(db, editor, c))?;
     }
     commit(db, editor)
+}
+
+fn type_one(db: &RoverDb, editor: &mut Editor, c: char) -> HookResult<()> {
+    match c {
+        '\t' if editor.template_state().is_some() => {
+            editor.template_next_tab();
+            return Ok(());
+        }
+        '\t' if super::live_templates::expand_by_tab(db, editor)? => return Ok(()),
+        '\n' => enter(db, editor)?,
+        '\u{8}' => backspace(db, editor)?,
+        '\t' => tab(editor)?,
+        _ => type_char(db, editor, c)?,
+    }
+    update_template_mirrors(editor)
 }
 
 /// `TabAction`: replaces the selection with the indent up to the next indent stop.
@@ -216,7 +220,7 @@ fn type_char(db: &RoverDb, editor: &mut Editor, c: char) -> HookResult<()> {
     if before_char_typed == TypedHandlerResult::Stop {
         return Ok(());
     }
-    if before_paren_typed(editor, c) || before_quote_typed(editor, c)? {
+    if before_paren_typed(editor, c) || before_quote_typed(db, editor, c)? {
         return Ok(());
     }
     insert_string_at_caret(editor, c.encode_utf8(&mut [0; 4]))?;
@@ -387,14 +391,14 @@ fn before_paren_typed(editor: &mut Editor, c: char) -> bool {
 /// `TypedParenImpl.afterParenTyped`.
 fn after_paren_typed(db: &RoverDb, editor: &mut Editor, c: char) -> HookResult<()> {
     match c {
-        '(' | '[' | '{' => after_lparen_typed(editor, c),
+        '(' | '[' | '{' => after_lparen_typed(db, editor, c),
         '}' | ')' => indent_brace(db, editor, c),
         _ => Ok(()),
     }
 }
 
 /// `TypedParenImpl.afterLParenTyped`: inserts the closing brace of an unmatched left brace.
-fn after_lparen_typed(editor: &mut Editor, lparen: char) -> HookResult<()> {
+fn after_lparen_typed(db: &RoverDb, editor: &mut Editor, lparen: char) -> HookResult<()> {
     let matcher = RsBraceMatcher::new();
     let text = editor.text();
     let offset = editor.caret_offset();
@@ -426,7 +430,9 @@ fn after_lparen_typed(editor: &mut Editor, lparen: char) -> HookResult<()> {
         '[' => "]",
         _ => "}",
     };
-    editor.insert_string(offset, closing).map_err(edit_failed)
+    editor.insert_string(offset, closing).map_err(edit_failed)?;
+    super::tab_out::register_empty_scope(db, editor, offset);
+    Ok(())
 }
 
 /// `TypedParenImpl.indentBrace`: reindents a brace typed at the start of a line, reformatting
@@ -486,7 +492,7 @@ fn indent_brace(db: &RoverDb, editor: &mut Editor, brace: char) -> HookResult<()
 
 /// `TypedQuoteImpl.beforeQuoteTyped` with `RsQuoteHandler`: skips closing quotes and inserts
 /// the closing quote of a new literal.
-fn before_quote_typed(editor: &mut Editor, quote: char) -> HookResult<bool> {
+fn before_quote_typed(db: &RoverDb, editor: &mut Editor, quote: char) -> HookResult<bool> {
     if !matches!(quote, '"' | '\'' | '`') {
         return Ok(false);
     }
@@ -526,6 +532,9 @@ fn before_quote_typed(editor: &mut Editor, quote: char) -> HookResult<bool> {
         handler
             .insert_closing_quote(editor, offset, &closing_quote)
             .map_err(edit_failed)?;
+        if closing_quote.chars().count() == 1 {
+            super::tab_out::register_empty_scope(db, editor, offset);
+        }
         return Ok(true);
     }
     let iterator = HighlighterIterator::new(text, offset - TextSize::new(1));
@@ -535,6 +544,7 @@ fn before_quote_typed(editor: &mut Editor, quote: char) -> HookResult<bool> {
         editor
             .insert_string(offset, quote.encode_utf8(&mut [0; 4]))
             .map_err(edit_failed)?;
+        super::tab_out::register_empty_scope(db, editor, offset);
     }
     Ok(true)
 }
