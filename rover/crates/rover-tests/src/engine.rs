@@ -217,6 +217,17 @@ impl TestEngineHooks for RoverEngine {
         resolve::named_element_at(db, file, offset, follow_macro_expansions)
     }
 
+    fn element_of_class_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        psi_class: &str,
+        follow_macro_expansions: bool,
+    ) -> HookResult<Option<NodeKey>> {
+        resolve::element_of_class_at(db, file, offset, psi_class, follow_macro_expansions)
+    }
+
     fn expr_type_at(
         &self,
         db: &RoverDb,

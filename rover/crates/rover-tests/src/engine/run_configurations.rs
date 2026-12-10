@@ -22,10 +22,9 @@ use rover_ide::runconfig::test::{
     CargoBenchRunConfigurationProducer, CargoTestRunConfigurationProducer,
 };
 use rover_ide::runconfig::utils::{Element, ElementEnum, UtilsElementExt as _};
-use rover_syntax::generated::SyntaxKind;
 use rover_test_harness::hooks::{HookError, HookResult, ProducerContext};
 
-use super::resolve::{kind_of_psi_class, rust_root};
+use super::resolve::{psi_class_matcher, rust_root};
 
 const CONFIGURATION_TYPE_ID: &str = "CargoCommandRunConfiguration";
 const CONFIGURATION_FACTORY_ID: &str = "Cargo Command";
@@ -173,20 +172,6 @@ fn selected_element(db: &RoverDb, file: FileId) -> HookResult<ContextElement> {
     let file = RsFile::from_file_id(db, file)
         .ok_or_else(|| HookError::Failed("a selected file is not a Rust file".to_owned()))?;
     Ok(ContextElement::Node(file.psi()))
-}
-
-/// Whether a node is an instance of the PSI class `psi_class`, e.g. `RsFunction` or `RsMod`.
-fn psi_class_matcher(psi_class: &str) -> HookResult<impl Fn(&PsiNode<RsNode>) -> bool> {
-    let kinds =
-        match psi_class {
-            "RsFile" => vec![SyntaxKind::FILE],
-            "RsMod" => vec![SyntaxKind::FILE, SyntaxKind::MOD_ITEM],
-            "RsDocCodeFence" => vec![SyntaxKind::DOC_CODE_FENCE],
-            _ => vec![kind_of_psi_class(psi_class).ok_or_else(|| {
-                HookError::Unsupported(format!("unknown PSI class `{psi_class}`"))
-            })?],
-        };
-    Ok(move |node: &PsiNode<RsNode>| kinds.contains(&node.kind()))
 }
 
 /// `RunManager.getConfigurationTemplate`, modified with the values of Kotlin properties of

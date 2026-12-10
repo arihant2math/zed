@@ -1272,6 +1272,19 @@ fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             Some(file_name) => base.check_by_code_in(call.string(0)?, file_name),
             None => base.check_by_code(call.string(0)?),
         },
+        "checkByCodeGeneric" => {
+            let [target_class] = call.type_args.as_slice() else {
+                return Err(Unsupported::new(
+                    "`checkByCodeGeneric` without a single type argument",
+                ));
+            };
+            let target_class = target_class.rsplit('.').next().unwrap_or(target_class);
+            let file_name = call
+                .optional_string(1)
+                .or_else(|| call.named("fileName").and_then(Arg::as_str))
+                .unwrap_or("main.rs");
+            base.check_by_code_generic(call.string(0)?, target_class, file_name);
+        }
         "stubOnlyResolve" => base.stub_only_resolve(call.string(0)?),
         "checkResolve" => base.stub_only_resolve_to_containing_file(call.string(0)?),
         other => return Err(Unsupported::new(format!("no resolve driver for `{other}`"))),
@@ -3049,6 +3062,7 @@ impl CorpusRunner {
         }
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
+        runner.register("RsResolveTestBase", "checkByCodeGeneric", resolve_driver);
         runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);
         runner.register(
             "RsStdlibResolveTest",

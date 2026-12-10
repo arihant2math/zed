@@ -34,6 +34,7 @@ use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::lexer::RsEscapesLexer;
 use rover_syntax::parser::parse_file_with_origin;
+use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{Direction, SyntaxToken, TreeOrigin};
 use smol_str::SmolStr;
 
@@ -435,6 +436,39 @@ impl RsResolveTestBase {
 
     #[track_caller]
     pub fn check_by_code_in(&self, code: &str, file_name: &str) {
+        self.check_by_code_with(code, file_name, "RsNamedElement", |fixture, offset| {
+            expect_hook(fixture.hooks().named_element_at(
+                fixture.db(),
+                fixture.file_id(),
+                offset,
+                fixture.config().follow_macro_expansions,
+            ))
+        });
+    }
+
+    /// `checkByCodeGeneric<T>(code, fileName)`: like [`RsResolveTestBase::check_by_code_in`],
+    /// with the `//X` target being the element of the PSI class `target_class` there.
+    #[track_caller]
+    pub fn check_by_code_generic(&self, code: &str, target_class: &str, file_name: &str) {
+        self.check_by_code_with(code, file_name, target_class, |fixture, offset| {
+            expect_hook(fixture.hooks().element_of_class_at(
+                fixture.db(),
+                fixture.file_id(),
+                offset,
+                target_class,
+                fixture.config().follow_macro_expansions,
+            ))
+        });
+    }
+
+    #[track_caller]
+    fn check_by_code_with(
+        &self,
+        code: &str,
+        file_name: &str,
+        target_class: &str,
+        find_target: impl Fn(&TestFixture, TextSize) -> Option<NodeKey>,
+    ) {
         self.base.run(|fixture| {
             fixture.inline_file(code, file_name);
             let marker = fixture.find_marker("^");
@@ -454,13 +488,8 @@ impl RsResolveTestBase {
             let resolved = checked_resolve(fixture, marker.offset, "");
             let target_marker = fixture.find_marker("X");
             assert!(target_marker.data.is_empty(), "Did not expect marker data");
-            let target = expect_hook(fixture.hooks().named_element_at(
-                fixture.db(),
-                fixture.file_id(),
-                target_marker.offset,
-                fixture.config().follow_macro_expansions,
-            ))
-            .expect("No named element at the `//X` marker");
+            let target = find_target(fixture, target_marker.offset)
+                .unwrap_or_else(|| panic!("No {target_class} at the `//X` marker"));
             assert!(
                 resolved.key == Some(target),
                 "reference should resolve to {target:?}, was {resolved:?} instead"

@@ -123,6 +123,22 @@ pub(crate) fn kind_of_psi_class(psi_class: &str) -> Option<SyntaxKind> {
         .find(|it| !it.is_token() && it.debug_name() == kind_name)
 }
 
+/// Whether a node is an instance of the PSI class `psi_class`, e.g. `RsFunction` or `RsMod`.
+pub(crate) fn psi_class_matcher(
+    psi_class: &str,
+) -> HookResult<impl Fn(&PsiNode<RsNode>) -> bool + use<>> {
+    let kinds = match psi_class {
+        "RsFile" => vec![SyntaxKind::FILE],
+        "RsMod" => vec![SyntaxKind::FILE, SyntaxKind::MOD_ITEM],
+        "RsDocCodeFence" => vec![SyntaxKind::DOC_CODE_FENCE],
+        "RsFieldDecl" => vec![SyntaxKind::NAMED_FIELD_DECL, SyntaxKind::TUPLE_FIELD_DECL],
+        _ => vec![kind_of_psi_class(psi_class).ok_or_else(|| {
+            HookError::Unsupported(format!("unknown PSI class `{psi_class}`"))
+        })?],
+    };
+    Ok(move |node: &PsiNode<RsNode>| kinds.contains(&node.kind()))
+}
+
 fn resolved_element(db: &RoverDb, element: &AnyRsElement) -> ResolvedElement {
     let file = element
         .contextual_file(db)
@@ -371,6 +387,18 @@ pub fn named_element_at(
     let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
         AnyRsNamedElement::can_cast(it.raw_kind())
     })?;
+    Ok(element.map(|it| it.node_key()))
+}
+
+pub fn element_of_class_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    psi_class: &str,
+    follow_macro_expansions: bool,
+) -> HookResult<Option<NodeKey>> {
+    let is_instance = psi_class_matcher(psi_class)?;
+    let element = element_at_marker(db, file, offset, follow_macro_expansions, is_instance)?;
     Ok(element.map(|it| it.node_key()))
 }
 

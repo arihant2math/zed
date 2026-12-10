@@ -724,6 +724,20 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("named_element_at"))
     }
 
+    /// The innermost element of the PSI class `psi_class` (e.g. `RsImplItem` or `RsFieldDecl`)
+    /// containing `offset`, the `//X` target of `checkByCodeGeneric<T>`.
+    /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
+    fn element_of_class_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _psi_class: &str,
+        _follow_macro_expansions: bool,
+    ) -> HookResult<Option<NodeKey>> {
+        Err(HookError::Unwired("element_of_class_at"))
+    }
+
     /// The type of the innermost expression containing `offset`, rendered with
     /// `skipUnchangedDefaultGenericArguments = false` and `useAliasNames = false`; `None` if
     /// there is no expression. `follow_macro_expansions` is as in
