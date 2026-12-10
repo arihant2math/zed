@@ -53,8 +53,8 @@ use crate::types::infer::{
 use crate::types::substitution::{FxIndexMap, Substitution, TypeSubstExt};
 use crate::types::trait_ref::TraitRef;
 use crate::types::ty::{
-    FnSig, FreshTyInfer, Ty, TyFunctionPointer, TyInfer, TyKind, TyProjection, TyTuple,
-    TyTypeParameter, TypeFoldable, TypeParameter, Unsafety,
+    FnSig, FreshTyInfer, Ty, TyFunctionPointer, TyInfer, TyKind, TyProjection, TyTraitObject,
+    TyTuple, TyTypeParameter, TypeFoldable, TypeParameter, Unsafety,
 };
 use crate::types::ty_fingerprint::TyFingerprint;
 use crate::utils::evaluation::ThreeValuedLogic;
@@ -1239,8 +1239,8 @@ impl<'db> ImplLookup<'db> {
                 BuiltinCandidate { has_nested: false } | ConstDestructCandidate
             )
         };
-        // ClosureCandidate, GeneratorCandidate, BuiltinObjectCandidate,
-        // TraitUpcastingUnsizeCandidate and TraitAliasCandidate are not supported
+        // ClosureCandidate, GeneratorCandidate, BuiltinObjectCandidate and TraitAliasCandidate
+        // are not supported; trait upcasting is a BuiltinUnsizeCandidate
         let is_non_param = |it: &SelectionCandidate| {
             matches!(
                 it,
@@ -1990,6 +1990,13 @@ impl<'db> ImplLookup<'db> {
             )
         };
         match (source.kind(), target.kind()) {
+            // `Trait+Kx+'a` -> `SuperTrait+Ky+'b` (upcasts)
+            (TyKind::TraitObject(source_object), TyKind::TraitObject(target_object)) => {
+                if self.can_upcast_trait_object(source_object, target_object) {
+                    TypeInferenceMarks::UNSIZE_TO_TRAIT_OBJECT.hit();
+                    return SelectionResult::Ok(ok_selection(Vec::new()));
+                }
+            }
             // `T` -> `Trait`
             (_, TyKind::TraitObject(_)) => {
                 // TODO implement unsizing. Currently always allowed
@@ -2100,6 +2107,35 @@ impl<'db> ImplLookup<'db> {
             _ => {}
         }
         SelectionResult::Err
+    }
+
+    /// Every bound of `target` (the principal trait and the auto traits) must be a transitive
+    /// supertrait of a bound of `source` with the same generic arguments and associated types.
+    fn can_upcast_trait_object(&self, source: &TyTraitObject, target: &TyTraitObject) -> bool {
+        if source.has_unresolved_bound || target.has_unresolved_bound {
+            return true;
+        }
+        let ctx = self.ctx();
+        let source_bounds = source.get_trait_bounds_transitively(self.0.db);
+        ctx.commit_if_not_null(|| {
+            target
+                .traits
+                .iter()
+                .all(|target_bound| {
+                    source_bounds
+                        .iter()
+                        .filter(|it| it.element == target_bound.element)
+                        .any(|source_bound| {
+                            ctx.commit_if_not_null(|| {
+                                ctx.combine_bound_elements(source_bound, target_bound)
+                                    .then_some(())
+                            })
+                            .is_some()
+                        })
+                })
+                .then_some(())
+        })
+        .is_some()
     }
 
     fn confirm_fn_pointer_candidate(&self, ref_: &TraitRef) -> Selection {

@@ -63,8 +63,8 @@ use crate::types::trait_ref::TraitRef;
 use crate::types::ty::{
     AnyRsStructOrEnumItemElement, BorrowKind, FnSig, Mutability, RsCallable, Ty, TyAnon, TyArray,
     TyClosure, TyFloat, TyFunctionDef, TyFunctionPointer, TyInfer, TyInteger, TyKind, TyPointer,
-    TyProjection, TyReference, TySlice, TyTuple, TyTypeParameter, TypeFoldable, TypeFolder,
-    Unsafety,
+    TyProjection, TyReference, TySlice, TyTraitObject, TyTuple, TyTypeParameter, TypeFoldable,
+    TypeFolder, Unsafety,
 };
 use crate::utils::evaluation::{
     ConstExprEvaluatorRsElementExt, ConstExprEvaluatorRsExprExt, PathExprResolver,
@@ -428,11 +428,13 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         let TypeError::TypeMismatch { ty1, ty2 } = result else {
             return;
         };
-        if Self::is_ignored_ty(ty1) || Self::is_ignored_ty(ty2) {
+        let is_trait_object_mismatch = self.is_trait_object_mismatch(ty1, ty2);
+        if !is_trait_object_mismatch && (Self::is_ignored_ty(ty1) || Self::is_ignored_ty(ty2)) {
             return;
         }
         if let (TyKind::Reference(expected_ref), TyKind::Reference(inferred_ref)) =
             (expected.kind(), inferred.kind())
+            && !is_trait_object_mismatch
         {
             if expected.contains_ty_of_class(Self::is_ignored_ty)
                 || inferred.contains_ty_of_class(Self::is_ignored_ty)
@@ -447,6 +449,45 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             }
         }
         self.report_type_mismatch(element, expected, inferred);
+    }
+
+    /// Whether `ty1` and `ty2` are trait objects (possibly behind references or raw pointers)
+    /// that are certainly distinct: their principal
+    /// traits differ, or they have the same principal trait with fully known but different
+    /// generic arguments or associated types.
+    fn is_trait_object_mismatch(&self, ty1: &Ty, ty2: &Ty) -> bool {
+        let (object1, object2) = match (ty1.kind(), ty2.kind()) {
+            (TyKind::TraitObject(object1), TyKind::TraitObject(object2)) => (object1, object2),
+            (TyKind::Reference(ref1), TyKind::Reference(ref2)) => {
+                return self.is_trait_object_mismatch(&ref1.referenced, &ref2.referenced);
+            }
+            (TyKind::Pointer(ptr1), TyKind::Pointer(ptr2)) => {
+                return self.is_trait_object_mismatch(&ptr1.referenced, &ptr2.referenced);
+            }
+            _ => return false,
+        };
+        if object1.has_unresolved_bound || object2.has_unresolved_bound {
+            return false;
+        }
+        let db = self.db();
+        let principal = |object: &TyTraitObject| {
+            let mut non_auto = object.traits.iter().filter(|it| !it.element.is_auto(db));
+            match (non_auto.next(), non_auto.next()) {
+                (Some(principal), None) => Some(principal.clone()),
+                _ => None,
+            }
+        };
+        let (Some(principal1), Some(principal2)) = (principal(object1), principal(object2)) else {
+            return false;
+        };
+        if principal1.element != principal2.element {
+            return true;
+        }
+        !principal1.contains_ty_of_class(Self::is_ignored_ty)
+            && !principal2.contains_ty_of_class(Self::is_ignored_ty)
+            && !self
+                .ctx
+                .probe(|| self.ctx.combine_bound_elements(&principal1, &principal2))
     }
 
     /// Another awful hack: check that inner expressions did not annotated as an error to

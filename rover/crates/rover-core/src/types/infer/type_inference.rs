@@ -1459,8 +1459,10 @@ impl<'db> RsInferenceContext<'db> {
             return None;
         }
 
-        // Optimization: return early if unsizing is not needed to match types
-        if target.is_scalar() || self.can_combine_types(source, target) {
+        // Optimization: return early if unsizing is not needed to match types. Raw pointers
+        // are scalars, but `*const T: CoerceUnsized<*const U>` when `T: Unsize<U>`
+        let is_pointer = matches!(target.kind(), TyKind::Pointer(_));
+        if target.is_scalar() && !is_pointer || self.can_combine_types(source, target) {
             return None;
         }
 
@@ -1490,6 +1492,18 @@ impl<'db> RsInferenceContext<'db> {
                     Adjustment::deref(source_ref.referenced.clone(), None),
                     Adjustment::borrow_pointer(TyPointer::new(
                         source_ref.referenced.clone(),
+                        target_ptr.mutability,
+                    )),
+                ))
+            }
+            (TyKind::Pointer(source_ptr), TyKind::Pointer(target_ptr)) => {
+                if !Self::coerce_mutability(source_ptr.mutability, target_ptr.mutability) {
+                    return None;
+                }
+                Some((
+                    Adjustment::deref(source_ptr.referenced.clone(), None),
+                    Adjustment::borrow_pointer(TyPointer::new(
+                        source_ptr.referenced.clone(),
                         target_ptr.mutability,
                     )),
                 ))

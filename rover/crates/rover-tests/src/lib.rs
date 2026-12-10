@@ -22,6 +22,8 @@ mod runconfig;
 mod slow_tests;
 mod toml;
 #[cfg(test)]
+mod trait_upcasting_tests;
+#[cfg(test)]
 mod unsafe_attributes_tests;
 #[cfg(test)]
 mod unsafe_extern_blocks_tests;
