@@ -18,7 +18,7 @@ use rover_core::psi::ext::{
     RsTraitOrImplExt, RsVisStubKind, RsVisibilityOwner, RsVisibilityRsVisExt,
 };
 use rover_core::psi::rs_code_fragment::{CodeFragmentKind, RsCodeFragment};
-use rover_core::psi::rs_file::RsFileBase;
+use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstNode, support};
 use rover_syntax::generated::SyntaxKind;
@@ -26,6 +26,7 @@ use rover_syntax::generated::nodes::{RsLetDecl, RsPatBinding};
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_set::TokenSet;
 
+use crate::console::console_input_code_fragment;
 use crate::framework::{Editor, NavigationTarget, StructureViewElement, find_element_at};
 use crate::structure::{RsMacroExpandedFilter, RsNamedHandler, RsVisibilitySorter};
 
@@ -301,7 +302,15 @@ impl RsStructureViewElement {
     }
 
     pub fn presentation(&self, db: &RoverDb) -> PresentationData {
-        get_presentation_for_structure(db, &self.psi)
+        get_presentation_for_structure(db, &self.shown_psi(db))
+    }
+
+    /// The element the node shows: the console input is shown as the REPL code fragment
+    /// `RustParserDefinition` makes of it.
+    fn shown_psi(&self, db: &RoverDb) -> AnyRsElement {
+        RsFile::from_psi_node(self.psi.psi())
+            .and_then(|file| console_input_code_fragment(db, &file))
+            .map_or_else(|| self.psi.clone(), |fragment| fragment.into())
     }
 
     pub fn children(&self, db: &RoverDb) -> Vec<RsStructureViewElement> {
@@ -337,7 +346,7 @@ impl RsStructureViewElement {
     }
 
     fn child_elements(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        let psi = &self.psi;
+        let psi = &self.shown_psi(db);
         match psi {
             AnyRsElement::EnumItem(enum_item) => enum_item
                 .variants(db)

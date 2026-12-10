@@ -21,6 +21,20 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
+/// The name of the file of the console input, `RsConsoleView.VIRTUAL_FILE_NAME`.
+pub const CONSOLE_VIRTUAL_FILE_NAME: &str = "IntellijRustRepl.rs";
+
+/// The REPL code fragment `RustParserDefinition.createFile` makes of the console input `file`,
+/// `None` if `file` is not the console input.
+pub fn console_input_code_fragment(db: &RoverDb, file: &RsFile) -> Option<RsCodeFragment> {
+    if file.name(db).as_deref() != Some(CONSOLE_VIRTUAL_FILE_NAME) {
+        return None;
+    }
+    let context = RsConsoleCodeFragmentContext::create_context(db, None, &[String::new()]);
+    let context = AnyRsElement::from_psi_node(context.psi())?;
+    Some(RsCodeFragment::new_repl(&file.text(db), context))
+}
+
 #[derive(Debug, Default)]
 pub struct RsConsoleCodeFragmentContext {
     items_names: Mutex<FxHashSet<SmolStr>>,
