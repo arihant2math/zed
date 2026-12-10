@@ -9,7 +9,7 @@ mod psi;
 mod resolve;
 mod resolve2;
 mod stdext;
-mod stubs;
+pub(crate) mod stubs;
 mod type_;
 mod utils;
 

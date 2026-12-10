@@ -28,6 +28,7 @@ mod run_configurations;
 mod runconfig;
 mod select_word;
 mod ssr;
+mod stubs;
 mod suggested_refactoring;
 mod text_occurrences;
 mod todo;
@@ -57,6 +58,7 @@ use rover_ide::runconfig::buildtool::{BuildProgress, CargoBuildResult};
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::typing::paste::Transferable;
 use rover_syntax::ptr::NodeKey;
+use rover_syntax::red::SyntaxNode;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
@@ -170,6 +172,18 @@ impl TestEngineHooks for RoverEngine {
         follow_macro_expansions: bool,
     ) -> HookResult<Option<MultiResolvedReference>> {
         resolve::multi_resolve_at(db, file, offset, follow_macro_expansions)
+    }
+
+    fn should_create_stub(&self, node: &SyntaxNode) -> HookResult<bool> {
+        stubs::should_create_stub(node)
+    }
+
+    fn skip_child_processing_when_building_stubs(
+        &self,
+        parent: &SyntaxNode,
+        node: &SyntaxNode,
+    ) -> HookResult<bool> {
+        stubs::skip_child_processing_when_building_stubs(parent, node)
     }
 
     fn web_reference_url_at(
