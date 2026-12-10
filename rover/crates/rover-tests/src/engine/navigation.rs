@@ -12,7 +12,8 @@ use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::{
-    RsGoToDeclarationRunningService, RsTargetElementEvaluator, RsTypeDeclarationProvider,
+    GotoSuperAction, RsGoToDeclarationRunningService, RsGotoSuperHandler, RsTargetElementEvaluator,
+    RsTypeDeclarationProvider,
 };
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
@@ -54,6 +55,29 @@ pub fn goto_declaration(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
         referenced_targets(db, &root, editor.text(), editor.caret_offset())
     };
     navigate_to_single_target(db, editor, &targets)
+}
+
+/// `CodeInsightActions.GOTO_SUPER` for Rust: moves the caret to the super item when there is
+/// exactly one. Several targets show a popup, which leaves the caret where it is.
+pub fn goto_super(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    editor
+        .commit(db)
+        .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
+    let handler = RsGotoSuperHandler;
+    if !handler.is_valid_for(db, editor.file_id()) {
+        return Ok(());
+    }
+    let GotoSuperAction::Navigate(target) = handler.invoke(db, editor) else {
+        return Ok(());
+    };
+    if target.file_id != editor.file_id() {
+        return Err(HookError::Unsupported(
+            "navigation to another file than the one in the editor".to_owned(),
+        ));
+    }
+    let range = target.focus_range.unwrap_or(target.full_range);
+    editor.move_caret_to_offset(range.start());
+    Ok(())
 }
 
 /// Moves the caret to the navigation offset of the only element of `targets`, if any.
