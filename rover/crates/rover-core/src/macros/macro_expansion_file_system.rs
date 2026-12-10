@@ -374,6 +374,28 @@ impl MacroExpansionFileSystem {
         Ok(())
     }
 
+    /// Sets the timestamp of the file or directory at `path`, the current time if `timestamp`
+    /// is zero.
+    pub fn set_timestamp(&self, path: &str, timestamp: u64) -> Result<(), FsException> {
+        let timestamp = if timestamp > 0 {
+            timestamp
+        } else {
+            current_timestamp()
+        };
+        let mut root = self.root.write();
+        if segments(path).next().is_none() {
+            root.timestamp = timestamp;
+            return Ok(());
+        }
+        let (parent, name) = split_filename_and_parent(path)?;
+        match root.find_dir_mut(parent, false)?.children.get_mut(name) {
+            Some(FsItem::Dir(dir)) => dir.timestamp = timestamp,
+            Some(FsItem::File(file)) => file.timestamp = timestamp,
+            None => return Err(FsException::ItemNotFound(path.to_owned())),
+        }
+        Ok(())
+    }
+
     pub fn create_directory_if_not_exists(&self, path: &str) -> Result<(), FsException> {
         let (parent_name, name) = split_filename_and_parent(path)?;
         let mut root = self.root.write();

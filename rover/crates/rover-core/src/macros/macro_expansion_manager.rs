@@ -638,7 +638,10 @@ impl MacroExpansionServiceImplInner {
         let expansion_dir_path = dirs.expansion_dir_path();
         create_expansion_directory(&fs, &expansion_dir_path);
         match load_storage(&dirs.data_file) {
-            Some(storage) => restore_storage(db, &fs, &expansion_dir_path, &storage),
+            Some(storage) => {
+                let storage = storage.with_current_crate_ids(db);
+                restore_storage(db, &fs, &expansion_dir_path, &storage);
+            }
             None => tracing::debug!(target: MACRO_LOG, "Using fresh ExpandedMacroStorage"),
         }
         Arc::new(MacroExpansionServiceImplInner::new(dirs))
@@ -681,7 +684,7 @@ impl MacroExpansionServiceImplInner {
                 );
                 FsDir::new(self.dirs.project_dir_name.as_str())
             });
-        let storage = StoredItem::from_fs_dir(db, &dir_to_save, &self.expansions_dir_vi);
+        let storage = SavedExpansions::from_fs_dir(db, &dir_to_save, &self.expansions_dir_vi);
         // An average stdlib storage size
         let mut buffer = Vec::with_capacity(1024 * 1024);
         storage.write_to(&mut buffer)?;
@@ -1700,8 +1703,7 @@ fn join_path(parent: &str, name: &str) -> String {
 
 fn write_header(out: &mut impl Write, is_dir: bool, name: &str, timestamp: u64) -> io::Result<()> {
     out.write_all(&[u8::from(is_dir)])?;
-    out.write_all(&(name.len() as u32).to_be_bytes())?;
-    out.write_all(name.as_bytes())?;
+    write_string(out, name)?;
     out.write_all(&timestamp.to_be_bytes())
 }
 
@@ -1740,7 +1742,98 @@ fn invalid_data(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> i
     io::Error::new(io::ErrorKind::InvalidData, error)
 }
 
-fn load_storage(data_file: &Path) -> Option<StoredItem> {
+/// The saved expansion directory of a project together with the root files of its crates.
+///
+/// The expansion files of a crate are stored in a directory named by its [`CratePersistentId`],
+/// the [`FileId`] of its root module. File ids are only stable within a database, so the crate
+/// directories are renamed by their root files when the expansions are loaded again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SavedExpansions {
+    dir: StoredItem,
+    /// The names of the crate directories and the urls of the root files of the crates.
+    crate_roots: Vec<(String, String)>,
+}
+
+impl SavedExpansions {
+    fn from_fs_dir(db: &RoverDb, dir: &FsDir, path: &str) -> SavedExpansions {
+        let crate_roots = dir
+            .children()
+            .filter_map(FsItem::as_dir)
+            .filter_map(|crate_dir| {
+                let crate_id = crate_dir.name.parse::<u32>().ok()?;
+                let root = db.vfs().path(FileId(crate_id))?;
+                Some((crate_dir.name.to_string(), root.url()))
+            })
+            .collect();
+        SavedExpansions {
+            dir: StoredItem::from_fs_dir(db, dir, path),
+            crate_roots,
+        }
+    }
+
+    /// The saved expansion directory with the crate directories renamed to the current ids of
+    /// the crates. Directories of crates without a known root file are dropped.
+    fn with_current_crate_ids(self, db: &RoverDb) -> StoredItem {
+        let StoredItem::Dir {
+            name,
+            timestamp,
+            children,
+        } = self.dir
+        else {
+            return self.dir;
+        };
+        let crate_roots: FxHashMap<String, String> = self.crate_roots.into_iter().collect();
+        let children = children
+            .into_iter()
+            .filter_map(|child| match child {
+                StoredItem::Dir {
+                    name,
+                    timestamp,
+                    children,
+                } => {
+                    let root = VfsPath::parse(crate_roots.get(&name)?);
+                    Some(StoredItem::Dir {
+                        name: db.vfs().intern(&root).raw().to_string(),
+                        timestamp,
+                        children,
+                    })
+                }
+                StoredItem::File { .. } => None,
+            })
+            .collect();
+        StoredItem::Dir {
+            name,
+            timestamp,
+            children,
+        }
+    }
+
+    fn write_to(&self, out: &mut impl Write) -> io::Result<()> {
+        self.dir.write_to(out)?;
+        out.write_all(&(self.crate_roots.len() as u32).to_be_bytes())?;
+        for (crate_dir, root) in &self.crate_roots {
+            write_string(out, crate_dir)?;
+            write_string(out, root)?;
+        }
+        Ok(())
+    }
+
+    fn read_from(input: &mut impl Read) -> io::Result<SavedExpansions> {
+        let dir = StoredItem::read_from(input)?;
+        let count = u32::from_be_bytes(read_array(input)?);
+        let crate_roots = (0..count)
+            .map(|_| Ok((read_string(input)?, read_string(input)?)))
+            .collect::<io::Result<Vec<_>>>()?;
+        Ok(SavedExpansions { dir, crate_roots })
+    }
+}
+
+fn write_string(out: &mut impl Write, string: &str) -> io::Result<()> {
+    out.write_all(&(string.len() as u32).to_be_bytes())?;
+    out.write_all(string.as_bytes())
+}
+
+fn load_storage(data_file: &Path) -> Option<SavedExpansions> {
     let bytes = match std::fs::read(data_file) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
@@ -1749,9 +1842,14 @@ fn load_storage(data_file: &Path) -> Option<StoredItem> {
             return None;
         }
     };
-    match StoredItem::read_from(&mut bytes.as_slice()) {
-        Ok(storage @ StoredItem::Dir { .. }) => Some(storage),
-        Ok(StoredItem::File { .. }) => None,
+    match SavedExpansions::read_from(&mut bytes.as_slice()) {
+        Ok(
+            storage @ SavedExpansions {
+                dir: StoredItem::Dir { .. },
+                ..
+            },
+        ) => Some(storage),
+        Ok(_) => None,
         Err(error) => {
             tracing::warn!(target: MACRO_LOG, "{error}");
             None
@@ -1777,6 +1875,32 @@ fn restore_storage(
     }
     if let Err(error) = batch.apply_to_db(db) {
         tracing::warn!(target: MACRO_LOG, "Failed to load macro expansions: {error}");
+        return;
+    }
+    restore_timestamps(fs, content_root, storage);
+}
+
+/// Gives the loaded files and directories of `item` at `path` their saved timestamps.
+fn restore_timestamps(fs: &MacroExpansionFileSystem, path: &str, item: &StoredItem) {
+    let timestamp = match item {
+        StoredItem::Dir {
+            timestamp,
+            children,
+            ..
+        } => {
+            for child in children {
+                let (StoredItem::Dir { name, .. } | StoredItem::File { name, .. }) = child;
+                restore_timestamps(fs, &format!("{path}/{name}"), child);
+            }
+            *timestamp
+        }
+        StoredItem::File { timestamp, .. } => *timestamp,
+    };
+    // Files saved without a content are not loaded
+    if fs.exists(path)
+        && let Err(error) = fs.set_timestamp(path, timestamp)
+    {
+        tracing::warn!(target: MACRO_LOG, "Failed to restore the timestamp of {path}: {error}");
     }
 }
 
@@ -2091,6 +2215,17 @@ mod tests {
             storage
         );
         assert!(StoredItem::read_from(&mut &buffer[..buffer.len() - 1]).is_err());
+
+        let saved = SavedExpansions {
+            dir: storage.clone(),
+            crate_roots: vec![("1".to_owned(), "file:///project/src/main.rs".to_owned())],
+        };
+        let mut buffer = Vec::new();
+        saved.write_to(&mut buffer).unwrap();
+        assert_eq!(
+            SavedExpansions::read_from(&mut buffer.as_slice()).unwrap(),
+            saved
+        );
 
         let mut files = Vec::new();
         let StoredItem::Dir { children, .. } = &storage else {
