@@ -4,6 +4,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::token_type::RS_RAW_LITERALS;
 
 use crate::framework::editor::Editor;
@@ -180,9 +181,25 @@ fn has_error_after_literal(db: &RoverDb, editor: &Editor, start: TextSize) -> bo
     let end = text[usize::from(start)..]
         .find('\n')
         .map_or(text.len(), |newline| usize::from(start) + newline);
+    if usize::from(start) >= end {
+        return false;
+    }
     let range = TextRange::new(start, TextSize::new(end as u32));
-    root.descendants().any(|node| {
-        node.kind() == SyntaxKind::ERROR.raw() && range.contains_range(node.text_range())
+    let is_error = |node: &SyntaxNode| node.kind() == SyntaxKind::ERROR.raw();
+    let mut common_parent = match root.covering_element(range) {
+        SyntaxElement::Node(node) => Some(node),
+        SyntaxElement::Token(token) => token.parent(),
+    };
+    while let Some(parent) = common_parent.as_ref().and_then(|node| node.parent())
+        && Some(parent.text_range()) == common_parent.as_ref().map(|node| node.text_range())
+    {
+        common_parent = Some(parent);
+    }
+    common_parent.is_some_and(|parent| {
+        is_error(&parent)
+            || parent
+                .descendants()
+                .any(|node| is_error(&node) && range.contains_range(node.text_range()))
     })
 }
 
