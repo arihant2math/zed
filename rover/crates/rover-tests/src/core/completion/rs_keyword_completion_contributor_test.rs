@@ -38,10 +38,23 @@ fn check_completion_with_live_template(ctx: &DriverContext<'_>) -> Result<(), Un
     Ok(())
 }
 
+/// `checkNotContainsCompletion(variants, code)`, whose variants may be `CONDITION_KEYWORDS`.
+fn check_not_contains_completion(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let variants = lookup_strings(call.positional().first().copied())?;
+    completion_base(ctx).check_not_contains_completion(&variants, call.string(1)?);
+    Ok(())
+}
+
 pub fn register(runner: &mut CorpusRunner) {
     runner.register(
         CLASS,
         "checkCompletionWithLiveTemplate",
         check_completion_with_live_template,
+    );
+    runner.register(
+        CLASS,
+        "checkNotContainsCompletion",
+        check_not_contains_completion,
     );
 }
