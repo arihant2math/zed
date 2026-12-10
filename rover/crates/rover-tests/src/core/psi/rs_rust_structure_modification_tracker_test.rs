@@ -1,7 +1,8 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/psi/RsRustStructureModificationTrackerTest.kt
 
+use rover_core::psi::rs_psi_manager::rust_psi_manager;
 use rover_core::resolve2::def_map_service::DefMapServiceExt;
-use rover_db::Change;
+use rover_db::{Change, StructureChange};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::text_edit::TextEdit;
 use rover_test_harness::file_tree::file_tree_from_text;
@@ -59,6 +60,16 @@ fn check_mod_count(
     deps_op: TestAction,
     action: impl FnOnce(&mut TestFixture),
 ) {
+    check_mod_count_with(fixture, |_| op, deps_op, action);
+}
+
+/// Like [`check_mod_count`], with the expected change of the tracker determined after `action`.
+fn check_mod_count_with(
+    fixture: &mut TestFixture,
+    op: impl FnOnce(&TestFixture) -> TestAction,
+    deps_op: TestAction,
+    action: impl FnOnce(&mut TestFixture),
+) {
     fixture.commit_editor();
     let db = fixture.db().clone();
     db.def_map_service()
@@ -68,7 +79,7 @@ fn check_mod_count(
     fixture.commit_editor();
 
     let (count, count_in_deps) = mod_counts(fixture);
-    op.check(count, old_count, "rustStructureModificationTracker");
+    op(fixture).check(count, old_count, "rustStructureModificationTracker");
     deps_op.check(
         count_in_deps,
         old_count_in_deps,
@@ -82,13 +93,30 @@ fn type_text(fixture: &mut TestFixture, text: &str) {
     fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, text)));
 }
 
+/// Unlike intellij-rust, Rover keeps changes of the local items of a function body that can't
+/// be seen outside of the body (functions, structs, enums, constants and plain `use` items)
+/// local to the body (RUST-18359), so such a change does not increment the tracker.
 fn check_mod_count_by_typing(fixture: &mut TestFixture, op: TestAction, code: &str, text: &str) {
-    fixture.inline_main(code);
+    let file = fixture.inline_main(code);
     assert!(
         code.contains("/*caret*/") || code.contains("<caret>"),
         "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
     );
-    check_mod_count(fixture, op, TestAction::NotInc, |fixture| {
+    let db = fixture.db().clone();
+    let old_tree = std::cell::RefCell::new(None);
+    let expected = |_: &TestFixture| {
+        let (Some(old), Some(new)) = (old_tree.borrow().clone(), db.rust_syntax(file)) else {
+            return op;
+        };
+        match rust_psi_manager(&db).classify_change(file, Some(&old), &new) {
+            StructureChange::Local { scopes } if op == TestAction::Inc && !scopes.is_empty() => {
+                TestAction::NotInc
+            }
+            _ => op,
+        }
+    };
+    check_mod_count_with(fixture, expected, TestAction::NotInc, |fixture| {
+        *old_tree.borrow_mut() = fixture.db().rust_syntax(file);
         type_text(fixture, text)
     });
 }

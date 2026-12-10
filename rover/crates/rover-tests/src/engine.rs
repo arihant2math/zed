@@ -14,6 +14,8 @@ mod highlight_usages;
 mod incremental;
 mod join_lines;
 mod live_templates;
+#[cfg(test)]
+mod local_analysis;
 mod mir_dataflow;
 mod mir_pretty_printer;
 mod move_element;

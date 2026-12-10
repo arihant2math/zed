@@ -4,8 +4,11 @@
 //! wrappers that map elements expanded from macros back to the macro calls.
 
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 
+use rover_base::cancel::Cancelled;
 use rover_base::colors::RsColor;
 use rover_base::ids::{FileId, TreeId};
 use rover_base::openapiext::is_unit_test_mode;
@@ -13,9 +16,10 @@ use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
 use rover_core::injected::{InjectedFile, injected_files};
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
-use rover_db::RoverDb;
+use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rustc_hash::FxHasher;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
@@ -1000,6 +1004,159 @@ impl LocalQuickFix for SharedFix {
 
     fn supports_macros(&self) -> bool {
         self.0.supports_macros()
+    }
+}
+
+/// A range colored by the annotator number `annotator` of a list of annotators.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AnnotatorColor {
+    annotator: usize,
+    range: TextRange,
+    color: RsColor,
+}
+
+/// The colors of a child of the root of a file.
+#[derive(Clone)]
+struct ChildColors(Arc<[AnnotatorColor]>);
+
+impl Relocate for ChildColors {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<ChildColors> {
+        self.0
+            .iter()
+            .map(|color| {
+                Some(AnnotatorColor {
+                    range: relocation.relocate_text_range(color.range)?,
+                    ..*color
+                })
+            })
+            .collect::<Option<Arc<[AnnotatorColor]>>>()
+            .map(ChildColors)
+    }
+}
+
+const CHILD_COLORS: CacheNs = CacheNs::new("org.rust.ide.annotator.CHILD_COLORS");
+
+/// The colors `annotators` give to the elements of `root`, the tree of the Rust file
+/// `file_id`, and to the files injected into it, in the order of running the annotators one
+/// after another over the tree.
+///
+/// The colors of every child of the root, i.e. of every top-level item, are cached until the
+/// Rust structure or the Cargo project changes or an edit touches the child: typing in a
+/// function body recolors only that function.
+pub fn annotator_colors(
+    db: &RoverDb,
+    file_id: FileId,
+    root: &SyntaxNode,
+    annotators: &[(&str, &dyn Annotator)],
+) -> Vec<(TextRange, RsColor)> {
+    let mut session = AnnotationSession::new(file_id);
+    session.tree_id = root.tree_id();
+    let mut holder = AnnotationHolder::new(session);
+    let host_text = root.text().to_string();
+    let mut annotate = |elements: &[SyntaxElement], injected: &[&InjectedFile]| {
+        let mut colors = Vec::new();
+        for (index, (name, annotator)) in annotators.iter().enumerate() {
+            catch_annotator_panic(name, || {
+                for element in elements {
+                    holder.set_current_element(element.text_range());
+                    annotator.annotate(db, element, &mut holder);
+                }
+                for injected in injected {
+                    let session = AnnotationSession {
+                        tree_id: injected.root().tree_id(),
+                        ..AnnotationSession::new(file_id)
+                    };
+                    let mut injected_holder = AnnotationHolder::new(session);
+                    annotate_elements(db, injected.root(), &[*annotator], &mut injected_holder);
+                    for annotation in injected_holder.into_annotations() {
+                        holder
+                            .annotations
+                            .extend(patch_injected_annotation(injected, annotation, &host_text));
+                    }
+                }
+            });
+            colors.extend(holder.annotations.drain(..).filter_map(|annotation| {
+                Some(AnnotatorColor {
+                    annotator: index,
+                    range: annotation.range,
+                    color: annotation.text_attributes?,
+                })
+            }));
+        }
+        colors
+    };
+
+    let mut hasher = FxHasher::default();
+    for (name, _) in annotators {
+        name.hash(&mut hasher);
+    }
+    let annotators_hash = hasher.finish();
+    let injected = injected_files(db, root);
+    let injected_into = |range: TextRange| -> Vec<&InjectedFile> {
+        injected
+            .iter()
+            .filter(|file| range.contains_range(file.host().text_range()))
+            .collect()
+    };
+    let mut colors = Vec::new();
+    let mut pending: Vec<SyntaxElement> = Vec::new();
+    let mut cached_children: Vec<TextRange> = Vec::new();
+    // The range of the child of the root whose colors are cached, while visiting its elements
+    let mut cached_child: Option<TextRange> = None;
+    for element in root.descendants_with_tokens() {
+        if element.parent().as_ref() == Some(root) {
+            cached_child = None;
+            if let SyntaxElement::Node(node) = &element {
+                colors.extend(annotate(&pending, &[]));
+                pending.clear();
+                let range = node.text_range();
+                let key = CacheKey::new(CHILD_COLORS, node.node_key())
+                    .with_discriminator(annotators_hash);
+                let child_colors =
+                    db.cached_relocatable(key, Deps::RUST_STRUCTURE | Deps::CARGO, || {
+                        let elements: Vec<SyntaxElement> = node.descendants_with_tokens().collect();
+                        ChildColors(annotate(&elements, &injected_into(range)).into())
+                    });
+                colors.extend_from_slice(&child_colors.0);
+                cached_children.push(range);
+                cached_child = Some(range);
+                continue;
+            }
+        } else if cached_child.is_some_and(|range| range.contains_range(element.text_range())) {
+            continue;
+        }
+        pending.push(element);
+    }
+    let uncached_injected: Vec<&InjectedFile> = injected
+        .iter()
+        .filter(|file| {
+            let host = file.host().text_range();
+            !cached_children
+                .iter()
+                .any(|child| child.contains_range(host))
+        })
+        .collect();
+    colors.extend(annotate(&pending, &uncached_injected));
+    colors.sort_by_key(|color| color.annotator);
+    colors
+        .into_iter()
+        .map(|color| (color.range, color.color))
+        .collect()
+}
+
+/// Runs an annotator, logging its panics instead of propagating them, except for
+/// cancellation.
+fn catch_annotator_panic(name: &str, f: impl FnOnce()) {
+    if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(f)) {
+        if Cancelled::is_cancelled_payload(payload.as_ref()) {
+            panic::resume_unwind(payload);
+        }
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("unknown panic");
+        tracing::warn!("`{name}` failed: {message}");
     }
 }
 

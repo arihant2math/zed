@@ -32,25 +32,35 @@ impl RsEdition2018KeywordsAnnotator {
     /// of `use` items and attribute arguments.
     pub fn is_edition2018_keyword(element: &SyntaxElement) -> bool {
         let kind = element.kind();
+        let is_keyword = RS_EDITION_2018_KEYWORDS.contains(kind);
+        let is_reserved_identifier = !is_keyword
+            && kind == SyntaxKind::IDENTIFIER.raw()
+            && element
+                .as_token()
+                .is_some_and(|token| EDITION_2018_RESERVED_NAMES.contains(&token.text()));
+        if !is_keyword && !is_reserved_identifier {
+            return false;
+        }
         let parent = element.parent();
-        let parent_kind = parent.as_ref().map(SyntaxNode::kind);
-        let grandparent_kind = parent
-            .as_ref()
-            .and_then(SyntaxNode::parent)
-            .map(|grandparent| grandparent.kind());
-
-        let is_reserved_name = kind == SyntaxKind::IDENTIFIER.raw()
-            && EDITION_2018_RESERVED_NAMES.contains(&element.text().as_str())
-            && parent_kind != Some(SyntaxKind::MACRO.raw())
-            && grandparent_kind != Some(SyntaxKind::MACRO_CALL.raw())
-            && parent_kind != Some(SyntaxKind::FIELD_LOOKUP.raw());
-        (is_reserved_name || RS_EDITION_2018_KEYWORDS.contains(kind))
-            && !parent.is_some_and(|parent| {
-                parent.ancestors().any(|ancestor| {
-                    ancestor.kind() == SyntaxKind::USE_ITEM.raw()
-                        || ancestor.kind() == SyntaxKind::META_ITEM_ARGS.raw()
-                })
+        if is_reserved_identifier {
+            let parent_kind = parent.as_ref().map(SyntaxNode::kind);
+            let grandparent_kind = parent
+                .as_ref()
+                .and_then(SyntaxNode::parent)
+                .map(|grandparent| grandparent.kind());
+            if parent_kind == Some(SyntaxKind::MACRO.raw())
+                || grandparent_kind == Some(SyntaxKind::MACRO_CALL.raw())
+                || parent_kind == Some(SyntaxKind::FIELD_LOOKUP.raw())
+            {
+                return false;
+            }
+        }
+        !parent.is_some_and(|parent| {
+            parent.ancestors().any(|ancestor| {
+                ancestor.kind() == SyntaxKind::USE_ITEM.raw()
+                    || ancestor.kind() == SyntaxKind::META_ITEM_ARGS.raw()
             })
+        })
     }
 
     /// Whether `element` is the name identifier of its parent, or the reference name of a
@@ -75,14 +85,14 @@ impl AnnotatorBase for RsEdition2018KeywordsAnnotator {
         element: &SyntaxElement,
         holder: &mut AnnotationHolder,
     ) {
+        // The syntactic checks are much cheaper than looking up the edition of the crate
+        if !Self::is_edition2018_keyword(element) {
+            return;
+        }
         let Some(context) = context_of(element) else {
             return;
         };
         if context.edition(db).is_none() {
-            return;
-        }
-
-        if !Self::is_edition2018_keyword(element) {
             return;
         }
 

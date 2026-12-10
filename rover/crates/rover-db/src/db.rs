@@ -11,16 +11,17 @@ use rover_base::cancel::{
 };
 use rover_base::ids::{FileId, IndexId, StubId, TreeId};
 use rover_base::mod_tracker::Revision;
-use rover_base::text::{LineIndex, TextSize};
+use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_base::vfs::{Vfs, VfsError, VfsListenerId, VfsPath};
 use rover_cargo::project::model::{CargoEventListener, CargoProject, CargoProjectsService};
 use rover_syntax::parser::{Parse, RsFile, parse_file};
+use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::text_edit::{TextEdit, TextEditError};
 use rover_syntax::toml_syntax::TomlFile;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::cache::{CacheConfig, CacheKey, CacheStorage, Deps, RelocationShift};
+use crate::cache::{CacheConfig, CacheKey, CacheNs, CacheStorage, Deps, RelocationShift};
 use crate::edit::text_diff;
 use crate::events::{
     CargoProjectsChanged, DumbModeChanged, EventBus, FilesChanged, RustPsiChanged,
@@ -33,6 +34,7 @@ use crate::index::{
     erase_file_indexer,
 };
 use crate::macro_overlay::MacroExpansionOverlay;
+use crate::preserved::Rebind;
 use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 use crate::services::ServiceRegistry;
@@ -43,9 +45,39 @@ use crate::stubs::{
 /// Decides whether a change of a Rust file may affect name resolution or type inference.
 /// Receives the file, its tree before the change (`None` for new files), its tree after the
 /// change and the edits that were applied, in order. Registered by `RsPsiManager`, which
-/// answers `false` for edits strictly inside function bodies.
+/// answers [`StructureChange::Local`] for edits strictly inside function bodies.
 pub type StructureChangeClassifier =
-    dyn Fn(FileId, Option<&SyntaxNode>, &SyntaxNode, &[TextEdit]) -> bool + Send + Sync;
+    dyn Fn(FileId, Option<&SyntaxNode>, &SyntaxNode, &[TextEdit]) -> StructureChange + Send + Sync;
+
+/// What a change of a Rust file may affect, the verdict of a [`StructureChangeClassifier`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StructureChange {
+    /// A Rust structure modification: name resolution or type inference may change anywhere.
+    Structural,
+    /// Only the values computed for the changed nodes and for the nodes inside `scopes` may
+    /// change. The scopes are ranges of the old tree, the bodies of the functions whose local
+    /// items changed, which are visible in the whole body but nowhere else.
+    Local { scopes: Vec<TextRange> },
+}
+
+impl StructureChange {
+    /// A change local to the changed nodes.
+    pub const LOCAL: StructureChange = StructureChange::Local { scopes: Vec::new() };
+
+    pub fn is_structural(&self) -> bool {
+        matches!(self, StructureChange::Structural)
+    }
+}
+
+impl From<bool> for StructureChange {
+    fn from(is_structural: bool) -> StructureChange {
+        if is_structural {
+            StructureChange::Structural
+        } else {
+            StructureChange::LOCAL
+        }
+    }
+}
 
 /// Decides whether a file belongs to the workspace or to a library.
 pub type SourceRootClassifier = dyn Fn(FileId, &VfsPath) -> SourceRootKind + Send + Sync;
@@ -648,6 +680,11 @@ impl RoverDb {
                     };
                     self.caches
                         .relocate_tree(&self.revisions, relocation, &shift);
+                    self.caches.preserved().relocate_claims(
+                        relocation,
+                        self.revisions.file_content_rev(file_id),
+                        revision,
+                    );
                 }
                 _ => self.caches.drop_tree(TreeId::from_file(file_id)),
             }
@@ -661,6 +698,9 @@ impl RoverDb {
                 }
                 None => {
                     self.files.remove(file_id);
+                    self.caches
+                        .preserved()
+                        .drop_tree(TreeId::from_file(file_id));
                     self.index.remove_file(file_id);
                     self.macro_overlay.file_deleted(file_id);
                     applied.deleted_files.push(file_id);
@@ -773,21 +813,25 @@ impl RoverDb {
                     .unwrap_or_else(|| parse_file(old.text(), file_id).syntax_node());
                 let parse = parse_file(data.text(), file_id);
                 let edits = consistent_edits(old.text(), data.text(), edits);
-                let structural = classifier(file_id, Some(&old_tree), &parse.syntax_node(), &edits);
+                let change = classifier(file_id, Some(&old_tree), &parse.syntax_node(), &edits);
+                let structural = change.is_structural();
                 moves_nodes = !structural
                     && edits
                         .iter()
                         .flat_map(TextEdit::iter)
                         .any(|indel| indel.delete.len() != TextSize::of(indel.insert.as_str()));
                 if old.is_ast_loaded() {
-                    if !structural {
-                        relocation = Some(TreeRelocation::new(
-                            file_id,
-                            old_tree,
-                            old.text(),
-                            parse.syntax_node(),
-                            data.text(),
-                        ));
+                    if let StructureChange::Local { scopes } = change {
+                        relocation = Some(
+                            TreeRelocation::new(
+                                file_id,
+                                old_tree,
+                                old.text(),
+                                parse.syntax_node(),
+                                data.text(),
+                            )
+                            .with_invalidated_scopes(scopes),
+                        );
                     }
                     data.set_rust_parse(parse);
                 } else {
@@ -955,14 +999,17 @@ impl RoverDb {
 
     // Hooks
 
-    pub fn set_structure_change_classifier(
+    pub fn set_structure_change_classifier<R: Into<StructureChange>>(
         &self,
-        classifier: impl Fn(FileId, Option<&SyntaxNode>, &SyntaxNode, &[TextEdit]) -> bool
+        classifier: impl Fn(FileId, Option<&SyntaxNode>, &SyntaxNode, &[TextEdit]) -> R
         + Send
         + Sync
         + 'static,
     ) {
-        self.hooks.write().structure_classifier = Some(Arc::new(classifier));
+        self.hooks.write().structure_classifier =
+            Some(Arc::new(move |file_id, old_tree, new_tree, edits| {
+                classifier(file_id, old_tree, new_tree, edits).into()
+            }));
     }
 
     pub fn set_source_root_classifier(
@@ -1314,6 +1361,32 @@ impl RoverDb {
     {
         self.caches
             .get_or_compute_preventing_recursion(&self.revisions, key, deps, compute)
+    }
+
+    /// The value with content hash `content` of `owner`, a node of a physical file, which
+    /// outlives the changes of the file, see
+    /// [`crate::preserved::PreservedCache::get_or_compute`].
+    pub fn preserved<T, E>(
+        &self,
+        ns: CacheNs,
+        owner: NodeKey,
+        content: u64,
+        deps: Deps,
+        compute: impl FnOnce() -> Result<T, E>,
+        rebind: impl FnOnce(&T, Rebind),
+    ) -> Result<T, E>
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        self.caches.preserved().get_or_compute(
+            &self.revisions,
+            ns,
+            owner,
+            content,
+            deps,
+            compute,
+            rebind,
+        )
     }
 
     /// Drops the cached values of an ephemeral tree that is no longer used.
@@ -1796,6 +1869,175 @@ mod tests {
         insert_at(&db, file, "fn bar", "struct X;\n");
         let bar = functions()[2];
         assert_eq!(cached(bar, true, "bar3"), (bar, "bar3"));
+    }
+
+    /// Like [`classify`], but an edit inside a body containing `struct` invalidates the body.
+    fn classify_with_local_items(
+        file_id: FileId,
+        old: Option<&SyntaxNode>,
+        new: &SyntaxNode,
+        edits: &[TextEdit],
+    ) -> StructureChange {
+        if classify(file_id, old, new, edits) {
+            return StructureChange::Structural;
+        }
+        let (Some(old), Some(edit)) = (old, edits.first()) else {
+            return StructureChange::LOCAL;
+        };
+        let scopes = edit
+            .iter()
+            .filter_map(|indel| {
+                enclosing_nodes(old.covering_element(indel.delete))
+                    .into_iter()
+                    .find(|node| node.kind() == SyntaxKind::BLOCK.raw())
+            })
+            .filter(|block| block.text().to_string().contains("struct"))
+            .map(|block| block.text_range())
+            .collect();
+        StructureChange::Local { scopes }
+    }
+
+    #[test]
+    fn changes_of_local_items_invalidate_their_scope_only() {
+        let db = indexed_db();
+        db.set_structure_change_classifier(classify_with_local_items);
+        let file = write(
+            &db,
+            "/main.rs",
+            "fn foo() { struct S; 1; }\nfn bar() { 2; }\nfn baz() { 3; }\n",
+        );
+        let nodes = |kind: SyntaxKind| -> Vec<NodeKey> {
+            let root = db.rust_syntax(file).unwrap();
+            root.descendants()
+                .filter(|it| it.kind() == kind.raw())
+                .map(|it| it.node_key())
+                .collect()
+        };
+        let cached = |key: NodeKey, value: u32| {
+            db.cached_relocatable(CacheKey::new(NS, key), Deps::RUST_STRUCTURE, || value)
+        };
+        let structure = db.revisions().rust_structure_rev();
+        let local_struct = nodes(SyntaxKind::STRUCT_ITEM)[0];
+        let bar = nodes(SyntaxKind::FUNCTION)[1];
+        cached(local_struct, 1);
+        cached(bar, 1);
+
+        let applied = insert_at(&db, file, "1;", "10");
+        assert!(!applied.rust_structure_changed);
+        assert_eq!(db.revisions().rust_structure_rev(), structure);
+        assert_eq!(cached(nodes(SyntaxKind::STRUCT_ITEM)[0], 2), 2);
+        assert_eq!(cached(nodes(SyntaxKind::FUNCTION)[1], 2), 1);
+
+        let baz = nodes(SyntaxKind::FUNCTION)[2];
+        cached(baz, 3);
+        insert_at(&db, file, "2;", "20");
+        assert_eq!(cached(nodes(SyntaxKind::FUNCTION)[2], 4), 3);
+    }
+
+    #[test]
+    fn preserved_values_are_found_by_their_content() {
+        use crate::preserved::Rebind;
+
+        let db = indexed_db();
+        let file = write(
+            &db,
+            "/main.rs",
+            "fn foo() { 1; }\nfn bar() { 1; }\nfn baz() { 2; }\n",
+        );
+        let blocks = || -> Vec<(NodeKey, u64)> {
+            let root = db.rust_syntax(file).unwrap();
+            root.descendants()
+                .filter(|it| it.kind() == SyntaxKind::BLOCK.raw())
+                .map(|it| {
+                    let text = it.text().to_string();
+                    (it.node_key(), u64::from(text.contains('2')))
+                })
+                .collect()
+        };
+        let rebinds = Mutex::new(Vec::new());
+        let next = std::sync::atomic::AtomicU32::new(0);
+        let get = |(key, content): (NodeKey, u64)| -> u32 {
+            let result: Result<u32, ()> = db.caches().preserved().get_or_compute(
+                db.revisions(),
+                NS,
+                key,
+                content,
+                Deps::CARGO,
+                || Ok(next.fetch_add(1, Ordering::Relaxed)),
+                |value, how| rebinds.lock().push((*value, how)),
+            );
+            result.unwrap()
+        };
+        let stats = || db.caches().preserved().stats(NS);
+
+        let [foo, bar, baz] = blocks()[..] else {
+            panic!("expected three blocks");
+        };
+        assert_eq!([get(foo), get(bar), get(baz)], [0, 1, 2]);
+        assert_eq!([get(foo), get(bar)], [0, 1]);
+        assert_eq!(stats().misses, 3);
+        assert_eq!(stats().hits, 2);
+
+        // A structure modification: the values are taken over by content
+        insert_at(&db, file, "fn foo", "struct X;\n");
+        let [foo, bar, baz] = blocks()[..] else {
+            panic!("expected three blocks");
+        };
+        let mut taken = [get(bar), get(foo)];
+        taken.sort();
+        assert_eq!(taken, [0, 1]);
+        assert_eq!(get(baz), 2);
+        assert_eq!(stats().misses, 3);
+        assert!(
+            rebinds
+                .lock()
+                .iter()
+                .all(|(_, how)| *how == Rebind::Reclaimed)
+        );
+        let bar_value = get(bar);
+
+        // A body edit: the claims of untouched nodes follow them
+        rebinds.lock().clear();
+        insert_at(&db, file, "1; }\nfn bar", "0");
+        let [foo, bar, _] = blocks()[..] else {
+            panic!("expected three blocks");
+        };
+        assert_eq!(get(bar), bar_value);
+        assert_eq!(get(foo), 1 - bar_value);
+        assert_eq!(
+            *rebinds.lock(),
+            [
+                (bar_value, Rebind::Moved),
+                (1 - bar_value, Rebind::Reclaimed)
+            ]
+        );
+        assert_eq!(stats().misses, 3);
+
+        db.caches().preserved().set_max_entries_per_tree(1);
+        db.apply_change(Change::new().bump_cargo().clone()).unwrap();
+        let [_, _, baz] = blocks()[..] else {
+            panic!("expected three blocks");
+        };
+        assert_eq!(get(baz), 3);
+        assert_eq!(
+            db.caches()
+                .preserved()
+                .tree_entry_count(TreeId::from_file(file)),
+            1
+        );
+
+        db.apply_change(
+            Change::new()
+                .delete_file(VfsPath::new_memory("/main.rs"))
+                .clone(),
+        )
+        .unwrap();
+        assert_eq!(
+            db.caches()
+                .preserved()
+                .tree_entry_count(TreeId::from_file(file)),
+            0
+        );
     }
 
     #[test]

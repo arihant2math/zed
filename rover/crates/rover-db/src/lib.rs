@@ -10,13 +10,15 @@ pub mod files;
 pub mod index;
 pub mod macro_overlay;
 pub mod persistent;
+pub mod preserved;
 pub mod relocate;
 pub mod revision;
 pub mod services;
 pub mod stubs;
 
 pub use crate::cache::{CacheKey, CacheNs, CacheOwner, Deps, ProjectCache};
-pub use crate::db::{AppliedChange, Change, ChangeError, DbSnapshot, RoverDb};
+pub use crate::db::{AppliedChange, Change, ChangeError, DbSnapshot, RoverDb, StructureChange};
 pub use crate::index::{GlobalSearchScope, IndexNotReady, StubIndex};
+pub use crate::preserved::{PreservedCache, PreservedStats, Rebind};
 pub use crate::relocate::{Relocate, TreeRelocation};
 pub use crate::revision::DbRevisions;

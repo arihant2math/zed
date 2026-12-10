@@ -115,6 +115,8 @@ fn test_reinferred_everything_on_structure_change_1(ctx: &MethodContext<'_>) {
     );
 }
 
+/// Unlike intellij-rust, which reinfers everything, Rover keeps changes of local items that
+/// can't be seen outside of a function body local to the body (RUST-18359).
 fn test_reinferred_everything_on_structure_change_2(ctx: &MethodContext<'_>) {
     check_reinferred(
         ctx,
@@ -123,7 +125,7 @@ fn test_reinferred_everything_on_structure_change_2(ctx: &MethodContext<'_>) {
         fn foo() { struct S { /*caret*/ } }
         fn bar() {  }
     ",
-        &["foo", "bar"],
+        &["foo"],
     );
 }
 

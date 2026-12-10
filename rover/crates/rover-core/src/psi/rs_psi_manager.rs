@@ -10,10 +10,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::{Mutex, RwLock};
 use rover_base::ids::FileId;
 use rover_base::mod_tracker::AtomicModificationCounter;
+use rover_base::text::TextRange;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::events::{DumbModeChanged, RustPsiChanged, RustStructureChanged, SubscriptionId};
 use rover_db::index::SourceRootKind;
-use rover_db::{Deps, RoverDb};
+use rover_db::{Deps, RoverDb, StructureChange};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::diff_tree::{TreeChange, diff_trees};
 use rover_syntax::generated::SyntaxKind;
@@ -65,7 +66,7 @@ impl RsPsiManager {
         db.set_structure_change_classifier({
             let manager = manager.clone();
             move |file_id, old_tree, new_tree, _edits| {
-                manager.is_structure_modification(file_id, old_tree, new_tree)
+                manager.classify_change(file_id, old_tree, new_tree)
             }
         });
         db.set_workspace_file_classifier({
@@ -165,40 +166,78 @@ impl RsPsiManager {
             .is_some_and(|check| check(element))
     }
 
-    /// The structure change classifier: whether changing `old_tree` (`None` for a new file)
-    /// into `new_tree` is a Rust structure modification. Like the PSI events of a reparse, the
-    /// changes are the differences of the trees.
+    /// Whether changing `old_tree` (`None` for a new file) into `new_tree` is a Rust structure
+    /// modification, see [`RsPsiManager::classify_change`].
     pub fn is_structure_modification(
         &self,
         file_id: FileId,
         old_tree: Option<&SyntaxNode>,
         new_tree: &SyntaxNode,
     ) -> bool {
-        let Some(old_tree) = old_tree else {
-            return true;
-        };
-        if self.is_ignore_psi_events(file_id) {
-            return false;
-        }
-        diff_trees(old_tree, new_tree)
-            .into_iter()
-            .any(|change| match change {
-                TreeChange::Replaced { old, new } => {
-                    self.handle_change(&old, false) || self.handle_change(&new, false)
-                }
-                TreeChange::Deleted { old_parent, old } => {
-                    self.handle_change(&old, false)
-                        || self.handle_change(&SyntaxElement::Node(old_parent), true)
-                }
-                TreeChange::Inserted { new, .. } => self.handle_change(&new, false),
-            })
+        self.classify_change(file_id, old_tree, new_tree)
+            .is_structural()
     }
 
-    fn handle_change(&self, element: &SyntaxElement, is_children_change: bool) -> bool {
+    /// The structure change classifier. Like the PSI events of a reparse, the changes are the
+    /// differences of the trees.
+    ///
+    /// A change of local items of a function body (`fn`, `struct`, `enum`, `use` and `const`
+    /// items, which are visible only inside the body and contribute to no index the rest of
+    /// the crate relies on) is not a Rust structure modification either: it only invalidates
+    /// the values computed for the body, the scope of the change.
+    pub fn classify_change(
+        &self,
+        file_id: FileId,
+        old_tree: Option<&SyntaxNode>,
+        new_tree: &SyntaxNode,
+    ) -> StructureChange {
+        let Some(old_tree) = old_tree else {
+            return StructureChange::Structural;
+        };
+        if self.is_ignore_psi_events(file_id) {
+            return StructureChange::LOCAL;
+        }
+        let mut scopes: Vec<TextRange> = Vec::new();
+        for change in diff_trees(old_tree, new_tree) {
+            let (anchor, verdict) = match &change {
+                TreeChange::Replaced { old, new } => (
+                    parent_or_self(old),
+                    self.handle_change(old, false)
+                        .max(self.handle_change(new, false)),
+                ),
+                TreeChange::Deleted { old_parent, old } => {
+                    let parent = SyntaxElement::Node(old_parent.clone());
+                    (
+                        Some(old_parent.clone()),
+                        self.handle_change(old, false)
+                            .max(self.handle_change(&parent, true)),
+                    )
+                }
+                TreeChange::Inserted {
+                    old_parent, new, ..
+                } => (Some(old_parent.clone()), self.handle_change(new, false)),
+            };
+            match verdict {
+                Verdict::Local => {}
+                Verdict::LocalItems => {
+                    let Some(scope) = anchor.as_ref().and_then(function_body_range) else {
+                        return StructureChange::Structural;
+                    };
+                    if !scopes.contains(&scope) {
+                        scopes.push(scope);
+                    }
+                }
+                Verdict::Structural => return StructureChange::Structural,
+            }
+        }
+        StructureChange::Local { scopes }
+    }
+
+    fn handle_change(&self, element: &SyntaxElement, is_children_change: bool) -> Verdict {
         let is_whitespace_or_comment = is_whitespace_or_comment(element);
         if is_whitespace_or_comment && !self.is_macro_expansion_mode_new() {
             // Whitespace/comment changes are meaningful if new macro expansion engine is used
-            return false;
+            return Verdict::Local;
         }
         self.update_modification_count(element, is_children_change, is_whitespace_or_comment)
     }
@@ -208,12 +247,11 @@ impl RsPsiManager {
         element: &SyntaxElement,
         is_children_change: bool,
         is_whitespace_or_comment: bool,
-    ) -> bool {
+    ) -> Verdict {
         // We find the nearest parent item or macro call (because macro call can produce
-        // items). If it has its own modification tracker, the change is local to it. Changes
-        // of items inside a function, like `fn foo() { struct Bar; }`, are structural: they
-        // are rare, and tracking them locally would be much more difficult.
-        let owner = if self.is_dumb.load(Ordering::Acquire) {
+        // items). If it has its own modification tracker, the change is local to it.
+        let is_dumb = self.is_dumb.load(Ordering::Acquire);
+        let owner = if is_dumb {
             None
         } else {
             find_modification_tracker_owner(element, !is_children_change)
@@ -229,23 +267,46 @@ impl RsPsiManager {
                 )
             });
             if !is_macro && !self.can_be_in_proc_macro_call_body(element) {
-                return false;
+                return Verdict::Local;
             }
         }
 
-        let Some(owner) = owner else {
-            return true;
+        // Changes of items inside a function, like `fn foo() { struct Bar; }`, are local to
+        // the function body as long as the items can't be seen outside of it
+        let local_items_or_structural = || {
+            if !is_dumb && is_local_item_change(element, is_children_change) {
+                Verdict::LocalItems
+            } else {
+                Verdict::Structural
+            }
         };
-        if !inc_modification_count(&owner, element) {
-            return true;
+        let Some(owner) = owner else {
+            return local_items_or_structural();
+        };
+        if !inc_modification_count(&owner, element, is_children_change) {
+            return match kind(&owner) {
+                SyntaxKind::FUNCTION => local_items_or_structural(),
+                _ => Verdict::Structural,
+            };
         }
         if kind(&owner) == SyntaxKind::MACRO_CALL
             && (!self.is_macro_expansion_mode_new() || !is_top_level_expansion(&owner))
         {
             return self.update_modification_count(&SyntaxElement::Node(owner), false, false);
         }
-        false
+        Verdict::Local
     }
+}
+
+/// How far the change of an element reaches, in increasing order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Verdict {
+    /// The change is local to the owner of its modification tracker.
+    Local,
+    /// The change touches local items of a function body.
+    LocalItems,
+    /// A Rust structure modification.
+    Structural,
 }
 
 /// The registered [`RsPsiManager`].
@@ -341,7 +402,11 @@ fn find_modification_tracker_owner(element: &SyntaxElement, strict: bool) -> Opt
 /// to `owner`. Functions own changes inside their body that do not involve items or macro
 /// definitions; macro calls own all changes inside them unless they are inside `include!`;
 /// changes of macro definitions are always Rust structure modifications.
-fn inc_modification_count(owner: &SyntaxNode, element: &SyntaxElement) -> bool {
+fn inc_modification_count(
+    owner: &SyntaxNode,
+    element: &SyntaxElement,
+    is_children_change: bool,
+) -> bool {
     match kind(owner) {
         SyntaxKind::FUNCTION => {}
         SyntaxKind::MACRO_CALL => {
@@ -361,13 +426,123 @@ fn inc_modification_count(owner: &SyntaxNode, element: &SyntaxElement) -> bool {
         SyntaxElement::Node(node) => node.ancestors().any(|it| it == block),
         SyntaxElement::Token(token) => token.parent_ancestors().any(|it| it == block),
     };
+    // The inserted or removed children of a children change are classified on their own
     let has_items = match element {
-        SyntaxElement::Node(node) => node
-            .descendants()
-            .any(|it| RS_ITEMS.contains(it.kind()) || kind(&it) == SyntaxKind::MACRO),
-        SyntaxElement::Token(_) => false,
+        SyntaxElement::Node(node) if !is_children_change => {
+            node.descendants().any(|it| is_item(&it))
+        }
+        _ => false,
     };
     is_in_block && !has_items
+}
+
+fn is_item(node: &SyntaxNode) -> bool {
+    RS_ITEMS.contains(node.kind()) || kind(node) == SyntaxKind::MACRO
+}
+
+/// Whether `node` is the body of a function.
+fn is_function_body(node: &SyntaxNode) -> bool {
+    kind(node) == SyntaxKind::BLOCK
+        && node
+            .parent()
+            .is_some_and(|parent| kind(&parent) == SyntaxKind::FUNCTION)
+}
+
+/// The range of the body of the innermost function containing `node` (or being `node`).
+fn function_body_range(node: &SyntaxNode) -> Option<TextRange> {
+    node.ancestors()
+        .find(is_function_body)
+        .map(|body| body.text_range())
+}
+
+/// Whether the change of `element` only touches local items of a function body that can't be
+/// seen outside of the body: every item containing the element up to the body, and every item
+/// in the element (unless only its children changed), is a [local item](is_local_item).
+fn is_local_item_change(element: &SyntaxElement, is_children_change: bool) -> bool {
+    if let SyntaxElement::Node(node) = element
+        && !is_children_change
+        && !node
+            .descendants()
+            .all(|it| !is_item(&it) || is_local_item(&it))
+    {
+        return false;
+    }
+    let Some(start) = parent_or_self(element) else {
+        return false;
+    };
+    for node in start.ancestors() {
+        if is_function_body(&node) {
+            return true;
+        }
+        if is_item(&node) && !is_local_item(&node) {
+            return false;
+        }
+    }
+    false
+}
+
+/// Attributes that neither make items visible outside of a function body nor produce impls,
+/// unlike derives, attribute macros, `#[macro_export]` or `#[lang]`.
+const LOCAL_ITEM_ATTRIBUTES: &[&str] = &[
+    "allow",
+    "warn",
+    "deny",
+    "forbid",
+    "expect",
+    "deprecated",
+    "doc",
+    "inline",
+    "cold",
+    "must_use",
+    "track_caller",
+    "repr",
+    "non_exhaustive",
+    "rustfmt",
+    "clippy",
+];
+
+/// Whether `item` is an item whose changes are local to the function body containing it: a
+/// function, struct, union, enum, constant or use item without aliases (which feed the alias
+/// index of impl lookup), without attributes that may produce impls or exported items.
+fn is_local_item(item: &SyntaxNode) -> bool {
+    let is_local_kind = match kind(item) {
+        SyntaxKind::FUNCTION
+        | SyntaxKind::STRUCT_ITEM
+        | SyntaxKind::ENUM_ITEM
+        | SyntaxKind::CONSTANT => true,
+        SyntaxKind::USE_ITEM => !item.descendants().any(|it| kind(&it) == SyntaxKind::ALIAS),
+        _ => false,
+    };
+    is_local_kind
+        && item
+            .children()
+            .filter(|child| kind(child) == SyntaxKind::OUTER_ATTR)
+            .all(|attr| {
+                attribute_name(&attr).is_some_and(|name| LOCAL_ITEM_ATTRIBUTES.contains(&&*name))
+            })
+}
+
+/// The first segment of the path of an attribute, e.g. `rustfmt` for `#[rustfmt::skip]`.
+fn attribute_name(attr: &SyntaxNode) -> Option<String> {
+    let meta = attr
+        .children()
+        .find(|child| kind(child) == SyntaxKind::META_ITEM)?;
+    let path = meta
+        .children()
+        .find(|child| kind(child) == SyntaxKind::PATH)?;
+    let first = path
+        .descendants_with_tokens()
+        .filter_map(SyntaxElement::into_token)
+        .find(|token| SyntaxKind::from_raw(token.kind()) == Some(SyntaxKind::IDENTIFIER))?;
+    Some(first.text().to_owned())
+}
+
+/// The node itself, the parent of a token.
+fn parent_or_self(element: &SyntaxElement) -> Option<SyntaxNode> {
+    match element {
+        SyntaxElement::Node(node) => Some(node.clone()),
+        SyntaxElement::Token(token) => token.parent(),
+    }
 }
 
 /// `RsMacroCall.macroName`: the reference name of the path of the macro call.
@@ -453,6 +628,106 @@ m!();
         assert!(!edit(&db, file, "    let g = 1;\n", ""));
     }
 
+    const LOCAL_ITEMS: &str = "\
+struct S;
+fn outer(s: S) -> i32 {
+    struct Local { a: i32 }
+    fn helper(l: Local) -> i32 { l.a }
+    use std::mem;
+    let x = 1;
+    let y = 2;
+    helper(Local { a: x + y })
+}
+";
+
+    #[test]
+    fn edits_of_local_items_are_local_to_the_function_body() {
+        let (db, _manager, file) = setup(LOCAL_ITEMS);
+        let body_scope = || {
+            let root = db.rust_syntax(file).unwrap();
+            let body = root
+                .descendants()
+                .find(is_function_body)
+                .unwrap()
+                .text_range();
+            StructureChange::Local { scopes: vec![body] }
+        };
+        let classify = |from: &str, to: &str| {
+            let manager = rust_psi_manager(&db);
+            let old = db.rust_syntax(file).unwrap();
+            let text = db.file_text(file).unwrap().replacen(from, to, 1);
+            let new = rover_syntax::parser::parse_file(&text, file).syntax_node();
+            manager.classify_change(file, Some(&old), &new)
+        };
+
+        assert_eq!(classify("x + y", "x - y"), StructureChange::LOCAL);
+        assert_eq!(classify("a: i32 }", "a: u32 }"), body_scope());
+        assert_eq!(classify("l: Local", "l: &Local"), body_scope());
+
+        assert!(!edit(&db, file, "let x = 1;", "let x = 10;"));
+        assert!(!edit(&db, file, "    let y = 2;\n", ""));
+        assert!(!edit(&db, file, "l.a }", "l.a + 1 }"));
+        assert!(!edit(&db, file, "a: i32 }", "a: u32 }"));
+        assert!(!edit(&db, file, "a: u32 }", "a: u32, b: u8 }"));
+        assert!(!edit(
+            &db,
+            file,
+            "    let x",
+            "    struct Inner;\n    let x"
+        ));
+        assert!(!edit(&db, file, "    struct Inner;\n", ""));
+        assert!(!edit(
+            &db,
+            file,
+            "    let x",
+            "    fn inner() -> u8 { 0 }\n    let x"
+        ));
+        assert!(!edit(
+            &db,
+            file,
+            "    let x",
+            "    enum E { A }\n    const C: E = E::A;\n    let x"
+        ));
+        assert!(!edit(&db, file, "use std::mem;", "use std::{mem, ptr};"));
+        assert!(!edit(
+            &db,
+            file,
+            "    struct Local",
+            "    #[allow(dead_code)]\n    struct Local"
+        ));
+
+        assert!(edit(
+            &db,
+            file,
+            "    struct Local",
+            "    #[derive(Debug)]\n    struct Local"
+        ));
+        assert!(edit(
+            &db,
+            file,
+            "    let x",
+            "    impl S { fn f(&self) {} }\n    let x"
+        ));
+        assert!(edit(&db, file, "fn f(&self) {}", "fn g(&self) {}"));
+        assert!(edit(&db, file, "    let x", "    trait T {}\n    let x"));
+        assert!(edit(
+            &db,
+            file,
+            "use std::{mem, ptr};",
+            "use std::mem as m;"
+        ));
+        assert!(edit(&db, file, "    let x", "    mod m {}\n    let x"));
+        assert!(edit(&db, file, "s: S", "s: &S"));
+        assert!(edit(&db, file, "struct S;", "struct S(u8);"));
+    }
+
+    #[test]
+    fn edits_of_local_items_in_dumb_mode_are_structural() {
+        let (db, _manager, file) = setup(LOCAL_ITEMS);
+        db.set_dumb_mode(true);
+        assert!(edit(&db, file, "a: i32 }", "a: u32 }"));
+    }
+
     #[test]
     fn structural_edits() {
         let (db, _manager, file) = setup(TEXT);
@@ -460,9 +735,6 @@ m!();
         assert!(edit(&db, file, "1 + 2", "1 + 3"));
         assert!(edit(&db, file, "x: i32", "x: u32"));
         assert!(edit(&db, file, "-> i32", "-> u32"));
-        assert!(edit(&db, file, "    let f", "    struct Inner;\n    let f"));
-        assert!(edit(&db, file, "    struct Inner;\n", ""));
-        assert!(edit(&db, file, "    let f", "    fn inner() {}\n    let f"));
         assert!(edit(
             &db,
             file,

@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionManager.kt
 
 use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::io::{self, Read, Write};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
@@ -30,12 +30,12 @@ use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::events::{CargoProjectsChanged, RustPsiChanged, SubscriptionId};
 use rover_db::files::FileKind;
 use rover_db::macro_overlay::MacroExpansionOverlay;
-use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
+use rover_db::{CacheKey, CacheNs, Deps, Rebind, Relocate, RoverDb, TreeRelocation};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsMacroCall, RsMetaItem};
 use rover_syntax::parser::MacroExpansionContext;
 use rover_syntax::ptr::SyntaxNodePtr;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHasher};
 use serde::{Deserialize, Serialize};
 
 use crate::crate_::CrateRef;
@@ -47,7 +47,7 @@ use crate::macros::errors::{
 use crate::macros::macro_expander::FunctionLikeMacroExpander;
 use crate::macros::macro_expansion::{
     MacroExpansion, MacroExpansionKind, MacroExpansionMacroExpanderExt,
-    get_expansion_from_expanded_file,
+    MacroExpansionRsPossibleMacroCallExt, expansion_mix_hash, get_expansion_from_expanded_file,
 };
 use crate::macros::macro_expansion_file_system::{
     FsDir, FsItem, MACRO_EXPANSION_VFS_ROOT, MacroExpansionFileSystem, MacroExpansionVfsBatch,
@@ -62,6 +62,7 @@ use crate::macros::rs_expanded_element::{
     AnyRsExpandedElement, RsExpandedElement, RsExpandedElementRsFileExt,
 };
 use crate::macros::rs_macro_data::RsMacroData;
+use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
 use crate::macros::shared_cache::{
     ExpansionErrorCachePolicy, MacroExpansionSharedCache, extract_mix_hash_from_expansion_name,
 };
@@ -2121,12 +2122,45 @@ fn expand_macro_to_memory_file(
 ) -> MacroExpansionCachedResult {
     let deps = mem_expansion_deps(db, call);
     // Only one expansion file per macro call exists while the call is unchanged
-    let result = db.cached(
+    let MemExpansionResult(result) = db.cached_relocatable(
         CacheKey::new(RS_EXPANSION_RESULT, call.node_key()),
         deps,
-        || do_expand_macro_to_memory_file(db, call, store_range_map),
+        || MemExpansionResult(do_expand_macro_to_memory_file(db, call, store_range_map)),
     );
+    // An expansion moved along with its call by an edit of the file is still bound to the
+    // call and its context as they were before the edit
+    if let Ok(expansion) = &result
+        && expansion.file.file_id().is_none()
+        && !is_bound_to(db, expansion, call)
+    {
+        bind_memory_expansion(db, call, expansion);
+    }
     MacroExpansionCachedResult::new(result, deps)
+}
+
+/// The result of an in-memory expansion. It stays valid while its call is untouched by the
+/// changes of its file that are not Rust structure modifications, except for item expansions,
+/// whose files belong to the call they were created for.
+#[derive(Clone)]
+struct MemExpansionResult(Result<MacroExpansion, GetMacroExpansionError>);
+
+impl Relocate for MemExpansionResult {
+    fn relocate(&self, _relocation: &TreeRelocation) -> Option<MemExpansionResult> {
+        match &self.0 {
+            Ok(expansion) if expansion.file.file_id().is_some() => None,
+            _ => Some(self.clone()),
+        }
+    }
+}
+
+/// Whether the elements of `expansion` are linked to `call` and its context, see
+/// [`bind_memory_expansion`].
+fn is_bound_to(db: &RoverDb, expansion: &MacroExpansion, call: &AnyRsPossibleMacroCall) -> bool {
+    let Some(element) = expansion.elements().into_iter().next() else {
+        return true;
+    };
+    in_memory_expanded_from(db, &element).as_ref() == Some(call)
+        && element.context(db) == call.context_to_set_for_expansion(db)
 }
 
 fn do_expand_macro_to_memory_file(
@@ -2144,33 +2178,87 @@ fn do_expand_macro_to_memory_file(
     if !call.is_enabled_by_cfg_with_crate(db, &crate_) {
         return Err(GetMacroExpansionError::CfgDisabled);
     }
-    let expansion = FunctionLikeMacroExpander::for_crate(db, &crate_)
-        .expand_macro(db, &def, call, store_range_map, true)
-        .map_err(|error| match error {
-            MacroExpansionAndParsingError::MacroCallSyntaxError => {
-                GetMacroExpansionError::MacroCallSyntax
-            }
-            MacroExpansionAndParsingError::ParsingError {
-                expansion_text,
-                context,
-            } => GetMacroExpansionError::MemExpParsingError {
-                expansion_text,
-                context,
-            },
-            MacroExpansionAndParsingError::ExpansionError(error) => {
-                GetMacroExpansionError::ExpansionError(error)
-            }
-        })?;
-
-    if expansion
-        .file
-        .file_id()
-        .is_some_and(|file_id| is_memory_expansion_file(db, file_id))
-    {
+    let expand = || {
+        let expansion = FunctionLikeMacroExpander::for_crate(db, &crate_)
+            .expand_macro(db, &def, call, store_range_map, true)
+            .map_err(|error| match error {
+                MacroExpansionAndParsingError::MacroCallSyntaxError => {
+                    GetMacroExpansionError::MacroCallSyntax
+                }
+                MacroExpansionAndParsingError::ParsingError {
+                    expansion_text,
+                    context,
+                } => GetMacroExpansionError::MemExpParsingError {
+                    expansion_text,
+                    context,
+                },
+                MacroExpansionAndParsingError::ExpansionError(error) => {
+                    GetMacroExpansionError::ExpansionError(error)
+                }
+            })?;
+        let is_in_file = expansion
+            .file
+            .file_id()
+            .is_some_and(|file_id| is_memory_expansion_file(db, file_id));
         // The call and the context are known to the file of the expansion
-        return Ok(expansion);
-    }
+        if !is_in_file {
+            bind_memory_expansion(db, call, &expansion);
+        }
+        Ok(expansion)
+    };
+    let Some(content) = preserved_expansion_content(db, &def, call, &crate_, store_range_map)
+    else {
+        return expand();
+    };
+    db.preserved(
+        PRESERVED_MEMORY_EXPANSIONS,
+        call.node_key(),
+        content,
+        Deps::CARGO,
+        expand,
+        |expansion, how| {
+            if how == Rebind::Reclaimed {
+                // The values cached for the nodes of the expansion depend on its context
+                db.drop_tree_caches(expansion.file.syntax(db).tree_id());
+            }
+            bind_memory_expansion(db, call, expansion);
+        },
+    )
+}
 
+/// The namespace of the in-memory expansions of macro calls in function bodies, which outlive
+/// the changes of their files: an expansion is found again by the content of its call, so an
+/// edit elsewhere in the file neither expands nor parses the call again.
+pub const PRESERVED_MEMORY_EXPANSIONS: CacheNs =
+    CacheNs::new("org.rust.lang.core.macros.PRESERVED_MEMORY_EXPANSIONS");
+
+/// The content an in-memory expansion of `call` by `def` is preserved under (see
+/// [`PRESERVED_MEMORY_EXPANSIONS`]): everything the expansion and its parsing depend on. `None`
+/// if the expansion must not be preserved: calls of ephemeral trees, which never change,
+/// item expansions, which live in files of their own, and calls whose expansions are not
+/// cached at all.
+fn preserved_expansion_content(
+    db: &RoverDb,
+    def: &RsMacroDataWithHash<RsMacroData>,
+    call: &AnyRsPossibleMacroCall,
+    crate_: &CrateRef,
+    store_range_map: bool,
+) -> Option<u64> {
+    if !call.tree_id().is_physical() {
+        return None;
+    }
+    let context = call.expansion_context(db);
+    if context == MacroExpansionContext::Item {
+        return None;
+    }
+    let mix_hash = expansion_mix_hash(db, def, call)?;
+    let mut hasher = FxHasher::default();
+    (mix_hash, context, crate_.id(), store_range_map).hash(&mut hasher);
+    Some(hasher.finish())
+}
+
+/// Links the elements of the in-memory expansion of `call` to the call and its context.
+fn bind_memory_expansion(db: &RoverDb, call: &AnyRsPossibleMacroCall, expansion: &MacroExpansion) {
     let context = call
         .context_to_set_for_expansion(db)
         .and_then(AnyRsElement::from_psi_node);
@@ -2193,7 +2281,6 @@ fn do_expand_macro_to_memory_file(
             .user_data()
             .put(&MACRO_EXPANSION_DEPTH, depth + 1);
     }
-    Ok(expansion)
 }
 
 /// The number of in-memory expansions `file` is nested in; 0 for physical files.

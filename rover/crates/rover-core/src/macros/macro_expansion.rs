@@ -222,6 +222,18 @@ pub trait MacroExpansionMacroExpanderExt<T, E>: MacroExpander<T, E> {
 
 impl<T, E, M: MacroExpander<T, E> + ?Sized> MacroExpansionMacroExpanderExt<T, E> for M {}
 
+/// The hash of the expansion of `call` by `def` in the macro expansion cache, `None` if the
+/// expansion is not cached.
+pub fn expansion_mix_hash<T: MacroDefinitionData>(
+    db: &RoverDb,
+    def: &RsMacroDataWithHash<T>,
+    call: &AnyRsPossibleMacroCall,
+) -> Option<HashCode> {
+    call_data_and_mix_hash::<T, ()>(db, def, call)
+        .ok()
+        .map(|(_, mix_hash)| mix_hash)
+}
+
 /// The call data and the hash of the expansion of `call` by `def` in the macro expansion cache.
 fn call_data_and_mix_hash<T: MacroDefinitionData, E>(
     db: &RoverDb,

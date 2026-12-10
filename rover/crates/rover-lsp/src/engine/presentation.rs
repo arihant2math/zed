@@ -40,7 +40,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_toml::toml::{CargoTomlWorkspaceInlayHintsProvider, UtilFileIdExt};
 
 use crate::engine::analysis::{navigation_target, rust_root, token_at};
-use crate::engine::diagnostics::{self, Passes};
+use crate::engine::diagnostics;
 use crate::engine::{CodeVisionOptions, InlayHintsOptions, guarded};
 use crate::protocol::{CargoRunnableArgs, Runnable, RunnableArgs};
 
@@ -140,9 +140,9 @@ pub fn highlighting(
     let Some(text) = db.file_text(file_id) else {
         return Vec::new();
     };
-    if rust_root(db, file_id).is_none() {
+    let Some(root) = rust_root(db, file_id) else {
         return Vec::new();
-    }
+    };
     let mut highlights = Vec::new();
     let mut lexer = RsHighlighter.get_highlighting_lexer(&text);
     while let Some(token_type) = lexer.token_type() {
@@ -160,13 +160,13 @@ pub fn highlighting(
         }
         lexer.advance();
     }
-    for annotation in diagnostics::annotations(db, file_id, Passes::HIGHLIGHTING, range) {
-        if let Some(color) = annotation.text_attributes
-            && color != RsColor::CfgDisabledCode
-            && !annotation.range.is_empty()
+    for (color_range, color) in diagnostics::highlighting_colors(db, file_id, &root) {
+        if color != RsColor::CfgDisabledCode
+            && !color_range.is_empty()
+            && range.is_none_or(|range| range.intersect(color_range).is_some())
         {
             highlights.push(HighlightRange {
-                range: annotation.range,
+                range: color_range,
                 color,
             });
         }

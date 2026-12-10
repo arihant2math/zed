@@ -25,6 +25,9 @@ pub struct TreeRelocation {
     old_root: SyntaxNode,
     new_root: SyntaxNode,
     kind: RelocationKind,
+    /// Ranges of the old text whose nodes may mean something else after the change even if
+    /// the change did not touch them, see [`TreeRelocation::with_invalidated_scopes`].
+    invalidated: Vec<TextRange>,
 }
 
 enum RelocationKind {
@@ -74,6 +77,7 @@ impl TreeRelocation {
                 changed: TextRange::new(size(prefix), size(old_text.len() - suffix)),
                 inserted: size(new_text.len() - suffix - prefix),
             },
+            invalidated: Vec::new(),
         }
     }
 
@@ -89,7 +93,23 @@ impl TreeRelocation {
             old_root,
             new_root,
             kind: RelocationKind::Copy { moved },
+            invalidated: Vec::new(),
         }
+    }
+
+    /// Makes the nodes inside `scopes`, ranges of the old text, unrelocatable: values cached
+    /// for them or referring to them are dropped. A change of a local item invalidates the
+    /// body of the function containing it this way, since the item is visible in the whole
+    /// body.
+    pub fn with_invalidated_scopes(mut self, scopes: Vec<TextRange>) -> TreeRelocation {
+        self.invalidated = scopes;
+        self
+    }
+
+    fn is_invalidated(&self, range: TextRange) -> bool {
+        self.invalidated
+            .iter()
+            .any(|scope| scope.contains_range(range))
     }
 
     pub fn tree_id(&self) -> TreeId {
@@ -136,9 +156,23 @@ impl TreeRelocation {
         }
     }
 
+    /// The range of the new text that holds the text of `range` of the old text, or `None` if
+    /// the change touched the range or invalidated it. Text ranges don't carry over to a copy.
+    pub fn relocate_text_range(&self, range: TextRange) -> Option<TextRange> {
+        match self.kind {
+            RelocationKind::Edit { changed, inserted } if !self.is_invalidated(range) => {
+                Self::relocate_range(changed, inserted, range)
+            }
+            _ => None,
+        }
+    }
+
     /// The node of the new tree the node `ptr` points to in the old tree corresponds to, or
-    /// `None` if the change touched the node.
+    /// `None` if the change touched the node or invalidated it.
     pub fn relocate_ptr(&self, ptr: SyntaxNodePtr) -> Option<SyntaxNode> {
+        if self.is_invalidated(ptr.range) {
+            return None;
+        }
         match &self.kind {
             &RelocationKind::Edit { changed, inserted } => {
                 let ptr = SyntaxNodePtr {
@@ -206,6 +240,9 @@ impl TreeRelocation {
         }
         let range = key.ptr.range;
         if range.end() >= changed.start() && range.start() <= changed.end() {
+            return None;
+        }
+        if self.is_invalidated(range) {
             return None;
         }
         let old = key.ptr.to_node(&self.old_root)?;

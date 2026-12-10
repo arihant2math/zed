@@ -16,6 +16,7 @@ use rover_syntax::ptr::NodeKey;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use crate::db::RoverDb;
+use crate::preserved::PreservedCache;
 use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 
@@ -230,11 +231,17 @@ pub struct CacheStorage {
     ephemeral_trees: AtomicUsize,
     clock: AtomicU64,
     config: RwLock<CacheConfig>,
+    preserved: PreservedCache,
 }
 
 impl CacheStorage {
     pub fn new() -> CacheStorage {
         CacheStorage::default()
+    }
+
+    /// The values that outlive the changes of their trees, see [`PreservedCache`].
+    pub fn preserved(&self) -> &PreservedCache {
+        &self.preserved
     }
 
     pub fn config(&self) -> CacheConfig {
@@ -498,6 +505,7 @@ impl CacheStorage {
     pub fn clear(&self) {
         self.trees.clear();
         self.global.clear();
+        self.preserved.clear();
         self.ephemeral_trees.store(0, Ordering::Relaxed);
     }
 
@@ -553,7 +561,7 @@ fn evict_least_recently_used(entries: &mut FxHashMap<CacheKey, CacheEntry>, max_
 
 /// A number that grows whenever any tracker in `deps` or the content of a tree the value
 /// depends on changes. All trackers are monotonic, so a sum of them is too.
-fn stamp(revisions: &DbRevisions, key: &CacheKey, deps: Deps) -> u64 {
+pub(crate) fn stamp(revisions: &DbRevisions, key: &CacheKey, deps: Deps) -> u64 {
     let flags = deps.flags;
     let mut stamp = 0u64;
     let mut add = |flag: DepsFlags, rev: u64| {

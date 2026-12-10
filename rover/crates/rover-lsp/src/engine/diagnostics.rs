@@ -1,13 +1,14 @@
 //! The problems and highlights of a file: syntax errors, annotators, inspections, and the
 //! annotations of macro expansions mapped back to the macro calls.
 
+use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
 use rover_db::RoverDb;
 use rover_ide::annotator::{ALL_ANNOTATORS, RsMacroExpansionHighlightingPass};
 use rover_ide::framework::{
     Annotation, AnnotationHolder, AnnotationSession, HighlightSeverity, LocalInspection,
-    ProblemsHolder, annotate_tree, inspect_tree,
+    ProblemsHolder, annotate_tree, annotator_colors, inspect_tree,
 };
 use rover_ide::inspections::ALL_INSPECTIONS;
 use rover_syntax::ast_traits::AstNode;
@@ -56,6 +57,29 @@ pub fn annotations(
         normalize_message(annotation);
     }
     annotations
+}
+
+/// The colors the annotators give to a Rust file, recomputed only for the items changed since
+/// the previous request (see [`annotator_colors`]), and the colors of the macro calls of the
+/// file highlighted by their expansions.
+pub fn highlighting_colors(
+    db: &RoverDb,
+    file_id: FileId,
+    root: &SyntaxNode,
+) -> Vec<(TextRange, RsColor)> {
+    let mut colors = annotator_colors(db, file_id, root, ALL_ANNOTATORS);
+    let expansions = guarded("RsMacroExpansionHighlightingPass", || {
+        let mut pass = RsMacroExpansionHighlightingPass::new(file_id, root.text_range());
+        pass.do_collect_information(db);
+        pass.into_results()
+    });
+    colors.extend(
+        expansions
+            .into_iter()
+            .flatten()
+            .filter_map(|annotation| Some((annotation.range, annotation.text_attributes?))),
+    );
+    colors
 }
 
 /// Turns HTML messages into plain text and moves a trailing `[E0123]` error code into the
