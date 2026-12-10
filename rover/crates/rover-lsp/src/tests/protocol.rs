@@ -16,6 +16,7 @@ use rover_base::vfs::VfsPath;
 use rover_db::edit::{FileSystemEdit, WorkspaceEdit};
 use rover_db::{DbSnapshot, RoverDb};
 use rover_ide::framework::{FilePosition, FileRange};
+use rover_ide::runconfig::nextest::TestRunner;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
@@ -544,6 +545,7 @@ fn config_schema_describes_the_initialization_options() {
             "organizeImports",
             "procMacros",
             "rustfmt",
+            "testRunner",
             "toolchainPath",
         ]
     );
@@ -572,6 +574,7 @@ fn config_schema_describes_the_initialization_options() {
         "procMacros": { "enable": false },
         "cfgOptions": ["feature=\"x\""],
         "organizeImports": { "largeFileThreshold": 800 },
+        "testRunner": "nextest",
         "experiments": { "org.rust.cargo.features.settings.gutter": true }
     }))
     .unwrap();
@@ -586,6 +589,8 @@ fn config_schema_describes_the_initialization_options() {
         properties["organizeImports"]["properties"]["largeFileThreshold"]["default"],
         5000
     );
+    assert_eq!(options.test_runner, TestRunner::Nextest);
+    assert_eq!(properties["testRunner"]["default"], "cargo");
     assert_eq!(
         InitializationOptions::parse(Some(&json!({ "externalLinter": 1 }))),
         InitializationOptions::default()

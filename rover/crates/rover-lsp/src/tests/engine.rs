@@ -975,6 +975,71 @@ fn range_formatting_keeps_rustfmt_skip_items() {
 }
 
 #[test]
+fn runs_tests_with_nextest() {
+    let mut session = session();
+    let (lib_uri, _) = session.open("src/lib.rs");
+    let runnables = session.result(
+        "experimental/runnables",
+        json!({ "textDocument": { "uri": lib_uri }, "testRunner": "nextest" }),
+    );
+    let test = find(&runnables, "label", "Test tests::adds_numbers");
+    assert_eq!(
+        test["args"]["cargoArgs"],
+        json!([
+            "nextest",
+            "run",
+            "--package",
+            "fixture",
+            "--lib",
+            "-E",
+            "test(=tests::adds_numbers)"
+        ])
+    );
+    assert_eq!(test["args"]["executableArgs"], json!([]));
+    let module = find(&runnables, "label", "Test lib::tests");
+    assert_eq!(
+        module["args"]["cargoArgs"],
+        json!([
+            "nextest",
+            "run",
+            "--package",
+            "fixture",
+            "--lib",
+            "-E",
+            "test(~tests)"
+        ])
+    );
+
+    let output = [
+        r#"{"type":"suite","event":"started","test_count":1,"nextest":{"crate":"fixture","test_binary":"fixture","kind":"lib"}}"#,
+        r#"{"type":"test","event":"started","name":"fixture::fixture$tests::adds_numbers"}"#,
+        r#"{"type":"test","event":"failed","name":"fixture::fixture$tests::adds_numbers","exec_time":0.01,"stdout":"thread 'tests::adds_numbers' panicked at src/lib.rs:25:9:\nboom\n"}"#,
+    ]
+    .join("\n");
+    let rerun = session.result(
+        "rover/nextest/rerunFailed",
+        json!({ "runnable": module["args"], "output": output }),
+    );
+    assert_eq!(rerun["label"], "Rerun tests::adds_numbers");
+    assert_eq!(
+        rerun["args"]["cargoArgs"],
+        json!([
+            "nextest",
+            "run",
+            "--package",
+            "fixture",
+            "--lib",
+            "--no-fail-fast",
+            "--run-ignored",
+            "all",
+            "-E",
+            "binary_id(=fixture) & test(=tests::adds_numbers)"
+        ])
+    );
+    assert_eq!(rerun["args"]["cwd"], module["args"]["cwd"]);
+}
+
+#[test]
 fn provides_runnables_and_code_lenses() {
     let mut session = session();
     let (lib_uri, lib) = session.open("src/lib.rs");

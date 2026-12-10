@@ -16,6 +16,7 @@ pub mod hover;
 pub mod join_lines;
 pub mod macros;
 pub mod navigation;
+pub mod nextest;
 pub mod presentation;
 pub mod project;
 pub mod refactoring;
@@ -34,6 +35,7 @@ use rover_db::edit::WorkspaceEdit;
 use rover_db::events::FilesChanged;
 use rover_db::macro_overlay::MacroExpansionOverlay;
 use rover_db::{DbSnapshot, RoverDb};
+use rover_ide::runconfig::nextest::TestRunner;
 use rover_ide::ssr::RsPredefinedConfigurations;
 use rover_ide::framework::{
     Annotation, CodeVisionEntry, FilePosition, FileRange, FoldingDescriptor, HighlightRange,
@@ -55,8 +57,8 @@ use crate::handlers::{
 use crate::protocol::{
     Banner, CargoAttachCandidate, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
     NewProjectTemplatesResult, NewProjectValidateResult, CargoProjectsChangedParams, CargoRunTargetParams,
-    CargoWorkspaceResult, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
-    MacroExpansion, MoveDirection, PasteKind, PasteMode, Runnable, Surrounder,
+    CargoWorkspaceResult, DebugTarget, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
+    MacroExpansion, MoveDirection, NextestDebugTargetsParams, NextestRerunFailedParams, PasteKind, PasteMode, Runnable, Surrounder,
     ToggleCargoFeatureArgs,
 };
 use crate::sandbox::Sandbox;
@@ -279,8 +281,25 @@ impl EngineHooks for RoverEngine {
         db: &DbSnapshot<'_>,
         file_id: FileId,
         offset: Option<TextSize>,
+        test_runner: Option<TestRunner>,
     ) -> Vec<Runnable> {
+        let test_runner = test_runner.unwrap_or(self.options().test_runner);
         presentation::runnables(db, file_id, offset)
+            .into_iter()
+            .map(|runnable| nextest::with_test_runner(runnable, test_runner))
+            .collect()
+    }
+
+    fn nextest_rerun_failed(&self, params: &NextestRerunFailedParams) -> Option<Runnable> {
+        nextest::rerun_failed(params)
+    }
+
+    fn nextest_debug_targets(
+        &self,
+        db: &Arc<RoverDb>,
+        params: &NextestDebugTargetsParams,
+    ) -> Result<Vec<DebugTarget>, String> {
+        nextest::debug_targets(db, params)
     }
 
     fn expand_macro(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Option<ExpandedMacro> {

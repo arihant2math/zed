@@ -4,6 +4,7 @@ pub use self::cargo_test_run_state::*;
 pub mod command;
 pub mod completion;
 pub mod filters;
+pub mod nextest;
 pub mod target;
 pub mod test;
 pub mod utils;

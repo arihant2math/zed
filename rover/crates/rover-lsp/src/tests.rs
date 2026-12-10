@@ -19,6 +19,7 @@ use rover_db::{Change, DbSnapshot, RoverDb};
 use rover_ide::framework::{
     Annotation, FilePosition, FileRange, HighlightRange, HighlightSeverity, NavigationTarget,
 };
+use rover_ide::runconfig::nextest::TestRunner;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
@@ -549,6 +550,7 @@ impl EngineHooks for TestHooks {
         _db: &DbSnapshot<'_>,
         _file_id: FileId,
         _offset: Option<TextSize>,
+        _test_runner: Option<TestRunner>,
     ) -> Vec<Runnable> {
         vec![Runnable {
             label: "test foo".into(),

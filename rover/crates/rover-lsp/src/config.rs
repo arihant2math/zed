@@ -7,6 +7,7 @@ use camino::Utf8PathBuf;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::settings::DEFAULT_AUTO_UPDATE_DELAY_MS;
 use rover_ide::refactoring::DEFAULT_LARGE_FILE_THRESHOLD;
+use rover_ide::runconfig::nextest::TestRunner;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -30,6 +31,8 @@ pub struct InitializationOptions {
     pub code_vision: CodeVisionOptions,
     pub rustfmt: RustfmtOptions,
     pub organize_imports: OrganizeImportsOptions,
+    /// The tool the runnables of tests run with.
+    pub test_runner: TestRunner,
     /// Experimental features of the engine to turn on or off, by id.
     pub experiments: BTreeMap<String, bool>,
 }
@@ -465,6 +468,15 @@ pub fn schema() -> Value {
                     )],
                     "Optimize imports (`source.organizeImports`), which removes unused imports and sorts imports like rustfmt.",
                 ),
+            ),
+            (
+                "testRunner",
+                json!({
+                    "type": "string",
+                    "enum": ["cargo", "nextest"],
+                    "default": "cargo",
+                    "description": "The tool the runnables of tests run with: `cargo test`, or `cargo nextest run` (doctests always run with `cargo test`).",
+                }),
             ),
             (
                 "experiments",

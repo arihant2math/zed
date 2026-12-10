@@ -27,6 +27,7 @@ use rover_ide::framework::{
     Annotation, CodeVisionEntry, FilePosition, FileRange, FoldingDescriptor, HighlightRange,
     InlayHint, NavigationTarget, ParameterInfo, StructureViewElement, UsageInfo,
 };
+use rover_ide::runconfig::nextest::TestRunner;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 use serde_json::Value;
@@ -36,12 +37,13 @@ use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::protocol::{
     self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoRunTargetParams, CargoWorkspaceResult,
-    ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, EditActionResult,
+    ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, DebugTarget, EditActionResult,
     ExpandMacro, ExpandMacroParams, ExpandedMacro, ExpressionType, ExpressionTypeInfo,
     ExpressionTypeParams, ExpressionTypeResult, ExternalDocs, ExternalDocsUrls, FeatureState,
     GotoSuper, GotoSuperResult, InstallCargoGenerateResult, JoinLines, JoinLinesParams,
     MacroExpansion, MoveDirection, MoveStatement, MoveStatementParams, NewParameterValue,
-    NewProjectParams, NewProjectTemplatesResult, NewProjectValidateResult,
+    NewProjectParams, NewProjectTemplatesResult, NewProjectValidateResult, NextestDebugTargets,
+    NextestDebugTargetsParams, NextestRerunFailed, NextestRerunFailedParams,
     OPEN_EXTERNAL_DOC_COMMAND, ParentModule, PasteKind, PasteMode, PasteTransform,
     PasteTransformParams, PasteTransformResult, RefactoringKind, RefactoringPrepareData,
     RefactoringUserInput, RoverExpandMacro, RoverExpandMacroParams, Runnable, Runnables,
@@ -433,14 +435,31 @@ pub trait EngineHooks: Send + Sync + 'static {
         None
     }
 
-    /// Runnables of a file, or only those at `offset`.
+    /// Runnables of a file, or only those at `offset`; tests run with `test_runner`, or the
+    /// configured runner.
     fn runnables(
         &self,
         db: &DbSnapshot<'_>,
         file_id: FileId,
         offset: Option<TextSize>,
+        test_runner: Option<TestRunner>,
     ) -> Vec<Runnable> {
         Vec::new()
+    }
+
+    /// The runnable re-running only the failed tests of a run with `cargo nextest`.
+    fn nextest_rerun_failed(&self, params: &NextestRerunFailedParams) -> Option<Runnable> {
+        None
+    }
+
+    /// Builds the test binaries of a runnable with `cargo nextest list`, on a thread of its
+    /// own, and returns the processes running its tests under a debugger.
+    fn nextest_debug_targets(
+        &self,
+        db: &Arc<RoverDb>,
+        params: &NextestDebugTargetsParams,
+    ) -> Result<Vec<DebugTarget>, String> {
+        Err("Debugging tests is not supported".to_owned())
     }
 
     /// Runs the external linter on the Cargo project of `file_id`, or on all of them, on a
@@ -1027,6 +1046,8 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<ParentModule>(parent_module)
         .on::<ExternalDocs>(external_docs)
         .on::<Runnables>(runnables)
+        .on::<NextestRerunFailed>(nextest_rerun_failed)
+        .on_slow::<NextestDebugTargets>(nextest_debug_targets)
         .on::<RoverExpandMacro>(rover_expand_macro)
         .on::<GotoSuper>(goto_super)
         .on::<ExpressionType>(expression_type)
@@ -1292,7 +1313,7 @@ fn code_lens(
     let line_index = cx.line_index(file_id)?;
     let mut lenses: Vec<lsp::CodeLens> = cx
         .hooks
-        .runnables(cx.db, file_id, None)
+        .runnables(cx.db, file_id, None, None)
         .into_iter()
         .filter_map(|runnable| {
             let range = runnable.location.as_ref()?.target_selection_range;
@@ -1668,7 +1689,23 @@ fn runnables(cx: &RequestContext<'_, '_>, params: RunnablesParams) -> Handled<Ru
     let offset = params
         .position
         .map(|position| convert::offset(&line_index, position));
-    Ok(cx.hooks.runnables(cx.db, file_id, offset))
+    Ok(cx.hooks.runnables(cx.db, file_id, offset, params.test_runner))
+}
+
+fn nextest_rerun_failed(
+    cx: &RequestContext<'_, '_>,
+    params: NextestRerunFailedParams,
+) -> Handled<NextestRerunFailed> {
+    Ok(cx.hooks.nextest_rerun_failed(&params))
+}
+
+fn nextest_debug_targets(
+    cx: &SlowContext<'_>,
+    params: NextestDebugTargetsParams,
+) -> Handled<NextestDebugTargets> {
+    cx.hooks
+        .nextest_debug_targets(cx.db, &params)
+        .map_err(|error| LspError::request_failed(error).into())
 }
 
 fn rover_expand_macro(

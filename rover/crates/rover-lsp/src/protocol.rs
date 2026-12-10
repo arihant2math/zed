@@ -11,6 +11,8 @@ use lsp_types::{
 };
 use serde::{Deserialize, Serialize};
 
+use rover_ide::runconfig::nextest::TestRunner;
+
 use crate::config::LinterTool;
 
 // Extensions shared with rust-analyzer
@@ -75,6 +77,9 @@ pub struct RunnablesParams {
     pub text_document: TextDocumentIdentifier,
     #[serde(default)]
     pub position: Option<Position>,
+    /// Runs tests with this runner instead of the configured one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_runner: Option<TestRunner>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1429,6 +1434,74 @@ pub enum ConsoleStream {
 #[serde(rename_all = "camelCase")]
 pub struct ExecutionFinished {
     pub success: bool,
+}
+
+// cargo-nextest
+
+/// The runnable re-running only the failed tests of a `cargo nextest run`.
+pub enum NextestRerunFailed {}
+
+impl Request for NextestRerunFailed {
+    type Params = NextestRerunFailedParams;
+    type Result = Option<Runnable>;
+    const METHOD: &'static str = "rover/nextest/rerunFailed";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NextestRerunFailedParams {
+    /// The runnable of the previous run, `cargo test` or `cargo nextest run`, whose options
+    /// are kept.
+    pub runnable: CargoRunnableArgs,
+    /// The failed tests.
+    #[serde(default)]
+    pub failed_tests: Vec<NextestTest>,
+    /// The stdout of the previous run in the `libtest-json-plus` format, whose failed tests
+    /// are re-run in addition to `failed_tests`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NextestTest {
+    /// The nextest binary ID, e.g. `http` or `http::bin/server`; empty if unknown.
+    #[serde(default)]
+    pub binary_id: String,
+    /// The path of the test in its crate, e.g. `tests::parses_header`.
+    pub test_name: String,
+}
+
+/// The processes to start under a debugger to debug the tests of a runnable, from the test
+/// binaries `cargo nextest list` builds.
+pub enum NextestDebugTargets {}
+
+impl Request for NextestDebugTargets {
+    type Params = NextestDebugTargetsParams;
+    type Result = Vec<DebugTarget>;
+    const METHOD: &'static str = "rover/nextest/debugTargets";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NextestDebugTargetsParams {
+    /// The runnable whose tests are debugged, `cargo test` or `cargo nextest run`.
+    pub runnable: CargoRunnableArgs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugTarget {
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<NextestTest>,
+    pub program: Utf8PathBuf,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<Utf8PathBuf>,
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub environment: IndexMap<String, String>,
 }
 
 // Commands
