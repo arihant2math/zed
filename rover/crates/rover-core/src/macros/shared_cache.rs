@@ -1,13 +1,18 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionSharedCache.kt
 
 use std::io::{self, Read, Write};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::time::Instant;
 
 use dashmap::DashMap;
+use parking_lot::RwLock;
 use rover_base::ids::CratePersistentId;
 use rover_base::stdext::HashCode;
 use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt};
+use rover_db::persistent::{
+    ByteReader, ByteWriter, LoadMetrics, LoadMetricsRecorder, PersistentCache,
+};
 use rover_db::stubs::StubTree;
 use rover_db::{AppliedChange, ChangeError, RoverDb};
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
@@ -19,6 +24,7 @@ use crate::macros::macro_expansion_file_system::{
 use crate::macros::macro_expansion_task::MacroExpansionTask;
 use crate::macros::proc::ProcMacroExpansionError;
 use crate::macros::range_map::RangeMap;
+use crate::stubs::stub_serialization::{decode_stub_tree, encode_stub_tree};
 
 /// `$crate` in macro expansions is replaced with this identifier.
 const MACRO_DOLLAR_CRATE_IDENTIFIER: &str = "IntellijRustDollarCrate";
@@ -124,14 +130,22 @@ pub type CachedExpansion<E> = Result<Arc<ExpansionResultOk>, E>;
 /// once, and never touches the VFS or the stub index: expansion files are materialized later,
 /// in a write phase, by [`MacroExpansionFlushPlan::flush_to_db`].
 ///
-/// Unlike the persistent cache of IntelliJ Rust, it lives in memory, so expansions of macro
-/// calls that changed are dropped by [`Self::collect_garbage`].
+/// It lives in memory, so expansions of macro calls that changed are dropped by
+/// [`Self::collect_garbage`], and is backed by an optional [`PersistentCache`] (see
+/// [`Self::attach_persistent`]) holding the successful expansions and their stubs across
+/// restarts, like the persistent cache of IntelliJ Rust.
 pub struct MacroExpansionSharedCache<E> {
     expansions: DashMap<HashCode, Slot<CachedExpansion<E>>, FxBuildHasher>,
     stubs: DashMap<HashCode, Slot<Option<Arc<StubTree>>>, FxBuildHasher>,
     /// Incremented by every garbage collection.
     generation: AtomicU64,
+    persistent: RwLock<Option<Arc<PersistentCache>>>,
+    metrics: LoadMetricsRecorder,
 }
+
+/// Mixed into the hash of an expansion to get the key of its stub in the persistent cache.
+static EXPANSION_STUB_KEY: LazyLock<HashCode> =
+    LazyLock::new(|| HashCode::compute("macro expansion stub"));
 
 /// A cached value and the last generation it was used in.
 struct Slot<T> {
@@ -159,6 +173,8 @@ impl<E> Default for MacroExpansionSharedCache<E> {
             expansions: DashMap::default(),
             stubs: DashMap::default(),
             generation: AtomicU64::new(0),
+            persistent: RwLock::new(None),
+            metrics: LoadMetricsRecorder::default(),
         }
     }
 }
@@ -184,6 +200,82 @@ where
         db.service_or_register(|| Arc::new(MacroExpansionSharedCache::new()))
     }
 
+    /// Makes expansions and stubs missing in memory come from `cache`, and stores the computed
+    /// ones there. The keys of the cache are mixed hashes of macro definitions and calls, so
+    /// its fingerprint must cover everything else expansions depend on (the toolchain and the
+    /// proc macro artifacts). `None` detaches the current cache.
+    pub fn attach_persistent(&self, cache: Option<Arc<PersistentCache>>) {
+        *self.persistent.write() = cache;
+    }
+
+    pub fn persistent(&self) -> Option<Arc<PersistentCache>> {
+        self.persistent.read().clone()
+    }
+
+    /// The expansions and stubs computed (by expanding macros and parsing expansions) and
+    /// loaded from the persistent cache.
+    pub fn metrics(&self) -> LoadMetrics {
+        self.metrics.get()
+    }
+
+    /// The expansion with `hash` from the persistent cache, copied to memory.
+    fn load_persistent_expansion(&self, hash: HashCode) -> Option<Arc<ExpansionResultOk>> {
+        let persistent = self.persistent.read().clone()?;
+        let start = Instant::now();
+        let expansion = persistent.get(hash, |mut bytes| {
+            let expansion = ExpansionResultOk::read_from(&mut bytes).ok()?;
+            bytes.is_empty().then(|| Arc::new(expansion))
+        })?;
+        self.metrics.loaded(start);
+        self.expansions
+            .insert(hash, Slot::new(Ok(expansion.clone()), self.generation()));
+        Some(expansion)
+    }
+
+    fn store_persistent_expansion(&self, hash: HashCode, expansion: &ExpansionResultOk) {
+        let Some(persistent) = self.persistent.read().clone() else {
+            return;
+        };
+        if persistent.contains(hash) {
+            return;
+        }
+        let mut bytes = Vec::with_capacity(expansion.text.len() + 16);
+        if expansion.write_to(&mut bytes).is_ok() {
+            persistent.insert(hash, bytes);
+        }
+    }
+
+    /// The stub of the expansion with `hash` from the persistent cache.
+    fn load_persistent_stub(&self, hash: HashCode) -> Option<Option<Arc<StubTree>>> {
+        let persistent = self.persistent.read().clone()?;
+        let start = Instant::now();
+        let stub = persistent.get(HashCode::mix(hash, *EXPANSION_STUB_KEY), |bytes| {
+            let mut input = ByteReader::new(bytes);
+            let stub = if input.read_bool()? {
+                Some(Arc::new(decode_stub_tree(&mut input)?))
+            } else {
+                None
+            };
+            input.is_empty().then_some(stub)
+        })?;
+        self.metrics.loaded(start);
+        Some(stub)
+    }
+
+    fn store_persistent_stub(&self, hash: HashCode, stub: Option<&StubTree>) {
+        let Some(persistent) = self.persistent.read().clone() else {
+            return;
+        };
+        let mut out = ByteWriter::new();
+        out.write_bool(stub.is_some());
+        if let Some(stub) = stub
+            && encode_stub_tree(stub, &mut out).is_none()
+        {
+            return;
+        }
+        persistent.insert(HashCode::mix(hash, *EXPANSION_STUB_KEY), out.finish());
+    }
+
     /// The expansion with `mix_hash`, computing it with `expand` unless it is cached.
     ///
     /// All results are cached (and available via [`Self::get_expansion_if_cached`]), but errors
@@ -202,17 +294,25 @@ where
             if reusable {
                 return existing.use_in(self.generation());
             }
+        } else if let Some(expansion) = self.load_persistent_expansion(mix_hash) {
+            return Ok(expansion);
         }
+        let start = Instant::now();
         let value = expand().map(|(text, ranges)| Arc::new(ExpansionResultOk::new(text, ranges)));
+        self.metrics.computed(start);
+        if let Ok(expansion) = &value {
+            self.store_persistent_expansion(mix_hash, expansion);
+        }
         self.expansions
             .insert(mix_hash, Slot::new(value.clone(), self.generation()));
         value
     }
 
     pub fn get_expansion_if_cached(&self, hash: HashCode) -> Option<CachedExpansion<E>> {
-        self.expansions
-            .get(&hash)
-            .map(|it| it.use_in(self.generation()))
+        if let Some(existing) = self.expansions.get(&hash) {
+            return Some(existing.use_in(self.generation()));
+        }
+        self.load_persistent_expansion(hash).map(Ok)
     }
 
     /// The successful expansion with `hash` and, if cached, the stub built for it.
@@ -251,7 +351,16 @@ where
         if let Some(existing) = self.stubs.get(&hash) {
             return existing.use_in(self.generation());
         }
-        let stub = build_stub();
+        let stub = match self.load_persistent_stub(hash) {
+            Some(stub) => stub,
+            None => {
+                let start = Instant::now();
+                let stub = build_stub();
+                self.metrics.computed(start);
+                self.store_persistent_stub(hash, stub.as_deref());
+                stub
+            }
+        };
         self.stubs
             .insert(hash, Slot::new(stub.clone(), self.generation()));
         stub
@@ -665,6 +774,62 @@ mod tests {
         assert_eq!(built.load(Ordering::Relaxed), 1);
         cache.clear();
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn persistent_cache_survives_restarts() {
+        let dir = tempfile::tempdir().unwrap();
+        let fingerprint = HashCode::compute("rustc 1.0");
+        let open = || {
+            let cache = MacroExpansionSharedCache::<TestError>::new();
+            cache.attach_persistent(Some(Arc::new(PersistentCache::open(
+                dir.path(),
+                "macros",
+                fingerprint,
+            ))));
+            cache
+        };
+        let [ok, failed] = ["ok", "failed"].map(HashCode::compute);
+        let text = "struct S; impl IntellijRustDollarCrate::T for S {}";
+        let build_stub = |text: &str| {
+            let file = rover_syntax::parser::parse_file_with_origin(
+                text,
+                rover_syntax::red::TreeOrigin::synthetic(),
+            );
+            Some(Arc::new(crate::stubs::stub_builder::RsStubBuilder::build(
+                &file.syntax_node(),
+            )))
+        };
+
+        let cold = open();
+        let (stub, expansion) = cold
+            .create_expansion_stub(ok, || expansion(text), build_stub)
+            .unwrap();
+        let _ = cold.cached_expand(failed, || Err(TestError { cacheable: true }));
+        assert!(cold.persistent().unwrap().save().unwrap());
+
+        let warm = open();
+        let (warm_stub, warm_expansion) = warm
+            .create_expansion_stub(
+                ok,
+                || panic!("must be persisted"),
+                |_| panic!("must be persisted"),
+            )
+            .unwrap();
+        assert_eq!(*warm_expansion, *expansion);
+        assert_eq!(warm_expansion.dollar_crate_occurrences, [15]);
+        assert_eq!(warm_stub.unwrap().nodes(), stub.unwrap().nodes());
+        // Errors are not persisted
+        let calls = AtomicUsize::new(0);
+        let _ = warm.cached_expand(failed, || {
+            calls.fetch_add(1, Ordering::Relaxed);
+            Err(TestError { cacheable: true })
+        });
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        assert_eq!(warm.persistent().unwrap().stats().hits, 2);
+        let metrics = warm.metrics();
+        assert_eq!((metrics.computed, metrics.loaded), (1, 2));
+        assert_eq!(cold.metrics().computed, 3);
     }
 
     #[test]

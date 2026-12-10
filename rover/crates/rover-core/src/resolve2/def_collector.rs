@@ -47,7 +47,7 @@ use crate::resolve::scope_entry::Namespaces;
 use crate::resolve2::crate_def_map::{
     CrateDefMap, FileId, MacroIndex, ModData, ModPath, PerNs, VisItem, Visibility, VisibilityType,
 };
-use crate::resolve2::facade_build_def_map::CollectorContext;
+use crate::resolve2::facade_build_def_map::{CollectorContext, is_non_workspace_test_target};
 use crate::resolve2::mod_collector::{
     ModCollectorContext, collect_expanded_elements, collect_scope,
     record_child_file_in_unusual_location,
@@ -114,11 +114,12 @@ impl<'a> DefCollector<'a> {
         pool: Option<&'a rayon::ThreadPool>,
     ) -> DefCollector<'a> {
         let macro_expander = FunctionLikeMacroExpander::for_crate(db, &context.crate_);
-        let should_expand_macros = match macro_expansion_manager(db).macro_expansion_mode(db) {
-            MacroExpansionMode::Disabled => false,
-            MacroExpansionMode::New { scope } => scope != MacroExpansionScope::None,
-            MacroExpansionMode::Old => true,
-        };
+        let should_expand_macros = !is_non_workspace_test_target(&context.crate_)
+            && match macro_expansion_manager(db).macro_expansion_mode(db) {
+                MacroExpansionMode::Disabled => false,
+                MacroExpansionMode::New { scope } => scope != MacroExpansionScope::None,
+                MacroExpansionMode::Old => true,
+            };
         DefCollector {
             db,
             def_map,
@@ -719,7 +720,8 @@ impl<'a> DefCollector<'a> {
         }
         let order = self.macro_mix_hash_to_order.entry(mix_hash).or_insert(0);
         *order += 1;
-        let expansion_name = format!("{mix_hash}_{order}_{MACRO_STORAGE_VERSION}.rs");
+        let expansion_name: Arc<str> =
+            format!("{mix_hash}_{order}_{MACRO_STORAGE_VERSION}.rs").into();
         let light_info = MacroCallLightInfo {
             containing_mod: call.containing_mod.clone(),
             macro_index: call.macro_index.clone(),
@@ -1585,6 +1587,7 @@ impl CrateDefMap {
     fn after_built(&self) {
         self.root
             .visit_descendants(&mut |it| it.set_is_shadowed_by_other_file(false));
+        self.compact();
     }
 }
 

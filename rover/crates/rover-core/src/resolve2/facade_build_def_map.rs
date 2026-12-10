@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/FacadeBuildDefMap.kt
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-use rover_cargo::project::workspace::{Edition, PackageOrigin};
+use rover_cargo::project::workspace::{Edition, PackageOrigin, TargetKind};
 use rover_cargo::util::rust_crate_util::AutoInjectedCrates;
 use rover_db::RoverDb;
 use rover_db::index::SourceRootKind;
@@ -11,7 +11,9 @@ use smol_str::SmolStr;
 
 use crate::crate_::{CratePersistentId, CrateRef, Dependency};
 use crate::psi::element::{AnyRsMod, RsFileNode, StubRef};
-use crate::psi::ext::{AnyRsItemsOwner, RsDocAndAttributeOwnerExt, RsStubbedNode};
+use crate::psi::ext::{
+    AnyRsItemsOwner, LazyCfgEvaluator, RsDocAndAttributeOwnerExt, RsStubbedNode,
+};
 use crate::psi::rs_file::{Attributes, RsFile};
 use crate::resolve::impl_lookup::DEFAULT_RECURSION_LIMIT;
 use crate::resolve2::crate_def_map::{CrateDefMap, MacroIndex, ModData, ModPath};
@@ -19,6 +21,7 @@ use crate::resolve2::crate_modification_tracker::{CrateMetaData, is_crate_change
 use crate::resolve2::def_collector::{DefCollector, Import, MacroCallInfoBase};
 use crate::resolve2::mod_collector::{ModCollectorContext, collect_scope};
 use crate::resolve2::path_resolution::ResolveMode;
+use crate::utils::evaluation::{CfgEvaluator, ThreeValuedLogic};
 
 /// Returns `None` if `crate_` has no `id` or `root_mod`, or if the crate should not be indexed
 /// (e.g. a test/bench non-workspace crate).
@@ -56,6 +59,9 @@ pub struct CollectorContext {
 
     /// All macro calls.
     pub macro_calls: Vec<MacroCallInfoBase>,
+
+    /// See [`CollectorContext::non_test_cfg_evaluator`].
+    non_test_cfg_evaluator: OnceLock<Option<LazyCfgEvaluator>>,
 }
 
 impl CollectorContext {
@@ -65,12 +71,45 @@ impl CollectorContext {
             hanging_mod_data,
             imports: Vec::new(),
             macro_calls: Vec::new(),
+            non_test_cfg_evaluator: OnceLock::new(),
         }
     }
 
     pub fn is_hanging_mode(&self) -> bool {
         self.hanging_mod_data.is_some()
     }
+
+    /// The evaluator of `#[cfg]` attributes with `cfg(test)` disabled, `Some` only for crates
+    /// of non-workspace packages.
+    ///
+    /// The test code of a dependency or of the standard library is never compiled as a part of
+    /// the workspace, but `cfg(test)` is enabled for dependencies (see
+    /// `CfgEvaluator::for_crate`) so that their test items are still resolvable. Macro calls
+    /// in code disabled by this evaluator are not expanded, which saves the expansion of large
+    /// test-only macros of registry crates on every workspace load.
+    pub fn non_test_cfg_evaluator(&self) -> Option<&LazyCfgEvaluator> {
+        self.non_test_cfg_evaluator
+            .get_or_init(|| {
+                let crate_ = &*self.crate_;
+                (crate_.origin() != PackageOrigin::Workspace).then(|| {
+                    LazyCfgEvaluator::NonLazy(
+                        CfgEvaluator::for_crate_with_evaluate_unknown_cfg_to_false(
+                            crate_,
+                            crate_.evaluate_unknown_cfg_to_false(),
+                            ThreeValuedLogic::False,
+                        ),
+                    )
+                })
+            })
+            .as_ref()
+    }
+}
+
+/// Whether `crate_` is a test or a bench target of a non-workspace package. Such targets are
+/// never compiled as a part of the workspace, so macro calls in them are not expanded.
+pub fn is_non_workspace_test_target(crate_: &CrateRef) -> bool {
+    crate_.origin() != PackageOrigin::Workspace
+        && matches!(crate_.kind(), TargetKind::Test | TargetKind::Bench)
 }
 
 fn build_def_map_containing_explicit_items(
@@ -120,6 +159,7 @@ fn build_def_map_containing_explicit_items(
         crate_root
             .psi_node()
             .is_enabled_by_cfg_self(db, Some(&crate_)),
+        false,
         root_file_id,
         String::new(),
         owned_directory_id,

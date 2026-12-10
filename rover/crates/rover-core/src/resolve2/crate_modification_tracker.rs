@@ -3,7 +3,7 @@
 use indexmap::IndexMap;
 use rover_base::cancel::check_canceled_current;
 use rover_cargo::cargo::CfgOptions;
-use rover_cargo::project::workspace::{Edition, FeatureState, ProcMacroArtifact};
+use rover_cargo::project::workspace::{Edition, FeatureState, PackageOrigin, ProcMacroArtifact};
 use rover_db::RoverDb;
 use rover_db::index::SourceRootKind;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -124,6 +124,8 @@ impl CrateDefMap {
 pub struct CrateMetaData {
     pub name: String,
     pub edition: Edition,
+    /// Macro calls in the test code of non-workspace crates are not expanded.
+    pub origin: PackageOrigin,
     features: FxHashMap<String, FeatureState>,
     cfg_options: Option<CfgOptions>,
     /// The compile-time environment of proc macros, see [`RsMacroCallData::package_env`].
@@ -141,6 +143,7 @@ impl CrateMetaData {
         CrateMetaData {
             name: crate_.norm_name(),
             edition: crate_.edition(),
+            origin: crate_.origin(),
             features: crate_.features().clone(),
             cfg_options: Some(crate_.cfg_options().clone()),
             env: match crate_.cargo_target() {

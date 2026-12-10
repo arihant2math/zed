@@ -380,7 +380,7 @@ impl ModVisitor for ModLightCollector<'_> {
         self.mod_data.macro_calls.push(call.clone());
     }
 
-    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight) {
+    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight, _stub: RsStubNode<'_>) {
         self.mod_data.proc_macro_calls.push(call.clone());
     }
 

@@ -451,7 +451,7 @@ impl<'a> ModCollectorBase<'a> {
             original_impls,
             fixup_rust_syntax_errors: has_attr_macro && item.kind() == SyntaxKind::FUNCTION,
         };
-        self.visitor.collect_proc_macro_call(&call_light);
+        self.visitor.collect_proc_macro_call(&call_light, item);
     }
 
     fn collect_macro_def(&mut self, def: RsStubNode<'_>, macro_index_in_parent: i32) {
@@ -637,7 +637,7 @@ pub trait ModVisitor {
     fn collect_mod_or_enum_item(&mut self, item: &ModOrEnumItemLight, stub: RsStubNode<'_>);
     fn collect_import(&mut self, import: &ImportLight);
     fn collect_macro_call(&mut self, call: &MacroCallLight, stub: RsStubNode<'_>);
-    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight);
+    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight, stub: RsStubNode<'_>);
     fn collect_macro_def(&mut self, def: &MacroDefLight);
     fn collect_macro2_def(&mut self, def: &Macro2DefLight);
     fn collect_impl(&mut self, impl_: &ImplLight);
@@ -679,9 +679,9 @@ impl ModVisitor for CompositeModVisitor<'_> {
         self.visitor2.collect_macro_call(call, stub);
     }
 
-    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight) {
-        self.visitor1.collect_proc_macro_call(call);
-        self.visitor2.collect_proc_macro_call(call);
+    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight, stub: RsStubNode<'_>) {
+        self.visitor1.collect_proc_macro_call(call, stub);
+        self.visitor2.collect_proc_macro_call(call, stub);
     }
 
     fn collect_macro_def(&mut self, def: &MacroDefLight) {

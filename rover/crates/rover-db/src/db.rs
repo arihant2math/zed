@@ -36,7 +36,9 @@ use crate::macro_overlay::MacroExpansionOverlay;
 use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 use crate::services::ServiceRegistry;
-use crate::stubs::{PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree};
+use crate::stubs::{
+    PersistentStubCache, PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree,
+};
 
 /// Decides whether a change of a Rust file may affect name resolution or type inference.
 /// Receives the file, its tree before the change (`None` for new files), its tree after the
@@ -190,6 +192,7 @@ struct Hooks {
     stub_builder: Option<Arc<StubBuilderFn>>,
     shared_stub_cache: Option<Arc<SharedStubCache>>,
     prebuilt_stubs: Option<Arc<PrebuiltStubsFn>>,
+    persistent_stubs: Option<Arc<PersistentStubCache>>,
     stub_indexer: Option<Arc<StubIndexer>>,
     file_indexers: Vec<(IndexId, ErasedFileIndexer)>,
 }
@@ -991,6 +994,17 @@ impl RoverDb {
         self.hooks.write().shared_stub_cache = Some(cache);
     }
 
+    /// Makes the stubs of library files (dependencies and the standard library) come from
+    /// `cache` when it has them, and stores the stubs built for them there. `None` detaches the
+    /// current cache.
+    pub fn set_persistent_stub_cache(&self, cache: Option<Arc<PersistentStubCache>>) {
+        self.hooks.write().persistent_stubs = cache;
+    }
+
+    pub fn persistent_stub_cache(&self) -> Option<Arc<PersistentStubCache>> {
+        self.hooks.read().persistent_stubs.clone()
+    }
+
     /// Makes the stubs of files come from `provider` when it has them, which must be the trees
     /// the registered stub builder would build.
     pub fn set_prebuilt_stubs_provider(
@@ -1140,15 +1154,21 @@ impl RoverDb {
     /// The stub tree of a Rust file, built without retaining the syntax tree.
     pub fn file_stub(&self, file_id: FileId) -> Option<Arc<StubTree>> {
         let data = self.file_data(file_id)?;
-        let (builder, shared, prebuilt) = {
+        let (builder, shared, prebuilt, persistent) = {
             let hooks = self.hooks.read();
             (
                 hooks.stub_builder.clone(),
                 hooks.shared_stub_cache.clone(),
                 hooks.prebuilt_stubs.clone(),
+                hooks.persistent_stubs.clone(),
             )
         };
-        data.stub(builder.as_deref(), shared.as_deref(), prebuilt.as_deref())
+        data.stub(
+            builder.as_deref(),
+            shared.as_deref(),
+            prebuilt.as_deref(),
+            persistent.as_deref(),
+        )
     }
 
     // Indices
@@ -1388,6 +1408,7 @@ fn index_entries(hooks: &Hooks, data: &FileData, tree: Option<&SyntaxNode>) -> V
                 Some(&**builder),
                 hooks.shared_stub_cache.as_deref(),
                 hooks.prebuilt_stubs.as_deref(),
+                hooks.persistent_stubs.as_deref(),
             ),
         };
         if let (Some(stub), Some(indexer)) = (stub, &hooks.stub_indexer) {

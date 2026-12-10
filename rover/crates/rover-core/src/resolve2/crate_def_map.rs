@@ -11,6 +11,7 @@ use rover_cargo::project::settings::rust_advanced_settings::get_maximum_recursio
 use rover_cargo::project::workspace::Edition;
 use rover_db::RoverDb;
 use rustc_hash::FxHashMap;
+use smallvec::SmallVec;
 use smol_str::SmolStr;
 
 use crate::crate_::CratePersistentId;
@@ -90,14 +91,19 @@ pub struct CrateDefMap {
 
     pub glob_import_graph: RwLock<GlobImportGraph>,
 
-    pub expansion_name_to_macro_call: RwLock<FxHashMap<String, MacroCallLightInfo>>,
-    pub macro_call_to_expansion_name: RwLock<FxHashMap<MacroIndex, String>>,
+    /// The two maps share the expansion names.
+    pub expansion_name_to_macro_call: RwLock<FxHashMap<Arc<str>, MacroCallLightInfo>>,
+    pub macro_call_to_expansion_name: RwLock<FxHashMap<MacroIndex, Arc<str>>>,
 
     /// The modules containing cfg-enabled impls (directly, in macro expansions or nested in
     /// blocks of their items), by the fingerprints of the impl self types, see
-    /// `TyFingerprint`. The modules are in the order of collection, without duplicates.
-    pub impls: RwLock<FxHashMap<SmolStr, Vec<Arc<ModData>>>>,
+    /// `TyFingerprint`. The modules are in the order of collection, without duplicates; most
+    /// fingerprints have impls in one or two modules only.
+    pub impls: RwLock<FxHashMap<SmolStr, ImplMods>>,
 }
+
+/// The modules containing impls for one type fingerprint, see [`CrateDefMap::impls`].
+pub type ImplMods = SmallVec<[Arc<ModData>; 2]>;
 
 impl CrateDefMap {
     #[allow(clippy::too_many_arguments)]
@@ -269,12 +275,31 @@ impl CrateDefMap {
     }
 
     /// The modules containing cfg-enabled impls for types with the fingerprint.
-    pub fn mods_with_impls(&self, fingerprint: &str) -> Vec<Arc<ModData>> {
+    pub fn mods_with_impls(&self, fingerprint: &str) -> ImplMods {
         self.impls
             .read()
             .get(fingerprint)
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// Releases the spare capacity of all tables of the def map and of its modules. Called
+    /// once the def map is built: its tables then grow only on incremental updates, while the
+    /// def maps of all crates of a large workspace stay in memory.
+    pub fn compact(&self) {
+        self.root
+            .visit_descendants(&mut |mod_data| mod_data.compact());
+        self.extern_prelude.write().shrink_to_fit();
+        self.extern_crates_in_root.write().shrink_to_fit();
+        self.file_infos.write().shrink_to_fit();
+        self.missed_files.write().shrink_to_fit();
+        self.expansion_name_to_macro_call.write().shrink_to_fit();
+        self.macro_call_to_expansion_name.write().shrink_to_fit();
+        let mut impls = self.impls.write();
+        for mods in impls.values_mut() {
+            mods.shrink_to_fit();
+        }
+        impls.shrink_to_fit();
     }
 
     pub fn import_all_macros_exported(&self, from: &CrateDefMap) {
@@ -438,6 +463,11 @@ pub struct ModData {
     ///   `parent.is_deeply_enabled_by_cfg` plus cfg attributes on the mod declaration
     pub is_deeply_enabled_by_cfg_outer: bool,
     pub is_enabled_by_cfg_inner: bool,
+    /// The module (or one of its ancestors) exists only when `cfg(test)` is enabled. Computed
+    /// only for crates of non-workspace packages, whose test code is never compiled as a part
+    /// of the workspace, so macro calls in it are not expanded; always `false` in workspace
+    /// crates. See `CollectorContext::non_test_cfg_evaluator`.
+    pub is_cfg_test_only: bool,
     /// Id of the containing file.
     pub file_id: Option<FileId>,
     /// Starts with `::`.
@@ -500,6 +530,7 @@ impl ModData {
         macro_index: MacroIndex,
         is_deeply_enabled_by_cfg_outer: bool,
         is_enabled_by_cfg_inner: bool,
+        is_cfg_test_only: bool,
         file_id: Option<FileId>,
         file_relative_path: String,
         owned_directory_id: Option<FileId>,
@@ -533,6 +564,7 @@ impl ModData {
                 macro_index,
                 is_deeply_enabled_by_cfg_outer,
                 is_enabled_by_cfg_inner,
+                is_cfg_test_only,
                 file_id,
                 file_relative_path,
                 owned_directory_id,
@@ -715,6 +747,16 @@ impl ModData {
         for (name, def) in defs {
             self.add_legacy_macro(name.clone(), MacroDefInfo::Decl(def.clone()));
         }
+    }
+
+    /// Releases the spare capacity of the tables of the module, see [`CrateDefMap::compact`].
+    pub fn compact(&self) {
+        self.visible_items.write().compact();
+        self.legacy_macros.write().compact();
+        self.child_modules.write().shrink_to_fit();
+        self.macros2.write().shrink_to_fit();
+        self.proc_macros.write().shrink_to_fit();
+        self.unnamed_trait_imports.write().shrink_to_fit();
     }
 
     pub fn visit_descendants(&self, visitor: &mut dyn FnMut(&Arc<ModData>)) {

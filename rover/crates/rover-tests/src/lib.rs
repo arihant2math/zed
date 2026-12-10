@@ -21,6 +21,8 @@ mod core;
 #[cfg(test)]
 mod crate_def_map_impls_tests;
 #[cfg(test)]
+mod dependency_test_macros_tests;
+#[cfg(test)]
 mod diagnostic_attribute_tests;
 #[cfg(test)]
 mod edition_2024_tests;
@@ -44,6 +46,8 @@ mod mir_borrowck_tests;
 #[cfg(test)]
 mod optimize_imports_tests;
 mod performance_tests;
+#[cfg(test)]
+mod persistent_caches_tests;
 #[cfg(test)]
 mod precise_capturing_tests;
 #[cfg(test)]

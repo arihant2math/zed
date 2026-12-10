@@ -22,6 +22,7 @@ use crate::macros::shared_cache::{
     CrateExpansionFiles, ExpansionErrorCachePolicy, MacroExpansionFlushPlan,
     MacroExpansionSharedCache, extract_mix_hash_from_expansion_name,
 };
+use crate::persistent_caches::PersistentCaches;
 use crate::resolve2::CrateDefMap;
 use crate::resolve2::def_map_service::DefMapServiceExt;
 
@@ -107,7 +108,7 @@ impl MacroExpansionTask {
                     .expansion_name_to_macro_call
                     .read()
                     .keys()
-                    .cloned()
+                    .map(|name| name.to_string())
                     .collect(),
             })
             .collect();
@@ -136,6 +137,9 @@ impl MacroExpansionTask {
             .filter_map(|name| extract_mix_hash_from_expansion_name(name))
             .collect();
         cache.collect_garbage(|hash| live.contains(&hash));
+        if let Some(persistent_caches) = db.try_service::<PersistentCaches>() {
+            persistent_caches.save_after_load();
+        }
 
         if fs.modification_tracker().get() != mod_count {
             self.modification_tracker.increment();

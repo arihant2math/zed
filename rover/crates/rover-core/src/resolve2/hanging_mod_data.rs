@@ -166,6 +166,7 @@ fn create_hanging_mod_data(
         context_data.macro_index.append(i32::MAX),
         context_data.is_deeply_enabled_by_cfg_outer,
         scope.is_enabled_by_cfg_with_crate(db, crate_),
+        context_data.is_cfg_test_only,
         None,
         String::new(),
         None,

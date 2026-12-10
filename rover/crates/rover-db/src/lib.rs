@@ -9,6 +9,7 @@ pub mod events;
 pub mod files;
 pub mod index;
 pub mod macro_overlay;
+pub mod persistent;
 pub mod relocate;
 pub mod revision;
 pub mod services;

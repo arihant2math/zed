@@ -5,6 +5,7 @@ pub mod crate_;
 pub mod resolve;
 pub mod resolve2;
 pub mod macros;
+pub mod persistent_caches;
 pub mod types;
 pub mod dfa;
 pub mod thir;

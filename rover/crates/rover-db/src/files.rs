@@ -13,7 +13,9 @@ use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
 use rustc_hash::FxBuildHasher;
 
 use crate::index::SourceRootKind;
-use crate::stubs::{PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree};
+use crate::stubs::{
+    PersistentStubCache, PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree,
+};
 
 /// The language of a file, decided by its extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -170,12 +172,14 @@ impl FileData {
 
     /// The stub tree of the file, provided by `prebuilt` or built with `builder` from the loaded
     /// tree or from a parse that is dropped right away. Stubs of files other than macro
-    /// expansions are shared through `shared`.
+    /// expansions are shared through `shared`, and stubs of library files are also persisted
+    /// in `persistent`.
     pub(crate) fn stub(
         &self,
         builder: Option<&StubBuilderFn>,
         shared: Option<&SharedStubCache>,
         prebuilt: Option<&PrebuiltStubsFn>,
+        persistent: Option<&PersistentStubCache>,
     ) -> Option<Arc<StubTree>> {
         if let Some(stub) = self.stub.get() {
             return stub.clone();
@@ -191,11 +195,17 @@ impl FileData {
                 {
                     return Some(stub);
                 }
-                let build = || {
+                let parse_and_build = || {
                     let root = self
                         .loaded_rust_tree()
                         .unwrap_or_else(|| parse_file(&self.text, self.file_id).syntax_node());
                     builder(self.file_id, &root).map(Arc::new)
+                };
+                let build = || match persistent {
+                    Some(persistent) if self.source_root == SourceRootKind::Library => {
+                        persistent.get_or_build(&self.text, parse_and_build)
+                    }
+                    _ => parse_and_build(),
                 };
                 match shared {
                     Some(shared) if self.source_root != SourceRootKind::MacroExpansion => {

@@ -1,6 +1,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use rover_core::persistent_caches::PersistentCaches;
 use rover_db::RoverDb;
 use rover_lsp::{Connection, RoverEngine, ServerOptions};
 use tracing_subscriber::EnvFilter;
@@ -69,12 +70,14 @@ fn main() -> ExitCode {
 fn serve() -> anyhow::Result<bool> {
     tracing::info!("starting rover-lsp {}", env!("CARGO_PKG_VERSION"));
     let (connection, io_threads) = Connection::stdio();
+    let db = Arc::new(RoverDb::new());
     let clean = rover_lsp::run(
         connection,
-        Arc::new(RoverDb::new()),
+        db.clone(),
         Arc::new(RoverEngine::new()),
         ServerOptions::default(),
     )?;
+    PersistentCaches::save_attached(&db);
     io_threads.join()?;
     Ok(clean)
 }

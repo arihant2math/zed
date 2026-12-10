@@ -1034,7 +1034,7 @@ impl QueryAttributes<PsiNode<RsMetaItem>> {
 }
 
 /// Creates the [`CfgEvaluator`] for evaluating the `#[cfg()]` attributes of an element.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub enum LazyCfgEvaluator {
     /// The evaluator of the crate of the element.
     Lazy,

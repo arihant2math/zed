@@ -156,6 +156,13 @@ impl SharedDefMaps {
         }
         crate_entries.push(entry);
     }
+
+    /// Stops sharing `def_map`, so that databases opening its crate collect the crate again.
+    pub fn remove(&self, def_map: &Arc<CrateDefMap>) {
+        if let Some(crate_entries) = self.entries.lock().get_mut(&def_map.crate_) {
+            crate_entries.retain(|it| !Arc::ptr_eq(&it.def_map, def_map));
+        }
+    }
 }
 
 impl SharedDefMap {

@@ -6,6 +6,7 @@ use std::sync::{Arc, Weak};
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::RwLock;
 use rover_base::notifications::{Notification, NotificationSink};
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::settings::{RsCodeInsightSettings, RsProjectCodeInsightSettings};
 use rover_base::task_queue::RsProjectTaskQueueService;
 use rover_base::vfs::VfsPath;
@@ -22,6 +23,7 @@ use rover_cargo::toolchain::suggest;
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
 use rover_core::macros::MacroExpansionManagerWaker;
+use rover_core::persistent_caches::{PersistentCacheKey, PersistentCaches};
 use rover_core::psi::rs_psi_manager::RsPsiManager;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
 use rover_db::index::SourceRootKind;
@@ -315,6 +317,8 @@ impl CargoEventListener for PackageIndexer {
             }
         });
 
+        attach_persistent_caches(&db, projects);
+
         let mut change = Change::new();
         let mut files = 0;
         let roots: Vec<VfsPath> = workspace_roots.into_iter().chain(library_roots).collect();
@@ -349,6 +353,44 @@ impl CargoEventListener for PackageIndexer {
             );
         }
     }
+}
+
+/// Attaches the on-disk caches of the workspace before its files are indexed, so that the stubs
+/// of library files and the macro expansions computed by a previous session are reused. The
+/// caches are keyed by the toolchain and the `Cargo.lock` files of the projects.
+fn attach_persistent_caches(db: &RoverDb, projects: &[Arc<CargoProject>]) {
+    if is_unit_test_mode() || std::env::var_os("ROVER_NO_PERSISTENT_CACHES").is_some() {
+        return;
+    }
+    let Some(dir) = projects.first().and_then(|project| {
+        PersistentCaches::default_dir(project.working_directory().as_std_path())
+    }) else {
+        return;
+    };
+    let mut toolchains: Vec<String> = projects
+        .iter()
+        .filter_map(|project| project.rustc_info())
+        .map(|info| format!("{:?} {}", info.version, info.sysroot))
+        .collect();
+    toolchains.sort();
+    toolchains.dedup();
+    let mut lock_files: Vec<Utf8PathBuf> = projects
+        .iter()
+        .map(|project| {
+            project
+                .workspace_root_dir()
+                .and_then(|root| root.as_local().map(|root| root.join("Cargo.lock")))
+                .unwrap_or_else(|| project.working_directory().join("Cargo.lock"))
+        })
+        .collect();
+    lock_files.sort();
+    lock_files.dedup();
+    let lock_files: Vec<Vec<u8>> = lock_files
+        .iter()
+        .map(|path| std::fs::read(path).unwrap_or_default())
+        .collect();
+    let key = PersistentCacheKey::new(toolchains.join("\n"), lock_files.iter().map(Vec::as_slice));
+    PersistentCaches::attach(db, &dir, key);
 }
 
 /// The Rust sources and manifests below `root`.

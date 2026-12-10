@@ -1077,7 +1077,7 @@ impl MacroExpansionServiceImplInner {
         let call_info = def_map
             .expansion_name_to_macro_call
             .read()
-            .get(&expansion_name)
+            .get(expansion_name.as_str())
             .cloned()?;
         let crate_ = db.crate_graph().find_crate_by_id(db, def_map.crate_)?;
         let info = RsModInfo::new(def_map, call_info.containing_mod, crate_, None);
@@ -1140,7 +1140,7 @@ impl MacroExpansionServiceImplInner {
         let call_info = def_map
             .expansion_name_to_macro_call
             .read()
-            .get(&expansion_name)
+            .get(expansion_name.as_str())
             .cloned()?;
         single(call_info.containing_mod.to_rs_mod(db)).map(AnyRsElement::from)
     }

@@ -286,6 +286,23 @@ impl<K: Hash + Eq, S: THashMapValues> THashMapBase<K, S> {
         self.values.rehash(new_capacity, &moves);
     }
 
+    /// Shrinks the tables to the smallest capacity holding the current entries, for maps that
+    /// are not expected to grow anymore. Empty maps release their tables.
+    pub fn compact(&mut self) {
+        if self.size == 0 {
+            self.keys = Box::default();
+            self.values.create_new_arrays(0);
+            self.free = 0;
+            self.max_size = 0;
+            return;
+        }
+        let capacity = next_prime((self.size as f32 / DEFAULT_LOAD_FACTOR).ceil() as usize + 1);
+        if capacity < self.capacity() {
+            self.rehash(capacity);
+            self.compute_max_size(capacity);
+        }
+    }
+
     fn compute_max_size(&mut self, capacity: usize) {
         self.max_size = (capacity - 1).min((capacity as f32 * DEFAULT_LOAD_FACTOR) as usize);
         self.free = capacity - self.size;
@@ -445,6 +462,30 @@ mod tests {
             map.values().map(u64::from).sum::<u64>(),
             999 * 1000 - 14 + 1 + 5
         );
+    }
+
+    #[test]
+    fn compact_shrinks_tables_and_keeps_entries() {
+        let mut map = THashMapBase::with_values(VecValues::default());
+        for i in 0..3u32 {
+            map.put(i, i);
+        }
+        let capacity = map.capacity();
+        map.compact();
+        assert!(map.capacity() < capacity);
+        assert_eq!(map.capacity(), 7);
+        assert_eq!(map.values.0.len(), 7);
+        assert!((0..3u32).all(|i| map.get(&i) == Some(i)));
+        assert_eq!(map.put(3, 3), None);
+        assert_eq!(map.put(4, 4), None);
+        assert_eq!(map.size(), 5);
+        assert!((0..5u32).all(|i| map.get(&i) == Some(i)));
+
+        let mut empty = THashMapBase::<u32, _>::with_values(VecValues::default());
+        empty.compact();
+        assert_eq!(empty.capacity(), 0);
+        assert_eq!(empty.put(1, 2), None);
+        assert_eq!(empty.get(&1), Some(2));
     }
 
     #[test]

@@ -1,15 +1,21 @@
 use std::any::Any;
 use std::fmt;
 use std::iter;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
 
 use parking_lot::Mutex;
 use rover_base::ids::{FileId, StubId, TreeId};
+use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::SyntaxNode;
 use rustc_hash::FxHashMap;
+
+use crate::persistent::{
+    ByteReader, ByteWriter, LoadMetrics, LoadMetricsRecorder, PersistentCache, content_hash,
+};
 
 /// Builds the stub tree of a parsed Rust file, or `None` if the file has no stubs. Registered
 /// by `rover-core` with [`crate::RoverDb::set_stub_builder`].
@@ -47,7 +53,8 @@ impl StubNodeData {
 /// builder.
 pub struct StubTree {
     nodes: Vec<StubNodeData>,
-    by_ptr: FxHashMap<SyntaxNodePtr, StubId>,
+    /// Built on the first [`StubTree::find`]: most trees are only traversed.
+    by_ptr: OnceLock<FxHashMap<SyntaxNodePtr, StubId>>,
     payloads: Box<dyn Any + Send + Sync>,
 }
 
@@ -128,7 +135,17 @@ impl StubTree {
     /// The stub built from the node `ptr` points to. Among nested stubs with equal pointers the
     /// outermost one is returned, like [`SyntaxNodePtr::to_node`] does.
     pub fn find(&self, ptr: SyntaxNodePtr) -> Option<StubId> {
-        self.by_ptr.get(&ptr).copied()
+        self.by_ptr
+            .get_or_init(|| {
+                let mut by_ptr =
+                    FxHashMap::with_capacity_and_hasher(self.nodes.len(), Default::default());
+                for (index, node) in self.nodes.iter().enumerate() {
+                    by_ptr.entry(node.ptr).or_insert(StubId(index as u32));
+                }
+                by_ptr
+            })
+            .get(&ptr)
+            .copied()
     }
 
     /// All payloads, indexed by `StubId`, if they have type `P`.
@@ -138,6 +155,159 @@ impl StubTree {
 
     pub fn payload<P: 'static>(&self, id: StubId) -> Option<&P> {
         self.payloads::<P>()?.get(id.0 as usize)
+    }
+
+    /// Rebuilds a tree from the [`StubTree::nodes`] and [`StubTree::payloads`] of a tree, e.g.
+    /// decoded from a [`PersistentCache`]. `None` unless `nodes` is a breadth-first arena like
+    /// the ones [`StubTreeBuilder::finish`] lays out, with one payload per node.
+    pub fn from_parts<P: Send + Sync + 'static>(
+        nodes: Vec<StubNodeData>,
+        payloads: Vec<P>,
+    ) -> Option<StubTree> {
+        if nodes.is_empty() || nodes.len() != payloads.len() || nodes[0].parent.is_some() {
+            return None;
+        }
+        let mut next_child = 1u32;
+        for (index, node) in nodes.iter().enumerate() {
+            if node.children_start != next_child {
+                return None;
+            }
+            next_child = next_child.checked_add(node.children_len)?;
+            let parent = Some(StubId(index as u32));
+            let children = nodes.get(node.children_start as usize..next_child as usize)?;
+            if children.iter().any(|child| child.parent != parent) {
+                return None;
+            }
+        }
+        if next_child as usize != nodes.len() {
+            return None;
+        }
+        Some(StubTree {
+            nodes,
+            by_ptr: OnceLock::new(),
+            payloads: Box::new(payloads),
+        })
+    }
+
+    /// Encodes the node arena; the parents and the children ranges follow from the
+    /// breadth-first layout, so only the pointers and the numbers of children are written.
+    pub fn write_nodes(&self, out: &mut ByteWriter) {
+        out.write_u32(self.nodes.len() as u32);
+        for node in &self.nodes {
+            out.write_u32(u32::from(node.ptr.raw_kind.0));
+            out.write_u32(u32::from(node.ptr.range.start()));
+            out.write_u32(u32::from(node.ptr.range.len()));
+            out.write_u32(node.children_len);
+        }
+    }
+
+    /// Decodes the nodes written by [`StubTree::write_nodes`].
+    pub fn read_nodes(input: &mut ByteReader<'_>) -> Option<Vec<StubNodeData>> {
+        let len = input.read_u32()? as usize;
+        if len > input.remaining() {
+            return None;
+        }
+        let mut nodes: Vec<StubNodeData> = Vec::with_capacity(len);
+        let mut next_child = 1u32;
+        for _ in 0..len {
+            let raw_kind = RawSyntaxKind(u16::try_from(input.read_u32()?).ok()?);
+            let start = TextSize::new(input.read_u32()?);
+            let range = TextRange::at(start, TextSize::new(input.read_u32()?));
+            let children_len = input.read_u32()?;
+            nodes.push(StubNodeData {
+                ptr: SyntaxNodePtr { raw_kind, range },
+                parent: None,
+                children_start: next_child,
+                children_len,
+            });
+            next_child = next_child.checked_add(children_len)?;
+        }
+        if next_child as usize != len.max(1) {
+            return None;
+        }
+        for index in 0..len {
+            for child in nodes[index].children() {
+                nodes[child.0 as usize].parent = Some(StubId(index as u32));
+            }
+        }
+        Some(nodes)
+    }
+}
+
+/// Encodes and decodes stub trees together with their payloads, provided by the crate that
+/// defines the payload type.
+#[derive(Debug, Clone, Copy)]
+pub struct StubTreeCodec {
+    pub encode: fn(&StubTree, &mut ByteWriter) -> Option<()>,
+    pub decode: fn(&mut ByteReader<'_>) -> Option<StubTree>,
+}
+
+/// The stubs of library files kept in a [`PersistentCache`] across restarts, keyed by the hash
+/// of the file text: library files rarely change, so reopening a workspace decodes their stubs
+/// instead of parsing them. Registered with [`crate::RoverDb::set_persistent_stub_cache`].
+#[derive(Debug)]
+pub struct PersistentStubCache {
+    cache: Arc<PersistentCache>,
+    codec: StubTreeCodec,
+    metrics: LoadMetricsRecorder,
+}
+
+impl PersistentStubCache {
+    pub fn new(cache: Arc<PersistentCache>, codec: StubTreeCodec) -> PersistentStubCache {
+        PersistentStubCache {
+            cache,
+            codec,
+            metrics: LoadMetricsRecorder::default(),
+        }
+    }
+
+    pub fn cache(&self) -> &Arc<PersistentCache> {
+        &self.cache
+    }
+
+    /// The stubs built and loaded through the cache; both include hashing the file texts.
+    pub fn metrics(&self) -> LoadMetrics {
+        self.metrics.get()
+    }
+
+    /// The stub tree of a file with `text`, decoded from the cache or built by `build` and
+    /// stored in the cache.
+    pub fn get_or_build(
+        &self,
+        text: &str,
+        build: impl FnOnce() -> Option<Arc<StubTree>>,
+    ) -> Option<Arc<StubTree>> {
+        let start = Instant::now();
+        let key = content_hash(text.as_bytes());
+        if let Some(stub) = self.cache.get(key, |bytes| self.decode(bytes)) {
+            self.metrics.loaded(start);
+            return stub;
+        }
+        let stub = build();
+        self.metrics.computed(start);
+        if let Some(bytes) = self.encode(stub.as_deref()) {
+            self.cache.insert(key, bytes);
+        }
+        stub
+    }
+
+    /// `None` stubs (files without stubs) are cached too.
+    fn encode(&self, stub: Option<&StubTree>) -> Option<Vec<u8>> {
+        let mut out = ByteWriter::new();
+        out.write_bool(stub.is_some());
+        if let Some(stub) = stub {
+            (self.codec.encode)(stub, &mut out)?;
+        }
+        Some(out.finish())
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Option<Option<Arc<StubTree>>> {
+        let mut input = ByteReader::new(bytes);
+        if !input.read_bool()? {
+            return input.is_empty().then_some(None);
+        }
+        let stub = (self.codec.decode)(&mut input)?;
+        input.is_empty().then(|| Some(Arc::new(stub)))
     }
 }
 
@@ -291,10 +461,6 @@ impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
             });
             cursor += 1;
         }
-        let mut by_ptr = FxHashMap::default();
-        for (index, node) in nodes.iter().enumerate() {
-            by_ptr.entry(node.ptr).or_insert(StubId(index as u32));
-        }
         let mut pending: Vec<Option<P>> = self
             .nodes
             .into_iter()
@@ -310,7 +476,7 @@ impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
             .collect();
         StubTree {
             nodes,
-            by_ptr,
+            by_ptr: OnceLock::new(),
             payloads: Box::new(payloads),
         }
     }
@@ -318,6 +484,7 @@ impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
 
 #[cfg(test)]
 mod tests {
+    use rover_base::stdext::HashCode;
     use rover_base::text::{TextRange, TextSize};
 
     use super::*;
@@ -422,5 +589,99 @@ mod tests {
             None
         });
         assert!(rebuilt);
+    }
+
+    fn encode_names(tree: &StubTree, out: &mut ByteWriter) -> Option<()> {
+        tree.write_nodes(out);
+        for name in tree.payloads::<&'static str>()? {
+            out.write_str(name);
+        }
+        Some(())
+    }
+
+    fn decode_names(input: &mut ByteReader<'_>) -> Option<StubTree> {
+        let nodes = StubTree::read_nodes(input)?;
+        let names = ["file", "a", "b", "a1", "a2", "b1"];
+        let payloads = (0..nodes.len())
+            .map(|_| {
+                let name = input.read_str()?;
+                names.into_iter().find(|it| *it == name)
+            })
+            .collect::<Option<Vec<&'static str>>>()?;
+        StubTree::from_parts(nodes, payloads)
+    }
+
+    const NAMES_CODEC: StubTreeCodec = StubTreeCodec {
+        encode: encode_names,
+        decode: decode_names,
+    };
+
+    #[test]
+    fn nodes_round_trip() {
+        let tree = sample();
+        let mut out = ByteWriter::new();
+        encode_names(&tree, &mut out).unwrap();
+        let bytes = out.finish();
+        let decoded = decode_names(&mut ByteReader::new(&bytes)).unwrap();
+        assert_eq!(decoded.nodes(), tree.nodes());
+        assert_eq!(
+            decoded.payloads::<&'static str>(),
+            tree.payloads::<&'static str>()
+        );
+        assert_eq!(decoded.find(ptr(3, 60, 70)), tree.find(ptr(3, 60, 70)));
+
+        let mut truncated = ByteReader::new(&bytes[..bytes.len() / 2]);
+        assert!(decode_names(&mut truncated).is_none());
+    }
+
+    #[test]
+    fn from_parts_rejects_inconsistent_arenas() {
+        let tree = sample();
+        let nodes = tree.nodes().to_vec();
+        let payloads = || vec![0u8; nodes.len()];
+        assert!(StubTree::from_parts(nodes.clone(), payloads()).is_some());
+        assert!(StubTree::from_parts(nodes.clone(), vec![0u8]).is_none());
+        assert!(StubTree::from_parts(Vec::new(), Vec::<u8>::new()).is_none());
+        let mut wrong_parent = nodes.clone();
+        wrong_parent[3].parent = Some(StubId(2));
+        assert!(StubTree::from_parts(wrong_parent, payloads()).is_none());
+        let mut wrong_children = nodes.clone();
+        wrong_children[1].children_len = 3;
+        assert!(StubTree::from_parts(wrong_children, payloads()).is_none());
+    }
+
+    #[test]
+    fn persistent_stub_cache_survives_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let fingerprint = HashCode::compute("v1");
+        let open = || {
+            PersistentStubCache::new(
+                Arc::new(PersistentCache::open(dir.path(), "stubs", fingerprint)),
+                NAMES_CODEC,
+            )
+        };
+        let cache = open();
+        let built = cache.get_or_build("fn a() {}", || Some(Arc::new(sample())));
+        assert!(built.is_some());
+        assert!(cache.get_or_build("// nothing", || None).is_none());
+        assert!(cache.cache().save().unwrap());
+
+        let reopened = open();
+        let decoded = reopened
+            .get_or_build("fn a() {}", || panic!("must be persisted"))
+            .unwrap();
+        assert_eq!(decoded.nodes(), sample().nodes());
+        assert_eq!(decoded.payload::<&'static str>(StubId(5)), Some(&"b1"));
+        assert!(
+            reopened
+                .get_or_build("// nothing", || panic!("must be persisted"))
+                .is_none()
+        );
+        assert_eq!(reopened.cache().stats().hits, 2);
+        assert_eq!((cache.metrics().computed, cache.metrics().loaded), (2, 0));
+        assert_eq!(
+            (reopened.metrics().computed, reopened.metrics().loaded),
+            (0, 2)
+        );
     }
 }

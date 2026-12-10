@@ -40,6 +40,7 @@ use crate::resolve2::mod_collector_base::{
 use crate::resolve2::util::{DollarCrateHelper, DollarCrateMap, RsBlockStubBuilderExt};
 use crate::stubs::stub_builder::RsStubBuilder;
 use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload};
+use crate::utils::evaluation::ThreeValuedLogic;
 
 /// Called when a new item is found. Returns `true` if [`ModData::visible_items`] were changed.
 pub type OnAddItem<'a> = dyn Fn(&Arc<ModData>, &str, PerNs, &Visibility) -> bool + 'a;
@@ -251,6 +252,31 @@ impl<'a, 'c> ModCollector<'a, 'c> {
         }
     }
 
+    /// Whether `stub` (an item of [`ModCollector::mod_data`]) exists only when `cfg(test)` is
+    /// enabled in a non-workspace crate. See [`ModData::is_cfg_test_only`].
+    fn is_cfg_test_only(&self, stub: RsStubNode<'_>) -> bool {
+        self.mod_data.is_cfg_test_only
+            || self
+                .context
+                .context
+                .non_test_cfg_evaluator()
+                .is_some_and(|evaluator| {
+                    stub.evaluate_cfg_lazy_cfg_evaluator(self.db, evaluator)
+                        == ThreeValuedLogic::False
+                })
+    }
+
+    /// Collects the item and the impls under an attribute macro which is not expanded, as if
+    /// the macro were an identity one. See also `DefCollector::treat_as_identity_macro`.
+    fn collect_proc_macro_call_as_identity(&mut self, call: &ProcMacroCallLight) {
+        if let Some(item) = &call.original_item {
+            self.collect_simple_item(item);
+        }
+        for impl_ in &call.original_impls {
+            self.collect_impl(impl_);
+        }
+    }
+
     /// Impls of hanging modules and blocks are not part of the crate.
     fn records_impls(&self) -> bool {
         !self.mod_data.is_block && !self.context.is_hanging_mode()
@@ -330,10 +356,23 @@ impl<'a, 'c> ModCollector<'a, 'c> {
             }
             ChildModKind::Inline { .. } => true,
         };
+        let is_cfg_test_only = self.is_cfg_test_only(stub)
+            || match (
+                &child_mod.kind,
+                self.context.context.non_test_cfg_evaluator(),
+            ) {
+                (ChildModKind::File { file }, Some(evaluator)) => {
+                    file.psi_node()
+                        .evaluate_cfg_lazy_cfg_evaluator(db, evaluator)
+                        == ThreeValuedLogic::False
+                }
+                _ => false,
+            };
         let (child_mod_data, child_mod_legacy_macros) = self.collect_child_module(
             &child_mod,
             is_deeply_enabled_by_cfg_outer,
             is_enabled_by_cfg_inner,
+            is_cfg_test_only,
             item.path_attribute.as_deref(),
             index,
             parent_owned_directory,
@@ -356,6 +395,7 @@ impl<'a, 'c> ModCollector<'a, 'c> {
         child_mod: &ChildMod<'_>,
         is_deeply_enabled_by_cfg_outer: bool,
         is_enabled_by_cfg_inner: bool,
+        is_cfg_test_only: bool,
         path_attribute: Option<&str>,
         index: i32,
         parent_owned_directory: Option<FileId>,
@@ -383,6 +423,7 @@ impl<'a, 'c> ModCollector<'a, 'c> {
             self.parent_macro_index.append(index),
             is_deeply_enabled_by_cfg_outer,
             is_enabled_by_cfg_inner,
+            is_cfg_test_only,
             file_id,
             file_relative_path,
             owned_directory_id,
@@ -447,6 +488,7 @@ impl<'a, 'c> ModCollector<'a, 'c> {
             MacroIndex::new(Vec::new()),
             enum_.is_deeply_enabled_by_cfg,
             true,
+            self.mod_data.is_cfg_test_only,
             self.mod_data.file_id,
             format!("{}::{enum_name}", self.mod_data.file_relative_path),
             // Actually can use any value here
@@ -664,11 +706,14 @@ impl ModVisitor for ModCollector<'_, '_> {
         }
     }
 
-    fn collect_macro_call(&mut self, call: &MacroCallLight, _stub: RsStubNode<'_>) {
+    fn collect_macro_call(&mut self, call: &MacroCallLight, stub: RsStubNode<'_>) {
         debug_assert!(
             self.mod_data.is_deeply_enabled_by_cfg(),
             "for performance reasons cfg-disabled macros should not be collected"
         );
+        if self.is_cfg_test_only(stub) {
+            return;
+        }
         let body_hash = call.body_hash;
         if body_hash.is_none() && call.path.last().map(SmolStr::as_str) != Some("include") {
             return;
@@ -705,11 +750,15 @@ impl ModVisitor for ModCollector<'_, '_> {
             .push(MacroCallInfoBase::Macro(info));
     }
 
-    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight) {
+    fn collect_proc_macro_call(&mut self, call: &ProcMacroCallLight, stub: RsStubNode<'_>) {
         debug_assert!(
             self.mod_data.is_deeply_enabled_by_cfg(),
             "for performance reasons cfg-disabled macros should not be collected"
         );
+        if self.is_cfg_test_only(stub) {
+            self.collect_proc_macro_call_as_identity(call);
+            return;
+        }
         let macro_index = self.parent_macro_index.append(call.macro_index_in_parent);
         let mut derive_index_counter = -1;
         let attrs = call
