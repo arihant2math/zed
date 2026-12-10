@@ -1198,6 +1198,16 @@ fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsFilePathResolveTest.checkResolve`: `stubOnlyResolve<RsLitExpr>` resolving to the file
+/// or directory named by the literal.
+fn file_path_resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsResolveTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .stub_only_resolve(ctx.call.string(0)?);
+    Ok(())
+}
+
 fn multi_resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     RsResolveTestBase::new()
         .with_config(ctx.config.clone())
@@ -2521,6 +2531,11 @@ impl CorpusRunner {
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
         runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);
+        runner.register(
+            "RsFilePathResolveTest",
+            "checkResolve",
+            file_path_resolve_driver,
+        );
         runner.register("RsMultiResolveTest", "doTest", multi_resolve_driver);
         runner.register("RsTypificationTestBase", "testExpr", typification_driver);
         runner.register(
