@@ -2311,6 +2311,24 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test(call.string(0)?, &usages)
         }
+        ("RsHighlightAwaitHandlerFactoryTest", "doTest") => {
+            let lines = call
+                .positional()
+                .iter()
+                .skip(1)
+                .map(|arg| match arg {
+                    Arg::Literal { value } => value
+                        .as_u64()
+                        .map(|line| line as usize)
+                        .ok_or_else(|| Unsupported::new(format!("bad line number {value}"))),
+                    other => Err(Unsupported::new(format!("bad line number {other:?}"))),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            RsHighlightUsagesTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_await_test(call.string(0)?, &lines)
+        }
         ("RsFoldingBuilderTest", "doTest") if call.positional().is_empty() => {
             RsFoldingTestBase::new()
                 .with_config(config)
@@ -2988,11 +3006,12 @@ impl CorpusRunner {
             presentation_driver,
         );
         runner.register("RsFoldingBuilderTest", "doTest", presentation_driver);
-        runner.register(
+        for class in [
             "RsHighlightExitPointsHandlerFactoryTest",
-            "doTest",
-            presentation_driver,
-        );
+            "RsHighlightAwaitHandlerFactoryTest",
+        ] {
+            runner.register(class, "doTest", presentation_driver);
+        }
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
         runner.register(
             "RsChainMethodTypeHintsProviderTest",

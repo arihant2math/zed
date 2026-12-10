@@ -4827,8 +4827,8 @@ impl RsStructureViewTestBase {
 }
 
 test_base!(
-    /// `RsHighlightExitPointsHandlerFactoryTest`: the texts `HighlightUsagesHandler.invoke`
-    /// highlights for the caret.
+    /// `RsHighlightExitPointsHandlerFactoryTest` and `RsHighlightAwaitHandlerFactoryTest`: the
+    /// texts `HighlightUsagesHandler.invoke` highlights for the caret.
     RsHighlightUsagesTestBase {}
 );
 
@@ -4858,6 +4858,38 @@ impl RsHighlightUsagesTestBase {
             let text = fixture.file_text();
             let actual: Vec<&str> = ranges.iter().map(|range| &text[*range]).collect();
             assert_same_elements(&actual, usages);
+        });
+    }
+
+    /// `RsHighlightAwaitHandlerFactoryTest.doTest(check, *lines)`: every highlighted text is
+    /// `await`, and the (zero-based) lines of the leaves at the highlight starts are `lines`, in
+    /// any order.
+    #[track_caller]
+    pub fn do_await_test(&self, code: &str, lines: &[usize]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let (db, file) = (fixture.db(), fixture.file_id());
+            let ranges = expect_hook(fixture.hooks().highlight_usages(db, fixture.editor()));
+            let text = fixture.file_text();
+            let root = db.rust_syntax(file).expect("a Rust file");
+            let actual: Vec<String> = ranges
+                .iter()
+                .map(|range| {
+                    let leaf = root
+                        .token_at_offset(range.start())
+                        .right_biased()
+                        .expect("an element at the highlight start");
+                    let line = text[..usize::from(leaf.text_range().start())]
+                        .matches('\n')
+                        .count();
+                    format!("({line}, {})", &text[*range])
+                })
+                .collect();
+            let expected: Vec<String> = lines
+                .iter()
+                .map(|line| format!("({line}, await)"))
+                .collect();
+            assert_same_elements(&actual, &expected);
         });
     }
 }
