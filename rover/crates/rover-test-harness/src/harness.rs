@@ -18,7 +18,8 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
-use rover_cargo::project::workspace::{Edition, FeatureState, PackageOrigin};
+use rover_cargo::project::model::CargoProjectsService;
+use rover_cargo::project::workspace::{Edition, FeatureState, Package, PackageOrigin};
 use rover_core::import::ImportCandidate;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
@@ -36,6 +37,7 @@ use rover_syntax::lexer::RsEscapesLexer;
 use rover_syntax::parser::parse_file_with_origin;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{Direction, SyntaxToken, TreeOrigin};
+use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
@@ -3490,6 +3492,47 @@ impl RsIntentionTestBase {
         });
     }
 
+    /// `ToggleFeatureIntentionTest.doTest(code, featureName, initialState)`: with the feature
+    /// `feature_name` of the workspace package set to `initial_state`, the intention at the caret
+    /// of `code` flips its state, without a preview.
+    #[track_caller]
+    pub fn do_toggle_feature_test(
+        &self,
+        code: &str,
+        feature_name: &str,
+        initial_state: FeatureState,
+    ) {
+        self.base.run(|fixture| {
+            let service = fixture.cargo_projects().service().clone();
+            let cargo_project = single_project(service.as_ref());
+            let feature = single_workspace_package(fixture)
+                .features()
+                .find(|it| it.name.as_str() == feature_name)
+                .unwrap_or_else(|| panic!("Feature {feature_name} not found in test"));
+            service.modify_features(
+                &cargo_project,
+                &FxHashSet::from_iter([feature]),
+                initial_state,
+            );
+
+            fixture.inline_file(&trim_indent(code), &self.file_name);
+            let preview = self.launch(fixture);
+
+            assert_eq!(
+                Some(!initial_state),
+                single_workspace_package(fixture)
+                    .feature_state()
+                    .get(feature_name)
+                    .copied()
+            );
+            assert!(
+                preview.is_none(),
+                "Expected no intention preview for `{}`",
+                self.intention
+            );
+        });
+    }
+
     /// `doAvailableTestWithFileTreeComplete(before, after)`.
     #[track_caller]
     pub fn do_available_test_with_file_tree(&self, before: &str, after: &str) {
@@ -4904,19 +4947,25 @@ impl RsLineMarkerProviderTestBase {
     }
 }
 
-/// The state of `feature_name` in the workspace package of the single Cargo project.
+/// The single workspace package of the single Cargo project.
 #[track_caller]
-fn workspace_feature_state(fixture: &TestFixture, feature_name: &str) -> FeatureState {
+fn single_workspace_package(fixture: &TestFixture) -> Package {
     let cargo_project = single_project(fixture.cargo_projects().service().as_ref());
     let workspace = workspace_or_fail(&cargo_project);
     let mut packages = workspace
         .packages()
         .filter(|it| it.origin() == PackageOrigin::Workspace);
-    let pkg = match (packages.next(), packages.next()) {
+    match (packages.next(), packages.next()) {
         (Some(pkg), None) => pkg,
         _ => panic!("Expected a single workspace package"),
-    };
-    pkg.feature_state()
+    }
+}
+
+/// The state of `feature_name` in the workspace package of the single Cargo project.
+#[track_caller]
+fn workspace_feature_state(fixture: &TestFixture, feature_name: &str) -> FeatureState {
+    single_workspace_package(fixture)
+        .feature_state()
         .get(feature_name)
         .copied()
         .unwrap_or_else(|| panic!("Key {feature_name} is missing in the map."))

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 use rover_base::experiments::RsExperiments;
-use rover_cargo::project::workspace::Edition;
+use rover_cargo::project::workspace::{Edition, FeatureState};
 use rover_core::macros::decl::FragmentKind;
 use rover_core::types::ty::{TyFloat, TyInteger, TyPrimitive};
 use rover_ide::framework::InlayHintKind;
@@ -1690,6 +1690,9 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             };
             base.do_add_fmt_string_argument_test(call.string(0)?, call.string(1)?, fragment_text)
         }
+        "doTest" if intention == "ToggleFeatureIntention" => {
+            base.do_toggle_feature_test(call.string(0)?, call.string(1)?, feature_state(call, 2)?)
+        }
         "checkAvailableInSelectionOnly" => base.check_available_in_selection_only(call.string(0)?),
         "doAvailableTestWithFileTreeComplete" => {
             base.do_available_test_with_file_tree(call.string(0)?, call.string(1)?)
@@ -1701,6 +1704,18 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         }
     }
     Ok(())
+}
+
+/// The `index`-th positional argument as a `FeatureState` constant.
+fn feature_state(call: &Call, index: usize) -> Result<FeatureState, Unsupported> {
+    match call.positional().get(index).and_then(|it| it.symbol_name()) {
+        Some("Enabled") => Ok(FeatureState::Enabled),
+        Some("Disabled") => Ok(FeatureState::Disabled),
+        _ => Err(Unsupported::new(format!(
+            "`{}` needs a `FeatureState` argument #{index}",
+            call.callee
+        ))),
+    }
 }
 
 /// The completion test base of the class, `RsCompletionTestBase(defaultFileName)`.
@@ -3218,6 +3233,7 @@ impl CorpusRunner {
             "doTest",
             intention_driver,
         );
+        runner.register("ToggleFeatureIntentionTest", "doTest", intention_driver);
         for callee in [
             "doSingleCompletion",
             "doSingleCompletionByFileTree",
