@@ -1,6 +1,7 @@
 //! The external linter run by `rust-analyzer/runFlycheck`: `cargo check` or `cargo clippy` on
 //! the Cargo projects, outside of any database snapshot, its messages reported as the
-//! diagnostics of the `rustc` source.
+//! diagnostics of the `rustc` source. Their fixes travel in the `data` of the diagnostics and
+//! are offered as code actions applying all the replacements of a suggestion at once.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -16,14 +17,16 @@ use rover_cargo::project::model::CargoProject;
 use rover_cargo::project::settings::{
     RsExternalLinterProjectSettingsService, RustProjectSettingsService,
 };
+use rover_cargo::toolchain::impl_::rustc_message::RustcMessage;
 use rover_cargo::toolchain::tools::{
     CargoCheckArgs, CargoExt, CargoProjectContext, CargoProjectInfo,
 };
 use rover_cargo::toolchain::{ExternalLinter, RustChannel};
-use rover_cargo::toolchain::impl_::rustc_message::RustcMessage;
 use rover_db::RoverDb;
-use rover_ide::annotator::RsExternalLinterResult;
-use rustc_hash::FxHashMap;
+use rover_ide::annotator::{ExternalLinterFix, RsExternalLinterResult, external_linter_fixes};
+use rover_ide::framework::FileRange;
+use rustc_hash::{FxHashMap, FxHashSet};
+use serde::{Deserialize, Serialize};
 
 use crate::config::{ExternalLinterOptions, LinterChannel, LinterTool};
 use crate::convert;
@@ -92,15 +95,19 @@ fn severity(level: &str) -> lsp::DiagnosticSeverity {
     }
 }
 
-/// The text of a file the linter reports about: the one of the database, which matches the
-/// disk for saved documents, or the one on disk.
+/// The text of a file the linter reports about: the one on disk, which the linter checked
+/// (Zed maps the diagnostics of disk-based sources through the unsaved changes), or the one
+/// of the database for files that are not on disk.
 fn file_text(db: &RoverDb, path: &Utf8Path) -> Option<(VfsPath, Arc<str>)> {
     let vfs_path = VfsPath::new_local(path);
-    let text = db
-        .vfs()
-        .file_id(&vfs_path)
-        .and_then(|file_id: FileId| db.file_text(file_id))
-        .or_else(|| std::fs::read_to_string(path).ok().map(Arc::from))?;
+    let text = std::fs::read_to_string(path)
+        .ok()
+        .map(Arc::from)
+        .or_else(|| {
+            db.vfs()
+                .file_id(&vfs_path)
+                .and_then(|file_id: FileId| db.file_text(file_id))
+        })?;
     Some((vfs_path, text))
 }
 
@@ -118,6 +125,59 @@ fn message_text(message: &RustcMessage) -> String {
     text
 }
 
+/// The fixes of a diagnostic of the linter, kept in its `data`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FlycheckData {
+    /// The offset of the start of the diagnostic when the linter ran.
+    offset: u32,
+    fixes: Vec<FlycheckFix>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FlycheckFix {
+    title: String,
+    is_preferred: bool,
+    edits: Vec<FlycheckEdit>,
+}
+
+/// The replacement of `start..end`, which was `original` when the linter ran, with
+/// `new_text`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FlycheckEdit {
+    uri: lsp::Url,
+    start: u32,
+    end: u32,
+    original: String,
+    new_text: String,
+}
+
+impl FlycheckFix {
+    fn new(fix: ExternalLinterFix) -> Option<FlycheckFix> {
+        let is_preferred = fix.is_preferred();
+        let edits = fix
+            .edits
+            .into_iter()
+            .map(|edit| {
+                Some(FlycheckEdit {
+                    uri: convert::url(&VfsPath::new_local(&edit.path)).ok()?,
+                    start: edit.range.start().into(),
+                    end: edit.range.end().into(),
+                    original: edit.original,
+                    new_text: edit.text,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(FlycheckFix {
+            title: fix.title,
+            is_preferred,
+            edits,
+        })
+    }
+}
+
 /// The diagnostics of the messages of a linter run in `working_directory`.
 pub fn diagnostics(
     db: &RoverDb,
@@ -125,8 +185,20 @@ pub fn diagnostics(
     result: &RsExternalLinterResult,
     out: &mut FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>,
 ) {
-    let mut texts: FxHashMap<Utf8PathBuf, Option<(lsp::Url, LineIndex, Arc<str>)>> =
+    let mut texts: FxHashMap<Utf8PathBuf, Option<(lsp::Url, Arc<LineIndex>, Arc<str>)>> =
         FxHashMap::default();
+    let mut text_of = |path: &Utf8Path| {
+        texts
+            .entry(path.to_owned())
+            .or_insert_with(|| {
+                let (vfs_path, text) = file_text(db, path)?;
+                let url = convert::url(&vfs_path).ok()?;
+                Some((url, Arc::new(LineIndex::new(&text)), text))
+            })
+            .clone()
+    };
+    // Cargo repeats the messages of targets sharing files, as with `--all-targets`
+    let mut reported: FxHashSet<(lsp::Url, lsp::Range, String)> = FxHashSet::default();
     for top in &result.messages {
         let message = &top.message;
         if message.message.starts_with("aborting due to")
@@ -138,17 +210,16 @@ pub fn diagnostics(
             continue;
         };
         let path = working_directory.join(&span.file_name);
-        let entry = texts.entry(path.clone()).or_insert_with(|| {
-            let (vfs_path, text) = file_text(db, &path)?;
-            let url = convert::url(&vfs_path).ok()?;
-            Some((url, LineIndex::new(&text), text))
-        });
-        let Some((url, line_index, text)) = entry else {
+        let Some((url, line_index, text)) = text_of(&path) else {
             continue;
         };
         let end = TextSize::new(span.byte_end.min(text.len() as u32));
         let start = TextSize::new(span.byte_start).min(end);
-        let range = convert::range(line_index, TextRange::new(start, end));
+        let range = convert::range(&line_index, TextRange::new(start, end));
+        let message_text = message_text(message);
+        if !reported.insert((url.clone(), range, message_text.clone())) {
+            continue;
+        }
         let (code, code_description) = match &message.code {
             Some(code) => {
                 let (code, description) = convert::diagnostic_code(&code.code);
@@ -156,16 +227,133 @@ pub fn diagnostics(
             }
             None => (None, None),
         };
-        out.entry(url.clone()).or_default().push(lsp::Diagnostic {
+        let fixes: Vec<FlycheckFix> =
+            external_linter_fixes(message, working_directory, &mut |path| {
+                text_of(path).map(|(_, _, text)| text)
+            })
+            .into_iter()
+            .filter_map(FlycheckFix::new)
+            .collect();
+        let data = (!fixes.is_empty())
+            .then(|| {
+                serde_json::to_value(FlycheckData {
+                    offset: start.into(),
+                    fixes,
+                })
+                .ok()
+            })
+            .flatten();
+        out.entry(url).or_default().push(lsp::Diagnostic {
             range,
             severity: Some(severity(&message.level)),
             code,
             code_description,
             source: Some(FLYCHECK_SOURCE.to_owned()),
-            message: message_text(message),
+            message: message_text,
+            data,
             ..lsp::Diagnostic::default()
         });
     }
+}
+
+/// The fixes of the linter diagnostics of `context` as code actions, each applying all its
+/// edits at once. An edit applies if the text it replaces did not change since the linter
+/// ran, possibly moved like the diagnostic itself in its own file.
+pub fn code_actions(
+    db: &RoverDb,
+    range: FileRange,
+    context: &lsp::CodeActionContext,
+) -> Vec<lsp::CodeActionOrCommand> {
+    let Ok(uri) = convert::file_url(db, range.file_id) else {
+        return Vec::new();
+    };
+    let Some(line_index) = db.line_index(range.file_id) else {
+        return Vec::new();
+    };
+    let mut actions = Vec::new();
+    for diagnostic in &context.diagnostics {
+        if diagnostic.source.as_deref() != Some(FLYCHECK_SOURCE) {
+            continue;
+        }
+        let Some(data) = diagnostic
+            .data
+            .clone()
+            .and_then(|data| serde_json::from_value::<FlycheckData>(data).ok())
+        else {
+            continue;
+        };
+        let current = u32::from(convert::offset(&line_index, diagnostic.range.start));
+        let shift = i64::from(current) - i64::from(data.offset);
+        for fix in &data.fixes {
+            let Some(edit) = workspace_edit(db, &uri, shift, fix) else {
+                continue;
+            };
+            actions.push(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                title: fix.title.clone(),
+                kind: Some(lsp::CodeActionKind::QUICKFIX),
+                diagnostics: Some(vec![diagnostic.clone()]),
+                edit: Some(edit),
+                is_preferred: fix.is_preferred.then_some(true),
+                ..lsp::CodeAction::default()
+            }));
+        }
+    }
+    actions
+}
+
+/// The edit applying all the edits of `fix`, `None` if one of them is outdated. The edits of
+/// the document `uri` are moved by `shift` if they still apply that way.
+fn workspace_edit(
+    db: &RoverDb,
+    uri: &lsp::Url,
+    shift: i64,
+    fix: &FlycheckFix,
+) -> Option<lsp::WorkspaceEdit> {
+    let mut by_document: FxHashMap<&lsp::Url, Vec<&FlycheckEdit>> = FxHashMap::default();
+    for edit in &fix.edits {
+        by_document.entry(&edit.uri).or_default().push(edit);
+    }
+    let mut changes = std::collections::HashMap::new();
+    for (document, edits) in by_document {
+        let file_id = convert::file_id(db, document).ok()?;
+        let text = db.file_text(file_id)?;
+        let line_index = db.line_index(file_id)?;
+        let shifts: &[i64] = if document == uri && shift != 0 {
+            &[shift, 0]
+        } else {
+            &[0]
+        };
+        let ranges = shifts
+            .iter()
+            .find_map(|&shift| current_ranges(&text, &edits, shift))?;
+        let text_edits = edits
+            .iter()
+            .zip(ranges)
+            .map(|(edit, range)| lsp::TextEdit {
+                range: convert::range(&line_index, range),
+                new_text: edit.new_text.clone(),
+            })
+            .collect();
+        changes.insert(document.clone(), text_edits);
+    }
+    Some(lsp::WorkspaceEdit {
+        changes: Some(changes),
+        ..lsp::WorkspaceEdit::default()
+    })
+}
+
+/// The ranges of `edits` moved by `shift`, if they all still contain the text they replace.
+fn current_ranges(text: &str, edits: &[&FlycheckEdit], shift: i64) -> Option<Vec<TextRange>> {
+    edits
+        .iter()
+        .map(|edit| {
+            let start = u32::try_from(i64::from(edit.start) + shift).ok()?;
+            let end = u32::try_from(i64::from(edit.end) + shift).ok()?;
+            let current = text.get(usize::try_from(start).ok()?..usize::try_from(end).ok()?)?;
+            (current == edit.original)
+                .then(|| TextRange::new(TextSize::new(start), TextSize::new(end)))
+        })
+        .collect()
 }
 
 /// Runs the external linter on the Cargo project of `file_id`, or on all of them.

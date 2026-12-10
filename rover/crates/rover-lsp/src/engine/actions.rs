@@ -30,6 +30,7 @@ use crate::engine::analysis::{
 };
 use crate::engine::diagnostics::{self, Passes};
 use crate::engine::diff;
+use crate::engine::flycheck;
 use crate::engine::{RustfmtOptions, guarded};
 use crate::sandbox::Sandbox;
 
@@ -158,6 +159,7 @@ pub fn code_actions(
                 }));
             }
         }
+        actions.extend(flycheck::code_actions(db, range, context));
     }
     if wants(&lsp::CodeActionKind::REFACTOR_REWRITE)
         && let (Some(root), Some(editor)) = (rust_root(db, range.file_id), editor_at(db, range))

@@ -34,7 +34,7 @@ impl Default for RsExternalLinterProjectSettings {
             additional_arguments: String::new(),
             channel: RustChannel::Default,
             envs: BTreeMap::new(),
-            run_on_the_fly: false,
+            run_on_the_fly: true,
         }
     }
 }
@@ -103,6 +103,7 @@ mod tests {
         let empty: RsExternalLinterProjectSettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, RsExternalLinterProjectSettings::default());
         assert_eq!(empty.tool, ExternalLinter::CargoCheck);
+        assert!(empty.run_on_the_fly);
     }
 
     #[test]
@@ -119,14 +120,14 @@ mod tests {
             }
         }));
         service.modify(|it| it.tool = ExternalLinter::Clippy);
-        service.modify(|it| it.run_on_the_fly = true);
+        service.modify(|it| it.run_on_the_fly = false);
         service.modify(|it| {
             it.envs.insert("A".to_owned(), "B".to_owned());
         });
         service.modify(|_| {});
         assert_eq!(highlighting_changes.load(Ordering::Relaxed), 3);
         assert_eq!(service.tool(), ExternalLinter::Clippy);
-        assert!(service.run_on_the_fly());
+        assert!(!service.run_on_the_fly());
         assert_eq!(service.envs().len(), 1);
     }
 }

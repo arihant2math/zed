@@ -790,7 +790,9 @@ impl Server {
                 if is_current {
                     let mut diagnostics = diagnostics;
                     if let Some(flycheck) = self.flycheck_diagnostics.get(&uri) {
-                        diagnostics.extend(flycheck.iter().cloned());
+                        let flycheck: Vec<lsp::Diagnostic> =
+                            deduplicated(&diagnostics, flycheck).cloned().collect();
+                        diagnostics.extend(flycheck);
                     }
                     self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
                         uri,
@@ -1798,4 +1800,18 @@ impl RequestDispatcher<'_> {
             }
         }
     }
+}
+
+/// The diagnostics of the linter that do not duplicate a diagnostic of the engine: one with
+/// the same range and the same error code.
+fn deduplicated<'a>(
+    own: &'a [lsp::Diagnostic],
+    flycheck: &'a [lsp::Diagnostic],
+) -> impl Iterator<Item = &'a lsp::Diagnostic> + 'a {
+    flycheck.iter().filter(|diagnostic| {
+        diagnostic.code.is_none()
+            || !own
+                .iter()
+                .any(|it| it.range == diagnostic.range && it.code == diagnostic.code)
+    })
 }

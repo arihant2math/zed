@@ -548,7 +548,7 @@ fn config_schema_describes_the_initialization_options() {
     );
     let linter = &properties["externalLinter"]["properties"];
     assert_eq!(linter["tool"]["enum"], json!(["cargoCheck", "clippy"]));
-    assert_eq!(linter["runOnTheFly"]["default"], false);
+    assert_eq!(linter["runOnTheFly"]["default"], true);
     assert_eq!(linter["maxDurationMs"]["default"], 3000);
     assert_eq!(properties["procMacros"]["properties"]["attributes"]["default"], true);
     assert_eq!(
@@ -1916,4 +1916,172 @@ fn flycheck_messages_become_rustc_diagnostics() {
         ])
     );
     assert_eq!(diagnostics.len(), 1);
+}
+
+#[test]
+fn flycheck_suggestions_become_atomic_code_actions() {
+    use rover_db::Change;
+
+    const TEXT: &str = "#[derive(Debug)]\nstruct Pt { x: i32 }\nfn foo(x: &str) -> &str { x }\n";
+    let db = RoverDb::new();
+    let path = VfsPath::new_local("/rover-lsp-flycheck-fixes/src/lib.rs");
+    let mut change = Change::new();
+    change.set_file_text(path.clone(), TEXT);
+    db.apply_change(change).unwrap();
+    let file_id = db.vfs().file_id(&path).unwrap();
+    let offset = |needle: &str| TEXT.find(needle).unwrap() as u32;
+    let span = |start: u32, end: u32, replacement: Option<&str>, applicability: Option<&str>| {
+        json!({
+            "file_name": "src/lib.rs",
+            "byte_start": start,
+            "byte_end": end,
+            "line_start": 1,
+            "line_end": 1,
+            "column_start": 1,
+            "column_end": 1,
+            "is_primary": true,
+            "text": [],
+            "label": null,
+            "suggested_replacement": replacement,
+            "suggestion_applicability": applicability,
+            "expansion": null
+        })
+    };
+    let message = |text: &str, code: &str, spans: Value, children: Value| {
+        json!({
+            "reason": "compiler-message",
+            "package_id": "fixes 0.1.0",
+            "target": { "kind": ["lib"], "crate_types": ["lib"], "name": "fixes", "src_path": "/rover-lsp-flycheck-fixes/src/lib.rs" },
+            "message": {
+                "children": children,
+                "code": { "code": code, "explanation": null },
+                "level": "error",
+                "message": text,
+                "rendered": null,
+                "spans": spans
+            }
+        })
+        .to_string()
+    };
+    let help = |text: &str, spans: Value| {
+        json!({ "children": [], "code": null, "level": "help", "message": text, "rendered": null, "spans": spans })
+    };
+    let struct_ = offset("struct");
+    let lifetime = offset("(x");
+    let param = offset("&str");
+    let ret = TEXT.rfind("&str").unwrap() as u32;
+    let lines = vec![
+        message(
+            "the trait bound `Pt: Clone` is not satisfied",
+            "E0277",
+            json!([span(struct_, struct_ + 6, None, None)]),
+            json!([help(
+                "consider annotating `Pt` with `#[derive(Clone)]`",
+                json!([span(
+                    struct_,
+                    struct_,
+                    Some("#[derive(Clone)]\n"),
+                    Some("MaybeIncorrect")
+                )]),
+            )]),
+        ),
+        message(
+            "missing lifetime specifier",
+            "E0106",
+            json!([span(ret, ret + 1, None, None)]),
+            json!([help(
+                "consider introducing a named lifetime parameter",
+                json!([
+                    span(lifetime, lifetime, Some("<'a>"), Some("MachineApplicable")),
+                    span(param, param + 4, Some("&'a str"), Some("MachineApplicable")),
+                    span(ret, ret + 4, Some("&'a str"), Some("MachineApplicable")),
+                ]),
+            )]),
+        ),
+    ];
+    let result = rover_ide::annotator::RsExternalLinterResult::new(&lines, 10);
+    let mut diagnostics = FxHashMap::default();
+    crate::engine::flycheck::diagnostics(
+        &db,
+        camino::Utf8Path::new("/rover-lsp-flycheck-fixes"),
+        &result,
+        &mut diagnostics,
+    );
+    let uri = lsp::Url::parse("file:///rover-lsp-flycheck-fixes/src/lib.rs").unwrap();
+    let diagnostics = diagnostics.remove(&uri).unwrap();
+    assert_eq!(diagnostics.len(), 2);
+
+    let actions = |db: &RoverDb, diagnostic: &lsp::Diagnostic| -> Value {
+        let file_id = db.vfs().file_id(&path).unwrap();
+        let context = lsp::CodeActionContext {
+            diagnostics: vec![diagnostic.clone()],
+            only: None,
+            trigger_kind: None,
+        };
+        let range = FileRange {
+            file_id,
+            range: TextRange::empty(TextSize::new(0)),
+        };
+        let actions = crate::engine::flycheck::code_actions(db, range, &context);
+        let actions: Vec<Value> = actions
+            .iter()
+            .map(|it| {
+                let lsp::CodeActionOrCommand::CodeAction(action) = it else {
+                    panic!("a command: {it:?}");
+                };
+                json!({
+                    "title": action.title,
+                    "isPreferred": action.is_preferred,
+                    "edits": action.edit.as_ref().unwrap().changes.as_ref().unwrap()[&uri],
+                })
+            })
+            .collect();
+        json!(actions)
+    };
+    let edit = |line: u32, start: u32, end: u32, text: &str| {
+        json!({
+            "range": { "start": { "line": line, "character": start }, "end": { "line": line, "character": end } },
+            "newText": text,
+        })
+    };
+
+    // `#[derive(Clone)]` joins the existing `derive` attribute
+    assert_eq!(
+        actions(&db, &diagnostics[0]),
+        json!([{
+            "title": "External Linter: consider annotating `Pt` with `#[derive(Clone)]`",
+            "isPreferred": null,
+            "edits": [edit(0, 14, 14, ", Clone")],
+        }])
+    );
+    // Every span of the multipart suggestion is replaced by the one action
+    let lifetime_edits = json!([{
+        "title": "External Linter: consider introducing a named lifetime parameter",
+        "isPreferred": true,
+        "edits": [edit(2, 6, 6, "<'a>"), edit(2, 10, 14, "&'a str"), edit(2, 19, 23, "&'a str")],
+    }]);
+    assert_eq!(actions(&db, &diagnostics[1]), lifetime_edits);
+
+    // A line inserted above moves the diagnostic and the edits with it
+    let mut change = Change::new();
+    change.set_file_text(path.clone(), format!("\n{TEXT}"));
+    db.apply_change(change).unwrap();
+    let mut moved = diagnostics[1].clone();
+    moved.range.start.line += 1;
+    moved.range.end.line += 1;
+    assert_eq!(
+        actions(&db, &moved),
+        json!([{
+            "title": "External Linter: consider introducing a named lifetime parameter",
+            "isPreferred": true,
+            "edits": [edit(3, 6, 6, "<'a>"), edit(3, 10, 14, "&'a str"), edit(3, 19, 23, "&'a str")],
+        }])
+    );
+
+    // Outdated fixes are not offered
+    let mut change = Change::new();
+    change.set_file_text(path.clone(), TEXT.replace("x: &str", "y: String"));
+    db.apply_change(change).unwrap();
+    assert_eq!(actions(&db, &diagnostics[1]), json!([]));
+    assert_eq!(db.vfs().file_id(&path), Some(file_id));
 }

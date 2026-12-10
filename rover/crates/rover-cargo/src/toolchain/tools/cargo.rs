@@ -26,13 +26,13 @@ use serde_json::Value;
 
 use crate::cargo::{CargoConfig, CargoConstants, CfgOptions, EnvValue};
 use crate::project::workspace::{
-    CargoWorkspace, CargoWorkspaceData, Package, PackageId, PackageOrigin, StdlibCargo, Target,
-    TargetKind,
+    CargoWorkspace, CargoWorkspaceData, FeatureName, Package, PackageId, PackageOrigin,
+    StdlibCargo, Target, TargetKind,
 };
 use crate::toolchain::command_line::emulate_terminal_default;
 use crate::toolchain::impl_::{
-    BuildMessages, CargoMetadata, CargoMetadataException, CargoMetadataProject, CompilerMessage,
-    RustcVersion,
+    BuildMessages, CargoMetadata, CargoMetadataException, CargoMetadataProject, CargoTopMessage,
+    CompilerMessage, RustcVersion,
 };
 use crate::toolchain::rs_toolchain_base::{
     ORIGINAL_RUSTC_BOOTSTRAP, RUSTC_BOOTSTRAP, RUSTC_WRAPPER,
@@ -40,11 +40,17 @@ use crate::toolchain::rs_toolchain_base::{
 
 const RUSTUP_TOOLCHAIN: &str = "RUSTUP_TOOLCHAIN";
 use crate::toolchain::{
-    CargoCommandLine, EnvironmentVariablesData, ExternalLinter, RsToolchainBase, RustChannel,
+    BacktraceMode, CargoCommandLine, EnvironmentVariablesData, ExternalLinter, RsToolchainBase,
+    RustChannel,
 };
-use crate::util::{CargoPatch, ParametersListUtil, ToolchainUtilStrExt, absolute};
+use crate::util::{
+    CargoPatch, ParametersListUtil, ToolchainUtilPathExt, ToolchainUtilStrExt, absolute,
+};
 
-use super::{NO_ENV, RsTool, RustcExt, Rustup};
+use super::{NO_ENV, RsTool, RustcExt, Rustup, RustupExt};
+
+/// The Cargo subcommand of Clippy.
+const CLIPPY_EXECUTABLE: &str = "cargo-clippy";
 
 pub trait CargoExt {
     fn cargo(&self) -> Cargo;
@@ -430,7 +436,10 @@ impl Cargo {
         rustc_version: Option<&RustcVersion>,
     ) -> Option<String> {
         let expected = rustc_version.filter(|it| it.channel == RustChannel::Stable)?;
-        let actual = self.toolchain.rustc().query_version(Some(project_directory))?;
+        let actual = self
+            .toolchain
+            .rustc()
+            .query_version(Some(project_directory))?;
         (actual.semver != expected.semver || actual.channel != expected.channel)
             .then(|| expected.semver.to_string())
     }
@@ -533,7 +542,10 @@ impl Cargo {
         rustc_version: Option<&RustcVersion>,
     ) -> Option<String> {
         let expected = rustc_version?;
-        let actual = self.toolchain.rustc().query_version(Some(project_directory))?;
+        let actual = self
+            .toolchain
+            .rustc()
+            .query_version(Some(project_directory))?;
         if actual.semver == expected.semver && actual.commit_hash == expected.commit_hash {
             return None;
         }
@@ -609,6 +621,10 @@ impl Cargo {
 
     /// Runs `cargo check` or `cargo clippy` with JSON output. Only failures to start the
     /// process are errors.
+    ///
+    /// The features enabled in the project model are passed to Cargo, `RUST_BACKTRACE` is left
+    /// alone, and test targets are not checked when the project cannot build the test harness
+    /// (`no_std` crates and custom targets).
     pub fn check_project(
         &self,
         context: &dyn CargoProjectContext,
@@ -616,13 +632,17 @@ impl Cargo {
         args: &CargoCheckArgs,
         notifications: &dyn NotificationSink,
     ) -> RsProcessResult<ProcessOutput> {
-        let use_clippy = args.linter == ExternalLinter::Clippy
-            && !Rustup::check_need_install_clippy(
-                Some(&self.toolchain),
-                &args.cargo_project_directory,
-                notifications,
-            );
-        let check_command = if use_clippy { "clippy" } else { "check" };
+        let check_command = if self.use_clippy(args, notifications) {
+            "clippy"
+        } else {
+            "check"
+        };
+        // `cargo +channel` needs the `rustup` proxy
+        let channel = if self.toolchain.is_rustup_available() {
+            args.channel
+        } else {
+            RustChannel::Default
+        };
         let envs = EnvironmentVariablesData::create(
             args.envs
                 .iter()
@@ -631,64 +651,104 @@ impl Cargo {
             true,
         );
 
-        let command_line = match &args.kind {
+        match &args.kind {
             CargoCheckArgsKind::SpecificTarget { target } => {
-                let mut arguments = vec![
-                    "--message-format=json".to_owned(),
-                    "--no-default-features".to_owned(),
-                ];
-                let mut enabled_features: Vec<&String> = target
-                    .pkg()
-                    .feature_state()
-                    .iter()
-                    .filter(|(_, state)| state.is_enabled())
-                    .map(|(name, _)| name)
-                    .collect();
-                enabled_features.sort();
-                if !enabled_features.is_empty() {
-                    arguments.push("--features".to_owned());
-                    arguments.push(
-                        enabled_features
-                            .iter()
-                            .map(|it| it.as_str())
-                            .collect::<Vec<_>>()
-                            .join(" "),
-                    );
-                }
+                let mut arguments = vec!["--message-format=json".to_owned()];
+                arguments.extend(feature_arguments([target.pkg().clone()], false));
                 if *target.kind() != TargetKind::Test {
                     // Check `#[test]`/`#[cfg(test)]`
                     arguments.push("--tests".to_owned());
                 }
                 arguments.extend(ParametersListUtil::parse(&args.extra_arguments));
-                CargoCommandLine::for_target(
-                    target,
-                    check_command,
-                    arguments,
-                    args.channel,
-                    envs,
-                    false,
-                )
+                let command_line = CargoCommandLine {
+                    backtrace_mode: BacktraceMode::No,
+                    ..CargoCommandLine::for_target(
+                        target,
+                        check_command,
+                        arguments,
+                        channel,
+                        envs,
+                        false,
+                    )
+                };
+                self.execute(context, &command_line, owner, None, None)
+                    .ignore_exit_code()
             }
             CargoCheckArgsKind::FullWorkspace { all_targets } => {
-                let mut arguments = vec!["--message-format=json".to_owned(), "--all".to_owned()];
-                if *all_targets && self.check_support_for_build_check_all_targets() {
-                    arguments.push("--all-targets".to_owned());
+                let directory = &args.cargo_project_directory;
+                let workspace = context
+                    .find_cargo_project(&[], Some(directory))
+                    .and_then(|it| it.workspace);
+                let features = workspace.as_ref().map_or_else(Vec::new, |workspace| {
+                    let members = workspace
+                        .packages()
+                        .filter(|it| it.origin() == PackageOrigin::Workspace);
+                    feature_arguments(members, true)
+                });
+                let command_line = |all_targets: bool| {
+                    let mut arguments =
+                        vec!["--message-format=json".to_owned(), "--all".to_owned()];
+                    if all_targets {
+                        arguments.push("--all-targets".to_owned());
+                    }
+                    arguments.extend(features.iter().cloned());
+                    arguments.extend(ParametersListUtil::parse(&args.extra_arguments));
+                    CargoCommandLine {
+                        channel,
+                        environment_variables: envs.clone(),
+                        backtrace_mode: BacktraceMode::No,
+                        ..CargoCommandLine::with_arguments(
+                            check_command,
+                            directory.clone(),
+                            arguments,
+                        )
+                    }
+                };
+                let all_targets = *all_targets
+                    && workspace.as_ref().is_none_or(supports_test_harness)
+                    && self.check_support_for_build_check_all_targets();
+                let output = self
+                    .execute(context, &command_line(all_targets), owner, None, None)
+                    .ignore_exit_code()?;
+                if all_targets && !output.is_cancelled && is_test_harness_failure(&output) {
+                    tracing::info!("the test harness cannot be built in `{directory}`");
+                    return self
+                        .execute(context, &command_line(false), owner, None, None)
+                        .ignore_exit_code();
                 }
-                arguments.extend(ParametersListUtil::parse(&args.extra_arguments));
-                CargoCommandLine {
-                    channel: args.channel,
-                    environment_variables: envs,
-                    ..CargoCommandLine::with_arguments(
-                        check_command,
-                        args.cargo_project_directory.clone(),
-                        arguments,
-                    )
-                }
+                Ok(output)
             }
-        };
+        }
+    }
 
-        self.execute(context, &command_line, owner, None, None)
-            .ignore_exit_code()
+    /// Whether the linter runs `cargo clippy`: Clippy is selected and installed, by `rustup`
+    /// or along with the toolchain.
+    fn use_clippy(&self, args: &CargoCheckArgs, notifications: &dyn NotificationSink) -> bool {
+        if args.linter != ExternalLinter::Clippy {
+            return false;
+        }
+        if self.toolchain.is_rustup_available() {
+            return !Rustup::check_need_install_clippy(
+                Some(&self.toolchain),
+                &args.cargo_project_directory,
+                notifications,
+            );
+        }
+        let installed = self.toolchain.has_executable(CLIPPY_EXECUTABLE)
+            || self.toolchain.has_cargo_executable(CLIPPY_EXECUTABLE)
+            || env::var_os("PATH").is_some_and(|path| {
+                env::split_paths(&path)
+                    .filter_map(|it| Utf8PathBuf::from_path_buf(it).ok())
+                    .any(|dir| dir.has_executable(CLIPPY_EXECUTABLE))
+            });
+        if !installed {
+            notifications.notify(Notification::new(
+                "",
+                RsBundle::message("notification.content.not.installed", &[&"Clippy"]),
+                NotificationSeverity::Error,
+            ));
+        }
+        installed
     }
 
     pub fn to_colored_command_line(
@@ -1111,6 +1171,87 @@ impl CargoCheckArgs {
     }
 }
 
+/// `--no-default-features --features ...` enabling exactly the features the project model
+/// enables for `packages`, so that the linter checks the code Rover analyzes. Nothing when
+/// these are the features Cargo enables anyway, which keeps the build cache shared with plain
+/// Cargo commands. Features are prefixed with their package name when `qualified`.
+fn feature_arguments(packages: impl IntoIterator<Item = Package>, qualified: bool) -> Vec<String> {
+    let mut is_default = true;
+    let mut features = Vec::new();
+    for package in packages {
+        let state = package.feature_state();
+        let mut enabled: Vec<&FeatureName> = if state.is_empty() {
+            package.cargo_enabled_features().iter().collect()
+        } else {
+            let enabled: Vec<&FeatureName> = state
+                .iter()
+                .filter(|(_, state)| state.is_enabled())
+                .map(|(name, _)| name)
+                .collect();
+            is_default &= enabled.len() == package.cargo_enabled_features().len()
+                && enabled
+                    .iter()
+                    .all(|it| package.cargo_enabled_features().contains(*it));
+            enabled
+        };
+        enabled.sort();
+        features.extend(enabled.into_iter().map(|feature| {
+            if qualified {
+                format!("{}/{feature}", package.name())
+            } else {
+                feature.clone()
+            }
+        }));
+    }
+    if is_default {
+        return Vec::new();
+    }
+    let mut arguments = vec!["--no-default-features".to_owned()];
+    if !features.is_empty() {
+        arguments.push("--features".to_owned());
+        arguments.push(features.join(","));
+    }
+    arguments
+}
+
+/// Whether the targets of `workspace` can be compiled as tests: custom targets without
+/// `std`, like `thumbv7em-none-eabihf` or a `.json` target specification, have no `test`
+/// crate.
+fn supports_test_harness(workspace: &CargoWorkspace) -> bool {
+    let is_custom_target =
+        |target: &String| target.ends_with(".json") || target.split('-').any(|part| part == "none");
+    !workspace
+        .cfg_options()
+        .is_name_value_enabled("target_os", "none")
+        && !workspace
+            .cargo_config()
+            .build_targets
+            .iter()
+            .any(is_custom_target)
+}
+
+/// Whether a run with `--all-targets` failed because the test harness of a `no_std` crate
+/// cannot be built: the `test` crate is missing, or the panic handler of the crate clashes
+/// with the one of `std`.
+fn is_test_harness_failure(output: &ProcessOutput) -> bool {
+    output.stdout_lines().into_iter().any(|line| {
+        let Some(message) = serde_json::from_str::<Value>(line)
+            .ok()
+            .and_then(|json| CargoTopMessage::from_json(&json))
+        else {
+            return false;
+        };
+        let message = message.message;
+        match message.code.as_ref().map(|it| it.code.as_str()) {
+            Some("E0463") => {
+                message.message.contains("`test`") || message.message.contains("`std`")
+            }
+            Some("E0152") => message.message.contains("duplicate lang item"),
+            _ => false,
+        }
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CargoCallType {
     Metadata,
@@ -1345,6 +1486,7 @@ mod tests {
     use crate::project::workspace::{CargoWorkspaceDataPackage, CargoWorkspaceDataTarget};
     use crate::toolchain::RsLocalToolchain;
     use crate::toolchain::impl_::RustChannel as Channel;
+    use rustc_hash::FxHashSet;
 
     fn args(args: &[&str]) -> Vec<String> {
         args.iter().map(|it| it.to_string()).collect()
@@ -1681,6 +1823,140 @@ mod tests {
         );
     }
 
+    fn featured_workspace(cfg_options: CfgOptions, build_targets: &[&str]) -> CargoWorkspace {
+        let foo = CargoWorkspaceDataPackage {
+            content_root_url: "/ws/foo".to_owned(),
+            enabled_features: ["default", "a"].map(str::to_owned).into_iter().collect(),
+            ..package(
+                "foo",
+                PackageOrigin::Workspace,
+                vec![lib("foo", "foo")],
+                &[("default", &["a"]), ("a", &[]), ("b", &[])],
+            )
+        };
+        let bar = CargoWorkspaceDataPackage {
+            content_root_url: "/ws/bar".to_owned(),
+            ..package(
+                "bar",
+                PackageOrigin::Workspace,
+                vec![lib("bar", "bar")],
+                &[],
+            )
+        };
+        let data = CargoWorkspaceData {
+            packages: vec![foo, bar],
+            ..CargoWorkspaceData::default()
+        };
+        CargoWorkspace::deserialize(
+            Utf8PathBuf::from("/ws/Cargo.toml"),
+            &data,
+            cfg_options,
+            CargoConfig {
+                build_targets: args(build_targets),
+                ..CargoConfig::default()
+            },
+        )
+        .with_disabled_features(&FxHashMap::default())
+    }
+
+    #[test]
+    fn check_feature_arguments() {
+        let workspace = featured_workspace(CfgOptions::default(), &[]);
+        let foo = workspace.find_package_by_name("foo", None).unwrap();
+        // Rover enables all the features of workspace members, Cargo only the default ones
+        assert_eq!(
+            feature_arguments([foo.clone()], false),
+            ["--no-default-features", "--features", "a,b,default"]
+        );
+        assert_eq!(
+            feature_arguments(workspace.packages(), true),
+            [
+                "--no-default-features",
+                "--features",
+                "foo/a,foo/b,foo/default"
+            ]
+        );
+
+        let disabled =
+            FxHashMap::from_iter([(foo.root_directory(), FxHashSet::from_iter(["b".to_owned()]))]);
+        let workspace = workspace.with_disabled_features(&disabled);
+        assert!(feature_arguments(workspace.packages(), true).is_empty());
+        let foo = workspace.find_package_by_name("foo", None).unwrap();
+        assert!(feature_arguments([foo], false).is_empty());
+
+        let disabled = FxHashMap::from_iter([(
+            workspace
+                .find_package_by_name("foo", None)
+                .unwrap()
+                .root_directory(),
+            FxHashSet::from_iter(["default".to_owned(), "a".to_owned(), "b".to_owned()]),
+        )]);
+        let workspace = workspace.with_disabled_features(&disabled);
+        assert_eq!(
+            feature_arguments(workspace.packages(), true),
+            ["--no-default-features"]
+        );
+    }
+
+    #[test]
+    fn test_harness_support() {
+        assert!(supports_test_harness(&featured_workspace(
+            CfgOptions::parse(&["unix", "target_os=\"linux\""]),
+            &["x86_64-unknown-linux-gnu"],
+        )));
+        assert!(!supports_test_harness(&featured_workspace(
+            CfgOptions::parse(&["target_os=\"none\""]),
+            &[],
+        )));
+        assert!(!supports_test_harness(&featured_workspace(
+            CfgOptions::default(),
+            &["thumbv7em-none-eabihf"],
+        )));
+        assert!(!supports_test_harness(&featured_workspace(
+            CfgOptions::default(),
+            &["/ws/kernel.json"],
+        )));
+    }
+
+    #[test]
+    fn test_harness_failures() {
+        fn output(code: &str, message: &str) -> ProcessOutput {
+            let message = serde_json::json!({
+                "reason": "compiler-message",
+                "package_id": "kernel 0.1.0",
+                "target": { "kind": ["lib"], "crate_types": ["lib"], "name": "kernel", "src_path": "/ws/src/lib.rs" },
+                "message": {
+                    "message": message,
+                    "code": { "code": code, "explanation": null },
+                    "level": "error",
+                    "spans": [],
+                    "children": [],
+                    "rendered": null,
+                },
+            });
+            ProcessOutput {
+                stdout: format!("{message}\n"),
+                ..ProcessOutput::default()
+            }
+        }
+        assert!(is_test_harness_failure(&output(
+            "E0463",
+            "can't find crate for `test`"
+        )));
+        assert!(is_test_harness_failure(&output(
+            "E0152",
+            "found duplicate lang item `panic_impl`"
+        )));
+        assert!(!is_test_harness_failure(&output(
+            "E0463",
+            "can't find crate for `serde`"
+        )));
+        assert!(!is_test_harness_failure(&output(
+            "E0308",
+            "mismatched types"
+        )));
+    }
+
     #[test]
     fn normalize_paths() {
         assert_eq!(normalize(Utf8Path::new("/a/./b/../c")), "/a/c");
@@ -1819,6 +2095,95 @@ mod process_tests {
         );
         assert_eq!(output.exit_code, 101);
         assert_eq!(sink.take().len(), 1);
+    }
+
+    /// Replaces the fake `cargo` of `fake` with `script`, and removes `rustup`.
+    fn without_rustup(fake: &FakeToolchain, script: &str) {
+        use std::os::unix::fs::PermissionsExt;
+
+        let bin = fake.bin();
+        fs::remove_file(bin.join("rustup")).unwrap();
+        for (name, script) in [("cargo", script), ("cargo-clippy", "#!/bin/sh\n")] {
+            fs::write(bin.join(name), script).unwrap();
+            fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+
+    #[test]
+    fn check_project_with_clippy_without_rustup() {
+        let fake = FakeToolchain::new();
+        without_rustup(
+            &fake,
+            r#"#!/bin/sh
+case "$*" in
+"help check")
+    echo '      --all-targets         Check all targets' ;;
+*)
+    echo "$* backtrace=${RUST_BACKTRACE-unset}" ;;
+esac
+"#,
+        );
+        let cargo = fake.toolchain.cargo();
+        let sink = RecordingNotificationSink::default();
+        let args = CargoCheckArgs::for_cargo_project(
+            fake.path(),
+            true,
+            ExternalLinter::Clippy,
+            "",
+            RustChannel::Nightly,
+            BTreeMap::new(),
+        );
+        let output = cargo
+            .check_project(
+                &NoCargoProjectContext,
+                &CancellationToken::never(),
+                &args,
+                &sink,
+            )
+            .unwrap();
+        // No `+nightly`, which only the `rustup` proxy understands
+        assert_eq!(
+            output.stdout,
+            "clippy --message-format=json --all --all-targets backtrace=unset\n"
+        );
+        assert!(sink.take().is_empty());
+    }
+
+    #[test]
+    fn check_project_without_test_harness() {
+        let fake = FakeToolchain::new();
+        without_rustup(
+            &fake,
+            r#"#!/bin/sh
+case "$*" in
+"help check")
+    echo '      --all-targets         Check all targets' ;;
+*--all-targets*)
+    echo '{"reason":"compiler-message","package_id":"kernel 0.1.0","target":{"kind":["lib"],"crate_types":["lib"],"name":"kernel","src_path":"/kernel/src/lib.rs"},"message":{"message":"can'"'"'t find crate for `test`","code":{"code":"E0463","explanation":null},"level":"error","spans":[],"children":[],"rendered":null}}'
+    exit 101 ;;
+*)
+    echo "$*" ;;
+esac
+"#,
+        );
+        let cargo = fake.toolchain.cargo();
+        let args = CargoCheckArgs::for_cargo_project(
+            fake.path(),
+            true,
+            ExternalLinter::CargoCheck,
+            "",
+            RustChannel::Default,
+            BTreeMap::new(),
+        );
+        let output = cargo
+            .check_project(
+                &NoCargoProjectContext,
+                &CancellationToken::never(),
+                &args,
+                &RecordingNotificationSink::default(),
+            )
+            .unwrap();
+        assert_eq!(output.stdout, "check --message-format=json --all\n");
     }
 
     #[test]

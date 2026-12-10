@@ -445,14 +445,33 @@ impl EngineHooks for TestHooks {
         let file_id = file_id.expect("the flycheck of a document");
         self.flychecks.fetch_add(1, Ordering::SeqCst);
         let uri = convert::file_url(db, file_id).unwrap();
-        let diagnostic = lsp::Diagnostic {
+        let mut diagnostics = vec![lsp::Diagnostic {
             range: lsp::Range::default(),
             severity: Some(lsp::DiagnosticSeverity::WARNING),
             source: Some("rustc".to_owned()),
             message: "unused variable".to_owned(),
             ..lsp::Diagnostic::default()
-        };
-        Some(FxHashMap::from_iter([(uri, vec![diagnostic])]))
+        }];
+        // Rover reports `E0308` at every `bad` as well
+        let text = db.file_text(file_id).unwrap_or_default();
+        let line_index = LineIndex::new(&text);
+        for (offset, word) in text.match_indices("bad") {
+            let range = convert::range(
+                &line_index,
+                TextRange::at(TextSize::new(offset as u32), TextSize::of(word)),
+            );
+            for code in ["E0308", "E0599"] {
+                diagnostics.push(lsp::Diagnostic {
+                    range,
+                    severity: Some(lsp::DiagnosticSeverity::ERROR),
+                    code: Some(lsp::NumberOrString::String(code.to_owned())),
+                    source: Some("rustc".to_owned()),
+                    message: format!("rustc {code}"),
+                    ..lsp::Diagnostic::default()
+                });
+            }
+        }
+        Some(FxHashMap::from_iter([(uri, diagnostics)]))
     }
 
     fn join_lines(
@@ -985,6 +1004,44 @@ fn rust_analyzer_extensions() {
     client.notify("rust-analyzer/cancelFlycheck", Value::Null);
     client.notify("rust-analyzer/clearFlycheck", Value::Null);
     assert_eq!(client.diagnostics(MAIN_RS, 1), json!([]));
+    assert!(client.shutdown());
+}
+
+#[test]
+fn flycheck_does_not_duplicate_own_diagnostics() {
+    let hooks = Arc::new(TestHooks::default());
+    let mut client = TestClient::initialized(hooks.clone());
+    client.open(MAIN_RS, "fn main() { bad }\n");
+    assert_eq!(client.diagnostics(MAIN_RS, 1)[0]["message"], "bad word");
+    client.notify(
+        "rust-analyzer/runFlycheck",
+        json!({ "textDocument": { "uri": MAIN_RS } }),
+    );
+    let diagnostics = loop {
+        let diagnostics = client.diagnostics(MAIN_RS, 1);
+        if diagnostics.as_array().unwrap().len() > 1 {
+            break diagnostics;
+        }
+    };
+    let reported: Vec<(&str, &str)> = diagnostics
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| {
+            (
+                it["source"].as_str().unwrap(),
+                it["message"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        reported,
+        [
+            ("rover", "bad word"),
+            ("rustc", "unused variable"),
+            ("rustc", "rustc E0599"),
+        ]
+    );
     assert!(client.shutdown());
 }
 

@@ -83,7 +83,7 @@ impl Default for ExternalLinterOptions {
     fn default() -> ExternalLinterOptions {
         ExternalLinterOptions {
             tool: LinterTool::default(),
-            run_on_the_fly: false,
+            run_on_the_fly: true,
             channel: LinterChannel::default(),
             additional_arguments: String::new(),
             envs: BTreeMap::new(),
@@ -310,7 +310,7 @@ pub fn schema() -> Value {
                         ),
                         (
                             "runOnTheFly",
-                            boolean(false, "Runs the external linter whenever a file is saved."),
+                            boolean(true, "Runs the external linter whenever a file is saved."),
                         ),
                         (
                             "channel",

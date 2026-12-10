@@ -61,6 +61,139 @@ impl RustcMessage {
         }
         (span.is_valid() && !span.file_name.starts_with('<')).then_some(span)
     }
+
+    /// The suggestions of the message and of its children, in order. A suggestion applies all
+    /// the replacements suggested by one message at once (multipart suggestions), except that
+    /// overlapping replacements are alternatives, each a suggestion of its own.
+    pub fn suggestions(&self) -> Vec<RustcSuggestion> {
+        let mut suggestions = Vec::new();
+        self.collect_suggestions(&mut suggestions);
+        suggestions
+    }
+
+    fn collect_suggestions(&self, suggestions: &mut Vec<RustcSuggestion>) {
+        let replacements: Vec<(RustcReplacement, Applicability)> = self
+            .spans
+            .iter()
+            .filter_map(|span| {
+                let replacement = RustcReplacement::from_span(span)?;
+                let applicability = span
+                    .suggestion_applicability
+                    .unwrap_or(Applicability::Unspecified);
+                Some((replacement, applicability))
+            })
+            .collect();
+        let are_alternatives = replacements
+            .iter()
+            .enumerate()
+            .any(|(index, (a, _))| replacements[index + 1..].iter().any(|(b, _)| a.overlaps(b)));
+        if are_alternatives {
+            suggestions.extend(
+                replacements
+                    .into_iter()
+                    .map(|(replacement, applicability)| RustcSuggestion {
+                        message: self.message.clone(),
+                        applicability,
+                        replacements: vec![replacement],
+                    }),
+            );
+        } else if !replacements.is_empty() {
+            let applicability = replacements
+                .iter()
+                .map(|(_, applicability)| *applicability)
+                .max_by_key(|it| it.rank())
+                .unwrap_or(Applicability::Unspecified);
+            suggestions.push(RustcSuggestion {
+                message: self.message.clone(),
+                applicability,
+                replacements: replacements.into_iter().map(|(it, _)| it).collect(),
+            });
+        }
+        for child in &self.children {
+            child.collect_suggestions(suggestions);
+        }
+    }
+
+    /// All the machine-applicable suggestions of the message merged into one, the way
+    /// `cargo fix` applies them: a suggestion overlapping an earlier one is skipped. `None`
+    /// unless at least two suggestions are merged.
+    pub fn machine_applicable_suggestion(&self) -> Option<RustcSuggestion> {
+        let mut merged: Vec<RustcSuggestion> = Vec::new();
+        for suggestion in self.suggestions() {
+            if suggestion.applicability != Applicability::MachineApplicable {
+                continue;
+            }
+            let overlaps = merged.iter().any(|it| {
+                it.replacements
+                    .iter()
+                    .any(|a| suggestion.replacements.iter().any(|b| a.overlaps(b)))
+            });
+            if !overlaps && !merged.contains(&suggestion) {
+                merged.push(suggestion);
+            }
+        }
+        if merged.len() < 2 {
+            return None;
+        }
+        Some(RustcSuggestion {
+            message: self.message.clone(),
+            applicability: Applicability::MachineApplicable,
+            replacements: merged.into_iter().flat_map(|it| it.replacements).collect(),
+        })
+    }
+}
+
+/// A change suggested by the compiler: all its replacements must be applied together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RustcSuggestion {
+    pub message: String,
+    /// The least certain applicability of the replacements.
+    pub applicability: Applicability,
+    pub replacements: Vec<RustcReplacement>,
+}
+
+/// The replacement of the bytes `byte_start..byte_end` of a file with `text`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RustcReplacement {
+    /// Relative to the working directory of Cargo, or absolute.
+    pub file_name: String,
+    pub byte_start: u32,
+    pub byte_end: u32,
+    pub text: String,
+}
+
+impl RustcReplacement {
+    /// The replacement suggested by `span`, if it suggests one in a real file.
+    fn from_span(span: &RustcSpan) -> Option<RustcReplacement> {
+        let text = span.suggested_replacement.as_ref()?;
+        if !span.is_valid() || span.byte_end < span.byte_start || span.file_name.starts_with('<') {
+            return None;
+        }
+        Some(RustcReplacement {
+            file_name: span.file_name.clone(),
+            byte_start: span.byte_start,
+            byte_end: span.byte_end,
+            text: text.clone(),
+        })
+    }
+
+    /// Whether both replacements change the same text: their ranges intersect, or they insert
+    /// at the same place. An insertion at the boundary of a replaced range does not overlap it.
+    pub fn overlaps(&self, other: &RustcReplacement) -> bool {
+        if self.file_name != other.file_name {
+            return false;
+        }
+        let (a, b) = (
+            self.byte_start..self.byte_end,
+            other.byte_start..other.byte_end,
+        );
+        match (a.is_empty(), b.is_empty()) {
+            (true, true) => a.start == b.start,
+            (true, false) => b.start < a.start && a.start < b.end,
+            (false, true) => a.start < b.start && b.start < a.end,
+            (false, false) => a.start < b.end && b.start < a.end,
+        }
+    }
 }
 
 /// <https://doc.rust-lang.org/nightly/nightly-rustc/rustc_errors/json/struct.DiagnosticCode.html>
@@ -146,6 +279,18 @@ pub enum Applicability {
     MaybeIncorrect,
     HasPlaceholders,
     Unspecified,
+}
+
+impl Applicability {
+    /// The position in the declaration order of rustc: the more certain, the lower.
+    pub fn rank(self) -> u8 {
+        match self {
+            Applicability::MachineApplicable => 0,
+            Applicability::MaybeIncorrect => 1,
+            Applicability::HasPlaceholders => 2,
+            Applicability::Unspecified => 3,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,6 +438,144 @@ mod tests {
             "suggestion_applicability": "MachineApplicable",
             "expansion": null
         })
+    }
+
+    fn replacement_span(byte_start: u32, byte_end: u32, text: &str, applicability: &str) -> Value {
+        let mut span = span_json(1, byte_start + 1, 1, byte_end + 1);
+        span["byte_start"] = json!(byte_start);
+        span["byte_end"] = json!(byte_end);
+        span["suggested_replacement"] = json!(text);
+        span["suggestion_applicability"] = json!(applicability);
+        span
+    }
+
+    fn message(message: &str, spans: Vec<Value>, children: Vec<Value>) -> Value {
+        json!({
+            "message": message,
+            "code": null,
+            "level": "help",
+            "spans": spans,
+            "children": children,
+            "rendered": null,
+        })
+    }
+
+    fn replacement(byte_start: u32, byte_end: u32, text: &str) -> RustcReplacement {
+        RustcReplacement {
+            file_name: "src/main.rs".to_owned(),
+            byte_start,
+            byte_end,
+            text: text.to_owned(),
+        }
+    }
+
+    #[test]
+    fn multipart_suggestions() {
+        let json = message(
+            "mismatched types",
+            vec![span_json(1, 1, 1, 2)],
+            vec![
+                message(
+                    "use a lifetime",
+                    vec![
+                        replacement_span(3, 3, "<'a>", "MachineApplicable"),
+                        replacement_span(10, 11, "&'a T", "MaybeIncorrect"),
+                    ],
+                    Vec::new(),
+                ),
+                message(
+                    "consider importing one of these",
+                    vec![
+                        replacement_span(0, 0, "use a::A;\n", "MaybeIncorrect"),
+                        replacement_span(0, 0, "use b::A;\n", "MaybeIncorrect"),
+                    ],
+                    Vec::new(),
+                ),
+            ],
+        );
+        let message = RustcMessage::deserialize(&json).unwrap();
+        assert_eq!(
+            message.suggestions(),
+            [
+                RustcSuggestion {
+                    message: "use a lifetime".to_owned(),
+                    applicability: Applicability::MaybeIncorrect,
+                    replacements: vec![replacement(3, 3, "<'a>"), replacement(10, 11, "&'a T")],
+                },
+                RustcSuggestion {
+                    message: "consider importing one of these".to_owned(),
+                    applicability: Applicability::MaybeIncorrect,
+                    replacements: vec![replacement(0, 0, "use a::A;\n")],
+                },
+                RustcSuggestion {
+                    message: "consider importing one of these".to_owned(),
+                    applicability: Applicability::MaybeIncorrect,
+                    replacements: vec![replacement(0, 0, "use b::A;\n")],
+                },
+            ]
+        );
+        assert_eq!(message.machine_applicable_suggestion(), None);
+    }
+
+    #[test]
+    fn machine_applicable_suggestions_are_merged() {
+        let json = message(
+            "unused imports",
+            vec![span_json(1, 1, 1, 2)],
+            vec![
+                message(
+                    "remove the unused imports",
+                    vec![
+                        replacement_span(4, 9, "", "MachineApplicable"),
+                        replacement_span(12, 15, "", "MachineApplicable"),
+                    ],
+                    Vec::new(),
+                ),
+                message(
+                    "overlapping",
+                    vec![replacement_span(5, 6, "x", "MachineApplicable")],
+                    Vec::new(),
+                ),
+                message(
+                    "maybe",
+                    vec![replacement_span(20, 21, "y", "MaybeIncorrect")],
+                    Vec::new(),
+                ),
+                message(
+                    "add a semicolon",
+                    vec![replacement_span(30, 30, ";", "MachineApplicable")],
+                    Vec::new(),
+                ),
+            ],
+        );
+        let message = RustcMessage::deserialize(&json).unwrap();
+        assert_eq!(message.suggestions().len(), 4);
+        assert_eq!(
+            message.machine_applicable_suggestion(),
+            Some(RustcSuggestion {
+                message: "unused imports".to_owned(),
+                applicability: Applicability::MachineApplicable,
+                replacements: vec![
+                    replacement(4, 9, ""),
+                    replacement(12, 15, ""),
+                    replacement(30, 30, ";"),
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn replacement_overlaps() {
+        assert!(replacement(1, 4, "").overlaps(&replacement(3, 5, "")));
+        assert!(!replacement(1, 3, "").overlaps(&replacement(3, 5, "")));
+        assert!(replacement(2, 2, "a").overlaps(&replacement(2, 2, "b")));
+        assert!(replacement(2, 2, "a").overlaps(&replacement(1, 3, "")));
+        assert!(!replacement(3, 3, "a").overlaps(&replacement(1, 3, "")));
+        let other_file = RustcReplacement {
+            file_name: "src/lib.rs".to_owned(),
+            ..replacement(1, 4, "")
+        };
+        assert!(!replacement(1, 4, "").overlaps(&other_file));
     }
 
     #[test]

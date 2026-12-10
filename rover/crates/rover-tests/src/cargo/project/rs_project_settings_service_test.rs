@@ -67,7 +67,7 @@ fn external_linter_serialization(_ctx: &MethodContext<'_>) {
                   <entry key="ABC" value="123" />
                 </map>
               </option>
-              <option name="runOnTheFly" value="true" />
+              <option name="runOnTheFly" value="false" />
               <option name="tool" value="Clippy" />
             </RsExternalLinterProjectSettings>
         "#;
@@ -79,7 +79,8 @@ fn external_linter_serialization(_ctx: &MethodContext<'_>) {
         service.envs()
     );
     assert_eq!(ExternalLinter::Clippy, service.tool());
-    assert!(service.run_on_the_fly());
+    // The linter runs on the fly by default, so only turning it off is serialized
+    assert!(!service.run_on_the_fly());
 }
 
 fn rust_serialization(_ctx: &MethodContext<'_>) {

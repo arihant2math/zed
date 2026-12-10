@@ -275,9 +275,10 @@ impl RsExternalLinterUtilsExt for Vec<Annotation> {
             annotation.highlight_kind = Some(convert_severity(message.severity));
             annotation.needs_update_on_typing = true;
 
-            let mut applicable = message.quick_fixes.into_iter().filter(|fix| {
-                applicability_rank(fix.applicability) <= applicability_rank(min_applicability)
-            });
+            let mut applicable = message
+                .quick_fixes
+                .into_iter()
+                .filter(|fix| fix.applicability.rank() <= min_applicability.rank());
             if let (Some(fix), None) = (applicable.next(), applicable.next()) {
                 let element = find_element_at(&root, fix.text_range.start())
                     .or_else(|| find_element_at(&root, fix.text_range.end() - TextSize::new(1)));
@@ -305,16 +306,6 @@ fn token_element(token: &SyntaxToken) -> PsiNode<RsNode> {
     PsiNode::new(RsNode::from(
         token.parent().expect("a token always has a parent"),
     ))
-}
-
-/// The position of `applicability` in the order of the Rustc `Applicability` declaration.
-fn applicability_rank(applicability: Applicability) -> u8 {
-    match applicability {
-        Applicability::MachineApplicable => 0,
-        Applicability::MaybeIncorrect => 1,
-        Applicability::HasPlaceholders => 2,
-        Applicability::Unspecified => 3,
-    }
 }
 
 fn convert_severity(severity: HighlightSeverity) -> ProblemHighlightType {

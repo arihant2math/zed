@@ -21,6 +21,8 @@ pub mod rs_error_annotator;
 pub use self::rs_error_annotator::*;
 pub mod rs_expression_annotator;
 pub use self::rs_expression_annotator::*;
+pub mod rs_external_linter_fixes;
+pub use self::rs_external_linter_fixes::*;
 pub mod rs_external_linter_pass;
 pub use self::rs_external_linter_pass::*;
 pub mod rs_external_linter_utils;

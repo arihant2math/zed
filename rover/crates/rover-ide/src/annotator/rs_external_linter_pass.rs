@@ -144,9 +144,8 @@ fn is_annotation_pass_enabled(db: &RoverDb) -> bool {
 pub struct RsExternalLinterPassFactory;
 
 impl RsExternalLinterPassFactory {
-    /// The delay in milliseconds merging consecutive linter updates of a file.
-    pub const TIME_SPAN: u64 = 300;
-
+    /// The pass of a changed file. It starts the linter right away: there is no delay merging
+    /// consecutive updates, the linter result being shared by the files of a workspace.
     pub fn create_highlighting_pass(
         &self,
         file_id: FileId,
