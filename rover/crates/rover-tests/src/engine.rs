@@ -65,9 +65,9 @@ use rover_test_harness::hooks::{
     ConsoleFold, DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult,
     ItemWithAttrs, LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis,
     MultiResolvedReference, ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext,
-    RefactoringRequest,
-    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
-    SuggestedSignatureChange, TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
+    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    RunConfigurationProducerKind, SuggestedSignatureChange, TestEngineHooks, TodoItem,
+    TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -414,6 +414,27 @@ impl TestEngineHooks for RoverEngine {
             db,
             editor,
             previous_commands,
+            invocation_count,
+            auto_insert_single,
+        )
+    }
+
+    fn complete_in_code_fragment(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        file: FileId,
+        offset: TextSize,
+        constructor: &str,
+        invocation_count: u32,
+        auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        completion::complete_in_code_fragment(
+            db,
+            editor,
+            file,
+            offset,
+            constructor,
             invocation_count,
             auto_insert_single,
         )

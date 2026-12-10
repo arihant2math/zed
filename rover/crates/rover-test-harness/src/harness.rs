@@ -14,6 +14,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, LazyLock};
 
 use rover_base::colors::RsColor;
+use rover_base::ids::FileId;
 use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
@@ -2215,6 +2216,109 @@ impl RsConsoleFoldingTestBase {
             "`//foldstart` without a matching `//foldend`"
         );
         (input, expected_folds)
+    }
+}
+
+/// The name of the file of a code fragment, the `LightVirtualFile` of `RsCodeFragment`.
+pub const CODE_FRAGMENT_FILE_NAME: &str = "fragment.rs";
+
+test_base!(
+    /// `RsCodeFragmentCompletionTestBase` with `RsCodeFragmentCompletionTestFixture`: completion
+    /// in a code fragment made by the Kotlin constructor `constructor` (e.g.
+    /// `RsDebuggerExpressionCodeFragment`) in the context of the element at the caret of a file.
+    RsCodeFragmentCompletionTestBase {
+        constructor: String
+    }
+);
+
+impl RsCodeFragmentCompletionTestBase {
+    pub fn new(constructor: &str) -> RsCodeFragmentCompletionTestBase {
+        RsCodeFragmentCompletionTestBase {
+            base: RsTestBase::new(),
+            constructor: constructor.to_owned(),
+        }
+    }
+
+    /// `RsCodeFragmentCompletionTestFixture.prepare(Data(context, fragment))`: the context in
+    /// `main.rs`, then the fragment in the context of the element at its caret opened in the
+    /// editor; returns the file and caret offset of the context.
+    #[track_caller]
+    fn prepare(fixture: &mut TestFixture, context: &str, fragment: &str) -> (FileId, TextSize) {
+        let context = trim_indent(context);
+        assert!(
+            has_caret_marker(&context),
+            "Please, add `/*caret*/` or `<caret>` marker to\n{context}"
+        );
+        let file = fixture.inline_main(&context);
+        assert!(
+            fragment.contains("<caret>"),
+            "Please, add `<caret>` marker to\n{fragment}"
+        );
+        let offset = fixture.caret_offset();
+        fixture.configure_by_text_named(CODE_FRAGMENT_FILE_NAME, fragment);
+        (file, offset)
+    }
+
+    /// The lookup strings of a basic completion in the fragment, or `None` when its single
+    /// variant was inserted, like `myFixture.completeBasic()`.
+    #[track_caller]
+    fn complete(
+        &self,
+        fixture: &mut TestFixture,
+        context: &str,
+        fragment: &str,
+    ) -> Option<Vec<String>> {
+        let (file, offset) = Self::prepare(fixture, context, fragment);
+        let hooks = fixture.hooks().clone();
+        let outcome = fixture.with_editor(|db, editor| {
+            expect_hook(hooks.complete_in_code_fragment(
+                db,
+                editor,
+                file,
+                offset,
+                &self.constructor,
+                1,
+                false,
+            ))
+        });
+        match outcome {
+            CompletionOutcome::Lookup(variants) => {
+                Some(variants.into_iter().map(|it| it.lookup_string).collect())
+            }
+            CompletionOutcome::Inserted => None,
+        }
+    }
+
+    /// `checkContainsCompletion(context, fragment, variant)`.
+    #[track_caller]
+    pub fn check_contains_completion(&self, context: &str, fragment: &str, variant: &str) {
+        self.base.run(|fixture| {
+            let lookups = self
+                .complete(fixture, context, fragment)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "Expected completions that contain [{variant}], but no completions found"
+                    )
+                });
+            assert!(
+                lookups.iter().any(|it| it == variant),
+                "Expected completions that contain {variant}, but got {lookups:?}"
+            );
+        });
+    }
+
+    /// `checkNotContainsCompletion(context, fragment, variant)`.
+    #[track_caller]
+    pub fn check_not_contains_completion(&self, context: &str, fragment: &str, variant: &str) {
+        self.base.run(|fixture| {
+            let lookups = self.complete(fixture, context, fragment).unwrap_or_else(|| {
+                panic!("Expected completions that don't contain [{variant}], but got single variant")
+            });
+            assert!(
+                lookups.iter().all(|it| it != variant),
+                "Expected completions that don't contain {variant}, but got {lookups:?}"
+            );
+        });
     }
 }
 

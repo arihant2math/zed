@@ -1,9 +1,10 @@
 //! Basic completion and lookup item selection, what `CodeCompletionHandlerBase` does: the
-//! contributors run on a copy of the file (or of the console code fragment) with the dummy
+//! contributors run on a copy of the file (or of the code fragment) with the dummy
 //! identifier inserted at the caret.
 
 use std::sync::{Arc, LazyLock};
 
+use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement};
 use rover_core::psi::ext::RsElementExt;
@@ -50,6 +51,13 @@ enum Target<'a> {
     File,
     /// The editor holds the input of a console that executed these commands.
     Console(&'a [String]),
+    /// The editor holds a code fragment made by the Kotlin constructor `constructor` in the
+    /// context of the element at `offset` of `file`.
+    CodeFragment {
+        file: FileId,
+        offset: TextSize,
+        constructor: &'a str,
+    },
 }
 
 /// The `RsReplCodeFragment` of the console input `text` after `previous_commands`, set up the
@@ -100,6 +108,17 @@ fn run_completion_in(
         Target::Console(previous_commands) => {
             Some(console_fragment(db, editor.text(), previous_commands)?)
         }
+        Target::CodeFragment {
+            file,
+            offset,
+            constructor,
+        } => Some(super::highlight::code_fragment(
+            db,
+            file,
+            offset,
+            constructor,
+            editor.text(),
+        )?),
     };
     let is_toml = fragment.is_none()
         && db
@@ -270,6 +289,30 @@ pub fn complete_in_console(
         invocation_count,
         auto_insert_single,
         Target::Console(previous_commands),
+    )
+}
+
+/// [`complete`] in a code fragment made by the Kotlin constructor `constructor` in the
+/// context of the element at `offset` of `file`.
+pub fn complete_in_code_fragment(
+    db: &RoverDb,
+    editor: &mut Editor,
+    file: FileId,
+    offset: TextSize,
+    constructor: &str,
+    invocation_count: u32,
+    auto_insert_single: bool,
+) -> HookResult<CompletionOutcome> {
+    complete_in(
+        db,
+        editor,
+        invocation_count,
+        auto_insert_single,
+        Target::CodeFragment {
+            file,
+            offset,
+            constructor,
+        },
     )
 }
 

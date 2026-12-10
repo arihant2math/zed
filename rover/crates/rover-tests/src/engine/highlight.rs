@@ -554,6 +554,35 @@ pub fn highlight_infos(
     Ok(infos)
 }
 
+/// The code fragment with the text `text` made by the Kotlin constructor `constructor` in the
+/// context of the innermost Rust element at `offset` of `file`.
+pub(super) fn code_fragment(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    constructor: &str,
+    text: &str,
+) -> HookResult<RsCodeFragment> {
+    let root = file_root(db, file)?;
+    let context = find_element_at(&root, offset)
+        .and_then(|token| {
+            token
+                .parent_ancestors()
+                .find_map(|node| AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(node))))
+        })
+        .ok_or_else(|| HookError::Failed("no Rust element at the caret".to_owned()))?;
+    match constructor {
+        "RsExpressionCodeFragment" => Ok(RsCodeFragment::new_expression(text, context, None)),
+        "RsDebuggerExpressionCodeFragment" => {
+            Ok(RsCodeFragment::new_debugger_expression(text, context))
+        }
+        "RsStatementCodeFragment" => Ok(RsCodeFragment::new_statement(text, context)),
+        other => Err(HookError::Unsupported(format!(
+            "code fragments made by `{other}` are not supported"
+        ))),
+    }
+}
+
 /// `RsAnnotationTestBase.checkByCodeFragment`: annotators and inspections on a code fragment in
 /// the context of the innermost Rust element at `offset`.
 pub fn highlight_code_fragment(
@@ -565,26 +594,7 @@ pub fn highlight_code_fragment(
     request: &HighlightRequest,
 ) -> HookResult<Vec<Annotation>> {
     let passes = passes(request)?;
-    let root = file_root(db, file)?;
-    let context = find_element_at(&root, offset)
-        .and_then(|token| {
-            token
-                .parent_ancestors()
-                .find_map(|node| AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(node))))
-        })
-        .ok_or_else(|| HookError::Failed("no Rust element at the caret".to_owned()))?;
-    let fragment = match constructor {
-        "RsExpressionCodeFragment" => RsCodeFragment::new_expression(text, context, None),
-        "RsDebuggerExpressionCodeFragment" => {
-            RsCodeFragment::new_debugger_expression(text, context)
-        }
-        "RsStatementCodeFragment" => RsCodeFragment::new_statement(text, context),
-        other => {
-            return Err(HookError::Unsupported(format!(
-                "code fragments made by `{other}` are not supported"
-            )));
-        }
-    };
+    let fragment = code_fragment(db, file, offset, constructor, text)?;
     let root = fragment.root().clone();
     let mut annotations = parse_error_annotations(&root, text);
     if !passes.annotators.is_empty() {

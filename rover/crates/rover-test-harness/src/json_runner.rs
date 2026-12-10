@@ -27,21 +27,21 @@ use crate::harness::{
     AutoImportFixTestBase, CargoTomlLineMarkerProviderTestBase, CodeVisionTestCase,
     ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
     MirDataflowTestBase, ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase,
-    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
-    RsConsoleCompletionTestBase, RsConsoleFoldingTestBase, RsControlFlowGraphTestBase,
-    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
-    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
-    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsLivenessTestBase, RsMacroExpansionTestBase,
-    RsMacroGraphBuilderTestBase, RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase,
-    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
-    RsParsingTestBase, RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsShortTypeRenderingTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase,
-    RsSurrounderTestBase, RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase,
-    StructMemberSelection, TestProcMacroAttribute, TodoItemsTestCase, check_by_text,
-    check_by_text_with_live_template,
+    RsAdjustmentTestBase, RsAnnotationTestBase, RsCodeFragmentCompletionTestBase,
+    RsCompletionSortingTestBase, RsCompletionTestBase, RsConsoleCompletionTestBase,
+    RsConsoleFoldingTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
+    RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
+    RsGenerateBaseTest, RsHighlightUsagesTestBase, RsImplementMembersTestBase,
+    RsInlayHintsTestBase, RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase,
+    RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsLivenessTestBase, RsMacroExpansionTestBase, RsMacroGraphBuilderTestBase,
+    RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
+    RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
+    RsResolveTestBase, RsShortTypeRenderingTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase, RsSurrounderTestBase,
+    RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
+    TestProcMacroAttribute, TodoItemsTestCase, check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
@@ -1775,6 +1775,36 @@ fn console_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsCodeFragmentCompletionTestBase.checkContainsCompletion(context, fragment, variant)` and
+/// `checkNotContainsCompletion(context, fragment, variant)`; the subclasses pass the
+/// constructor of their code fragments to the base class.
+fn code_fragment_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let constructor = ctx
+        .file
+        .base_class_args
+        .first()
+        .and_then(Arg::as_code)
+        .and_then(|it| it.trim().strip_prefix("::"))
+        .ok_or_else(|| Unsupported::new("the fragment constructor is not a reference"))?;
+    let call = ctx.call;
+    let base = RsCodeFragmentCompletionTestBase::new(constructor)
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    let (context, fragment, variant) = (call.string(0)?, call.string(1)?, call.string(2)?);
+    match call.callee.as_str() {
+        "checkContainsCompletion" => base.check_contains_completion(context, fragment, variant),
+        "checkNotContainsCompletion" => {
+            base.check_not_contains_completion(context, fragment, variant)
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no code fragment completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The mock dialog answers of `RsExtractFunctionTest.doTest(code, expected, name, pub,
 /// noSelected, mutabilityOverride)`.
 fn extract_function_answers(call: &Call) -> Result<ExtractFunctionAnswers, Unsupported> {
@@ -2961,6 +2991,13 @@ impl CorpusRunner {
             "doFoldingTest",
             console_folding_driver,
         );
+        for callee in ["checkContainsCompletion", "checkNotContainsCompletion"] {
+            runner.register(
+                "RsCodeFragmentCompletionTestBase",
+                callee,
+                code_fragment_completion_driver,
+            );
+        }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsInlineTestBase", "doUnavailableTest", editing_driver);
         for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {

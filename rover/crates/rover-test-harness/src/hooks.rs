@@ -971,6 +971,23 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("complete_in_console"))
     }
 
+    /// [`TestEngineHooks::complete`] in a code fragment: the text of `editor` is the text of a
+    /// fragment made by the Kotlin constructor `constructor` (e.g. `RsExpressionCodeFragment`)
+    /// in the context of the element at `offset` of `file`.
+    #[allow(clippy::too_many_arguments)]
+    fn complete_in_code_fragment(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _file: FileId,
+        _offset: TextSize,
+        _constructor: &str,
+        _invocation_count: u32,
+        _auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        Err(HookError::Unwired("complete_in_code_fragment"))
+    }
+
     /// [`TestEngineHooks::select_completion`] in the input of a Rust console, see
     /// [`TestEngineHooks::complete_in_console`].
     fn select_completion_in_console(
