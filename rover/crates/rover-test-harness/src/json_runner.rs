@@ -1289,6 +1289,41 @@ fn file_path_resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> 
     Ok(())
 }
 
+/// `RsStdlibResolveTest.resolveDeriveTraits`: each derivable std trait, by name and by full
+/// path, resolves into its source file in `core`.
+fn resolve_derive_traits_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    const TRAIT_TO_PATH: [(&str, &str); 9] = [
+        ("std::marker::Clone", "clone.rs"),
+        ("std::marker::Copy", "marker.rs"),
+        ("std::fmt::Debug", "fmt/mod.rs"),
+        ("std::default::Default", "default.rs"),
+        ("std::cmp::Eq", "cmp.rs"),
+        ("std::hash::Hash", "hash/mod.rs"),
+        ("std::cmp::Ord", "cmp.rs"),
+        ("std::cmp::PartialEq", "cmp.rs"),
+        ("std::cmp::PartialOrd", "cmp.rs"),
+    ];
+    let base = RsResolveTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    for (trait_path, path) in TRAIT_TO_PATH {
+        let check = |name: &str| {
+            let padding = " ".repeat(name.len() - 1);
+            base.stub_only_resolve(&format!(
+                "\
+//- main.rs
+    #[derive({name})]
+           {padding}//^ ...core/src/{path}
+    struct Foo;
+"
+            ));
+        };
+        check(trait_path.rsplit("::").next().unwrap_or(trait_path));
+        check(trait_path);
+    }
+    Ok(())
+}
+
 fn multi_resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     RsResolveTestBase::new()
         .with_config(ctx.config.clone())
@@ -3015,6 +3050,11 @@ impl CorpusRunner {
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
         runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);
+        runner.register(
+            "RsStdlibResolveTest",
+            "resolveDeriveTraits",
+            resolve_derive_traits_driver,
+        );
         runner.register(
             "RsFilePathResolveTest",
             "checkResolve",

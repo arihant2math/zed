@@ -341,6 +341,10 @@ pub const TEST_PROC_MACROS: &str = "test-proc-macros";
 /// The `test-proc-macros` package compiled once per test binary, `ProcMacroPackageHolder`.
 /// The sources are copied out of the intellij-rust checkout into a stable temporary directory,
 /// so that building them never writes into the checkout and later runs reuse the build.
+///
+/// The copy is pinned to the toolchain of the test sysroot (whose proc-macro server expands
+/// the macros) with a `rust-toolchain.toml`: rustup would otherwise pick the toolchain for
+/// the temporary directory, which need not be the one the sysroot was queried for.
 pub fn proc_macro_package() -> Result<&'static CargoWorkspaceDataPackage, &'static str> {
     static PACKAGE: LazyLock<Result<CargoWorkspaceDataPackage, String>> =
         LazyLock::new(build_proc_macro_package);
@@ -360,13 +364,24 @@ fn build_proc_macro_package() -> Result<CargoWorkspaceDataPackage, String> {
     let sources = crate::util::intellij_rust_root()
         .join("testData")
         .join(TEST_PROC_MACROS);
-    let target = std::env::temp_dir().join(format!("rover-{TEST_PROC_MACROS}"));
+    let sysroot = toolchain.rustc_info.as_ref().map(|it| it.sysroot.as_str());
+    let parent = std::env::temp_dir().join(format!(
+        "rover-proc-macros-{:016x}",
+        stable_hash(sysroot.unwrap_or_default())
+    ));
+    let target = parent.join(TEST_PROC_MACROS);
     if !target.join("Cargo.toml").exists() {
         // Test binaries run in parallel processes: copy into a private directory first and
         // move it into place atomically, so that no process sees a partial copy.
-        let staging =
-            std::env::temp_dir().join(format!("rover-{TEST_PROC_MACROS}-{}", std::process::id()));
+        let staging = parent.join(format!("{TEST_PROC_MACROS}.{}", std::process::id()));
         copy_dir(&sources, &staging)
+            .and_then(|()| match sysroot {
+                Some(sysroot) => std::fs::write(
+                    staging.join("rust-toolchain.toml"),
+                    format!("[toolchain]\npath = {}\n", toml_string(sysroot)),
+                ),
+                None => Ok(()),
+            })
             .map_err(|error| format!("cannot copy {}: {error}", sources.display()))?;
         if std::fs::rename(&staging, &target).is_err() {
             let _ = std::fs::remove_dir_all(&staging);
@@ -396,6 +411,29 @@ fn build_proc_macro_package() -> Result<CargoWorkspaceDataPackage, String> {
         .ok_or("test-proc-macros is missing from the cargo metadata")?;
     package.origin = PackageOrigin::Dependency;
     Ok(package)
+}
+
+/// FNV-1a, stable across runs and toolchains unlike `DefaultHasher`.
+fn stable_hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// `text` as a TOML basic string.
+fn toml_string(text: &str) -> String {
+    let mut quoted = String::with_capacity(text.len() + 2);
+    quoted.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            ch if ch.is_control() => quoted.push_str(&format!("\\u{:04X}", u32::from(ch))),
+            ch => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {

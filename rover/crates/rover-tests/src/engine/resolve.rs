@@ -2,13 +2,14 @@
 //! `reference.resolve()`/`multiResolve()`, and the `//X` targets of resolve tests.
 
 use rover_base::ids::FileId;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_core::injected::injected_files;
 use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
 use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{AnyRsElement, AnyRsNamedElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
+use rover_core::resolve::ref_::{RsLitExprReference, RsLitExprReferenceContributor};
 use rover_db::files::FileKind;
 use rover_db::index::SourceRootKind;
 use rover_db::{GlobalSearchScope, RoverDb};
@@ -17,6 +18,7 @@ use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEva
 use rover_ide::search::{FindUsagesUi, RsFindUsagesHandlerFactory, RsUsageTypeProvider};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsLitExpr;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::toml_syntax::TomlKeySegment;
@@ -233,30 +235,49 @@ fn resolve_toml_reference(db: &RoverDb, token: &SyntaxToken, offset: TextSize) -
     outcome_of(variants)
 }
 
-/// The references `RsCargoTomlIntegrationReferenceContributor` contributes to the Rust
-/// elements around `token` up to `limit` (exclusive), like `findReferenceAt(offset)` of an
-/// `RsLitExpr`; `None` if none contains `offset`.
+/// The references contributed to the Rust elements around `token` up to `limit` (exclusive):
+/// the file references of string literals (`RsLitExprReferenceContributor`) and the references
+/// of `RsCargoTomlIntegrationReferenceContributor`, like `findReferenceAt(offset)`; `None` if
+/// none contains `offset`.
 fn resolve_contributed_reference(
     db: &RoverDb,
     token: &SyntaxToken,
     offset: TextSize,
     limit: Option<&SyntaxNode>,
 ) -> Option<ResolveOutcome> {
-    let reference = token
+    token
         .parent_ancestors()
         .take_while(|node| Some(node) != limit)
         .find_map(|node| {
             let start = node.text_range().start();
-            RsCargoTomlIntegrationReferenceContributor::get_references(db, &node)
+            let contains = |range: TextRange| (range + start).contains_inclusive(offset);
+            let literal = PsiNode::new(RsNode::from(node.clone())).cast::<RsLitExpr>();
+            let file_reference = literal.into_iter().find_map(|literal| {
+                RsLitExprReferenceContributor::get_references(db, &literal)
+                    .into_iter()
+                    .find_map(|it| match it {
+                        RsLitExprReference::File(it) if contains(it.range_in_element) => Some(it),
+                        _ => None,
+                    })
+            });
+            if let Some(reference) = file_reference {
+                let variants = reference
+                    .multi_resolve(db)
+                    .into_iter()
+                    .map(resolved_file_system_item)
+                    .collect();
+                return Some(outcome_of(variants));
+            }
+            let reference = RsCargoTomlIntegrationReferenceContributor::get_references(db, &node)
                 .into_iter()
-                .find(|it| (it.range_in_element(db) + start).contains_inclusive(offset))
-        })?;
-    let variants = reference
-        .multi_resolve(db)
-        .iter()
-        .map(|it| resolved_key_segment(db, it))
-        .collect();
-    Some(outcome_of(variants))
+                .find(|it| contains(it.range_in_element(db)))?;
+            let variants = reference
+                .multi_resolve(db)
+                .iter()
+                .map(|it| resolved_key_segment(db, it))
+                .collect();
+            Some(outcome_of(variants))
+        })
 }
 
 pub fn resolve_at(
