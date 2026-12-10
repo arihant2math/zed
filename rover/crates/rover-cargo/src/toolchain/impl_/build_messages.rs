@@ -11,6 +11,8 @@ use super::CompilerMessage;
 pub struct BuildMessages {
     messages: FxHashMap<PackageId, Vec<CompilerMessage>>,
     pub is_successful: bool,
+    /// Reports of build scripts that failed to compile or to run.
+    failures: Vec<String>,
 }
 
 impl BuildMessages {
@@ -21,7 +23,16 @@ impl BuildMessages {
         BuildMessages {
             messages,
             is_successful,
+            failures: Vec::new(),
         }
+    }
+
+    pub fn with_failures(self, failures: Vec<String>) -> BuildMessages {
+        BuildMessages { failures, ..self }
+    }
+
+    pub fn failures(&self) -> &[String] {
+        &self.failures
     }
 
     pub fn failed() -> BuildMessages {
@@ -49,7 +60,7 @@ impl BuildMessages {
                 (package_id.clone(), messages)
             })
             .collect();
-        BuildMessages::new(messages, self.is_successful)
+        BuildMessages::new(messages, self.is_successful).with_failures(self.failures.clone())
     }
 }
 

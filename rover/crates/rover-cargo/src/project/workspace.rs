@@ -4,6 +4,7 @@ pub mod feature_graph;
 pub mod package_feature;
 pub mod package_origin;
 pub mod standard_library;
+pub(crate) mod stdlib_sources;
 
 pub use self::cargo_workspace::*;
 pub use self::cargo_workspace_data::*;

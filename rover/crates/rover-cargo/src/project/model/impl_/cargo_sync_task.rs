@@ -19,12 +19,12 @@ use crate::project::model::{
     CargoProject, CargoProjectsFuture, ProcessProgressListener, RustcInfo, UpdateStatus,
 };
 use crate::project::workspace::{CargoWorkspace, PackageOrigin, StandardLibrary};
-use crate::toolchain::RsToolchainBase;
 use crate::toolchain::impl_::RustcVersion;
 use crate::toolchain::tools::{
     CargoCallType, CargoExt, ProjectDescriptionStatus, RustcExt, Rustup, RustupExt,
     StdlibCargoInProject,
 };
+use crate::toolchain::{ProjectToolchain, RsToolchainBase, project_toolchain};
 use crate::util::{DownloadResult, UnitTestRustcCacheService};
 
 use super::CargoProjectsServiceImpl;
@@ -293,10 +293,36 @@ impl CargoSyncTask {
             };
         }
 
+        let toolchain = match project_toolchain(toolchain, working_directory) {
+            ProjectToolchain::Configured => toolchain.clone(),
+            ProjectToolchain::Pinned(pinned) => {
+                tracing::info!(
+                    "`{}` is synced with the pinned toolchain at `{}`",
+                    cargo_project.presentable_name(),
+                    pinned.location()
+                );
+                pinned
+            }
+            ProjectToolchain::Missing(file) => {
+                child_progress.message(
+                    &RsBundle::message("build.event.title.pinned.toolchain.not.installed", &[]),
+                    &RsBundle::message(
+                        "build.event.message.pinned.toolchain.not.installed",
+                        &[
+                            &file.presentable_toolchain(),
+                            &file.file.as_str(),
+                            &toolchain.location().as_str(),
+                        ],
+                    ),
+                    MessageKind::Warning,
+                );
+                toolchain.clone()
+            }
+        };
         let context = SyncContext {
             service: self.service.clone(),
             old_cargo_project: cargo_project.clone(),
-            toolchain: toolchain.clone(),
+            toolchain,
             progress: indicator.clone(),
             build_id: sync_progress.id(),
             sync_progress: child_progress,
@@ -774,12 +800,17 @@ fn fetch_cargo_workspace(
                 }
             };
             if description.status == ProjectDescriptionStatus::BuildScriptEvaluationError {
+                let mut message = RsBundle::message(
+                    "build.event.message.build.scripts.evaluation.failed.features.based.on.generated.info.by.build.scripts.may.not.work.in.your.ide",
+                    &[],
+                );
+                for failure in &description.build_script_failures {
+                    message.push_str("\n\n");
+                    message.push_str(failure);
+                }
                 child_context.warning(
                     &RsBundle::message("build.event.title.build.scripts.evaluation.failed", &[]),
-                    &RsBundle::message(
-                        "build.event.message.build.scripts.evaluation.failed.features.based.on.generated.info.by.build.scripts.may.not.work.in.your.ide",
-                        &[],
-                    ),
+                    &message,
                 );
             }
 

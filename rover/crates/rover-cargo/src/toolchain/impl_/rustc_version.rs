@@ -38,9 +38,12 @@ impl RustcVersion {
 /// host: x86_64-unknown-linux-gnu
 /// release: 1.8.0-beta.1
 /// ```
+///
+/// Vendor builds such as Ferrocene may annotate the version lines, e.g.
+/// `rustc 1.83.0 (90b35a623 2024-11-26) (Ferrocene by Ferrous Systems)`.
 pub fn parse_rustc_version<S: AsRef<str>>(lines: &[S]) -> Option<RustcVersion> {
     static RELEASE_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^release: (\d+\.\d+\.\d+.*)$").expect("valid regex"));
+        LazyLock::new(|| Regex::new(r"^release: (\d+\.\d+\.\d+\S*)").expect("valid regex"));
     static HOST_RE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^host: (.*)$").expect("valid regex"));
     static COMMIT_HASH_RE: LazyLock<Regex> =
@@ -279,6 +282,26 @@ mod tests {
                 RustChannel::Stable,
                 None,
                 None,
+            )),
+        );
+    }
+
+    #[test]
+    fn ferrocene() {
+        check(
+            "rustc 1.83.0 (90b35a623 2024-11-26) (Ferrocene by Ferrous Systems)
+             binary: rustc
+             commit-hash: 90b35a6239c3d8bdabc530a6a0816f7ff89a0aaf
+             commit-date: 2024-11-26
+             host: x86_64-unknown-linux-gnu
+             release: 1.83.0 (Ferrocene by Ferrous Systems)
+             LLVM version: 19.1.1",
+            Some(version(
+                "1.83.0",
+                "x86_64-unknown-linux-gnu",
+                RustChannel::Stable,
+                Some("90b35a6239c3d8bdabc530a6a0816f7ff89a0aaf"),
+                Some("2024-11-26"),
             )),
         );
     }

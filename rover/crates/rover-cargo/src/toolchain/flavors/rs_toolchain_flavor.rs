@@ -6,8 +6,8 @@ use crate::toolchain::tools::{Cargo, Rustc};
 use crate::util::ToolchainUtilPathExt;
 
 use super::{
-    CargoToolchainFlavor, RsMacToolchainFlavor, RsSysPathToolchainFlavor, RsUnixToolchainFlavor,
-    RsWinToolchainFlavor,
+    CargoToolchainFlavor, CriticalupToolchainFlavor, RsMacToolchainFlavor,
+    RsSysPathToolchainFlavor, RsUnixToolchainFlavor, RsWinToolchainFlavor,
 };
 
 /// A kind of toolchain installation, knowing where such toolchains are usually located.
@@ -50,6 +50,7 @@ pub fn toolchain_flavors() -> &'static [&'static dyn RsToolchainFlavor] {
         &RsUnixToolchainFlavor,
         &RsMacToolchainFlavor,
         &RsWinToolchainFlavor,
+        &CriticalupToolchainFlavor,
     ]
 }
 
@@ -126,9 +127,9 @@ pub(crate) mod tests {
     fn applicable_flavors() {
         let count = get_applicable_flavors().len();
         if cfg!(target_os = "macos") {
-            assert_eq!(count, 4);
+            assert_eq!(count, 5);
         } else {
-            assert_eq!(count, 3);
+            assert_eq!(count, 4);
         }
     }
 }

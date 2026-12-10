@@ -108,7 +108,7 @@ pub(crate) mod tests {
     /// another thread has a file open for writing may fail with `ETXTBSY`.
     pub(crate) static PROCESS_LOCK: Mutex<()> = Mutex::new(());
 
-    const RUSTC: &str = r#"#!/bin/sh
+    pub(crate) const RUSTC: &str = r#"#!/bin/sh
 case "$*" in
 "--version --verbose")
     printf 'rustc 1.70.0 (90c541806 2023-05-31)\nbinary: rustc\ncommit-hash: 90c541806f23a127002de5b4038be731ba1458ca\ncommit-date: 2023-05-31\nhost: x86_64-unknown-linux-gnu\nrelease: 1.70.0\n' ;;
@@ -124,14 +124,15 @@ case "$*" in
 esac
 "#;
 
-    const RUSTUP: &str = r#"#!/bin/sh
+    pub(crate) const RUSTUP: &str = r#"#!/bin/sh
 case "$*" in
 "component list")
     printf 'clippy-x86_64-unknown-linux-gnu\nrust-src (installed)\nrustfmt-x86_64-unknown-linux-gnu (installed)\n' ;;
 "target list")
     printf 'wasm32-unknown-unknown\nx86_64-unknown-linux-gnu (installed)\n' ;;
 "show active-toolchain")
-    echo 'stable-x86_64-unknown-linux-gnu (default)' ;;
+    if [ "$RUSTUP_AUTO_INSTALL" != 0 ]; then sleep 5; fi
+    echo "stable-x86_64-unknown-linux-gnu active because: it's the default toolchain" ;;
 "component add "*)
     echo "error: component $3 is unavailable" >&2
     exit 1 ;;
@@ -142,7 +143,7 @@ case "$*" in
 esac
 "#;
 
-    const CARGO: &str = r#"#!/bin/sh
+    pub(crate) const CARGO: &str = r#"#!/bin/sh
 case "$*" in
 "install --list")
     printf 'cargo-generate v0.8.0:\n    cargo-generate\ncargo-expand v1.0.16:\n    cargo-expand\n' ;;
@@ -151,6 +152,18 @@ case "$*" in
 "metadata "*)
     echo 'warning: some noise'
     printf '{"packages":[],"resolve":{"nodes":[]},"version":1,"workspace_members":[],"workspace_root":"%s","extra":1}\n' "$PWD" ;;
+*"check --message-format json --workspace --all-targets"*)
+    echo "$RUSTC_BOOTSTRAP $*" >> check-args
+    if grep -qs build-std .cargo/config.toml && ! echo "$*" | grep -q -- --target; then
+        echo 'error: -Zbuild-std requires --target' >&2
+        exit 101
+    fi
+    if [ -f build.rs ]; then
+        echo '{"reason":"compiler-message","package_id":"foo 0.1.0","target":{"kind":["custom-build"],"name":"build-script-build"},"message":{"level":"warning","rendered":"warning: unused"}}'
+        printf 'error: failed to run custom build command for `foo v0.1.0 (%s)`\n\nCaused by:\n  process did not exit successfully (exit status: 1)\n  --- stderr\n  libfoo not found\nwarning: build failed, waiting for other jobs to finish...\n' "$PWD" >&2
+        exit 101
+    fi
+    echo '{"reason":"build-finished","success":true}' ;;
 "rustc -Z unstable-options --print cfg")
     printf 'unix\nfeature="foo"\n' ;;
 "-Z unstable-options config get")
@@ -170,11 +183,16 @@ esac
 
     impl FakeToolchain {
         pub(crate) fn new() -> FakeToolchain {
+            FakeToolchain::with_tools(&[("rustc", RUSTC), ("rustup", RUSTUP), ("cargo", CARGO)])
+        }
+
+        /// A toolchain of the given `(name, script)` tools, e.g. [`RUSTC`] with another `rustup`.
+        pub(crate) fn with_tools(tools: &[(&str, &str)]) -> FakeToolchain {
             let guard = PROCESS_LOCK.lock();
             let dir = tempfile::tempdir().unwrap();
             let bin = Utf8Path::from_path(dir.path()).unwrap().join("bin");
             fs::create_dir_all(&bin).unwrap();
-            for (name, script) in [("rustc", RUSTC), ("rustup", RUSTUP), ("cargo", CARGO)] {
+            for &(name, script) in tools {
                 let path = bin.join(name);
                 fs::write(&path, script).unwrap();
                 fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();

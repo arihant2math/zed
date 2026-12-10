@@ -15,6 +15,10 @@ use crate::util::DownloadResult;
 
 use super::{NO_ENV, RsTool, RustcExt};
 
+/// Keeps queries from installing a missing toolchain (rustup 1.28+ installs the active toolchain
+/// on demand), which would block toolchain detection on a download.
+const QUERY_ENV: [(&str, &str); 1] = [("RUSTUP_AUTO_INSTALL", "0")];
+
 /// The target of `wasm-pack` builds.
 pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 
@@ -103,7 +107,7 @@ impl Rustup {
     }
 
     fn list_lines(&self, parameters: [&str; 2]) -> Vec<String> {
-        self.create_base_command_line(parameters, Some(&self.project_directory), NO_ENV)
+        self.create_base_command_line(parameters, Some(&self.project_directory), QUERY_ENV)
             .execute_with_timeout(Some(self.toolchain.execution_timeout_in_milliseconds()))
             .map(|output| {
                 output
@@ -223,13 +227,13 @@ impl Rustup {
             .create_base_command_line(
                 ["show", "active-toolchain"],
                 Some(&self.project_directory),
-                NO_ENV,
+                QUERY_ENV,
             )
             .execute_with_timeout(Some(self.toolchain.execution_timeout_in_milliseconds()))?;
         if !output.is_success() {
             return None;
         }
-        Some(parse_active_toolchain_name(&output.stdout))
+        parse_active_toolchain_name(&output.stdout)
     }
 
     fn need_install_component(&self, component_name: &str) -> bool {
@@ -365,17 +369,38 @@ impl Rustup {
     }
 }
 
-/// Extracts the toolchain name from the output of `rustup show active-toolchain`, e.g.
+/// Extracts the toolchain name from the output of `rustup show active-toolchain` or `rustup show`.
+///
+/// Before rustup 1.28 the reason is given in parentheses:
 ///  - `1.48.0-x86_64-apple-darwin (default)`
 ///  - `stable-x86_64-apple-darwin (overridden by '/path/to/rust-toolchain.toml')`
 ///  - `nightly-x86_64-apple-darwin (directory override for '/path/to/override/dir')`
-fn parse_active_toolchain_name(stdout: &str) -> String {
-    stdout
-        .split('(')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
+///
+/// Since rustup 1.28 it may follow the name, on the same line or on the next one, and
+/// `rustup show` lists it as `name: stable-x86_64-apple-darwin`:
+///  - `stable-x86_64-apple-darwin active because: it's the default toolchain`
+///  - `stable-x86_64-apple-darwin (active, default)`
+fn parse_active_toolchain_name(stdout: &str) -> Option<String> {
+    let lines = stdout.lines().map(str::trim).filter(|it| !it.is_empty());
+    let name_line = lines.clone().find_map(|it| it.strip_prefix("name:"));
+    let line = match name_line {
+        Some(name) => name,
+        None => lines
+            .filter(|it| !is_diagnostic_line(it))
+            .find(|it| !it.starts_with("active because:"))?,
+    };
+    let line = line
+        .split_once(" active because:")
+        .map_or(line, |(name, _)| name);
+    let line = line.split_once(" (").map_or(line, |(name, _)| name);
+    let name = line.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+fn is_diagnostic_line(line: &str) -> bool {
+    ["info:", "warn:", "warning:", "error:"]
+        .iter()
+        .any(|prefix| line.starts_with(prefix))
 }
 
 fn convert_result(result: RsProcessResult<ProcessOutput>) -> DownloadResult<()> {
@@ -419,19 +444,82 @@ mod tests {
         assert!(!target.is_installed);
     }
 
+    fn active(stdout: &str) -> Option<String> {
+        parse_active_toolchain_name(stdout)
+    }
+
     #[test]
-    fn active_toolchain_name() {
+    fn active_toolchain_name_before_rustup_1_28() {
         assert_eq!(
-            parse_active_toolchain_name("1.48.0-x86_64-apple-darwin (default)\n"),
-            "1.48.0-x86_64-apple-darwin"
+            active("1.48.0-x86_64-apple-darwin (default)\n").as_deref(),
+            Some("1.48.0-x86_64-apple-darwin")
         );
         assert_eq!(
-            parse_active_toolchain_name(
-                "stable-x86_64-apple-darwin (overridden by '/path/to/rust-toolchain.toml')"
-            ),
-            "stable-x86_64-apple-darwin"
+            active("stable-x86_64-apple-darwin (overridden by '/path/to/rust-toolchain.toml')")
+                .as_deref(),
+            Some("stable-x86_64-apple-darwin")
         );
-        assert_eq!(parse_active_toolchain_name("nightly\n"), "nightly");
+        assert_eq!(
+            active("nightly-x86_64-apple-darwin (directory override for '/path/to/dir')")
+                .as_deref(),
+            Some("nightly-x86_64-apple-darwin")
+        );
+        assert_eq!(active("nightly\n").as_deref(), Some("nightly"));
+    }
+
+    #[test]
+    fn active_toolchain_name_since_rustup_1_28() {
+        assert_eq!(
+            active("stable-x86_64-unknown-linux-gnu active because: it's the default toolchain\n")
+                .as_deref(),
+            Some("stable-x86_64-unknown-linux-gnu")
+        );
+        assert_eq!(
+            active("stable-x86_64-unknown-linux-gnu (active, default)\n").as_deref(),
+            Some("stable-x86_64-unknown-linux-gnu")
+        );
+        assert_eq!(
+            active(
+                "ferrocene\nactive because: overridden by '/p/rust-toolchain.toml'\n\
+                 compiler: rustc 1.83.0 (90b35a623 2024-11-26) (Ferrocene by Ferrous Systems)\n\
+                 path: /home/user/.local/share/criticalup/toolchains/0123abcd\n"
+            )
+            .as_deref(),
+            Some("ferrocene")
+        );
+        assert_eq!(
+            active(
+                "info: syncing channel updates for 'stable-x86_64-unknown-linux-gnu'\n\
+                 stable-x86_64-unknown-linux-gnu active because: overridden by environment variable RUSTUP_TOOLCHAIN\n"
+            )
+            .as_deref(),
+            Some("stable-x86_64-unknown-linux-gnu")
+        );
+    }
+
+    #[test]
+    fn active_toolchain_name_from_rustup_show() {
+        let stdout = "Default host: x86_64-unknown-linux-gnu
+rustup home:  /home/user/.rustup
+
+installed toolchains
+--------------------
+stable-x86_64-unknown-linux-gnu (active, default)
+nightly-x86_64-unknown-linux-gnu
+
+active toolchain
+----------------
+name: nightly-x86_64-unknown-linux-gnu
+active because: overridden by '/p/rust-toolchain.toml'
+installed targets:
+  x86_64-unknown-linux-gnu
+";
+        assert_eq!(
+            active(stdout).as_deref(),
+            Some("nightly-x86_64-unknown-linux-gnu")
+        );
+        assert_eq!(active(""), None);
+        assert_eq!(active("\n  \n"), None);
     }
 
     #[test]

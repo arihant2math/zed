@@ -117,6 +117,10 @@ pub static TEST_NOCAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
 pub static USE_BUILD_SCRIPT_WRAPPER: AtomicBool = AtomicBool::new(true);
 
 static RUST_1_62: LazyLock<Version> = LazyLock::new(|| "1.62.0".parse_semver());
+/// `--keep-going` is stable since Cargo 1.74.
+static RUST_1_74: LazyLock<Version> = LazyLock::new(|| "1.74.0".parse_semver());
+
+const BUILD_STD_REQUIRES_TARGET: &str = "-Zbuild-std requires --target";
 
 const FEATURES_ACCEPTING_COMMANDS: [&str; 14] = [
     "bench", "build", "check", "doc", "fix", "run", "rustc", "rustdoc", "test", "metadata", "tree",
@@ -324,6 +328,7 @@ impl Cargo {
         Ok(ProjectDescription {
             workspace_data,
             status,
+            build_script_failures: build_scripts_info.failures().to_vec(),
         })
     }
 
@@ -338,10 +343,35 @@ impl Cargo {
         environment_variables: &EnvironmentVariablesData,
         listener: Option<&dyn ProcessListener>,
     ) -> Result<CargoMetadataProject, RsProcessExecutionOrDeserializationException> {
+        self.fetch_metadata_with_args(
+            context,
+            owner,
+            project_directory,
+            build_targets,
+            toolchain_override,
+            environment_variables,
+            &[],
+            listener,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fetch_metadata_with_args(
+        &self,
+        context: &dyn CargoProjectContext,
+        owner: &CancellationToken,
+        project_directory: &Utf8Path,
+        build_targets: &[String],
+        toolchain_override: Option<&str>,
+        environment_variables: &EnvironmentVariablesData,
+        extra_args: &[&str],
+        listener: Option<&dyn ProcessListener>,
+    ) -> Result<CargoMetadataProject, RsProcessExecutionOrDeserializationException> {
         let mut additional_args: Vec<String> =
             ["--verbose", "--format-version", "1", "--all-features"]
                 .map(str::to_owned)
                 .into();
+        additional_args.extend(extra_args.iter().map(|it| (*it).to_owned()));
         for target in build_targets {
             // Only include dependencies of the target platforms
             additional_args.push("--filter-platform".to_owned());
@@ -460,9 +490,11 @@ impl Cargo {
             ["--message-format", "json", "--workspace", "--all-targets"]
                 .map(str::to_owned)
                 .into();
-        let use_keep_going = rustc_version.is_some_and(|it| it.semver >= *RUST_1_62);
+        let semver = rustc_version.map(|it| &it.semver);
         let mut env_map = IndexMap::new();
-        if use_keep_going {
+        if semver.is_some_and(|it| *it >= *RUST_1_74) {
+            additional_args.push("--keep-going".to_owned());
+        } else if semver.is_some_and(|it| *it >= *RUST_1_62) {
             additional_args.extend(["-Z", "unstable-options", "--keep-going"].map(str::to_owned));
             env_map.insert(RUSTC_BOOTSTRAP.to_owned(), "1".to_owned());
             // `RUSTC_BOOTSTRAP=1` is only needed for `cargo` and shouldn't be propagated to the
@@ -489,7 +521,7 @@ impl Cargo {
             env_map.insert(RUSTC_WRAPPER.to_owned(), wrapper.display().to_string());
         }
 
-        let command_line = CargoCommandLine {
+        let mut command_line = CargoCommandLine {
             environment_variables: EnvironmentVariablesData::create(env_map, true),
             toolchain: self.pinned_toolchain(project_directory, rustc_version),
             ..CargoCommandLine::with_arguments("check", project_directory, additional_args)
@@ -501,26 +533,54 @@ impl Cargo {
         let mut attempts_left = 2;
         let process_output = loop {
             attempts_left -= 1;
-            let process_result = self.execute(context, &command_line, owner, None, listener);
-            if let Err(error) = &process_result {
-                tracing::warn!("Build script evaluation failed: {error}");
+            let mut process_result = self
+                .execute(context, &command_line, owner, None, listener)
+                .ignore_exit_code();
+            // Older Cargo versions only build the standard library from source (`build-std` in
+            // `.cargo/config.toml`) for an explicit `--target`
+            if let Ok(output) = &process_result
+                && output.exit_code != 0
+                && output.stderr.contains(BUILD_STD_REQUIRES_TARGET)
+                && !command_line.additional_arguments.iter().any(|it| it == "--target")
+                && let Some(rustc_version) = rustc_version
+            {
+                command_line
+                    .additional_arguments
+                    .extend(["--target".to_owned(), rustc_version.host.clone()]);
+                process_result = self
+                    .execute(context, &command_line, owner, None, listener)
+                    .ignore_exit_code();
             }
-            let Ok(process_output) = process_result.ignore_exit_code() else {
-                return BuildMessages::failed();
+            let process_output = match process_result {
+                Ok(output) => output,
+                Err(error) => {
+                    tracing::warn!("Build script evaluation failed: {error}");
+                    return BuildMessages::failed();
+                }
             };
             if attempts_left == 0 || !has_missing_extern_location(&process_output) {
                 break process_output;
             }
             tracing::info!("Re-running build script evaluation because of missing artifacts");
         };
+        if process_output.exit_code != 0 {
+            tracing::warn!(
+                "Build script evaluation failed with exit code {}",
+                process_output.exit_code
+            );
+        }
 
         let mut messages: FxHashMap<PackageId, Vec<CompilerMessage>> = FxHashMap::default();
+        let mut failures = Vec::new();
         for line in process_output.stdout_lines() {
             let Ok(json) = serde_json::from_str::<Value>(line) else {
                 continue;
             };
             if !json.is_object() {
                 continue;
+            }
+            if let Some(failure) = build_script_compilation_error(&json) {
+                failures.push(failure);
             }
             if let Some(message) = CompilerMessage::from_json(&json) {
                 let message = message.convert_paths(|it| self.toolchain.to_local_path(it));
@@ -530,7 +590,8 @@ impl Cargo {
                     .push(message);
             }
         }
-        BuildMessages::new(messages, process_output.exit_code == 0)
+        failures.extend(build_script_run_failures(&process_output.stderr));
+        BuildMessages::new(messages, process_output.exit_code == 0).with_failures(failures)
     }
 
     /// The rustup toolchain that makes the proxies run in `project_directory` use the compiler
@@ -1069,15 +1130,18 @@ impl StdlibCargo for StdlibCargoInProject<'_> {
         build_targets: &[String],
         toolchain_override: Option<&str>,
         environment: &[(&str, &str)],
+        offline: bool,
     ) -> anyhow::Result<CargoMetadataProject> {
         let environment_variables = environment_variables(environment);
-        Ok(self.cargo.fetch_metadata(
+        let extra_args: &[&str] = if offline { &["--offline"] } else { &[] };
+        Ok(self.cargo.fetch_metadata_with_args(
             self.context,
             self.owner,
             project_directory,
             build_targets,
             toolchain_override,
             &environment_variables,
+            extra_args,
             None,
         )?)
     }
@@ -1262,6 +1326,8 @@ pub enum CargoCallType {
 pub struct ProjectDescription {
     pub workspace_data: CargoWorkspaceData,
     pub status: ProjectDescriptionStatus,
+    /// Reports of build scripts that failed to compile or to run.
+    pub build_script_failures: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1324,6 +1390,55 @@ pub fn find_cargo_targets(cargo_package: &Package, additional_args: &[String]) -
             TargetKind::CustomBuild | TargetKind::Unknown => false,
         })
         .collect()
+}
+
+/// The rendered error of a `compiler-message` from compiling a build script.
+fn build_script_compilation_error(json: &Value) -> Option<String> {
+    if json.get("reason")?.as_str()? != "compiler-message" {
+        return None;
+    }
+    let is_build_script = json
+        .get("target")?
+        .get("kind")?
+        .as_array()?
+        .iter()
+        .any(|it| it.as_str() == Some("custom-build"));
+    let message = json.get("message")?;
+    if !is_build_script || message.get("level")?.as_str()? != "error" {
+        return None;
+    }
+    let rendered = message.get("rendered")?.as_str()?.trim_end();
+    Some(rendered.to_owned())
+}
+
+/// The reports of build scripts that failed to run, e.g.
+///
+/// ```text
+/// error: failed to run custom build command for `foo v0.1.0 (/path/to/foo)`
+///
+/// Caused by:
+///   process didn't exit successfully: `/path/to/build-script-build` (exit status: 1)
+///   --- stderr
+///   libfoo not found
+/// ```
+fn build_script_run_failures(stderr: &str) -> Vec<String> {
+    let mut failures = Vec::new();
+    let mut current: Option<Vec<&str>> = None;
+    for line in stderr.lines() {
+        let is_top_level = line.starts_with("error") || line.starts_with("warning");
+        if is_top_level && let Some(lines) = current.take() {
+            failures.push(lines.join("\n").trim_end().to_owned());
+        }
+        if line.starts_with("error: failed to run custom build command for") {
+            current = Some(vec![line]);
+        } else if let Some(lines) = &mut current {
+            lines.push(line);
+        }
+    }
+    if let Some(lines) = current {
+        failures.push(lines.join("\n").trim_end().to_owned());
+    }
+    failures
 }
 
 fn parse_cargo_config(
@@ -2032,6 +2147,7 @@ mod process_tests {
             fs::canonicalize(dir).unwrap().to_str().unwrap()
         );
 
+        fs::write(dir.join("build.rs"), "").unwrap();
         let description = cargo
             .full_project_description(&context, &owner, dir, &[], None, &|_| None)
             .unwrap();
@@ -2041,6 +2157,15 @@ mod process_tests {
             description.status,
             ProjectDescriptionStatus::BuildScriptEvaluationError
         );
+        assert_eq!(
+            description.build_script_failures,
+            [format!(
+                "error: failed to run custom build command for `foo v0.1.0 ({dir})`\n\n\
+                 Caused by:\n  process did not exit successfully (exit status: 1)\n  \
+                 --- stderr\n  libfoo not found"
+            )]
+        );
+        fs::remove_file(dir.join("build.rs")).unwrap();
         assert!(description.workspace_data.packages.is_empty());
 
         let config = cargo.get_config(&owner, dir).unwrap();
@@ -2057,7 +2182,7 @@ mod process_tests {
         };
         assert!(
             stdlib_cargo
-                .fetch_metadata(dir, &[], None, &[("A", "b")])
+                .fetch_metadata(dir, &[], None, &[("A", "b")], false)
                 .is_ok()
         );
         assert!(
@@ -2065,6 +2190,104 @@ mod process_tests {
                 .vendor_dependencies(dir, dir, None, &[])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn build_scripts_evaluation() {
+        let fake = FakeToolchain::new();
+        let cargo = fake.toolchain.cargo();
+        let owner = CancellationToken::never();
+        let dir = fake.path();
+        let check_args = || {
+            let args = fs::read_to_string(dir.join("check-args")).unwrap_or_default();
+            fs::remove_file(dir.join("check-args")).ok();
+            args
+        };
+        let version = |semver: &str| {
+            RustcVersion::new(
+                semver.parse().unwrap(),
+                "x86_64-unknown-linux-gnu",
+                RustChannel::Stable,
+            )
+        };
+        let evaluate = |rustc_version: Option<&RustcVersion>| {
+            cargo
+                .full_project_description(
+                    &NoCargoProjectContext,
+                    &owner,
+                    dir,
+                    &[],
+                    rustc_version,
+                    &|_| None,
+                )
+                .unwrap()
+        };
+
+        // `--keep-going` is stable since 1.74
+        let description = evaluate(Some(&version("1.74.0")));
+        assert_eq!(description.status, ProjectDescriptionStatus::Ok);
+        assert!(description.build_script_failures.is_empty());
+        let args = check_args();
+        // The fake `rustc` is 1.70, so the toolchain of the analysed version is requested
+        assert!(args.starts_with(" +1.74.0 check "), "{args}");
+        assert!(args.contains("--keep-going") && !args.contains("unstable-options"));
+
+        evaluate(Some(&version("1.70.0")));
+        let args = check_args();
+        assert!(args.starts_with("1 check "), "{args}");
+        assert!(args.contains("-Z unstable-options --keep-going"));
+
+        // `build-std` needs an explicit target with older Cargo versions
+        fs::create_dir_all(dir.join(".cargo")).unwrap();
+        fs::write(
+            dir.join(".cargo/config.toml"),
+            "[unstable]\nbuild-std = [\"core\"]\n",
+        )
+        .unwrap();
+        let description = evaluate(Some(&version("1.74.0")));
+        assert_eq!(description.status, ProjectDescriptionStatus::Ok);
+        let args: Vec<String> = check_args().lines().map(str::to_owned).collect();
+        assert_eq!(args.len(), 2);
+        assert!(args[1].ends_with("--target x86_64-unknown-linux-gnu"));
+        fs::remove_dir_all(dir.join(".cargo")).unwrap();
+    }
+
+    #[test]
+    fn build_script_failures() {
+        let compiler_error = serde_json::json!({
+            "reason": "compiler-message",
+            "package_id": "foo 0.1.0",
+            "target": {"kind": ["custom-build"], "name": "build-script-build"},
+            "message": {"level": "error", "rendered": "error[E0425]: cannot find value `x`\n"}
+        });
+        assert_eq!(
+            build_script_compilation_error(&compiler_error).as_deref(),
+            Some("error[E0425]: cannot find value `x`")
+        );
+        let lib_error = serde_json::json!({
+            "reason": "compiler-message",
+            "target": {"kind": ["lib"]},
+            "message": {"level": "error", "rendered": "error"}
+        });
+        assert_eq!(build_script_compilation_error(&lib_error), None);
+
+        let stderr = "   Compiling foo v0.1.0
+error: failed to run custom build command for `foo v0.1.0`
+
+Caused by:
+  --- stderr
+  boom
+error: failed to run custom build command for `bar v0.1.0`
+warning: build failed, waiting for other jobs to finish...
+";
+        assert_eq!(
+            build_script_run_failures(stderr),
+            [
+                "error: failed to run custom build command for `foo v0.1.0`\n\nCaused by:\n  --- stderr\n  boom",
+                "error: failed to run custom build command for `bar v0.1.0`",
+            ]
+        );
+        assert!(build_script_run_failures("error: could not compile `foo`").is_empty());
     }
 
     #[test]

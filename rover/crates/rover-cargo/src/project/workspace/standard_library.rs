@@ -18,6 +18,7 @@ use crate::toolchain::impl_::{
     CargoMetadataProject, CargoMetadataResolve, CargoMetadataResolveNode, RustcVersion,
 };
 
+use super::stdlib_sources::StdlibSources;
 use super::{
     CargoWorkspaceData, CargoWorkspaceDataDependency, CargoWorkspaceDataPackage,
     CargoWorkspaceDataTarget, DepKind, DepKindInfo, Edition, LibKind, LibKinds, PackageId,
@@ -104,13 +105,14 @@ const RUSTC_BOOTSTRAP: &str = "RUSTC_BOOTSTRAP";
 
 /// The Cargo operations needed to fetch the actual metadata of the standard library.
 pub trait StdlibCargo {
-    /// Runs `cargo metadata` in `project_directory`.
+    /// Runs `cargo metadata` in `project_directory`, with `--offline` if `offline`.
     fn fetch_metadata(
         &self,
         project_directory: &Utf8Path,
         build_targets: &[String],
         toolchain_override: Option<&str>,
         environment: &[(&str, &str)],
+        offline: bool,
     ) -> anyhow::Result<CargoMetadataProject>;
 
     /// Runs `cargo vendor --respect-source-config <dst_path>` in `project_directory`.
@@ -403,13 +405,15 @@ fn fetch_actual_stdlib(
 }
 
 /// Builds the stdlib crate graph from `cargo metadata` of the stdlib packages, with the
-/// dependencies of the stdlib vendored into a cache directory.
+/// dependencies of the stdlib vendored into a cache directory unless the sources ship them.
 pub struct StdlibDataFetcher<'a> {
     cargo: &'a dyn StdlibCargo,
-    src_dir: Utf8PathBuf,
-    version: &'a RustcVersion,
+    sources: StdlibSources,
     test_package_src_dir: Utf8PathBuf,
-    stdlib_dependencies_dir: Utf8PathBuf,
+    /// The directory the dependencies were vendored into by `cargo vendor`, unless the
+    /// sources ship them.
+    stdlib_dependencies_dir: Option<Utf8PathBuf>,
+    environment: Vec<(&'static str, &'static str)>,
     build_targets: &'a [String],
     active_toolchain: Option<&'a str>,
     workspace_members: Vec<PackageId>,
@@ -430,22 +434,41 @@ impl<'a> StdlibDataFetcher<'a> {
         let Some(test_package_src_dir) = find_package_src_dir(src_dir, TEST) else {
             return Ok(None);
         };
-        let Some(stdlib_dependencies_dir) = find_stdlib_dependency_directory(
-            cargo,
+        let mirror_dir =
+            StdlibDataFetcher::stdlib_cache_dir(src_dir, version).map(|it| it.join("src"));
+        let sources = StdlibSources::prepare(
             src_dir,
             &test_package_src_dir,
-            version,
-            active_toolchain,
+            mirror_dir.as_deref(),
             clean_vendor_dir,
-        ) else {
-            return Ok(None);
+        )
+        .with_context(|| format!("Failed to prepare the stdlib sources at `{src_dir}`"))?;
+        if sources.is_mirrored() {
+            tracing::info!("`{src_dir}` is read-only, Cargo runs in a mirror of it");
+        }
+        let environment = additional_env_variables(&sources.src_dir, version);
+        let stdlib_dependencies_dir = if sources.has_vendored_dependencies {
+            None
+        } else {
+            let Some(dir) = find_stdlib_dependency_directory(
+                cargo,
+                &sources.src_dir,
+                &sources.cargo_path(&test_package_src_dir),
+                version,
+                &environment,
+                active_toolchain,
+                clean_vendor_dir,
+            ) else {
+                return Ok(None);
+            };
+            Some(dir)
         };
         Ok(Some(StdlibDataFetcher {
             cargo,
-            src_dir: src_dir.to_owned(),
-            version,
+            sources,
             test_package_src_dir,
             stdlib_dependencies_dir,
+            environment,
             build_targets,
             active_toolchain,
             workspace_members: Vec::new(),
@@ -463,7 +486,8 @@ impl<'a> StdlibDataFetcher<'a> {
 
         // Collect the metadata of the packages that are not dependencies of `test`
         for lib_info in STDLIB_CRATES {
-            let Some(package_src_dir) = find_package_src_dir(&self.src_dir, lib_info.name) else {
+            let Some(package_src_dir) = find_package_src_dir(&self.sources.src_dir, lib_info.name)
+            else {
                 continue;
             };
             let package_manifest_path = package_src_dir.join(CargoConstants::MANIFEST_FILE);
@@ -484,7 +508,7 @@ impl<'a> StdlibDataFetcher<'a> {
             },
             version: 1,
             workspace_members: self.workspace_members,
-            workspace_root: self.src_dir.to_string(),
+            workspace_root: self.sources.src_dir.to_string(),
         };
         let mut workspace_data = CargoMetadata::clean(&stdlib_metadata_project, None)?;
         for pkg in &mut workspace_data.packages {
@@ -502,13 +526,16 @@ impl<'a> StdlibDataFetcher<'a> {
     }
 
     fn remap_path(&self, path: &str, lib_name: &str, version: &str) -> anyhow::Result<String> {
+        let Some(stdlib_dependencies_dir) = &self.stdlib_dependencies_dir else {
+            return Ok(path.to_owned());
+        };
         let segments: Vec<&str> = Utf8Path::new(path)
             .components()
             .map(|it| it.as_str())
             .collect();
         for (index, file_name) in segments.iter().enumerate().rev() {
             if file_name.starts_with(lib_name) && file_name.ends_with(version) {
-                let mut remapped = self.stdlib_dependencies_dir.join(lib_name);
+                let mut remapped = stdlib_dependencies_dir.join(lib_name);
                 remapped.extend(&segments[index + 1..]);
                 return Ok(remapped.into_string());
             }
@@ -571,21 +598,24 @@ impl<'a> StdlibDataFetcher<'a> {
             features: pkg_node.features.clone(),
         });
 
-        let (manifest_path, targets) = if pkg.source.is_some() {
-            let targets = pkg
-                .targets
-                .iter()
-                .map(|target| {
-                    let mut target = target.clone();
-                    target.src_path = self.remap_path(&target.src_path, &pkg.name, &pkg.version)?;
-                    Ok(target)
-                })
-                .collect::<anyhow::Result<_>>()?;
-            let manifest_path = self.remap_path(&pkg.manifest_path, &pkg.name, &pkg.version)?;
-            (manifest_path, targets)
-        } else {
-            (pkg.manifest_path.clone(), pkg.targets.clone())
+        let real_path = |path: &str| -> anyhow::Result<String> {
+            let path = self.sources.real_path(path);
+            if pkg.source.is_some() {
+                self.remap_path(&path, &pkg.name, &pkg.version)
+            } else {
+                Ok(path)
+            }
         };
+        let targets = pkg
+            .targets
+            .iter()
+            .map(|target| {
+                let mut target = target.clone();
+                target.src_path = real_path(&target.src_path)?;
+                Ok(target)
+            })
+            .collect::<anyhow::Result<_>>()?;
+        let manifest_path = real_path(&pkg.manifest_path)?;
 
         self.all_packages.push(CargoMetadataPackage {
             id: stdlib_id,
@@ -612,30 +642,40 @@ impl<'a> StdlibDataFetcher<'a> {
             return Ok(());
         }
 
-        let environment = additional_env_variables(self.version);
+        let cargo_dir = self.sources.cargo_path(package_dir);
         let metadata_project = self
             .cargo
             .fetch_metadata(
-                package_dir,
+                &cargo_dir,
                 self.build_targets,
                 self.active_toolchain,
-                &environment,
+                &self.environment,
+                self.sources.has_vendored_dependencies,
             )
             .context("Failed to fetch stdlib package info")?;
 
+        // Since the stdlib has its own workspace, `cargo metadata` reports all of its members
+        // regardless of the package it runs in
+        let manifest_path = cargo_dir.join(CargoConstants::MANIFEST_FILE);
         let root_package_id = metadata_project
-            .workspace_members
-            .first()
+            .packages
+            .iter()
+            .find(|it| Utf8Path::new(&it.manifest_path) == manifest_path)
+            .map(|it| &it.id)
+            .or_else(|| metadata_project.workspace_members.first())
             .context("`cargo metadata` reported no workspace members")?
             .clone();
         self.walk(&metadata_project, &root_package_id, true)
     }
 
     pub fn stdlib_vendor_dir(src_dir: &Utf8Path, version: &RustcVersion) -> Option<Utf8PathBuf> {
+        Some(StdlibDataFetcher::stdlib_cache_dir(src_dir, version)?.join("vendor"))
+    }
+
+    fn stdlib_cache_dir(src_dir: &Utf8Path, version: &RustcVersion) -> Option<Utf8PathBuf> {
         let stdlib_hash = stdlib_hash(src_dir, version);
         let dir = RsPathManager::stdlib_dependencies_dir()?
-            .join(format!("{}-{stdlib_hash}", version.semver))
-            .join("vendor");
+            .join(format!("{}-{stdlib_hash}", version.semver));
         Utf8PathBuf::from_path_buf(dir).ok()
     }
 }
@@ -643,8 +683,9 @@ impl<'a> StdlibDataFetcher<'a> {
 fn find_stdlib_dependency_directory(
     cargo: &dyn StdlibCargo,
     src_dir: &Utf8Path,
-    test_package_src_dir: &Utf8Path,
+    test_package_cargo_dir: &Utf8Path,
     version: &RustcVersion,
+    environment: &[(&str, &str)],
     active_toolchain: Option<&str>,
     clean_vendor_dir: bool,
 ) -> Option<Utf8PathBuf> {
@@ -661,12 +702,11 @@ fn find_stdlib_dependency_directory(
     if !stdlib_vendor_exists {
         // The `test` package depends on all other stdlib packages, so it's enough to vendor
         // only its dependencies
-        let environment = additional_env_variables(version);
         if let Err(error) = cargo.vendor_dependencies(
-            test_package_src_dir,
+            test_package_cargo_dir,
             &stdlib_vendor,
             active_toolchain,
-            &environment,
+            environment,
         ) {
             tracing::error!("Failed to load stdlib dependencies: {error:#}");
             return None;
@@ -684,16 +724,51 @@ fn stdlib_hash(src_dir: &Utf8Path, version: &RustcVersion) -> HashCode {
     HashCode::mix(path_hash, version_hash)
 }
 
-fn additional_env_variables(version: &RustcVersion) -> Vec<(&'static str, &'static str)> {
-    // Starting from `1.72.0-beta.1`, the stdlib uses the nightly Cargo feature
-    // `cargo-features = ["public-dependency"]`
-    // (see https://github.com/rust-lang/rust/issues/44663)
-    let rustc_1_72_beta = Version::parse("1.72.0-beta").expect("valid version");
-    if version.semver >= rustc_1_72_beta {
+/// Unstable Cargo features declared by the stdlib manifests (e.g. `public-dependency` since
+/// `1.72.0-beta.1`, see https://github.com/rust-lang/rust/issues/44663, or
+/// `profile-rustflags` of the stdlib workspace) are only accepted with `RUSTC_BOOTSTRAP=1`.
+/// It's not set for stdlib sources that don't need it.
+fn additional_env_variables(
+    src_dir: &Utf8Path,
+    version: &RustcVersion,
+) -> Vec<(&'static str, &'static str)> {
+    let needs_bootstrap = match declares_cargo_features(src_dir) {
+        Some(declares) => declares,
+        None => {
+            let rustc_1_72_beta = Version::parse("1.72.0-beta").expect("valid version");
+            version.semver >= rustc_1_72_beta
+        }
+    };
+    if needs_bootstrap {
         vec![(RUSTC_BOOTSTRAP, "1")]
     } else {
         Vec::new()
     }
+}
+
+/// Whether the manifest of the stdlib workspace or of a stdlib crate declares
+/// `cargo-features`, or `None` if there are no manifests to tell.
+fn declares_cargo_features(src_dir: &Utf8Path) -> Option<bool> {
+    let manifests = std::iter::once(src_dir.join(CargoConstants::MANIFEST_FILE)).chain(
+        STDLIB_CRATES
+            .iter()
+            .filter_map(|it| find_package_src_dir(src_dir, it.name))
+            .map(|it| it.join(CargoConstants::MANIFEST_FILE)),
+    );
+    let mut has_manifests = false;
+    for manifest in manifests {
+        let Ok(text) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let Ok(manifest) = text.parse::<toml::Table>() else {
+            continue;
+        };
+        has_manifests = true;
+        if manifest.contains_key("cargo-features") {
+            return Some(true);
+        }
+    }
+    has_manifests.then_some(false)
 }
 
 #[cfg(test)]
@@ -856,13 +931,16 @@ mod tests {
     }
 
     struct FakeCargo {
-        src_dir: Utf8PathBuf,
         fetched: RefCell<Vec<String>>,
         vendored: RefCell<Vec<(Utf8PathBuf, Vec<String>)>>,
     }
 
     impl FakeCargo {
-        fn package(&self, name: &str, dependencies: serde_json::Value) -> serde_json::Value {
+        fn package(
+            src_dir: &Utf8Path,
+            name: &str,
+            dependencies: serde_json::Value,
+        ) -> serde_json::Value {
             json!({
                 "name": name,
                 "version": "0.0.0",
@@ -873,12 +951,12 @@ mod tests {
                 "license_file": null,
                 "source": null,
                 "id": format!("{name} 0.0.0"),
-                "manifest_path": self.src_dir.join(name).join("Cargo.toml"),
+                "manifest_path": src_dir.join(name).join("Cargo.toml"),
                 "targets": [{
                     "kind": ["lib"],
                     "crate_types": ["lib"],
                     "name": name,
-                    "src_path": self.src_dir.join(name).join("src/lib.rs"),
+                    "src_path": src_dir.join(name).join("src/lib.rs"),
                     "edition": "2021"
                 }],
                 "edition": "2021",
@@ -902,6 +980,12 @@ mod tests {
         }
     }
 
+    /// Cargo writes the lockfile of the workspace it runs in.
+    fn write_lock_file(project_directory: &Utf8Path) -> anyhow::Result<()> {
+        fs::write(project_directory.join("Cargo.lock"), "")
+            .with_context(|| format!("failed to write `{project_directory}/Cargo.lock`"))
+    }
+
     impl StdlibCargo for FakeCargo {
         fn fetch_metadata(
             &self,
@@ -909,9 +993,12 @@ mod tests {
             build_targets: &[String],
             toolchain_override: Option<&str>,
             _environment: &[(&str, &str)],
+            _offline: bool,
         ) -> anyhow::Result<CargoMetadataProject> {
             assert_eq!(build_targets, ["x86_64-unknown-linux-gnu"]);
             assert_eq!(toolchain_override, Some("nightly"));
+            write_lock_file(project_directory)?;
+            let src_dir = project_directory.parent().unwrap();
             let name = project_directory.file_name().unwrap();
             self.fetched.borrow_mut().push(name.to_owned());
             let raw_dependency = |name: &str, kind: Option<&str>| {
@@ -928,10 +1015,10 @@ mod tests {
             let json = match name {
                 "test" => json!({
                     "packages": [
-                        self.package("test", json!([raw_dependency("std", None), raw_dependency("dev", Some("dev"))])),
-                        self.package("std", json!([raw_dependency("core", None)])),
-                        self.package("core", json!([])),
-                        self.package("dev", json!([])),
+                        FakeCargo::package(src_dir, "test", json!([raw_dependency("std", None), raw_dependency("dev", Some("dev"))])),
+                        FakeCargo::package(src_dir, "std", json!([raw_dependency("core", None)])),
+                        FakeCargo::package(src_dir, "core", json!([])),
+                        FakeCargo::package(src_dir, "dev", json!([])),
                     ],
                     "resolve": {"nodes": [
                         FakeCargo::node("test", &[("std", None), ("dev", Some("dev"))]),
@@ -941,13 +1028,13 @@ mod tests {
                     ]},
                     "version": 1,
                     "workspace_members": ["test 0.0.0"],
-                    "workspace_root": self.src_dir.join("test"),
+                    "workspace_root": src_dir.join("test"),
                 }),
                 "proc_macro" => json!({
                     "packages": [
-                        self.package("proc_macro", json!([raw_dependency("std", None)])),
-                        self.package("std", json!([raw_dependency("core", None)])),
-                        self.package("core", json!([])),
+                        FakeCargo::package(src_dir, "proc_macro", json!([raw_dependency("std", None)])),
+                        FakeCargo::package(src_dir, "std", json!([raw_dependency("core", None)])),
+                        FakeCargo::package(src_dir, "core", json!([])),
                     ],
                     "resolve": {"nodes": [
                         FakeCargo::node("proc_macro", &[("std", None)]),
@@ -956,7 +1043,7 @@ mod tests {
                     ]},
                     "version": 1,
                     "workspace_members": ["proc_macro 0.0.0"],
-                    "workspace_root": self.src_dir.join("proc_macro"),
+                    "workspace_root": src_dir.join("proc_macro"),
                 }),
                 _ => anyhow::bail!("unexpected package `{name}`"),
             };
@@ -970,6 +1057,7 @@ mod tests {
             _toolchain_override: Option<&str>,
             environment: &[(&str, &str)],
         ) -> anyhow::Result<()> {
+            write_lock_file(project_directory)?;
             let environment = environment
                 .iter()
                 .map(|(key, value)| format!("{key}={value}"))
@@ -983,6 +1071,16 @@ mod tests {
 
     #[test]
     fn actual_stdlib() {
+        check_actual_stdlib(false);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn actual_stdlib_from_read_only_sources() {
+        check_actual_stdlib(true);
+    }
+
+    fn check_actual_stdlib(read_only: bool) {
         if RsPathManager::stdlib_dependencies_dir().is_none() {
             return;
         }
@@ -999,8 +1097,19 @@ mod tests {
             "library/dev/src/lib.rs",
         ]);
         let src_dir = root.join("library");
+        fs::write(
+            src_dir.join("std/Cargo.toml"),
+            "cargo-features = [\"public-dependency\"]\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        let _read_only =
+            read_only.then(|| super::super::stdlib_sources::tests::ReadOnly::new(&root));
+        if read_only && tempfile::tempfile_in(&src_dir).is_ok() {
+            // Permissions don't apply to root
+            return;
+        }
         let cargo = FakeCargo {
-            src_dir: src_dir.clone(),
             fetched: RefCell::default(),
             vendored: RefCell::default(),
         };
@@ -1021,12 +1130,27 @@ mod tests {
                 )
             })
             .unwrap();
+        if let Some(cache_dir) = StdlibDataFetcher::stdlib_cache_dir(&src_dir, &version) {
+            let _ = fs::remove_dir_all(cache_dir);
+        }
 
         assert!(!stdlib.is_hardcoded);
         assert_eq!(*cargo.fetched.borrow(), ["test", "proc_macro"]);
         if let Some((directory, environment)) = cargo.vendored.borrow().first() {
-            assert_eq!(*directory, src_dir.join("test"));
+            assert_eq!(directory.starts_with(&src_dir), !read_only);
+            assert!(directory.ends_with("test"));
             assert_eq!(*environment, ["RUSTC_BOOTSTRAP=1"]);
+        }
+        for pkg in stdlib.crates() {
+            let name = &pkg.name;
+            assert_eq!(
+                pkg.targets[0].crate_root_url,
+                VfsPath::new_local(src_dir.join(name).join("src/lib.rs")).url()
+            );
+            assert_eq!(
+                pkg.content_root_url,
+                VfsPath::new_local(src_dir.join(name)).url()
+            );
         }
 
         let ids: Vec<&str> = stdlib.crates().iter().map(|it| it.id.as_str()).collect();
@@ -1065,17 +1189,16 @@ mod tests {
 
     #[test]
     fn remap_path() {
-        let version = rustc_version();
         let fetcher = StdlibDataFetcher {
             cargo: &FakeCargo {
-                src_dir: Utf8PathBuf::new(),
                 fetched: RefCell::default(),
                 vendored: RefCell::default(),
             },
-            src_dir: Utf8PathBuf::new(),
-            version: &version,
+            sources: StdlibSources::prepare(Utf8Path::new("/"), Utf8Path::new("/"), None, false)
+                .unwrap(),
             test_package_src_dir: Utf8PathBuf::new(),
-            stdlib_dependencies_dir: Utf8PathBuf::from("/vendor"),
+            stdlib_dependencies_dir: Some(Utf8PathBuf::from("/vendor")),
+            environment: Vec::new(),
             build_targets: &[],
             active_toolchain: None,
             workspace_members: Vec::new(),
@@ -1098,6 +1221,189 @@ mod tests {
                 .remap_path("/registry/src/other/lib.rs", "getopts", "0.2.21")
                 .is_err()
         );
-        assert_eq!(additional_env_variables(&version), []);
+    }
+
+    #[test]
+    fn rustc_bootstrap_only_for_unstable_cargo_features() {
+        let (_dir, root) = create_files(&["library/core/src/lib.rs"]);
+        let src_dir = root.join("library");
+        let version = |text: &str| {
+            RustcVersion::new(
+                Version::parse(text).unwrap(),
+                "x86_64-unknown-linux-gnu",
+                RustChannel::Stable,
+            )
+        };
+        let bootstrap = vec![(RUSTC_BOOTSTRAP, "1")];
+        // Without manifests, the version tells
+        assert_eq!(additional_env_variables(&src_dir, &version("1.71.0")), []);
+        assert_eq!(
+            additional_env_variables(&src_dir, &version("1.72.0")),
+            bootstrap
+        );
+
+        let core_manifest = src_dir.join("core/Cargo.toml");
+        fs::write(&core_manifest, "[package]\nname = \"core\"\n").unwrap();
+        assert_eq!(additional_env_variables(&src_dir, &version("1.80.0")), []);
+
+        fs::write(
+            &core_manifest,
+            "cargo-features = [\"public-dependency\"]\n[package]\nname = \"core\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            additional_env_variables(&src_dir, &version("1.71.0")),
+            bootstrap
+        );
+
+        fs::write(&core_manifest, "[package]\nname = \"core\"\n").unwrap();
+        fs::write(
+            src_dir.join("Cargo.toml"),
+            "cargo-features = [\"profile-rustflags\"]\n[workspace]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            additional_env_variables(&src_dir, &version("1.90.0")),
+            bootstrap
+        );
+    }
+}
+
+/// Loads a read-only copy of the `rust-src` of the toolchain on the machine, if there is one.
+#[cfg(all(test, unix))]
+mod toolchain_tests {
+    use rover_base::cancel::CancellationToken;
+    use rover_base::openapiext::run_with_enabled_features;
+    use walkdir::WalkDir;
+
+    use super::super::stdlib_sources::tests::ReadOnly;
+    use super::*;
+    use crate::toolchain::suggest;
+    use crate::toolchain::tools::{
+        CargoExt, NoCargoProjectContext, RustcExt, StdlibCargoInProject,
+    };
+
+    /// Copies the stdlib sources at `src_dir` to `dst`. Only manifests, Cargo configs and
+    /// vendored crates are copied as is; the other files are created empty, as their contents
+    /// don't matter for `cargo metadata`.
+    fn copy_sources(src_dir: &Utf8Path, dst: &Utf8Path, with_lock_file: bool) {
+        for entry in WalkDir::new(src_dir) {
+            let entry = entry.unwrap();
+            let path = Utf8Path::from_path(entry.path()).unwrap();
+            let relative = path.strip_prefix(src_dir).unwrap();
+            let target = dst.join(relative);
+            if entry.file_type().is_dir() {
+                fs::create_dir_all(&target).unwrap();
+                continue;
+            }
+            let keep_contents = relative.starts_with("vendor")
+                || relative.starts_with(".cargo")
+                || path.file_name() == Some(CargoConstants::MANIFEST_FILE);
+            if relative == "Cargo.lock" {
+                if with_lock_file {
+                    fs::copy(path, &target).unwrap();
+                }
+            } else if keep_contents {
+                fs::copy(path, &target).unwrap();
+            } else {
+                fs::write(&target, "").unwrap();
+            }
+        }
+    }
+
+    fn check_read_only_stdlib(with_lock_file: bool) {
+        let Some(toolchain) = suggest() else {
+            return;
+        };
+        let rustc = toolchain.rustc();
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(dir.path())
+            .unwrap()
+            .canonicalize_utf8()
+            .unwrap();
+        let Some(version) = rustc.query_version(Some(&root)) else {
+            return;
+        };
+        let Some(real_src_dir) = rustc
+            .get_stdlib_from_sysroot(&root)
+            .and_then(|it| StandardLibrary::find_src_dir(&it))
+        else {
+            return;
+        };
+        // Only the sources that ship their dependencies load without network access
+        if !real_src_dir.join("vendor").is_dir() || !real_src_dir.join(".cargo").is_dir() {
+            return;
+        }
+
+        let sysroot = root.join("sysroot");
+        let src_dir = sysroot.join("lib/rustlib/src/rust/library");
+        copy_sources(&real_src_dir, &src_dir, with_lock_file);
+        let _read_only = ReadOnly::new(&sysroot);
+        if tempfile::tempfile_in(&src_dir).is_ok() {
+            // Permissions don't apply to root
+            return;
+        }
+
+        let cargo = toolchain.cargo();
+        let owner = CancellationToken::never();
+        let stdlib_cargo = StdlibCargoInProject {
+            cargo: &cargo,
+            context: &NoCargoProjectContext,
+            owner: &owner,
+        };
+        let sources = StandardLibrary::find_in_sysroot(&sysroot).unwrap();
+        let stdlib =
+            run_with_enabled_features(&[RsExperiments::FETCH_ACTUAL_STDLIB_METADATA], || {
+                StandardLibrary::from_path(
+                    Some(&stdlib_cargo),
+                    &sources,
+                    Some(&version),
+                    None,
+                    &CargoConfig::default(),
+                    false,
+                )
+            })
+            .unwrap();
+        if let Some(cache_dir) = StdlibDataFetcher::stdlib_cache_dir(&src_dir, &version) {
+            let _ = fs::remove_dir_all(cache_dir);
+        }
+
+        assert!(!stdlib.is_hardcoded, "the actual stdlib metadata must load");
+        assert!(!src_dir.join("Cargo.lock").exists() || with_lock_file);
+        for name in [CORE, STD, "alloc", "proc_macro", TEST] {
+            let pkg = stdlib
+                .crates()
+                .iter()
+                .find(|it| it.name == name)
+                .unwrap_or_else(|| panic!("no `{name}` in the stdlib"));
+            assert_eq!(pkg.origin, PackageOrigin::Stdlib);
+            assert_eq!(
+                pkg.content_root_url,
+                VfsPath::new_local(src_dir.join(name)).url(),
+                "`{name}` must be loaded from the stdlib sources"
+            );
+        }
+        let hashbrown = stdlib
+            .crates()
+            .iter()
+            .find(|it| it.name == "hashbrown")
+            .expect("no `hashbrown` in the stdlib dependencies");
+        assert_eq!(hashbrown.origin, PackageOrigin::StdlibDependency);
+        let std = stdlib.crates().iter().find(|it| it.name == STD).unwrap();
+        assert!(
+            stdlib.workspace_data.dependencies[&std.id]
+                .iter()
+                .any(|it| it.id == hashbrown.id)
+        );
+    }
+
+    #[test]
+    fn read_only_stdlib_with_vendored_dependencies() {
+        check_read_only_stdlib(true);
+    }
+
+    #[test]
+    fn read_only_stdlib_without_lock_file() {
+        check_read_only_stdlib(false);
     }
 }
