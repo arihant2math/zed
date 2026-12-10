@@ -235,6 +235,7 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "Cargo.RustfmtFile" => rustfmt_file(db, editor),
         "Cargo.RustfmtCargoProject" => rustfmt_cargo_project(db, editor),
         "EditorDelete" => delete_at_caret(db, editor),
+        "EditorEnter" => super::typing::type_text(db, editor, "\n"),
         "ExpandLiveTemplateByTab" => super::live_templates::expand_by_tab(db, editor).map(drop),
         "BraceOrQuoteOut" => {
             super::tab_out::brace_or_quote_out(db, editor);
