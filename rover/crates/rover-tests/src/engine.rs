@@ -112,6 +112,10 @@ impl TestEngineHooks for RoverEngine {
         project::macro_graph_walker_fragment_kinds(db, file, caret)
     }
 
+    fn macro_graph_trace(&self, db: &RoverDb, file: FileId) -> HookResult<String> {
+        project::macro_graph_trace(db, file)
+    }
+
     fn macro_calls(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
         project::macro_calls(db, file)
     }

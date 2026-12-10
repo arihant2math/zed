@@ -26,8 +26,8 @@ use rover_core::macros::{
 };
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsElement, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt, RsMacroDefinitionBaseExt,
-    RsPossibleMacroCall, RsPossibleMacroCallExt,
+    AnyRsElement, AnyRsMacroDefinitionBase, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt,
+    RsMacroDefinitionBaseExt, RsPossibleMacroCall, RsPossibleMacroCallExt,
 };
 use rover_db::RoverDb;
 use rover_ide::folding::RsCodeFoldingSettings;
@@ -172,6 +172,29 @@ pub fn macro_graph_walker_fragment_kinds(
         .map(|it| it.kind)
         .collect();
     Ok(kinds.into_iter().map(|it| format!("{it:?}")).collect())
+}
+
+/// The depth-first traversal trace of the graph of the only macro definition of `file`.
+pub fn macro_graph_trace(db: &RoverDb, file: FileId) -> HookResult<String> {
+    let root = db
+        .rust_syntax(file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    let macros: Vec<AnyRsMacroDefinitionBase> = root
+        .descendants()
+        .filter_map(|node| {
+            AnyRsMacroDefinitionBase::from_psi_node(PsiNode::new(RsNode::from(node)))
+        })
+        .collect();
+    let [macro_] = macros.as_slice() else {
+        return Err(HookError::Failed(format!(
+            "expected a single macro definition, found {}",
+            macros.len()
+        )));
+    };
+    let graph = macro_
+        .graph(db)
+        .ok_or_else(|| HookError::Failed("the macro has no graph".to_owned()))?;
+    Ok(graph.depth_first_traversal_trace(0))
 }
 
 /// The possible macro calls of a file with their ranges, in preorder.

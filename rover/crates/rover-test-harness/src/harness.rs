@@ -904,6 +904,38 @@ impl RsMacroGraphWalkerTestBase {
     }
 }
 
+test_base!(
+    /// `RsMacroGraphBuilderTest`: the depth-first traversal trace of the graph of a macro
+    /// definition.
+    RsMacroGraphBuilderTestBase {}
+);
+
+impl Default for RsMacroGraphBuilderTestBase {
+    fn default() -> Self {
+        RsMacroGraphBuilderTestBase::new()
+    }
+}
+
+impl RsMacroGraphBuilderTestBase {
+    pub fn new() -> RsMacroGraphBuilderTestBase {
+        RsMacroGraphBuilderTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `check(code, expectedIndented)`: the depth-first traversal trace of the graph of the
+    /// only macro definition of `code` is `expectedIndented.trimIndent()`.
+    #[track_caller]
+    pub fn check(&self, code: &str, expected_indented: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let hooks = fixture.hooks();
+            let actual = expect_hook(hooks.macro_graph_trace(fixture.db(), fixture.file_id()));
+            assert_eq!(trim_indent(expected_indented), actual);
+        });
+    }
+}
+
 #[track_caller]
 fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bool) {
     let marker = fixture.find_marker("^");

@@ -33,13 +33,13 @@ use crate::harness::{
     RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
     RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
     RsLexerTestBase, RsLineMarkerProviderTestBase, RsLivenessTestBase, RsMacroExpansionTestBase,
-    RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
-    RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
-    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsStdlibResolveLinkTestBase, RsSurrounderTestBase, RsTyTraitObjectRegionTestBase,
-    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
-    check_by_text, check_by_text_with_live_template,
+    RsMacroGraphBuilderTestBase, RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase,
+    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
+    RsParsingTestBase, RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase, RsSurrounderTestBase,
+    RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
+    TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
@@ -1374,6 +1374,15 @@ fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .test_cfg(ctx.call.string(0)?, ctx.call.string(1)?);
+    Ok(())
+}
+
+/// `RsMacroGraphBuilderTest.check(code, expectedIndented)`.
+fn macro_graph_builder_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsMacroGraphBuilderTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check(ctx.call.string(0)?, ctx.call.string(1)?);
     Ok(())
 }
 
@@ -2718,6 +2727,11 @@ impl CorpusRunner {
             "RsControlFlowGraphTest",
             "testCFG",
             control_flow_graph_driver,
+        );
+        runner.register(
+            "RsMacroGraphBuilderTest",
+            "check",
+            macro_graph_builder_driver,
         );
         runner.register("RsMacroGraphWalkerTest", "check", macro_graph_walker_driver);
         for callee in [

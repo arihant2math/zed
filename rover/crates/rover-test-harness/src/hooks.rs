@@ -798,6 +798,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("macro_graph_walker_fragment_kinds"))
     }
 
+    /// The depth-first traversal trace (`MacroGraph.depthFirstTraversalTrace()`) of the graph
+    /// of the only macro definition of a file.
+    fn macro_graph_trace(&self, _db: &RoverDb, _file: FileId) -> HookResult<String> {
+        Err(HookError::Unwired("macro_graph_trace"))
+    }
+
     /// Expressions of a file (including macro expansions) left without an inferred type.
     fn untypified_expressions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
         Err(HookError::Unwired("untypified_expressions"))
