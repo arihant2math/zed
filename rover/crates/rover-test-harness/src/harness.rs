@@ -1665,6 +1665,29 @@ impl RsCompletionTestBase {
         });
     }
 
+    /// `checkCompletionWithLiveTemplate(lookupString, before, toType, after)`: selecting the
+    /// item presented as `lookup_string` with `\n` starts a template, which typing `to_type`
+    /// finishes.
+    #[track_caller]
+    pub fn check_completion_with_live_template(
+        &self,
+        lookup_string: &str,
+        before: &str,
+        to_type: &str,
+        after: &str,
+    ) {
+        self.base.run(|fixture| {
+            check_by_text_with_live_template(
+                fixture,
+                &trim_indent(before),
+                &trim_indent(after),
+                to_type,
+                "main.rs",
+                |fixture| Self::complete_and_select_presentable(fixture, lookup_string, '\n'),
+            );
+        });
+    }
+
     /// `checkSingleCompletion(target, code)`: completes the only variant and checks that the
     /// text before the caret is `target`, either as a whole element or as adjacent leaves.
     #[track_caller]

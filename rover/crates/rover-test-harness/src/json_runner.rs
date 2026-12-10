@@ -1643,6 +1643,12 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 );
             }
         }
+        "checkCompletionWithLiveTemplate" => base.check_completion_with_live_template(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+            call.string(3)?,
+        ),
         "checkCompletion" => {
             let completion_char = match call
                 .named("completionChar")
@@ -2926,6 +2932,7 @@ impl CorpusRunner {
             "checkSingleCompletion",
             "checkContainsCompletionPrefixes",
             "doSingleCompletionWithLiveTemplate",
+            "checkCompletionWithLiveTemplate",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
         }
