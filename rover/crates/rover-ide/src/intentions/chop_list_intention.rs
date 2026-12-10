@@ -2,7 +2,7 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
-use rover_base::text::{TextRange, TextSize};
+use rover_base::text::TextRange;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::PsiElementSyntaxElementExt;
 use rover_db::RoverDb;
@@ -106,7 +106,7 @@ pub trait ChopListIntentionBase: ListIntentionBase {
     }
 }
 
-/// Reformats the indentation of the lines inside `range`, leaving other whitespace alone.
+/// Reformats the indentation of the lines inside `range`, keeping their line breaks.
 fn adjust_line_indent(
     ctx: &mut ActionContext<'_>,
     file_id: FileId,
@@ -128,14 +128,16 @@ fn adjust_line_indent(
             continue;
         }
         let old = &text[indel.delete];
-        let (Some(old_break), Some(new_break)) = (old.rfind('\n'), indel.insert.rfind('\n')) else {
+        let line_feeds = old.matches('\n').count();
+        if line_feeds == 0 {
+            continue;
+        }
+        let Some(new_break) = indel.insert.rfind('\n') else {
             continue;
         };
-        let old_indent = &old[old_break + 1..];
-        let new_indent = &indel.insert[new_break + 1..];
-        if old_indent != new_indent {
-            let start = indel.delete.end() - TextSize::of(old_indent);
-            builder.replace(TextRange::new(start, indel.delete.end()), new_indent);
+        let new = "\n".repeat(line_feeds) + &indel.insert[new_break + 1..];
+        if old != new {
+            builder.replace(indel.delete, new);
         }
     }
     ctx.transaction.add_file_edit(file_id, builder.finish()?)?;
