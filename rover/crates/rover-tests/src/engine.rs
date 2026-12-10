@@ -42,7 +42,7 @@ mod web_references;
 
 use std::sync::Arc;
 
-pub use editing::{move_files, rename, with_mock_trait_member_chooser};
+pub use editing::{can_move_files, move_files, rename, with_mock_trait_member_chooser};
 pub use highlight::EXTERNAL_LINTER_PASS;
 
 use rover_base::ids::FileId;

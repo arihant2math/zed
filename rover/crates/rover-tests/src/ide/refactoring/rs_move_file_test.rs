@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileTestBase.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileTest.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileVisibilityTest.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/refactoring/move/RsMoveMultipleFilesTest.kt
 
 use rover_db::Change;
 use rover_test_harness::file_tree::{FileTree, file_tree_from_directory, file_tree_from_text};
@@ -11,7 +12,9 @@ use rover_test_harness::json_runner::{Arg, Call, CorpusRunner, DriverContext, Un
 use rover_test_harness::kotlin_dsl::parse_lambda;
 use rover_test_harness::util::camel_or_words_to_snake;
 
-use crate::engine::move_files;
+use rover_base::vfs::VfsPath;
+
+use crate::engine::{can_move_files, move_files};
 
 const CLASS: &str = "RsMoveFileTestBase";
 
@@ -22,6 +25,37 @@ pub fn register(runner: &mut CorpusRunner) {
     runner.register_non_literal(CLASS, "doTestExpectError", move_file_driver);
     runner.register_non_literal(CLASS, "expectConflicts", wrapper_driver);
     runner.register_non_literal(CLASS, "withTestDialog", wrapper_driver);
+    runner.register(
+        "RsMoveMultipleFilesTest",
+        "checkCantMove",
+        check_cant_move_driver,
+    );
+}
+
+/// `checkCantMove(elementsToMove, targetDirectory, before)`: the move handler refuses the move.
+fn check_cant_move_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let elements = literal_strings(call.positional().first().copied())?;
+    let target = call.string(1)?.to_owned();
+    let before = file_tree_from_text(call.string(2)?);
+    ctx.base().run(|fixture| {
+        fixture.create_file_tree(&before);
+        let (elements, target) = elements_to_move_and_target_directory(fixture, &elements, &target);
+        assert!(
+            !can_move_files(fixture.db(), &elements, &target),
+            "Expected the move to be refused"
+        );
+    });
+    Ok(())
+}
+
+fn literal_strings(arg: Option<&Arg>) -> Result<Vec<String>, Unsupported> {
+    Ok(arg
+        .and_then(|it| it.as_strings())
+        .ok_or_else(|| Unsupported::new("the elements to move are not literal"))?
+        .into_iter()
+        .map(str::to_owned)
+        .collect())
 }
 
 /// How the move is run: inside `expectConflicts { }` or `withTestDialog(TestDialog.OK) { }`.
@@ -74,13 +108,7 @@ fn move_file_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
 /// `doTestExpectError(elementsToMove, targetDirectory, source)`.
 fn run_move(ctx: &DriverContext<'_>, call: &Call, mode: Mode) -> Result<(), Unsupported> {
     let positional = call.positional();
-    let elements: Vec<String> = positional
-        .first()
-        .and_then(|it| it.as_strings())
-        .ok_or_else(|| Unsupported::new("the elements to move are not literal"))?
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    let elements = literal_strings(positional.first().copied())?;
     let target = call.string(1)?.to_owned();
     let search_for_references = call
         .named("searchForReferences")
@@ -139,6 +167,30 @@ fn perform_move(
     search_for_references: bool,
     mode: Mode,
 ) {
+    let (elements, target) =
+        elements_to_move_and_target_directory(fixture, elements, target_directory);
+    let conflicts = expect_hook(move_files(
+        fixture.db(),
+        &elements,
+        &target,
+        search_for_references,
+        mode.accept_dialogs,
+    ));
+    if mode.expect_conflicts {
+        assert!(!conflicts.is_empty(), "Expected conflicts");
+    } else if !mode.accept_dialogs {
+        assert!(conflicts.is_empty(), "Unexpected conflicts: {conflicts:?}");
+    }
+}
+
+/// `getElementsToMoveAndTargetDirectory`: the paths of `elements` and of `target_directory`,
+/// which is created if missing.
+#[track_caller]
+fn elements_to_move_and_target_directory(
+    fixture: &mut TestFixture,
+    elements: &[String],
+    target_directory: &str,
+) -> (Vec<VfsPath>, VfsPath) {
     let elements: Vec<_> = elements
         .iter()
         .map(|it| {
@@ -164,16 +216,5 @@ fn perform_move(
             .apply_change(change)
             .unwrap_or_else(|error| panic!("cannot create {target}: {error}"));
     }
-    let conflicts = expect_hook(move_files(
-        fixture.db(),
-        &elements,
-        &target,
-        search_for_references,
-        mode.accept_dialogs,
-    ));
-    if mode.expect_conflicts {
-        assert!(!conflicts.is_empty(), "Expected conflicts");
-    } else if !mode.accept_dialogs {
-        assert!(conflicts.is_empty(), "Unexpected conflicts: {conflicts:?}");
-    }
+    (elements, target)
 }

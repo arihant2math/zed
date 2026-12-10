@@ -933,18 +933,7 @@ pub fn move_files(
     search_for_references: bool,
     accept_dialogs: bool,
 ) -> HookResult<Vec<String>> {
-    let vfs = db.vfs();
-    let elements: Vec<FileOrDirectory> = elements
-        .iter()
-        .map(|path| {
-            let is_directory = vfs.file_id(path).is_some_and(|it| vfs.is_directory(it));
-            if is_directory {
-                FileOrDirectory::Directory(path.clone())
-            } else {
-                FileOrDirectory::File(path.clone())
-            }
-        })
-        .collect();
+    let elements = files_or_directories(db, elements);
     let file = elements
         .first()
         .and_then(|it| it.adjust_for_move(db))
@@ -982,6 +971,30 @@ pub fn move_files(
         .flatten()
         .map(|it| it.message.clone())
         .collect())
+}
+
+/// `RsMoveFilesOrDirectoriesHandler().canMove(elements, targetDirectory, null)`.
+pub fn can_move_files(db: &RoverDb, elements: &[VfsPath], target_directory: &VfsPath) -> bool {
+    RsMoveFilesOrDirectoriesHandler.can_move(
+        db,
+        &files_or_directories(db, elements),
+        Some(FileOrDirectory::Directory(target_directory.clone())),
+    )
+}
+
+fn files_or_directories(db: &RoverDb, paths: &[VfsPath]) -> Vec<FileOrDirectory> {
+    let vfs = db.vfs();
+    paths
+        .iter()
+        .map(|path| {
+            let is_directory = vfs.file_id(path).is_some_and(|it| vfs.is_directory(it));
+            if is_directory {
+                FileOrDirectory::Directory(path.clone())
+            } else {
+                FileOrDirectory::File(path.clone())
+            }
+        })
+        .collect()
 }
 
 pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest) -> HookResult<()> {
