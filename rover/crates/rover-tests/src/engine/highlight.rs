@@ -10,11 +10,14 @@ use rover_core::injected::{
     InjectedLanguage, MultiHostInjector, MultiHostRegistrar, RsDoctestLanguageInjector,
 };
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
+use rover_core::psi::ext::AnyRsPossibleMacroCall;
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_db::RoverDb;
+use rover_ide::actions::macro_expansion::MacroExpansionViewDetails;
 use rover_ide::annotator::annotator_base::EnabledAnnotators;
 use rover_ide::annotator::rs_external_linter_pass::RsExternalLinterPass;
 use rover_ide::annotator::{ALL_ANNOTATORS, RsMacroExpansionHighlightingPass};
+use rover_ide::framework::InvokeInside;
 use rover_ide::framework::annotator::{InspectionProfile, remove_warnings_covered_by_errors};
 use rover_ide::framework::{
     ActionContext, Annotation, AnnotationHolder, Editor, HighlightSeverity, IntentionAction,
@@ -22,10 +25,11 @@ use rover_ide::framework::{
     find_applicable_intention, find_element_at, inspect_tree,
 };
 use rover_ide::inspections::RsUnresolvedReferenceInspection;
+use rover_ide::intentions::{RsElementBaseIntentionAction, RsShowMacroExpansionIntentionBase};
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::parser::parse_file_with_origin;
-use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_test_harness::hooks::{HighlightRequest, HookError, HookResult, InspectionOption};
 use smol_str::SmolStr;
 
@@ -633,8 +637,61 @@ fn all_intentions() -> impl Iterator<Item = &'static dyn IntentionAction> {
         .copied()
 }
 
+/// The macro expansion intention of `RsShowMacroExpansionIntentionBaseTest`, which expands
+/// recursively and shows nothing.
+struct RsShowMacroExpansionIntention;
+
+impl RsShowMacroExpansionIntentionBase for RsShowMacroExpansionIntention {
+    fn expand_recursively(&self) -> bool {
+        true
+    }
+
+    fn show_expansion(&self, _ctx: &mut ActionContext<'_>, _details: MacroExpansionViewDetails) {}
+}
+
+impl RsElementBaseIntentionAction for RsShowMacroExpansionIntention {
+    type Ctx = AnyRsPossibleMacroCall;
+
+    fn text(&self) -> String {
+        String::new()
+    }
+
+    fn family_name(&self) -> String {
+        RsElementBaseIntentionAction::text(self)
+    }
+
+    fn attribute_macro_handling_strategy(&self) -> InvokeInside {
+        InvokeInside::MacroCall
+    }
+
+    fn function_like_macro_handling_strategy(&self) -> InvokeInside {
+        InvokeInside::MacroCall
+    }
+
+    fn starts_in_write_action(&self) -> bool {
+        false
+    }
+
+    fn find_applicable_context(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        element: &SyntaxToken,
+    ) -> Option<AnyRsPossibleMacroCall> {
+        RsShowMacroExpansionIntentionBase::find_applicable_context(self, db, editor, element)
+    }
+
+    fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: AnyRsPossibleMacroCall) {
+        RsShowMacroExpansionIntentionBase::invoke(self, ctx, applicable)
+    }
+}
+
+/// Intentions that tests define and register themselves, found by class name only.
+static TEST_INTENTIONS: &[&dyn IntentionAction] = &[&RsShowMacroExpansionIntention];
+
 fn intention_by_class(name: &str) -> HookResult<&'static dyn IntentionAction> {
     all_intentions()
+        .chain(TEST_INTENTIONS.iter().copied())
         .find(|it| it.class_name() == name)
         .ok_or_else(|| HookError::Unsupported(format!("intention `{name}` is not ported")))
 }
