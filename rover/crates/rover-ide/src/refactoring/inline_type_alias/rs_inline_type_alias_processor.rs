@@ -1,9 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/inlineTypeAlias/RsInlineTypeAliasProcessor.kt
 
-use std::mem;
+use std::{iter, mem};
 
 use rover_base::bundle::RsBundle;
-use rover_base::ids::TreeId;
+use rover_base::ids::{FileId, TreeId};
+use rover_base::text::{TextRange, TextSize};
 use rover_core::import::rs_import_helper::RsImportHelper;
 use rover_core::macros::rs_expanded_element::RsExpandedElementPsiElementExt;
 use rover_core::presentation::rs_psi_renderer::RsPsiRendererRsTypeReferenceExt;
@@ -19,18 +20,21 @@ use rover_core::types::infer::fold::FoldExt;
 use rover_core::types::substitution::Substitution;
 use rover_core::types::ty::TyTypeParameter;
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsPath, RsTypeAlias, RsTypeReference, RsUseSpeck};
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashSet;
 
+use crate::fixes::add_remaining_arms_fix::add_reformat_edit;
 use crate::fixes::remove_import_fix::delete_use_speck;
 use crate::framework::action::ActionContext;
 use crate::framework::refactoring::RefactoringContext;
-use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_candidates;
 
 /// See also `SubstituteTypeAliasIntention`.
 pub struct RsInlineTypeAliasProcessor {
@@ -135,6 +139,14 @@ impl RsInlineTypeAliasProcessor {
                 tracing::error!("cannot delete the type alias: {error}");
             }
         }
+
+        let files = iter::once(self.type_alias.syntax(db))
+            .chain(path_usages.iter().map(|usage| usage.path.syntax(db)))
+            .chain(use_specks.iter().map(|use_speck| use_speck.syntax(db)))
+            .filter_map(|node| node.root().file_id());
+        if let Err(error) = reformat_junctions(ctx, files) {
+            tracing::error!("cannot reformat the inlined type alias: {error}");
+        }
     }
 
     /// Finds the usages of the type alias and performs the refactoring without a preview.
@@ -197,13 +209,15 @@ impl RsInlineTypeAliasProcessor {
             if !handled_mods.insert(mod_) {
                 continue;
             }
-            let editor = editor_of(&mut editors, db, context);
+            let mut candidates = Vec::new();
             RsImportHelper::import_type_references_from_element(
                 db,
                 context,
                 &type_reference,
-                &mut |candidate| candidate.import(db, editor, context),
+                &mut |candidate| candidates.push(candidate.clone()),
             );
+            let editor = editor_of(&mut editors, db, context);
+            import_candidates(db, editor, &candidates, context);
         }
         for (_, editor) in editors {
             if let Err(error) = ctx.transaction.add_syntax_edit(editor) {
@@ -337,6 +351,46 @@ fn fill_path_with_actual_type_text(
         return None;
     };
     Some(replacement)
+}
+
+/// Commits the pending edits of `files` and reformats the places they changed, IntelliJ's
+/// postponed reformatting of the modified PSI.
+fn reformat_junctions(
+    ctx: &mut RefactoringContext<'_>,
+    files: impl IntoIterator<Item = FileId>,
+) -> Result<(), PsiTransactionError> {
+    let mut junctions: Vec<(FileId, Vec<TextRange>)> = Vec::new();
+    for file_id in files {
+        if junctions.iter().any(|(it, _)| *it == file_id) {
+            continue;
+        }
+        if let Some(edit) = ctx.transaction.pending_text_edit(file_id) {
+            junctions.push((file_id, changed_ranges(edit)));
+        }
+    }
+    if junctions.is_empty() {
+        return Ok(());
+    }
+    ctx.commit()?;
+    for (file_id, ranges) in &junctions {
+        add_reformat_edit(ctx.db, &mut ctx.transaction, *file_id, ranges)?;
+    }
+    Ok(())
+}
+
+/// The ranges of the text after `edit` that it inserted, empty where it only deleted text.
+fn changed_ranges(edit: &TextEdit) -> Vec<TextRange> {
+    let mut shift = 0i64;
+    let mut ranges = Vec::new();
+    for indel in edit.iter() {
+        let inserted = TextSize::of(&indel.insert);
+        let start = i64::from(u32::from(indel.delete.start())) + shift;
+        if let Ok(start) = u32::try_from(start) {
+            ranges.push(TextRange::at(TextSize::new(start), inserted));
+        }
+        shift += i64::from(u32::from(inserted)) - i64::from(u32::from(indel.delete.len()));
+    }
+    ranges
 }
 
 fn editor_of<'a>(

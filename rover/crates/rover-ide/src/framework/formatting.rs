@@ -1313,6 +1313,9 @@ impl<'b> FormattingModel<'b> {
                     let triggered =
                         self.is_dependency_triggered(leaf, spacing, decisions, &mut layout);
                     self.arrange_line_feeds(&mut ws, spacing, triggered);
+                } else if leaf == 0 {
+                    ws.line_feeds = 0;
+                    ws.spaces = 0;
                 }
                 if ws.line_feeds == 0 && leaf > 0 && self.should_wrap(leaf, decisions) {
                     ws.line_feeds = 1;
