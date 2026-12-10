@@ -22,6 +22,7 @@ pub(crate) mod resolve;
 mod run_configurations;
 mod runconfig;
 mod select_word;
+mod suggested_refactoring;
 mod toml_unresolved_reference;
 pub(crate) mod types;
 mod typing;
@@ -50,7 +51,7 @@ use rover_test_harness::hooks::{
     ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
     MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext, RefactoringRequest,
     ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
-    TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -440,6 +441,39 @@ impl TestEngineHooks for RoverEngine {
         request: &RefactoringRequest,
     ) -> HookResult<()> {
         editing::refactor(db, editor, request)
+    }
+
+    fn suggested_refactoring(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        history: &[String],
+    ) -> HookResult<Option<String>> {
+        suggested_refactoring::suggested_refactoring(db, editor, history)
+    }
+
+    fn suggested_signature_change(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        history: &[String],
+    ) -> HookResult<SuggestedSignatureChange> {
+        suggested_refactoring::suggested_signature_change(db, editor, history)
+    }
+
+    fn perform_suggested_refactoring(
+        &self,
+        db: &RoverDb,
+        editor: &mut Editor,
+        history: &[String],
+        new_parameter_values: Option<&[String]>,
+    ) -> HookResult<()> {
+        suggested_refactoring::perform_suggested_refactoring(
+            db,
+            editor,
+            history,
+            new_parameter_values,
+        )
     }
 
     fn line_markers(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
