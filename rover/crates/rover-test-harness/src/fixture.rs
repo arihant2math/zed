@@ -18,7 +18,7 @@
 //! Cargo project from a [`ProjectDescriptor`], and an editor on the file under test.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use parking_lot::RwLock;
 use regex::Regex;
@@ -431,6 +431,43 @@ impl RsTestBase {
             std::panic::resume_unwind(payload);
         }
     }
+}
+
+/// `RsTestBase.getResourceAsString`: the text of the plugin resource at `path`, relative to the
+/// resource root of the engine, or `None` if there is no such resource.
+pub fn resource_as_string(path: &str) -> Option<String> {
+    std::fs::read_to_string(
+        crate::util::rover_root()
+            .join("crates/rover-base/resources")
+            .join(path),
+    )
+    .ok()
+}
+
+/// `RsTestBase.checkHtmlStyle`: the body of a description page starts with a capital letter and
+/// ends with a period.
+#[track_caller]
+pub fn check_html_style(html: &str) {
+    if let Err(message) = html_style(html) {
+        panic!("{message}");
+    }
+}
+
+/// What [`check_html_style`] fails with.
+pub fn html_style(html: &str) -> Result<(), &'static str> {
+    static BODY: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("(?s)<body>(.*)</body>").expect("invariant: a valid regex"));
+    let body = BODY
+        .captures(html)
+        .map_or(html, |it| it.get(1).map_or("", |it| it.as_str()))
+        .trim();
+    if !body.chars().next().is_some_and(char::is_uppercase) {
+        return Err("Please start description with the capital latter");
+    }
+    if !body.ends_with('.') {
+        return Err("Please end description with a period");
+    }
+    Ok(())
 }
 
 /// `checkRustcVersionRequirements`: why the rustc version from `rustc_version` does not

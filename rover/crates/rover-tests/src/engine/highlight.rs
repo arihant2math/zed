@@ -628,7 +628,7 @@ pub fn highlight_code_fragment(
 }
 
 /// All intentions, of Rust and of `Cargo.toml` files.
-fn all_intentions() -> impl Iterator<Item = &'static dyn IntentionAction> {
+pub(crate) fn all_intentions() -> impl Iterator<Item = &'static dyn IntentionAction> {
     static TOML_INTENTIONS: &[&dyn IntentionAction] = &[
         &rover_toml::intentions::ExpandDependencySpecificationIntention,
         &rover_toml::intentions::SimplifyDependencySpecificationIntention,
@@ -691,7 +691,7 @@ impl RsElementBaseIntentionAction for RsShowMacroExpansionIntention {
 /// Intentions that tests define and register themselves, found by class name only.
 static TEST_INTENTIONS: &[&dyn IntentionAction] = &[&RsShowMacroExpansionIntention];
 
-fn intention_by_class(name: &str) -> HookResult<&'static dyn IntentionAction> {
+pub(crate) fn intention_by_class(name: &str) -> HookResult<&'static dyn IntentionAction> {
     all_intentions()
         .chain(TEST_INTENTIONS.iter().copied())
         .find(|it| it.class_name() == name)

@@ -338,6 +338,18 @@ pub fn corpus_files() -> Vec<PathBuf> {
     files
 }
 
+/// The test classes of the corpus that JUnit runs and that extend `class`, directly or not:
+/// the classes that run the test methods `class` declares.
+pub fn corpus_subclasses(class: &str) -> Vec<CorpusFile> {
+    corpus_files()
+        .iter()
+        .map(|path| CorpusFile::load(path))
+        .filter(|file| {
+            file.kind.as_deref() == Some("class") && file.base_classes.iter().any(|it| it == class)
+        })
+        .collect()
+}
+
 /// Why a test method cannot run from the corpus.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsupported(pub String);
