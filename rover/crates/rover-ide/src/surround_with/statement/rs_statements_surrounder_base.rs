@@ -1,14 +1,20 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/surroundWith/statement/RsStatementsSurrounderBase.kt
 
+use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::PsiNode;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsBlock;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 
+use crate::fixes::add_remaining_arms_fix::commit_syntax_edit;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::ActionContext;
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::surround_with::utils::UtilsExt;
 
 pub trait RsStatementsSurrounderBase {
@@ -89,7 +95,6 @@ fn try_surround_with_template<S: RsStatementsSurrounderBase + ?Sized>(
         tracing::error!("the surrounded elements have no parent");
         return None;
     };
-    let file_id = container.file_id()?;
     let start = first.text_range().start();
 
     let (template, block) = surrounder.create_template();
@@ -97,13 +102,43 @@ fn try_surround_with_template<S: RsStatementsSurrounderBase + ?Sized>(
     PsiNode::new(block).add_statements(ctx.db, &mut editor, elements);
     editor.insert_before(first.clone(), template.syntax().clone());
     editor.delete_all(first.clone()..=last.clone());
-    if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
-        tracing::error!("cannot surround the elements: {error}");
-        return None;
-    }
+    let committed = match commit_syntax_edit(ctx, editor) {
+        Ok(committed) => committed,
+        Err(error) => {
+            tracing::error!("cannot surround the elements: {error}");
+            return None;
+        }
+    };
+    let start = match reformat(ctx, committed.file_id, &committed.inserted) {
+        Ok(edit) => edit.apply_to_offset(start)?,
+        Err(error) => {
+            tracing::error!("cannot reformat the surrounded elements: {error}");
+            return None;
+        }
+    };
 
-    let root = ctx.db.rust_syntax(file_id)?;
+    let root = ctx.db.rust_syntax(committed.file_id)?;
     find_template(&root, start)
+}
+
+/// IntelliJ's postponed reformatting of the inserted template. Returns the applied edit.
+fn reformat(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Result<TextEdit, PsiTransactionError> {
+    let Some(root) = ctx.db.rust_syntax(file_id) else {
+        return Ok(TextEdit::default());
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let edit = format_ranges(&*model, &root.text(), ranges, settings.common_settings());
+    ctx.transaction.add_file_edit(file_id, edit.clone())?;
+    ctx.commit()?;
+    Ok(edit)
 }
 
 fn find_template<T: AstNode>(root: &SyntaxNode, start: TextSize) -> Option<T> {
