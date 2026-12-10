@@ -1,4 +1,5 @@
 mod convert_to_named_fields_refactoring_test;
+mod convert_to_tuple_refactoring_test;
 mod implement_members_handler_test;
 mod rename_test;
 mod rs_change_signature_suggested_refactoring_test;
@@ -56,6 +57,7 @@ pub fn check_file_action(ctx: &DriverContext<'_>, action: &FileAction) -> Result
 
 pub fn register(runner: &mut CorpusRunner) {
     convert_to_named_fields_refactoring_test::register(runner);
+    convert_to_tuple_refactoring_test::register(runner);
     implement_members_handler_test::register(runner);
     rename_test::register(runner);
     rs_move_file_test::register(runner);
