@@ -49,11 +49,11 @@ use crate::hooks::{
     expect_hook,
 };
 use crate::markers::{
-    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, INJECT_MARKER, InlayDumpEntry,
-    InlayDumpStyle, dump_inlays, extract_carets, extract_folds, extract_hints, has_caret_marker,
-    parse_highlighting, remove_inlays, render_folds, render_hints, replace_caret_marker,
-    replace_highlighting_comments_with_xml_tags, replace_highlighting_xml_tags_with_rust_comments,
-    replace_selection_marker,
+    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, HintMarker, INJECT_MARKER,
+    InlayDumpEntry, InlayDumpStyle, dump_inlays, extract_carets, extract_folds, extract_hints,
+    has_caret_marker, parse_highlighting, remove_inlays, render_folds, render_hints,
+    replace_caret_marker, replace_highlighting_comments_with_xml_tags,
+    replace_highlighting_xml_tags_with_rust_comments, replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
 use crate::util::{
@@ -4331,6 +4331,32 @@ impl RsInlayHintsTestBase {
     /// `checkByText(code)`.
     #[track_caller]
     pub fn check_by_text(&self, code: &str) {
+        self.check_hints(code, |fixture| {
+            fixture
+                .hooks()
+                .inlay_hints(fixture.db(), fixture.file_id(), self.kind)
+        });
+    }
+
+    /// `RsChainMethodTypeHintsProviderTest.doTest(code, showSameConsecutiveTypes)`:
+    /// `checkByText(code)` with the chain method hints provider configured.
+    #[track_caller]
+    pub fn check_chain_method_hints(&self, code: &str, show_same_consecutive_types: bool) {
+        self.check_hints(code, |fixture| {
+            fixture.hooks().chain_method_hints(
+                fixture.db(),
+                fixture.file_id(),
+                show_same_consecutive_types,
+            )
+        });
+    }
+
+    #[track_caller]
+    fn check_hints(
+        &self,
+        code: &str,
+        hints: impl Fn(&mut TestFixture) -> HookResult<Vec<HintMarker>>,
+    ) {
         let hint_comment = regex::Regex::new(r"/\*(hint.*?)\*/").expect("invariant: a valid regex");
         let markup = hint_comment
             .replace_all(&trim_indent(code), "<$1/>")
@@ -4338,11 +4364,7 @@ impl RsInlayHintsTestBase {
         let (text, _) = extract_hints(&markup);
         self.base.run(|fixture| {
             fixture.inline_main(&text);
-            let hints = expect_hook(fixture.hooks().inlay_hints(
-                fixture.db(),
-                fixture.file_id(),
-                self.kind,
-            ));
+            let hints = expect_hook(hints(fixture));
             let actual = render_hints(&fixture.file_text(), &hints);
             let (expected_text, expected_hints) = extract_hints(&markup);
             let expected = render_hints(&extract_carets(&expected_text).text, &expected_hints);

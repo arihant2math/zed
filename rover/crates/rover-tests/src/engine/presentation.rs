@@ -14,8 +14,8 @@ use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
 use rover_ide::folding::rs_folding_builder::{CodeFoldingSettings, RsFoldingBuilder};
 use rover_ide::framework::{
-    CommonCodeStyleSettings, Editor, FoldingDescriptor, InlayHintKind, InlayHintPresentation,
-    LineMarkerInfo, ParameterInfo, StructureViewElement, find_element_at,
+    CommonCodeStyleSettings, Editor, FoldingDescriptor, InlayHint, InlayHintKind,
+    InlayHintPresentation, LineMarkerInfo, ParameterInfo, StructureViewElement, find_element_at,
 };
 use rover_ide::hints::code_vision::{
     RsImplementationsCodeVisionProvider, RsReferenceCodeVisionProvider,
@@ -27,7 +27,9 @@ use rover_ide::hints::parameter::{
 use rover_ide::hints::rs_implementation_text_selectioner::{
     ImplementationTextSelectioner, RsImplementationTextSelectioner,
 };
-use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodTypeHintsProvider;
+use rover_ide::hints::type_::rs_chain_method_type_hints_provider::{
+    RsChainMethodTypeHintsProvider, RsChainMethodTypeHintsProviderSettings,
+};
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
 use rover_ide::line_markers::{
     CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
@@ -198,13 +200,32 @@ pub fn inlay_hints(db: &RoverDb, file: FileId, kind: InlayHintKind) -> HookResul
             )));
         }
     };
-    Ok(hints
+    Ok(hint_markers(&hints))
+}
+
+/// The hints of `RsChainMethodTypeHintsProvider` with its `showSameConsecutiveTypes` setting.
+pub fn chain_method_hints(
+    db: &RoverDb,
+    file: FileId,
+    show_same_consecutive_types: bool,
+) -> HookResult<Vec<HintMarker>> {
+    let file = rs_file(db, file)?;
+    let settings = RsChainMethodTypeHintsProviderSettings {
+        show_same_consecutive_types,
+        ..RsChainMethodTypeHintsProvider.create_settings()
+    };
+    let hints = RsChainMethodTypeHintsProvider.collect_hints(db, &file, settings, None);
+    Ok(hint_markers(&hints))
+}
+
+fn hint_markers(hints: &[InlayHint]) -> Vec<HintMarker> {
+    hints
         .iter()
         .map(|hint| HintMarker {
             offset: hint.offset,
             text: presentation_to_string(&hint.presentation),
         })
-        .collect())
+        .collect()
 }
 
 /// `ParameterHintsPass.doCollectInformation` over the whole file. The provider has an empty

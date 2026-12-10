@@ -518,6 +518,15 @@ impl TestEngineHooks for RoverEngine {
         presentation::inlay_hints(db, file, kind)
     }
 
+    fn chain_method_hints(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        show_same_consecutive_types: bool,
+    ) -> HookResult<Vec<HintMarker>> {
+        presentation::chain_method_hints(db, file, show_same_consecutive_types)
+    }
+
     fn parameter_hints(
         &self,
         db: &RoverDb,

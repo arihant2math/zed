@@ -1935,6 +1935,21 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .check_by_text(call.string(0)?)
         }
+        "doTest" if class_is("RsChainMethodTypeHintsProviderTest") => {
+            let show_same_consecutive_types = match call
+                .named("showSameConsecutiveTypes")
+                .or_else(|| call.positional().get(1).copied())
+            {
+                Some(arg) => arg.as_bool().ok_or_else(|| {
+                    Unsupported::new("`showSameConsecutiveTypes` is not a boolean literal")
+                })?,
+                None => true,
+            };
+            RsInlayHintsTestBase::new(rover_ide::framework::InlayHintKind::Chaining)
+                .with_config(config)
+                .named(name)
+                .check_chain_method_hints(call.string(0)?, show_same_consecutive_types)
+        }
         "checkByText" if class_is("RsInlayParameterHintsProviderTest") => {
             let smart = match call
                 .named("smart")
@@ -2766,6 +2781,11 @@ impl CorpusRunner {
             presentation_driver,
         );
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
+        runner.register(
+            "RsChainMethodTypeHintsProviderTest",
+            "doTest",
+            editing_driver,
+        );
         runner.register(
             "RsInlayParameterHintsProviderTest",
             "checkByText",

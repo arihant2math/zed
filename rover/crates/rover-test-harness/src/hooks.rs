@@ -1124,6 +1124,17 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("inlay_hints"))
     }
 
+    /// The hints of `RsChainMethodTypeHintsProvider`, rendered like [`TestEngineHooks::inlay_hints`],
+    /// with its `showSameConsecutiveTypes` setting set to `show_same_consecutive_types`.
+    fn chain_method_hints(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _show_same_consecutive_types: bool,
+    ) -> HookResult<Vec<HintMarker>> {
+        Err(HookError::Unwired("chain_method_hints"))
+    }
+
     /// The parameter name hints of a file, the way `ParameterHintsPass` collects them from the
     /// `InlayParameterHintsProvider`. `smart` is the value of the provider's smart hints option.
     fn parameter_hints(
