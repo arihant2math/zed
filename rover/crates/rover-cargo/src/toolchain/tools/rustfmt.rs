@@ -1,5 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/toolchain/tools/Rustfmt.kt
 
+use std::env;
+use std::ffi::OsStr;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -9,16 +11,17 @@ use rover_base::bundle::RsBundle;
 use rover_base::cancel::CancellationToken;
 use rover_base::notifications::{Notification, NotificationSeverity, NotificationSink};
 use rover_base::openapiext::{
-    CommandLineExt, ProcessOutput, RsProcessExecutionException, RsProcessResult, is_unit_test_mode,
+    CommandLineExt, ProcessOutput, RsProcessExecutionException, RsProcessExecutionExceptionKind,
+    RsProcessResult, is_unit_test_mode,
 };
 use rover_base::vfs::VfsPath;
 
 use crate::project::workspace::Edition;
 use crate::toolchain::impl_::RustcVersion;
 use crate::toolchain::{CargoCommandLine, EnvironmentVariablesData, RsToolchainBase, RustChannel};
-use crate::util::ParametersListUtil;
+use crate::util::{ParametersListUtil, ToolchainUtilPathExt, is_executable};
 
-use super::{CargoExt, CargoProjectContext, RsTool};
+use super::{CargoExt, CargoProjectContext, RsTool, Rustup, RustupExt};
 
 pub trait RustfmtExt {
     fn rustfmt(&self) -> Rustfmt;
@@ -50,6 +53,9 @@ pub struct RustfmtProject<'a> {
 pub struct Rustfmt {
     toolchain: Arc<dyn RsToolchainBase>,
     executable: Utf8PathBuf,
+    /// Whether `executable` is a rustup proxy, which understands `+toolchain` overrides and
+    /// may lack its component.
+    is_rustup_proxy: bool,
 }
 
 impl RsTool for Rustfmt {
@@ -68,11 +74,55 @@ impl Rustfmt {
     const CONFIG_FILES: [&str; 2] = ["rustfmt.toml", ".rustfmt.toml"];
 
     pub fn new(toolchain: Arc<dyn RsToolchainBase>) -> Rustfmt {
-        let executable = toolchain.path_to_executable(Rustfmt::NAME);
+        let path = env::var_os("PATH").unwrap_or_default();
+        Rustfmt::with_search_path(toolchain, &path)
+    }
+
+    /// The rustfmt of `toolchain`, or else a standalone rustfmt found in `search_path` (a
+    /// distro or Nix package installed without rustup).
+    fn with_search_path(toolchain: Arc<dyn RsToolchainBase>, search_path: &OsStr) -> Rustfmt {
+        let (executable, is_rustup_proxy) = if toolchain.has_executable(Rustfmt::NAME) {
+            (
+                toolchain.path_to_executable(Rustfmt::NAME),
+                toolchain.is_rustup_available(),
+            )
+        } else if let Some(executable) = find_in_search_path(search_path) {
+            let is_rustup_proxy = executable
+                .parent()
+                .is_some_and(|dir| dir.has_executable(Rustup::NAME));
+            (executable, is_rustup_proxy)
+        } else {
+            (toolchain.path_to_executable(Rustfmt::NAME), false)
+        };
         Rustfmt {
             toolchain,
             executable,
+            is_rustup_proxy,
         }
+    }
+
+    /// Whether there is a rustfmt executable to run.
+    pub fn is_available(&self) -> bool {
+        is_executable(&self.executable)
+    }
+
+    pub fn is_rustup_proxy(&self) -> bool {
+        self.is_rustup_proxy
+    }
+
+    /// Whether the rustfmt component of rustup has to be installed first, notifying the user if
+    /// so. A standalone rustfmt never needs it.
+    pub fn check_need_install(
+        &self,
+        cargo_project_directory: &Utf8Path,
+        notifications: &dyn NotificationSink,
+    ) -> bool {
+        self.is_rustup_proxy
+            && Rustup::check_need_install_rustfmt(
+                Some(&self.toolchain),
+                cargo_project_directory,
+                notifications,
+            )
     }
 
     /// The text of the file at `path` formatted by rustfmt, or `None` if the file can't be
@@ -138,10 +188,13 @@ impl Rustfmt {
         let mut clean_arguments = Vec::new();
 
         let toolchain = arguments.first().filter(|it| it.starts_with('+'));
-        if settings.channel != RustChannel::Default {
-            clean_arguments.push(format!("+{}", settings.channel));
-        } else if let Some(toolchain) = toolchain {
-            clean_arguments.push(toolchain.clone());
+        let toolchain_override = if settings.channel != RustChannel::Default {
+            Some(format!("+{}", settings.channel))
+        } else {
+            toolchain.cloned()
+        };
+        if self.is_rustup_proxy {
+            clean_arguments.extend(toolchain_override);
         }
 
         let mut idx = usize::from(toolchain.is_some());
@@ -176,7 +229,8 @@ impl Rustfmt {
         ))
     }
 
-    /// Runs `cargo fmt --all` for the Cargo project in `working_directory`.
+    /// Runs `cargo fmt --all` for the Cargo project in `working_directory` until it completes or
+    /// `owner` is cancelled. Toolchain overrides are dropped without rustup.
     pub fn reformat_cargo_project(
         &self,
         context: &dyn CargoProjectContext,
@@ -193,13 +247,18 @@ impl Rustfmt {
         };
         let mut additional_arguments = vec!["--all".to_owned(), "--".to_owned()];
         additional_arguments.extend(arguments);
+        let (toolchain, channel) = if self.toolchain.is_rustup_available() {
+            (toolchain, settings.channel)
+        } else {
+            (None, RustChannel::Default)
+        };
         let command_line = CargoCommandLine::for_project(
             working_directory,
             "fmt",
             additional_arguments,
             false,
             toolchain,
-            settings.channel,
+            channel,
             EnvironmentVariablesData::create(settings.envs.clone(), true),
         );
 
@@ -208,7 +267,11 @@ impl Rustfmt {
             .to_general_command_line(context, &command_line)
             .execute(owner, None, None, None)
             .map(|_| ())
-            .inspect_err(|error| show_rustfmt_error(error, notifications))
+            .inspect_err(|error| {
+                if !matches!(error.kind, RsProcessExecutionExceptionKind::Canceled { .. }) {
+                    show_rustfmt_error(error, notifications);
+                }
+            })
     }
 }
 
@@ -224,6 +287,15 @@ fn add_argument(
     if let Some(flag_value) = value() {
         arguments.push(format!("{flag}={flag_value}"));
     }
+}
+
+/// The first rustfmt executable in the directories of `search_path`, a `PATH` value.
+fn find_in_search_path(search_path: &OsStr) -> Option<Utf8PathBuf> {
+    env::split_paths(search_path)
+        .filter(|it| !it.as_os_str().is_empty())
+        .filter_map(|it| Utf8PathBuf::from_path_buf(it).ok())
+        .find(|dir| dir.has_executable(Rustfmt::NAME))
+        .map(|dir| dir.path_to_executable(Rustfmt::NAME))
 }
 
 /// The closest directory containing a rustfmt config, starting from `directory` and going up,
@@ -260,7 +332,6 @@ fn show_rustfmt_error(error: &RsProcessExecutionException, notifications: &dyn N
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsStr;
     use std::fs;
 
     use semver::Version;
@@ -272,17 +343,30 @@ mod tests {
         command.get_args().map(|it| it.to_str().unwrap()).collect()
     }
 
+    #[cfg(unix)]
+    fn write_executable(path: &Utf8Path, script: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
     #[test]
     fn command_line() {
         let dir = tempfile::tempdir().unwrap();
         let dir = Utf8Path::from_path(dir.path()).unwrap();
         fs::create_dir_all(dir.join("src/nested")).unwrap();
+        fs::create_dir_all(dir.join("toolchain")).unwrap();
+        write_executable(&dir.join("toolchain/rustfmt"), "");
+        write_executable(&dir.join("toolchain/rustup"), "");
         fs::write(dir.join("src/rustfmt.toml"), "").unwrap();
         fs::write(dir.join("src/nested/main.rs"), "fn main() {}").unwrap();
         fs::write(dir.join("src/nested/notes.txt"), "").unwrap();
 
-        let toolchain: Arc<dyn RsToolchainBase> = Arc::new(RsLocalToolchain::new("/toolchain"));
-        let rustfmt = toolchain.rustfmt();
+        let toolchain: Arc<dyn RsToolchainBase> =
+            Arc::new(RsLocalToolchain::new(dir.join("toolchain")));
+        let rustfmt = Rustfmt::with_search_path(toolchain, OsStr::new(""));
+        assert!(rustfmt.is_rustup_proxy());
         let version = RustcVersion::new(Version::new(1, 70, 0), "x86_64", RustChannel::Stable);
         let project = RustfmtProject {
             working_directory: dir,
@@ -298,7 +382,10 @@ mod tests {
         let command = rustfmt
             .create_command_line(project, &settings, Edition::Edition2021, &file)
             .unwrap();
-        assert_eq!(command.get_program(), OsStr::new("/toolchain/rustfmt"));
+        assert_eq!(
+            command.get_program(),
+            dir.join("toolchain/rustfmt").as_os_str()
+        );
         let config_path = format!("--config-path={}", dir.join("src"));
         assert_eq!(
             args(&command),
@@ -333,6 +420,80 @@ mod tests {
                 .create_command_line(project, &settings, Edition::Edition2021, &not_rust)
                 .is_none()
         );
+
+        fs::remove_file(dir.join("toolchain/rustup")).unwrap();
+        let toolchain: Arc<dyn RsToolchainBase> =
+            Arc::new(RsLocalToolchain::new(dir.join("toolchain")));
+        let rustfmt = Rustfmt::with_search_path(toolchain, OsStr::new(""));
+        assert!(!rustfmt.is_rustup_proxy());
+        let command = rustfmt
+            .create_command_line(without_version, &settings, Edition::Edition2021, &file)
+            .unwrap();
+        assert_eq!(args(&command), ["--edition=2015", "--emit=stdout"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn standalone_rustfmt_without_rustup() {
+        let _guard = crate::toolchain::rs_local_toolchain::tests::PROCESS_LOCK.lock();
+        let dir = tempfile::tempdir().unwrap();
+        let dir = Utf8Path::from_path(dir.path()).unwrap();
+        for sub_dir in ["toolchain", "rustup", "rustfmt", "project/src"] {
+            fs::create_dir_all(dir.join(sub_dir)).unwrap();
+        }
+        write_executable(&dir.join("toolchain/cargo"), "");
+        write_executable(&dir.join("rustup/rustfmt"), "");
+        write_executable(&dir.join("rustup/rustup"), "");
+        write_executable(
+            &dir.join("rustfmt/rustfmt"),
+            "#!/bin/sh\ncase \"$1\" in +*) exit 1 ;; esac\nsed 's/  */ /g'\n",
+        );
+        fs::write(dir.join("project/src/main.rs"), "").unwrap();
+
+        let toolchain: Arc<dyn RsToolchainBase> =
+            Arc::new(RsLocalToolchain::new(dir.join("toolchain")));
+        let search_path = env::join_paths([
+            dir.join("missing"),
+            dir.join("toolchain"),
+            dir.join("rustfmt"),
+        ])
+        .unwrap();
+        let rustfmt = Rustfmt::with_search_path(toolchain.clone(), &search_path);
+        assert_eq!(rustfmt.executable(), dir.join("rustfmt/rustfmt"));
+        assert!(rustfmt.is_available());
+        assert!(!rustfmt.is_rustup_proxy());
+
+        let notifications = rover_base::notifications::RecordingNotificationSink::default();
+        assert!(!rustfmt.check_need_install(&dir.join("project"), &notifications));
+        let settings = RustfmtArgs {
+            additional_arguments: "+nightly".to_owned(),
+            channel: RustChannel::Nightly,
+            envs: IndexMap::new(),
+        };
+        let project = RustfmtProject {
+            working_directory: &dir.join("project"),
+            rustc_version: None,
+        };
+        let file = VfsPath::new_local(dir.join("project/src/main.rs"));
+        let formatted = rustfmt.reformat_document_text_or_null(
+            project,
+            &settings,
+            Edition::Edition2021,
+            &file,
+            "fn  main()  {}\n",
+            &notifications,
+        );
+        assert_eq!(formatted.as_deref(), Some("fn main() {}\n"));
+        assert!(notifications.take().is_empty());
+
+        let search_path = env::join_paths([dir.join("rustup"), dir.join("rustfmt")]).unwrap();
+        let proxy = Rustfmt::with_search_path(toolchain.clone(), &search_path);
+        assert_eq!(proxy.executable(), dir.join("rustup/rustfmt"));
+        assert!(proxy.is_rustup_proxy());
+
+        let missing = Rustfmt::with_search_path(toolchain, OsStr::new(""));
+        assert_eq!(missing.executable(), dir.join("toolchain/rustfmt"));
+        assert!(!missing.is_available());
     }
 
     #[test]

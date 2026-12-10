@@ -61,24 +61,7 @@ impl Block for RsMultilineStringLiteralBlock {
     }
 
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
-        let text = self.node.text();
-        let line = |start: usize, end: usize| -> Box<dyn Block> {
-            let range = TextRange::new(TextSize::of(&text[..start]), TextSize::of(&text[..end]));
-            Box::new(RsLineBlock::new(self.node.clone(), range))
-        };
-
-        let mut result = Vec::new();
-        let mut start_offset = 0;
-        for (idx, c) in text.char_indices() {
-            if c == '\n' {
-                result.push(line(start_offset, idx));
-                start_offset = idx;
-            }
-        }
-        if start_offset < text.len() {
-            result.push(line(start_offset, text.len()));
-        }
-        result
+        line_blocks(&self.node)
     }
 
     fn wrap(&self) -> Option<Wrap> {
@@ -108,6 +91,29 @@ impl Block for RsMultilineStringLiteralBlock {
     fn is_leaf(&self) -> bool {
         false
     }
+}
+
+/// A block for each line of `node`. Every block but the first starts with the line break, so
+/// there is no whitespace between the blocks for the formatter to change.
+pub(super) fn line_blocks(node: &SyntaxElement) -> Vec<Box<dyn Block>> {
+    let text = node.text();
+    let line = |start: usize, end: usize| -> Box<dyn Block> {
+        let range = TextRange::new(TextSize::of(&text[..start]), TextSize::of(&text[..end]));
+        Box::new(RsLineBlock::new(node.clone(), range))
+    };
+
+    let mut result = Vec::new();
+    let mut start_offset = 0;
+    for (idx, c) in text.char_indices() {
+        if c == '\n' {
+            result.push(line(start_offset, idx));
+            start_offset = idx;
+        }
+    }
+    if start_offset < text.len() {
+        result.push(line(start_offset, text.len()));
+    }
+    result
 }
 
 struct RsLineBlock {

@@ -8,9 +8,11 @@ use rover_syntax::token_type::{RS_RAW_LITERALS, RS_STRING_LITERALS, token_set_of
 
 use crate::framework::{Alignment, Block, Indent, Wrap};
 
-use super::blocks::{RsFmtBlock, RsMacroArgFmtBlock, RsMultilineStringLiteralBlock};
+use super::blocks::{
+    RsFmtBlock, RsMacroArgFmtBlock, RsMultilineStringLiteralBlock, RsVerbatimFmtBlock,
+};
 use super::rs_fmt_context::RsFmtContext;
-use super::util::CodeStyleSettings;
+use super::util::{CodeStyleSettings, has_rustfmt_skip_attr};
 
 const MACRO_COMPOSITE_NODES: TokenSet = token_set_of(&[
     MACRO_BODY,
@@ -73,6 +75,10 @@ impl RsFormattingModelBuilder {
         ctx: RsFmtContext,
     ) -> Box<dyn ASTBlock> {
         let kind = node.kind();
+
+        if node.as_node().is_some_and(has_rustfmt_skip_attr) {
+            return Box::new(RsVerbatimFmtBlock::new(node, alignment, indent, wrap));
+        }
 
         if MACRO_COMPOSITE_NODES.contains(kind) {
             return Box::new(RsMacroArgFmtBlock::new(node, alignment, indent, wrap, ctx));

@@ -10,6 +10,7 @@ use rover_syntax::text_edit::TextEdit;
 
 use crate::formatter::processors::util::should_run_punctuation_processor;
 use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::util::{has_rustfmt_skip_attr, is_rustfmt_skipped};
 
 /// Adds the missing semicolons after `return`, `break` and `continue` expressions.
 pub struct RsStatementSemicolonFormatProcessor;
@@ -26,6 +27,13 @@ impl RsStatementSemicolonFormatProcessor {
             return (range, TextEdit::default());
         }
 
+        if node
+            .parent()
+            .is_some_and(|parent| is_rustfmt_skipped(&parent))
+        {
+            return (range, TextEdit::default());
+        }
+
         let mut elements = Vec::new();
         self.collect(node, range, &mut elements);
 
@@ -38,18 +46,21 @@ impl RsStatementSemicolonFormatProcessor {
     }
 
     fn collect(&self, node: &SyntaxNode, range: TextRange, elements: &mut Vec<SyntaxNode>) {
+        if has_rustfmt_skip_attr(node) {
+            return;
+        }
         if range.contains_range(node.text_range()) {
             for child in node.children() {
                 self.collect(&child, range, elements);
             }
         }
 
-        // no semicolons inside "match"
-        let in_match_arm = node
+        // Only statements get a semicolon: not match arms, closure bodies or macro arguments
+        let is_stmt = node
             .parent()
-            .is_some_and(|parent| parent.kind() == SyntaxKind::MATCH_ARM.raw());
+            .is_some_and(|parent| parent.kind() == SyntaxKind::EXPR_STMT.raw());
         let kind = node.kind();
-        if !in_match_arm
+        if is_stmt
             && [
                 SyntaxKind::RET_EXPR,
                 SyntaxKind::BREAK_EXPR,

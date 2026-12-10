@@ -14,8 +14,7 @@ use rover_cargo::project::settings::{
     RustProjectSettingsService, RustfmtProjectSettingsService, toolchain,
 };
 use rover_cargo::project::workspace::Edition;
-use rover_cargo::toolchain::RsToolchainBase;
-use rover_cargo::toolchain::tools::{Rustfmt, RustfmtArgs, RustfmtExt, RustfmtProject, Rustup};
+use rover_cargo::toolchain::tools::{Rustfmt, RustfmtArgs, RustfmtExt, RustfmtProject};
 use rover_core::psi::ext::RsElementPsiElementExt;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
@@ -117,6 +116,9 @@ impl AsyncDocumentFormattingService for RustfmtFormattingService {
         let cargo_project = db.cargo_projects()?.find_project_for_file(&path)?;
         let toolchain = toolchain(&db.service::<RustProjectSettingsService>())?;
         let rustfmt = toolchain.rustfmt();
+        if !rustfmt.is_available() {
+            return None;
+        }
         let settings = db.service::<RustfmtProjectSettingsService>();
         let settings = RustfmtArgs {
             additional_arguments: settings.additional_arguments(),
@@ -129,7 +131,6 @@ impl AsyncDocumentFormattingService for RustfmtFormattingService {
 
         Some(Box::new(RustfmtFormattingTask {
             request,
-            toolchain,
             rustfmt,
             cargo_project,
             file: path,
@@ -152,7 +153,6 @@ impl AsyncDocumentFormattingService for RustfmtFormattingService {
 /// Runs rustfmt on the text of the document of `file` and reports the result to `request`.
 pub struct RustfmtFormattingTask {
     request: Arc<dyn AsyncFormattingRequest>,
-    toolchain: Arc<dyn RsToolchainBase>,
     rustfmt: Rustfmt,
     cargo_project: Arc<CargoProject>,
     file: VfsPath,
@@ -166,8 +166,7 @@ impl FormattingTask for RustfmtFormattingTask {
     fn run(&self) {
         RustfmtTestmarks::RUSTFMT_USED.hit();
 
-        if Rustup::check_need_install_rustfmt(
-            Some(&self.toolchain),
+        if self.rustfmt.check_need_install(
             self.cargo_project.working_directory(),
             self.notifications.as_ref(),
         ) {

@@ -7,6 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use indexmap::IndexMap;
 use parking_lot::Mutex;
+use rover_base::cancel::CancellationToken;
 use rover_base::ids::FileId;
 use rover_base::notifications::RecordingNotificationSink;
 use rover_base::text::{LineIndex, TextRange, TextSize};
@@ -196,6 +197,7 @@ fn rustfmt_cargo_project(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     RustfmtCargoProjectAction.action_performed(
         db,
         file.as_ref(),
+        &CancellationToken::never(),
         &RecordingNotificationSink::default(),
     );
     if let Some(path) = file {

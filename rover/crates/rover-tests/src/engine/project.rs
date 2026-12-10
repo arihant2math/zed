@@ -8,7 +8,7 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
 use rover_cargo::project::settings::{
-    RsExternalLinterProjectSettingsService, RustfmtProjectSettingsService,
+    RsExternalLinterProjectSettingsService, RustfmtProjectSettings, RustfmtProjectSettingsService,
 };
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
@@ -50,7 +50,13 @@ pub fn on_project_created(fixture: &TestFixture) {
     let db = fixture.db();
     let crate_graph: Arc<dyn CrateGraphService> = Arc::new(CrateGraphServiceImpl::new(db));
     db.register_service(crate_graph);
-    db.register_service(Arc::new(RustfmtProjectSettingsService::default()));
+    // The ported tests expect the built-in formatter unless they enable rustfmt themselves
+    db.register_service(Arc::new(RustfmtProjectSettingsService::new(
+        RustfmtProjectSettings {
+            use_rustfmt: false,
+            ..RustfmtProjectSettings::default()
+        },
+    )));
     db.register_service(Arc::new(RsExternalLinterProjectSettingsService::default()));
     let folding: Arc<dyn RsCodeFoldingSettings> = Arc::new(RsCodeFoldingSettingsImpl::default());
     db.register_service(folding);

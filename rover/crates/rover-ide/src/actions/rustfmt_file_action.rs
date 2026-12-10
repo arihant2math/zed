@@ -8,9 +8,7 @@ use rover_cargo::project::model::CargoProject;
 use rover_cargo::project::settings::{
     RustProjectSettingsService, RustfmtProjectSettingsService, toolchain,
 };
-use rover_cargo::toolchain::tools::{
-    RsTool, Rustfmt, RustfmtArgs, RustfmtExt, RustfmtProject, Rustup,
-};
+use rover_cargo::toolchain::tools::{Rustfmt, RustfmtArgs, RustfmtExt, RustfmtProject};
 use rover_core::psi::ext::RsElementPsiElementExt;
 use rover_core::psi::rs_file::{RsFile, is_rust_file};
 use rover_db::RoverDb;
@@ -63,11 +61,7 @@ impl RustfmtFileAction {
         editor: &Editor,
         notifications: &dyn NotificationSink,
     ) -> Option<String> {
-        if Rustup::check_need_install_rustfmt(
-            Some(rustfmt.toolchain()),
-            cargo_project.working_directory(),
-            notifications,
-        ) {
+        if rustfmt.check_need_install(cargo_project.working_directory(), notifications) {
             return None;
         }
         let path = db.file_path(editor.file_id())?;

@@ -106,7 +106,7 @@ pub(crate) mod tests {
 
     /// Serializes the creation and the execution of fake tools: executing a script while
     /// another thread has a file open for writing may fail with `ETXTBSY`.
-    static PROCESS_LOCK: Mutex<()> = Mutex::new(());
+    pub(crate) static PROCESS_LOCK: Mutex<()> = Mutex::new(());
 
     const RUSTC: &str = r#"#!/bin/sh
 case "$*" in

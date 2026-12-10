@@ -164,7 +164,20 @@ fn rustfmt_serialization(_ctx: &MethodContext<'_>) {
               <option name="useRustfmt" value="true" />
             </RustfmtProjectSettings>
         "#;
-    load_state_and_check(&service, xml, xml);
+    // `useRustfmt` is enabled by default, so it isn't serialized
+    let expected = r#"
+            <RustfmtProjectSettings>
+              <option name="additionalArguments" value="--unstable-features" />
+              <option name="channel" value="nightly" />
+              <option name="envs">
+                <map>
+                  <entry key="ABC" value="123" />
+                </map>
+              </option>
+              <option name="runRustfmtOnSave" value="true" />
+            </RustfmtProjectSettings>
+        "#;
+    load_state_and_check(&service, xml, expected);
     assert_eq!("--unstable-features", service.additional_arguments());
     assert_eq!(RustChannel::Nightly, service.channel());
     assert_eq!(

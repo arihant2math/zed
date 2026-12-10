@@ -15,6 +15,7 @@ use rover_syntax::text_edit::TextEdit;
 use crate::formatter::impl_::utils::CommaList;
 use crate::formatter::processors::util::should_run_punctuation_processor;
 use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::util::is_rustfmt_skipped;
 
 /// Removes trailing commas in one-line lists and adds them in multi-line ones.
 pub struct RsTrailingCommaFormatProcessor;
@@ -112,6 +113,9 @@ impl RsTrailingCommaFormatProcessor {
             else {
                 continue;
             };
+            if is_rustfmt_skipped(&element) {
+                continue;
+            }
             let offset = element.text_range().end();
             if comma_list.remove_trailing_comma(&element, &mut editor) {
                 helper.update_result_range(offset, 1, 0);

@@ -2,6 +2,7 @@
 
 use lsp_types as lsp;
 use rover_base::ids::FileId;
+use rover_base::notifications::LoggingNotificationSink;
 use rover_base::text::{TextRange, TextSize};
 use rover_cargo::project::settings::RustProjectSettingsService;
 use rover_cargo::project::workspace::Edition;
@@ -57,22 +58,40 @@ enum ActionData {
     },
 }
 
+/// What came of formatting a file with rustfmt.
+enum RustfmtOutcome {
+    /// There is no rustfmt for the file: it isn't in a Cargo project, there is no toolchain or
+    /// rustfmt isn't installed.
+    Unavailable,
+    Formatted(String),
+    Failed,
+}
+
 fn rustfmt(
     db: &RoverDb,
     file_id: FileId,
     text: &str,
     additional_arguments: &str,
-) -> Option<String> {
-    let path = db.file_path(file_id)?;
-    let projects = db.cargo_projects()?;
-    let project = projects.find_project_for_file(&path)?;
-    let toolchain = db
-        .try_service::<RustProjectSettingsService>()?
-        .toolchain()?;
+) -> RustfmtOutcome {
+    let Some((path, projects)) = db.file_path(file_id).zip(db.cargo_projects()) else {
+        return RustfmtOutcome::Unavailable;
+    };
+    let Some(project) = projects.find_project_for_file(&path) else {
+        return RustfmtOutcome::Unavailable;
+    };
+    let Some(toolchain) = db
+        .try_service::<RustProjectSettingsService>()
+        .and_then(|settings| settings.toolchain())
+    else {
+        return RustfmtOutcome::Unavailable;
+    };
+    let rustfmt = Rustfmt::new(toolchain);
+    if !rustfmt.is_available() {
+        return RustfmtOutcome::Unavailable;
+    }
     let edition = projects
         .find_package_for_file(&path)
         .map_or(Edition::default(), |package| package.edition());
-    let rustfmt = Rustfmt::new(toolchain);
     let output = rustfmt.reformat_text_document(
         RustfmtProject {
             working_directory: project.working_directory(),
@@ -85,17 +104,20 @@ fn rustfmt(
         edition,
         &path,
         text,
-    )?;
-    match output {
-        Ok(output) if output.exit_code == 0 && !output.stdout.is_empty() => Some(output.stdout),
-        Ok(output) => {
-            tracing::debug!("rustfmt failed: {}", output.stderr);
-            None
+    );
+    let failure = match output {
+        None => return RustfmtOutcome::Unavailable,
+        Some(Ok(output)) if output.exit_code == 0 && !output.stdout.is_empty() => {
+            return RustfmtOutcome::Formatted(output.stdout);
         }
-        Err(error) => {
-            tracing::debug!("rustfmt failed: {error}");
-            None
-        }
+        Some(Ok(output)) => output.stderr,
+        Some(Err(error)) => error.to_string(),
+    };
+    tracing::debug!("rustfmt failed: {failure}");
+    if rustfmt.check_need_install(project.working_directory(), &LoggingNotificationSink) {
+        RustfmtOutcome::Unavailable
+    } else {
+        RustfmtOutcome::Failed
     }
 }
 
@@ -352,7 +374,9 @@ pub fn rename(
 }
 
 /// Reformats a Rust file with rustfmt, or only `range` of it with the formatter of the
-/// engine; the engine formats whole files too when the project has no rustfmt.
+/// engine; the engine formats whole files too when there is no rustfmt for the file. The
+/// formatters never both format a file: when rustfmt fails, the file stays as it is.
+/// Semantic errors in the file don't prevent formatting, only syntax errors do.
 pub fn format(
     db: &RoverDb,
     file_id: FileId,
@@ -361,11 +385,14 @@ pub fn format(
 ) -> Option<TextEdit> {
     let root = rust_root(db, file_id)?;
     let text = db.file_text(file_id)?;
-    if range.is_none()
-        && options.use_rustfmt
-        && let Some(formatted) = rustfmt(db, file_id, &text, &options.additional_arguments)
-    {
-        return TextEdit::from_indels(diff::diff(&text, &formatted)).ok();
+    if range.is_none() && options.use_rustfmt {
+        match rustfmt(db, file_id, &text, &options.additional_arguments) {
+            RustfmtOutcome::Formatted(formatted) => {
+                return TextEdit::from_indels(diff::diff(&text, &formatted)).ok();
+            }
+            RustfmtOutcome::Failed => return None,
+            RustfmtOutcome::Unavailable => {}
+        }
     }
     if db.parse_rust_file(file_id)?.has_errors() && range.is_none() {
         return None;

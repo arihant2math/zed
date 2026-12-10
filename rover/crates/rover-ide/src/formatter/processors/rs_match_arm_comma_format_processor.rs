@@ -11,6 +11,7 @@ use rover_syntax::text_edit::TextEdit;
 
 use crate::formatter::processors::util::should_run_punctuation_processor;
 use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::util::{has_rustfmt_skip_attr, is_rustfmt_skipped};
 
 /// Removes the comma after a match arm whose expression is a block.
 pub struct RsMatchArmCommaFormatProcessor;
@@ -27,6 +28,13 @@ impl RsMatchArmCommaFormatProcessor {
             return (range, TextEdit::default());
         }
 
+        if node
+            .parent()
+            .is_some_and(|parent| is_rustfmt_skipped(&parent))
+        {
+            return (range, TextEdit::default());
+        }
+
         let mut editor = SyntaxEditor::new(node.clone());
         let mut removed_commas = 0;
         self.visit(node, range, &mut editor, &mut removed_commas);
@@ -40,6 +48,9 @@ impl RsMatchArmCommaFormatProcessor {
         editor: &mut SyntaxEditor,
         removed_commas: &mut i64,
     ) {
+        if has_rustfmt_skip_attr(node) {
+            return;
+        }
         if range.contains_range(node.text_range()) {
             for child in node.children() {
                 self.visit(&child, range, editor, removed_commas);

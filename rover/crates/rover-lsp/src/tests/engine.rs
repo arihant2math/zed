@@ -885,6 +885,95 @@ fn formats_documents_with_rustfmt() {
     session.close(&uri);
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a quick probe of the test environment"
+)]
+fn rustfmt_is_installed() -> bool {
+    std::process::Command::new("rustfmt")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+#[test]
+fn formats_whole_documents_with_rustfmt_and_ranges_with_the_built_in_formatter() {
+    if !rustfmt_is_installed() {
+        return;
+    }
+    let mut session = session();
+    let text = "use std::fmt;\nuse std::collections::HashMap;\n\nfn check( )->i32{\n    let x: Unknown = missing( 1 );\n1+  2}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let edits = session.result(
+        "textDocument/formatting",
+        json!({ "textDocument": { "uri": uri }, "options": { "tabSize": 4, "insertSpaces": true } }),
+    );
+    assert_eq!(
+        apply_edits(text, &edits),
+        "use std::collections::HashMap;\nuse std::fmt;\n\nfn check() -> i32 {\n    let x: Unknown = missing(1);\n    1 + 2\n}\n",
+        "rustfmt sorts the imports and doesn't mind unresolved names"
+    );
+
+    let end = position_of(text, "2}", 0);
+    let edits = session.result(
+        "textDocument/rangeFormatting",
+        json!({
+            "textDocument": { "uri": uri },
+            "range": { "start": { "line": 0, "character": 0 }, "end": end },
+            "options": { "tabSize": 4, "insertSpaces": true }
+        }),
+    );
+    let formatted = apply_edits(text, &edits);
+    assert!(
+        formatted.starts_with("use std::fmt;\nuse std::collections::HashMap;\n"),
+        "{formatted}"
+    );
+    assert!(formatted.contains("fn check() -> i32 {"), "{formatted}");
+    session.close(&uri);
+}
+
+#[test]
+fn keeps_documents_rustfmt_fails_to_format() {
+    if !rustfmt_is_installed() {
+        return;
+    }
+    let mut session = session();
+    let text = "fn  check( )->i32{\n1+  2}\nfn broken( {\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let edits = session.result(
+        "textDocument/formatting",
+        json!({ "textDocument": { "uri": uri }, "options": { "tabSize": 4, "insertSpaces": true } }),
+    );
+    assert!(
+        edits.is_null() || apply_edits(text, &edits) == text,
+        "{edits}"
+    );
+    session.close(&uri);
+}
+
+#[test]
+fn range_formatting_keeps_rustfmt_skip_items() {
+    let mut session = session();
+    let text = "#[rustfmt::skip]\nconst MATRIX: [i32; 4] = [\n    1, 0,\n    0, 1,\n];\nconst  OTHER:i32=1;\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let edits = session.result(
+        "textDocument/rangeFormatting",
+        json!({
+            "textDocument": { "uri": uri },
+            "range": {
+                "start": { "line": 0, "character": 0 },
+                "end": position_of(text, "=1;", 3)
+            },
+            "options": { "tabSize": 4, "insertSpaces": true }
+        }),
+    );
+    assert_eq!(
+        apply_edits(text, &edits),
+        "#[rustfmt::skip]\nconst MATRIX: [i32; 4] = [\n    1, 0,\n    0, 1,\n];\nconst OTHER: i32 = 1;\n"
+    );
+    session.close(&uri);
+}
+
 #[test]
 fn provides_runnables_and_code_lenses() {
     let mut session = session();

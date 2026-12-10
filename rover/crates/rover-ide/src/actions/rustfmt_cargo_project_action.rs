@@ -5,14 +5,14 @@ use std::sync::Arc;
 use camino::Utf8Path;
 use rover_base::cancel::CancellationToken;
 use rover_base::notifications::NotificationSink;
-use rover_base::openapiext::is_unit_test_mode;
+use rover_base::openapiext::{RsProcessExecutionExceptionKind, is_unit_test_mode};
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::CargoProject;
 use rover_cargo::project::settings::{
     RustProjectSettingsService, RustfmtProjectSettingsService, toolchain,
 };
 use rover_cargo::toolchain::tools::{
-    CargoProjectContext, CargoProjectInfo, RsTool, Rustfmt, RustfmtArgs, RustfmtExt, Rustup,
+    CargoProjectContext, CargoProjectInfo, Rustfmt, RustfmtArgs, RustfmtExt,
 };
 use rover_db::RoverDb;
 
@@ -29,23 +29,20 @@ impl RustfmtCargoProjectAction {
         self.get_context(db, file).is_some()
     }
 
-    /// Runs `cargo fmt` on the Cargo project of `file` and refreshes the files of the project.
-    /// Missing rustfmt and failures are reported to `notifications`.
+    /// Runs `cargo fmt` on the Cargo project of `file` and refreshes the files of the project,
+    /// stopping when `cancellation` is cancelled. Missing rustfmt and failures are reported to
+    /// `notifications`.
     pub fn action_performed(
         &self,
         db: &RoverDb,
         file: Option<&VfsPath>,
+        cancellation: &CancellationToken,
         notifications: &dyn NotificationSink,
     ) {
         let Some((cargo_project, rustfmt)) = self.get_context(db, file) else {
             return;
         };
-        let toolchain = rustfmt.toolchain();
-        if Rustup::check_need_install_rustfmt(
-            Some(toolchain),
-            cargo_project.working_directory(),
-            notifications,
-        ) {
+        if rustfmt.check_need_install(cargo_project.working_directory(), notifications) {
             return;
         }
 
@@ -65,10 +62,13 @@ impl RustfmtCargoProjectAction {
             &context,
             cargo_project.working_directory(),
             &args,
-            &CancellationToken::never(),
+            cancellation,
             notifications,
         );
         if let Err(error) = result {
+            if matches!(error.kind, RsProcessExecutionExceptionKind::Canceled { .. }) {
+                return;
+            }
             // Just easy way to know that something wrong happened
             if is_unit_test_mode() {
                 panic!("{error}");

@@ -13,15 +13,29 @@ const SERVICE_NAME: &str = "RustfmtProjectSettings";
 
 pub type RustfmtProjectSettingsService = RsProjectSettingsServiceBase<RustfmtProjectSettings>;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RustfmtProjectSettings {
     pub additional_arguments: String,
     #[serde(with = "rust_channel_serde")]
     pub channel: RustChannel,
     pub envs: BTreeMap<String, String>,
+    /// Formats whole files with rustfmt when it is available; ranges of a file are always
+    /// formatted by the built-in formatter.
     pub use_rustfmt: bool,
     pub run_rustfmt_on_save: bool,
+}
+
+impl Default for RustfmtProjectSettings {
+    fn default() -> RustfmtProjectSettings {
+        RustfmtProjectSettings {
+            additional_arguments: String::new(),
+            channel: RustChannel::Default,
+            envs: BTreeMap::new(),
+            use_rustfmt: true,
+            run_rustfmt_on_save: false,
+        }
+    }
 }
 
 impl RsProjectSettingsBase for RustfmtProjectSettings {
@@ -63,7 +77,7 @@ mod tests {
                 "additionalArguments": "",
                 "channel": "[default]",
                 "envs": {},
-                "useRustfmt": false,
+                "useRustfmt": true,
                 "runRustfmtOnSave": false,
             })
         );
@@ -72,7 +86,7 @@ mod tests {
             additional_arguments: "--edition 2021".to_owned(),
             channel: RustChannel::Nightly,
             envs: BTreeMap::from([("RUSTFMT_LOG".to_owned(), "debug".to_owned())]),
-            use_rustfmt: true,
+            use_rustfmt: false,
             run_rustfmt_on_save: true,
         };
         let json = serde_json::to_string(&settings).unwrap();
@@ -83,16 +97,18 @@ mod tests {
         let unknown_channel: RustfmtProjectSettings =
             serde_json::from_str(r#"{"channel": "unknown"}"#).unwrap();
         assert_eq!(unknown_channel.channel, RustChannel::Default);
+        assert!(unknown_channel.use_rustfmt);
     }
 
     #[test]
     fn service_getters() {
         let service = RustfmtProjectSettingsService::default();
+        assert!(service.use_rustfmt());
         service.modify(|it| {
-            it.use_rustfmt = true;
+            it.use_rustfmt = false;
             it.channel = RustChannel::Beta;
         });
-        assert!(service.use_rustfmt());
+        assert!(!service.use_rustfmt());
         assert!(!service.run_rustfmt_on_save());
         assert_eq!(service.channel(), RustChannel::Beta);
         assert_eq!(service.additional_arguments(), "");
