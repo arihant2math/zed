@@ -22,7 +22,8 @@ use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::docs::with_external_documentation_base_url;
 use rover_ide::framework::{
-    AUTO_INSERT_SELECT_CHAR, Annotation, HighlightSeverity, InlayHintKind, StructureViewElement,
+    AUTO_INSERT_SELECT_CHAR, Annotation, HighlightSeverity, InlayHintKind, RangeMarkerId,
+    StructureViewElement,
 };
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use rover_ide::inspections::import::ui::{ImportItemUi, with_mock_import_item_ui};
@@ -1532,8 +1533,22 @@ impl RsCompletionTestBase {
                     .join("\n")
             );
         };
-        for (index, &offset) in carets.iter().enumerate().rev() {
-            fixture.editor_mut().move_caret_to_offset(offset);
+        let pending: Vec<RangeMarkerId> = carets
+            .iter()
+            .map(|&offset| {
+                fixture
+                    .editor_mut()
+                    .create_range_marker(TextRange::empty(offset))
+            })
+            .collect();
+        for (index, &marker) in pending.iter().enumerate().rev() {
+            let editor = fixture.editor_mut();
+            let offset = editor
+                .marker_range(marker)
+                .expect("caret markers survive completions at other carets")
+                .start();
+            editor.dispose_range_marker(marker);
+            editor.move_caret_to_offset(offset);
             Self::select(fixture, &variant.lookup_string, AUTO_INSERT_SELECT_CHAR);
             if index > 0 {
                 let caret = fixture.caret_offset();
