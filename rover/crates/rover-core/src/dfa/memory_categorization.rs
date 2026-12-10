@@ -69,7 +69,17 @@ pub enum InteriorKind {
     /// e.g. `arr[0]`
     Index,
     /// e.g. `fn foo([_, a, _, _]: [A; 4]) { ... }`
-    Pattern,
+    Pattern(SlicePosition),
+}
+
+/// The part of an array or a slice that a subpattern of a slice pattern matches. Different
+/// positions never overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SlicePosition {
+    FromStart(usize),
+    FromEnd(usize),
+    /// The rest `..` of the pattern.
+    Subslice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -624,10 +634,26 @@ impl<'a, 'db> MemoryCategorizationContext<'a, 'db> {
                 }
             }
 
+            RsPat::OrPat(it) => {
+                for alternative in it.pat_list() {
+                    self.walk_pat(cmt, &PsiNode::new(alternative), callback);
+                }
+            }
+
             RsPat::PatSlice(it) => {
-                let element_cmt = self.cmt_of_slice_element(element_of(pat), cmt.clone());
-                for sub_pat in it.pat_list() {
-                    self.walk_pat(&element_cmt, &PsiNode::new(sub_pat), callback);
+                let sub_pats: Vec<_> = it.pat_list().collect();
+                let rest = sub_pats.iter().position(is_rest_pat);
+                for (index, sub_pat) in sub_pats.iter().enumerate() {
+                    let position = match rest {
+                        Some(rest) if index == rest => SlicePosition::Subslice,
+                        Some(rest) if index > rest => {
+                            SlicePosition::FromEnd(sub_pats.len() - index)
+                        }
+                        _ => SlicePosition::FromStart(index),
+                    };
+                    let element_cmt =
+                        self.cmt_of_slice_element(element_of(pat), cmt.clone(), position);
+                    self.walk_pat(&element_cmt, &PsiNode::new(sub_pat.clone()), callback);
                 }
             }
 
@@ -682,18 +708,32 @@ impl<'a, 'db> MemoryCategorizationContext<'a, 'db> {
         )
     }
 
-    fn cmt_of_slice_element(&self, element: AnyRsElement, base_cmt: Cmt) -> Cmt {
+    fn cmt_of_slice_element(
+        &self,
+        element: AnyRsElement,
+        base_cmt: Cmt,
+        position: SlicePosition,
+    ) -> Cmt {
         let mutability_category = base_cmt.mutability_category.inherit();
         let ty = base_cmt.ty.clone();
         Cmt::new(
             element,
             Some(Categorization::Interior(Interior {
                 cmt: Arc::new(base_cmt),
-                kind: InteriorKind::Pattern,
+                kind: InteriorKind::Pattern(position),
             })),
             mutability_category,
             ty,
         )
+    }
+}
+
+/// Whether `pat` is `..` or `name @ ..`.
+fn is_rest_pat(pat: &RsPat) -> bool {
+    match pat {
+        RsPat::PatRest(_) => true,
+        RsPat::PatIdent(it) => matches!(it.pat(), Some(RsPat::PatRest(_))),
+        _ => false,
     }
 }
 

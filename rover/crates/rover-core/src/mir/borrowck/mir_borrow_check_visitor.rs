@@ -7,8 +7,8 @@ use crate::mir::dataflow::framework::{BorrowData, BorrowSet, ResultsVisitor, Sta
 use crate::mir::dataflow::move_::{InitKind, LookupResult, MoveData, MoveOut, MovePath};
 use crate::mir::schemas::impls::{MirBasicBlockImpl, MirBodyImpl};
 use crate::mir::schemas::{
-    MirBasicBlock, MirBody, MirBorrowKind, MirLocation, MirOperand, MirPlace, MirRvalue,
-    MirStatement, MirStatementKind, MirTerminator,
+    MirBasicBlock, MirBody, MirBorrowKind, MirLocation, MirOperand, MirPlace, MirProjectionElem,
+    MirRvalue, MirStatement, MirStatementKind, MirTerminator,
 };
 use crate::psi::element::{AnyRsElement, FromPsiNode};
 
@@ -162,13 +162,13 @@ impl<'a> MirBorrowCheckVisitor<'a> {
     fn check_access_for_conflict(
         &mut self,
         location: &MirLocation,
-        _place: &MirPlace,
+        place: &MirPlace,
         read_or_write: &MirReadOrWrite<'_>,
         state: &State,
     ) {
         let borrow_set = self.borrow_set;
         for borrow in borrow_set {
-            if !state.borrows.get(borrow.index) {
+            if !state.borrows.get(borrow.index) || !places_conflict(&borrow.borrowed_place, place) {
                 continue;
             }
 
@@ -468,6 +468,47 @@ impl ResultsVisitor<State> for MirBorrowCheckVisitor<'_> {
     ) {
         self.check_activations(location, state);
     }
+}
+
+/// Whether an access to `access` may overlap with the borrowed place `borrowed`: their locals
+/// are the same and their projections don't diverge into disjoint fields, variants or constant
+/// indices.
+fn places_conflict(borrowed: &MirPlace, access: &MirPlace) -> bool {
+    if borrowed.local.index != access.local.index {
+        return false;
+    }
+    let disjoint = borrowed
+        .projections
+        .iter()
+        .zip(&access.projections)
+        .any(|pair| match pair {
+            (
+                MirProjectionElem::Field { field_index: a, .. },
+                MirProjectionElem::Field { field_index: b, .. },
+            ) => a != b,
+            (
+                MirProjectionElem::Downcast {
+                    variant_index: a, ..
+                },
+                MirProjectionElem::Downcast {
+                    variant_index: b, ..
+                },
+            ) => a != b,
+            (
+                MirProjectionElem::ConstantIndex {
+                    offset: a,
+                    from_end: a_from_end,
+                    ..
+                },
+                MirProjectionElem::ConstantIndex {
+                    offset: b,
+                    from_end: b_from_end,
+                    ..
+                },
+            ) => a_from_end == b_from_end && a != b,
+            _ => false,
+        });
+    !disjoint
 }
 
 /// Kind of access to a value: read or write (For informational purposes only)

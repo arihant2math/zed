@@ -6,8 +6,8 @@ use rover_syntax::generated::nodes::{
     RsArrayExpr, RsBinaryExpr, RsBlock, RsBlockExpr, RsBreakExpr, RsCallExpr, RsCastExpr,
     RsContExpr, RsDotExpr, RsExpr, RsExprStmt, RsForExpr, RsIfExpr, RsIndexExpr, RsLabel,
     RsLabelDecl, RsLambdaExpr, RsLetDecl, RsLetExpr, RsLitExpr, RsLoopExpr, RsMacroBodyIdent,
-    RsMacroCall, RsMacroExpr, RsMatchArmGuard, RsMatchExpr, RsNamedFieldDecl, RsParenExpr, RsPat,
-    RsPatBinding, RsPatConst, RsPatField, RsPatIdent, RsPatRange, RsPatSlice, RsPatStruct,
+    RsMacroCall, RsMacroExpr, RsMatchArmGuard, RsMatchExpr, RsNamedFieldDecl, RsOrPat, RsParenExpr,
+    RsPat, RsPatBinding, RsPatConst, RsPatField, RsPatIdent, RsPatRange, RsPatSlice, RsPatStruct,
     RsPatTup, RsPatTupleStruct, RsPatWild, RsPathExpr, RsRangeExpr, RsRetExpr, RsStructLiteral,
     RsStructLiteralField, RsTryExpr, RsTupleExpr, RsUnaryExpr, RsUnitExpr, RsValueArgumentList,
     RsWhileExpr,
@@ -308,6 +308,7 @@ impl<'a> CFGBuilder<'a> {
             AnyRsElement::PatStruct(it) => self.visit_pat_struct(it),
             AnyRsElement::PatField(it) => self.visit_pat_field(it),
             AnyRsElement::PatSlice(it) => self.visit_pat_slice(it),
+            AnyRsElement::OrPat(it) => self.visit_or_pat(it),
             AnyRsElement::BlockExpr(it) => self.visit_block_expr(it),
             AnyRsElement::IfExpr(it) => self.visit_if_expr(it),
             AnyRsElement::WhileExpr(it) => self.visit_while_expr(it),
@@ -615,6 +616,16 @@ impl<'a> CFGBuilder<'a> {
         let pats = psis(pat_slice.syntax_node(self.db).pat_list());
         let exit = self.process_sub_pats(pat_slice, &pats);
         self.finish_with(exit);
+    }
+
+    /// The alternatives of an or-pattern are matched on separate paths.
+    fn visit_or_pat(&mut self, or_pat: &PsiNode<RsOrPat>) {
+        let pred = self.pred();
+        let exits: Vec<_> = psis(or_pat.syntax_node(self.db).pat_list())
+            .iter()
+            .map(|alternative| self.process(Some(alternative), pred))
+            .collect();
+        self.finish_with_ast_node(or_pat, &exits);
     }
 
     fn visit_block_expr(&mut self, block_expr: &PsiNode<RsBlockExpr>) {

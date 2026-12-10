@@ -115,7 +115,7 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
             }
             Categorization::StaticItem => Some(cmt.clone()),
             Categorization::Interior(interior) => match interior.kind {
-                InteriorKind::Field { .. } | InteriorKind::Pattern => {
+                InteriorKind::Field { .. } | InteriorKind::Pattern(_) => {
                     self.illegal_move_origin_via_base(cmt, &interior.cmt)
                 }
                 InteriorKind::Index => Some(cmt.clone()),

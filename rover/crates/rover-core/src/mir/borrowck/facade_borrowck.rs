@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rover_db::RoverDb;
 
-use crate::mir::borrowck::MirBorrowCheckVisitor;
+use crate::mir::borrowck::{MirBorrowCheckVisitor, borrows_out_of_scope_at_location};
 use crate::mir::dataflow::framework::{
     Analysis, BorrowCheckResults, BorrowSet, UtilsMirBodyExt, visit_results,
 };
@@ -26,7 +26,8 @@ pub fn do_mir_borrow_check(db: &RoverDb, body: &MirBodyImpl) -> MirBorrowCheckRe
         &move_data,
     ));
 
-    let borrows = Borrows::new(borrow_set.clone(), Default::default());
+    let borrows_out_of_scope = borrows_out_of_scope_at_location(body, &borrow_set);
+    let borrows = Borrows::new(borrow_set.clone(), borrows_out_of_scope);
     let borrows = borrows.into_engine(body).iterate_to_fix_point();
     let maybe_uninitialized_places = MaybeUninitializedPlaces::new(db, move_data.clone());
     let uninitialized_places = maybe_uninitialized_places

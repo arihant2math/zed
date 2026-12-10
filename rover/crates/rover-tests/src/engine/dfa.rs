@@ -65,7 +65,7 @@ fn cmt_info(cmt: &Cmt) -> CmtInfo {
         Categorization::Interior(interior) => match interior.kind {
             InteriorKind::Field { .. } => CategorizationKind::Field,
             InteriorKind::Index => CategorizationKind::Index,
-            InteriorKind::Pattern => CategorizationKind::Pattern,
+            InteriorKind::Pattern(_) => CategorizationKind::Pattern,
         },
         Categorization::Downcast { .. } => CategorizationKind::Downcast,
     });

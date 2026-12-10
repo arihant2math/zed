@@ -35,9 +35,9 @@ use crate::psi::ext::{
 use crate::psi::rs_file::RsFile;
 use crate::resolve::ImplLookup;
 use crate::thir::{
-    LocalVar, MirrorRsStructOrEnumItemElementExt, Thir, ThirBindingMode, ThirBlock, ThirError,
-    ThirExpr, ThirExprKind, ThirFieldPat, ThirParam, ThirPat, ThirPatExt, ThirPatKind,
-    ThirStatementKind,
+    LocalVar, MirrorRsStructOrEnumItemElementExt, Thir, ThirAssignee, ThirAssigneeProjection,
+    ThirBindingMode, ThirBlock, ThirError, ThirExpr, ThirExprKind, ThirFieldPat, ThirParam,
+    ThirPat, ThirPatExt, ThirPatKind, ThirStatementKind,
 };
 use crate::types::ExtensionsRsTypeReferenceExt;
 use crate::types::regions::{Scope, ScopeTree, get_region_scope_tree};
@@ -550,11 +550,12 @@ impl<'db> MirBuilder<'db> {
                     operands.push(operand.elem);
                 }
                 let success = self.basic_blocks.new(false);
+                let target = (!expr.ty.is_never()).then(|| success.clone());
                 block.terminate_with_call(
                     callee,
                     operands,
                     place.clone(),
-                    Some(success.clone()),
+                    target,
                     None,
                     *from_call,
                     Some(source),
@@ -2388,20 +2389,29 @@ impl<'db> MirBuilder<'db> {
             ThirExprKind::Return { value } => {
                 self.break_scope(block, value.as_deref(), &BreakableTarget::Return, &source)
             }
-            ThirExprKind::Assign { left, right } => {
-                if left.ty.needs_drop() {
-                    return Err(MirBuildError::NotImplemented(
-                        "assignment of values that need drop",
-                    ));
+            ThirExprKind::Assign { left, right } => match &**left {
+                ThirAssignee::Place(left) => {
+                    let BlockAnd {
+                        block,
+                        elem: rvalue,
+                    } = self.to_local_rvalue(block, right)?;
+                    let BlockAnd { block, elem: place } = self.to_place(block, left)?;
+                    Ok(self.assign(block, place, &left.ty, rvalue, source))
                 }
-                let BlockAnd {
-                    block,
-                    elem: rvalue,
-                } = self.to_local_rvalue(block, right)?;
-                let BlockAnd { block, elem: place } = self.to_place(block, left)?;
-                block.push_assign(place, rvalue, source);
-                Ok(block.and_unit())
-            }
+                ThirAssignee::Wild => {
+                    let scope = self.scopes.topmost();
+                    let result = self.to_temp(block, right, Some(&scope), Mutability::Mutable)?;
+                    Ok(result.block.and_unit())
+                }
+                ThirAssignee::Destructure(_) => {
+                    // `(a, b) = rhs` is lowered like `{ let (lhs0, lhs1) = rhs; a = lhs0; b = lhs1; }`,
+                    // with the parts of the temporary holding `rhs` in place of the bindings.
+                    let scope = self.scopes.topmost();
+                    let BlockAnd { block, elem: temp } =
+                        self.to_temp(block, right, Some(&scope), Mutability::Mutable)?;
+                    self.destructuring_assign(block, left, temp.into_place())
+                }
+            },
             ThirExprKind::AssignOp { op, left, right } => {
                 let BlockAnd { block, elem: right } = self.to_local_operand(block, right)?;
                 let BlockAnd { block, elem: place } = self.to_place(block, left)?;
@@ -2430,6 +2440,77 @@ impl<'db> MirBuilder<'db> {
                 Ok(result.block.and_unit())
             }
         }
+    }
+
+    /// Assigns the parts of `source` to the places of `assignee`, left to right.
+    fn destructuring_assign(
+        &mut self,
+        block: MirBasicBlockImpl,
+        assignee: &ThirAssignee,
+        source: MirPlace,
+    ) -> MirBuildResult<BlockAnd<()>> {
+        match assignee {
+            ThirAssignee::Wild => Ok(block.and_unit()),
+            ThirAssignee::Place(target) => {
+                let BlockAnd { block, elem: place } = self.to_place(block, target)?;
+                let operand = self.consume_by_copy_or_move(source);
+                let source_info = self.source_info(&target.span);
+                Ok(self.assign(
+                    block,
+                    place,
+                    &target.ty,
+                    MirRvalue::Use(operand),
+                    source_info,
+                ))
+            }
+            ThirAssignee::Destructure(parts) => {
+                let mut block = block;
+                for part in parts {
+                    let mut projections = source.projections.clone();
+                    projections.push(match part.projection {
+                        ThirAssigneeProjection::Field(field_index) => MirProjectionElem::Field {
+                            field_index,
+                            elem: part.ty.clone(),
+                        },
+                        ThirAssigneeProjection::ConstantIndex {
+                            offset,
+                            min_length,
+                            from_end,
+                        } => MirProjectionElem::ConstantIndex {
+                            offset,
+                            min_length,
+                            from_end,
+                        },
+                    });
+                    let part_place = MirPlace::new(source.local.clone(), projections);
+                    block = self
+                        .destructuring_assign(block, &part.assignee, part_place)?
+                        .block;
+                }
+                Ok(block.and_unit())
+            }
+        }
+    }
+
+    /// Assigns `rvalue` to `place` of type `ty`, dropping the previous value first if needed.
+    // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_build/src/build/scope.rs#L1149
+    fn assign(
+        &mut self,
+        block: MirBasicBlockImpl,
+        place: MirPlace,
+        ty: &Ty,
+        rvalue: MirRvalue,
+        source: MirSourceInfo,
+    ) -> BlockAnd<()> {
+        if !ty.needs_drop() {
+            block.push_assign(place, rvalue, source);
+            return block.and_unit();
+        }
+        let assign = self.basic_blocks.new(false);
+        assign.push_assign(place.clone(), rvalue, source.clone());
+        block.terminate_with_drop(place, assign.clone(), None, Some(source));
+        self.diverge_from(&block);
+        assign.and_unit()
     }
 
     // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_build/src/build/scope.rs#L610

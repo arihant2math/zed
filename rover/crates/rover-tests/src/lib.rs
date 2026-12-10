@@ -38,6 +38,8 @@ mod lint_expect_tests;
 #[cfg(test)]
 mod macro_metavar_expr_tests;
 #[cfg(test)]
+mod mir_borrowck_tests;
+#[cfg(test)]
 mod optimize_imports_tests;
 mod performance_tests;
 #[cfg(test)]

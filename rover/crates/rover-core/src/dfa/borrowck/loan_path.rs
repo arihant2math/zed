@@ -155,7 +155,7 @@ pub struct Interior {
 pub enum InteriorKind {
     Field { name: Option<SmolStr> },
     Index,
-    Pattern,
+    Pattern(dfa::SlicePosition),
 }
 
 impl Interior {
@@ -163,7 +163,7 @@ impl Interior {
         let kind = match &category.kind {
             dfa::InteriorKind::Field { name } => InteriorKind::Field { name: name.clone() },
             dfa::InteriorKind::Index => InteriorKind::Index,
-            dfa::InteriorKind::Pattern => InteriorKind::Pattern,
+            dfa::InteriorKind::Pattern(position) => InteriorKind::Pattern(*position),
         };
         Interior { element, kind }
     }

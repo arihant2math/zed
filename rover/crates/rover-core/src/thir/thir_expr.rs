@@ -122,8 +122,9 @@ pub enum ThirExprKind {
     },
     /// Used to represent upvars mentioned in a closure/generator.
     UpvarRef,
+    /// An assignment `left = right`, which destructures `right` if `left` is not a place.
     Assign {
-        left: Box<ThirExpr>,
+        left: Box<ThirAssignee>,
         right: Box<ThirExpr>,
     },
     /// A non-overloaded operation assignment, e.g. `lhs += rhs`.
@@ -211,4 +212,34 @@ pub struct FieldExpr {
 pub struct FruInfo {
     pub base: ThirExpr,
     pub field_types: Vec<Ty>,
+}
+
+/// The left-hand side of an assignment: a place, or a pattern-like expression of a destructuring
+/// assignment such as `(a, b)`, `S { x, y: _ }` or `[first, .., last]`.
+#[derive(Debug, Clone)]
+pub enum ThirAssignee {
+    /// `_`: the value is not assigned anywhere.
+    Wild,
+    Place(ThirExpr),
+    /// A tuple, a struct or an array, whose parts are assigned to the corresponding assignees.
+    Destructure(Vec<ThirAssigneePart>),
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirAssigneePart {
+    pub projection: ThirAssigneeProjection,
+    /// The type of the destructured part.
+    pub ty: Ty,
+    pub assignee: ThirAssignee,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThirAssigneeProjection {
+    Field(MirFieldIndex),
+    /// An element of an array, counted from its end if `from_end` is set.
+    ConstantIndex {
+        offset: i64,
+        min_length: i64,
+        from_end: bool,
+    },
 }

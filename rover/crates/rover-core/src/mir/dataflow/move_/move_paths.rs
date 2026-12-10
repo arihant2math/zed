@@ -16,9 +16,9 @@ use crate::mir::schemas::{
     MirPlaceTy, MirProjectionElem, MirRvalue, MirStatement, MirStatementKind, MirTerminator,
     MirTerminatorKind,
 };
-use crate::psi::ext::{AnyRsStructOrEnumItemElement, RsStructItemExt, RsStructKind};
 use crate::mir::util::{IndexAlloc, IndexKeyMap, LocationMap};
 use crate::mir::with_index::WithIndex;
+use crate::psi::ext::{AnyRsStructOrEnumItemElement, RsStructItemExt, RsStructKind};
 use crate::types::ty::{Ty, TyKind};
 
 /// A canonicalized representation of a path that is moved or assigned to.
@@ -280,8 +280,16 @@ pub enum LookupResult {
     Parent { move_path: Option<MovePath> },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MoveError {}
+/// Why a place can't be moved out of, so that no move path is tracked for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoveError {
+    /// The place is behind a reference or a raw pointer.
+    BorrowedContent,
+    /// The place is a part of a value with a destructor.
+    InteriorOfTypeWithDestructor,
+    /// The place is an element of a slice, or an element of an array at a computed index.
+    InteriorOfSliceOrArray,
+}
 
 struct MoveDataBuilder<'db, 'a> {
     db: &'db RoverDb,
@@ -362,8 +370,29 @@ impl<'db, 'a> MoveDataBuilder<'db, 'a> {
         let mut base = self.data.rev_lookup.find_mir_local(&place.local);
         let mut place_ty = MirPlaceTy::from_ty(place.local.ty.clone());
         for (i, elem) in place.projections.iter().enumerate() {
-            if !self.is_supported_projection_base(&place_ty.ty) {
-                tracing::warn!(?place, "move paths through this projection are not supported");
+            match place_ty.ty.kind() {
+                TyKind::Reference(_) | TyKind::Pointer(_) => {
+                    return Err(MoveError::BorrowedContent);
+                }
+                TyKind::Slice(_) => return Err(MoveError::InteriorOfSliceOrArray),
+                TyKind::Array(_) if matches!(elem, MirProjectionElem::Index(_)) => {
+                    return Err(MoveError::InteriorOfSliceOrArray);
+                }
+                TyKind::Adt(adt) => {
+                    let is_union = matches!(
+                        &adt.item,
+                        AnyRsStructOrEnumItemElement::StructItem(it)
+                            if it.struct_kind(self.db) == RsStructKind::Union
+                    );
+                    // Moving out of a field of a union moves out of the whole union.
+                    if is_union {
+                        return Ok(base);
+                    }
+                    if adt.item.has_destructor(self.db) && !place_ty.ty.is_box(self.db) {
+                        return Err(MoveError::InteriorOfTypeWithDestructor);
+                    }
+                }
+                _ => {}
             }
 
             base = self.add_move_path(&base, elem, || {
@@ -372,24 +401,6 @@ impl<'db, 'a> MoveDataBuilder<'db, 'a> {
             place_ty = place_ty.projection_ty(self.db, elem);
         }
         Ok(base)
-    }
-
-    /// Whether a place of type `ty` can be projected into when building move paths.
-    fn is_supported_projection_base(&self, ty: &Ty) -> bool {
-        match ty.kind() {
-            TyKind::Reference(_) | TyKind::Pointer(_) | TyKind::Slice(_) | TyKind::Array(_) => {
-                false
-            }
-            TyKind::Adt(adt) => {
-                let is_union = matches!(
-                    &adt.item,
-                    AnyRsStructOrEnumItemElement::StructItem(it)
-                        if it.struct_kind(self.db) == RsStructKind::Union
-                );
-                !is_union && (!adt.item.has_destructor(self.db) || ty.is_box(self.db))
-            }
-            _ => true,
-        }
     }
 
     fn add_move_path(
@@ -525,9 +536,10 @@ impl<'db, 'a> MoveDataBuilder<'db, 'a> {
     }
 
     fn gather_move(&mut self, place: &MirPlace) {
-        match self.move_path_for(place) {
-            Ok(path) => self.record_move(&path),
-            Err(error) => match error {},
+        // Moves out of places that can't be moved out of are errors reported by the compiler,
+        // they are not tracked.
+        if let Ok(path) = self.move_path_for(place) {
+            self.record_move(&path);
         }
     }
 

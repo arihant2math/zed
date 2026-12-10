@@ -233,7 +233,7 @@ impl MoveData {
 
         let interior_field_name: Option<&SmolStr> = match &interior.kind {
             InteriorKind::Field { name } => name.as_ref(),
-            InteriorKind::Index | InteriorKind::Pattern => None,
+            InteriorKind::Index | InteriorKind::Pattern(_) => None,
         };
 
         // Moving/assigning one union field automatically moves/assigns all its fields

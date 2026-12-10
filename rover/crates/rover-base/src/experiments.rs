@@ -48,8 +48,8 @@ impl RsExperiments {
         ExperimentalFeature::new(RsExperiments::INTENTIONS_IN_FN_LIKE_MACROS, false, 0),
         ExperimentalFeature::new(RsExperiments::SSR, false, 0),
         ExperimentalFeature::new(RsExperiments::SOURCE_BASED_COVERAGE, false, 0),
-        ExperimentalFeature::new(RsExperiments::MIR_MOVE_ANALYSIS, false, 0),
-        ExperimentalFeature::new(RsExperiments::MIR_BORROW_CHECK, false, 0),
+        ExperimentalFeature::new(RsExperiments::MIR_MOVE_ANALYSIS, true, 100),
+        ExperimentalFeature::new(RsExperiments::MIR_BORROW_CHECK, true, 100),
     ];
 
     pub fn feature(id: &str) -> Option<&'static ExperimentalFeature> {
@@ -204,8 +204,18 @@ mod tests {
     }
 
     #[test]
+    fn mir_analyses_are_enabled_by_default() {
+        assert!(Experiments::is_feature_enabled(
+            RsExperiments::MIR_MOVE_ANALYSIS
+        ));
+        assert!(Experiments::is_feature_enabled(
+            RsExperiments::MIR_BORROW_CHECK
+        ));
+    }
+
+    #[test]
     fn thread_overrides_nest_and_propagate() {
-        let feature = RsExperiments::MIR_BORROW_CHECK;
+        let feature = RsExperiments::SOURCE_BASED_COVERAGE;
         {
             let _enabled = Experiments::override_on_thread(feature, true);
             assert!(Experiments::is_feature_enabled(feature));

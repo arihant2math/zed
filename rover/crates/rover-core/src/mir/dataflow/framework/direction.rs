@@ -60,11 +60,14 @@ impl Forward {
     ) {
         for (index, statement) in block.statements().iter().enumerate() {
             let location = MirLocation::new(block.clone(), index);
+            analysis.apply_before_statement_effect(state, statement, &location);
             analysis.apply_statement_effect(state, statement, &location);
         }
 
+        let terminator = block.terminator();
         let terminator_location = block.terminator_location();
-        analysis.apply_terminator_effect(state, &block.terminator(), &terminator_location);
+        analysis.apply_before_terminator_effect(state, &terminator, &terminator_location);
+        analysis.apply_terminator_effect(state, &terminator, &terminator_location);
     }
 
     pub fn join_state_into_successors_of<Domain>(

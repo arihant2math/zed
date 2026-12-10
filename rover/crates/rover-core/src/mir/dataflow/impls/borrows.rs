@@ -17,13 +17,13 @@ use crate::types::ty::TyKind;
 
 pub struct Borrows {
     borrow_set: Arc<BorrowSet>,
-    borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<BorrowData>>,
+    borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<Arc<BorrowData>>>,
 }
 
 impl Borrows {
     pub fn new(
         borrow_set: Arc<BorrowSet>,
-        borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<BorrowData>>,
+        borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<Arc<BorrowData>>>,
     ) -> Self {
         Self {
             borrow_set,

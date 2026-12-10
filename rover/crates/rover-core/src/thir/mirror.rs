@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
-use rover_syntax::ast_traits::AstNode;
+use rover_syntax::ast_traits::{AstChildren, AstNode};
 use rover_syntax::generated::nodes::{
     RsBinaryExpr, RsBlock, RsCallExpr, RsEnumItem, RsEnumVariant, RsExpr, RsFieldDecl,
-    RsFieldsOwner, RsLetExpr, RsLitExpr, RsMatchArm, RsMethodCall, RsNamedFieldDecl, RsPathExpr,
-    RsStmt, RsStructLiteralField, RsTraitItem, RsValueArgumentList,
+    RsFieldsOwner, RsFormatMacroArg, RsLetExpr, RsLitExpr, RsMacroCall, RsMatchArm, RsMethodCall,
+    RsNamedFieldDecl, RsPathExpr, RsRangeExpr, RsStmt, RsStructLiteralField, RsTraitItem,
+    RsValueArgumentList,
 };
 use rover_syntax::ptr::NodeKey;
 
@@ -21,8 +23,8 @@ use crate::psi::ext::*;
 use crate::resolve::KnownItemsRsElementExt;
 use crate::resolve::impl_lookup::ImplLookup;
 use crate::thir::{
-    FieldExpr, LocalVar, MirVariantIndex, ThirBlock, ThirError, ThirExpr, ThirExprKind, ThirPat,
-    ThirStatement, ThirStatementKind,
+    FieldExpr, LocalVar, MirVariantIndex, ThirAssignee, ThirAssigneePart, ThirAssigneeProjection,
+    ThirBlock, ThirError, ThirExpr, ThirExprKind, ThirPat, ThirStatement, ThirStatementKind,
 };
 use crate::types::consts::const_::Const;
 use crate::types::infer::{
@@ -366,12 +368,19 @@ impl<'db> MirrorContext<'db> {
                         ThirExpr::new(ThirExprKind::Logical { op, left, right }, ty, span)
                     }
                     BinaryOperator::Assignment(AssignmentOp::Eq) => {
-                        let (left, right) = self.mirror_binary_operands(
-                            left,
-                            right,
-                            "Could not get rhs of assignment",
-                        )?;
-                        ThirExpr::new(ThirExprKind::Assign { left, right }, ty, span)
+                        let left =
+                            left.ok_or_else(|| malformed("Could not get lhs of binary operator"))?;
+                        let right =
+                            self.mirror_operand(right.as_ref(), "Could not get rhs of assignment")?;
+                        let left = self.mirror_assignee(&left, &right.ty)?;
+                        ThirExpr::new(
+                            ThirExprKind::Assign {
+                                left: Box::new(left),
+                                right: Box::new(right),
+                            },
+                            ty,
+                            span,
+                        )
                     }
                     BinaryOperator::Assignment(AssignmentOp::ArithmeticAssignment(op)) => {
                         let (left, right) = self.mirror_binary_operands(
@@ -892,6 +901,13 @@ impl<'db> MirrorContext<'db> {
                 )?
             }
 
+            RsExpr::MacroExpr(macro_expr) => {
+                let macro_call = PsiNode::new(macro_expr)
+                    .macro_call(db)
+                    .ok_or_else(|| malformed("Macro expression without a macro call"))?;
+                self.mirror_builtin_macro(&macro_call, ty, span)?
+            }
+
             _ => {
                 return Err(unsupported(format!(
                     "Not implemented for {:?}",
@@ -1248,6 +1264,267 @@ impl<'db> MirrorContext<'db> {
         Ok(adjusted.with_lifetime(temp_lifetime))
     }
 
+    /// A call of a macro of the standard library that the type inference handles without
+    /// expanding it. `dbg!(expr)` is its argument, and the formatting and assertion macros are
+    /// calls taking their arguments by reference, the way `format_args!` uses them.
+    fn mirror_builtin_macro(
+        &mut self,
+        macro_call: &PsiNode<RsMacroCall>,
+        ty: Ty,
+        span: MirSpan,
+    ) -> Result<ThirExpr, ThirError> {
+        let db = self.db;
+        let definition = macro_call.resolve_to_macro(db);
+        if definition.is_some_and(|it| it.containing_crate(db).origin() != PackageOrigin::Stdlib) {
+            return Err(unsupported("calls of user-defined macros"));
+        }
+        let syntax = macro_call.syntax_node(db);
+        if let Some(argument) = syntax.expr_macro_argument() {
+            if macro_call.macro_name(db) != "dbg" {
+                return Err(unsupported("expression macros other than `dbg!`"));
+            }
+            let argument = argument
+                .expr()
+                .map(PsiNode::new)
+                .ok_or_else(|| malformed("`dbg!` without an argument"))?;
+            return self.mirror_expr(&argument, argument.as_span());
+        }
+
+        // Literals, notably the format strings, are skipped: they can't be moved or borrowed.
+        let format_args = |list: AstChildren<RsFormatMacroArg>| {
+            list.filter_map(|arg| arg.expr())
+                .filter(|expr| !matches!(expr, RsExpr::LitExpr(_)))
+                .collect::<Vec<_>>()
+        };
+        let mut args = Vec::new();
+        if let Some(argument) = syntax.format_macro_argument() {
+            for arg in format_args(argument.format_macro_arg_list()) {
+                args.push(self.mirror_macro_argument_by_ref(Some(arg))?);
+            }
+        } else if let Some(argument) = syntax.assert_macro_argument() {
+            let first = argument.expr();
+            match macro_call.macro_name(db).as_str() {
+                "assert" | "debug_assert" => {
+                    let condition = first.map(PsiNode::new);
+                    args.push(
+                        self.mirror_operand(condition.as_ref(), "Assertion without a condition")?,
+                    );
+                }
+                _ => {
+                    if !matches!(first, Some(RsExpr::LitExpr(_))) {
+                        args.push(self.mirror_macro_argument_by_ref(first)?);
+                    }
+                }
+            }
+            for arg in format_args(argument.format_macro_arg_list()) {
+                args.push(self.mirror_macro_argument_by_ref(Some(arg))?);
+            }
+        } else {
+            return Err(unsupported(format!(
+                "macro `{}!`",
+                macro_call.macro_name(db)
+            )));
+        }
+
+        let fn_ty = Ty::unknown();
+        let callee = ThirExpr::new(ThirExprKind::ZstLiteral, fn_ty.clone(), span.clone());
+        Ok(ThirExpr::new(
+            ThirExprKind::Call {
+                fn_ty,
+                callee: Box::new(callee),
+                args,
+                from_call: true,
+            },
+            ty,
+            span,
+        ))
+    }
+
+    /// `&arg` for an argument of a formatting or assertion macro.
+    fn mirror_macro_argument_by_ref(&mut self, arg: Option<RsExpr>) -> Result<ThirExpr, ThirError> {
+        let arg = arg
+            .map(PsiNode::new)
+            .ok_or_else(|| malformed("Macro argument without an expression"))?;
+        let span = arg.as_span();
+        let mirrored = self.mirror_expr(&arg, span.clone())?;
+        let ty = Ty::from(TyReference::new(mirrored.ty.clone(), Mutability::Immutable));
+        let temp_lifetime = mirrored.temp_lifetime.clone();
+        Ok(ThirExpr::new(
+            ThirExprKind::Borrow {
+                kind: MirBorrowKind::Shared,
+                arg: Box::new(mirrored),
+            },
+            ty,
+            span,
+        )
+        .with_lifetime(temp_lifetime))
+    }
+
+    /// The left-hand side `expr` of an assignment of a value of type `ty`.
+    fn mirror_assignee(
+        &mut self,
+        expr: &PsiNode<RsExpr>,
+        ty: &Ty,
+    ) -> Result<ThirAssignee, ThirError> {
+        let db = self.db;
+        match expr.syntax_node(db) {
+            RsExpr::ParenExpr(paren) => {
+                let inner = PsiNode::new(paren)
+                    .expr(db)
+                    .ok_or_else(|| malformed("Could not get expr of paren expression"))?;
+                self.mirror_assignee(&inner, ty)
+            }
+            RsExpr::UnderscoreExpr(_) => Ok(ThirAssignee::Wild),
+            RsExpr::TupleExpr(tuple) => {
+                let TyKind::Tuple(tuple_ty) = ty.kind() else {
+                    return Err(malformed("Destructuring assignment of a non-tuple"));
+                };
+                let elements: Vec<_> = tuple.expr_list().map(PsiNode::new).collect();
+                let indices = assignee_indices(db, &elements, tuple_ty.types.len())?;
+                let parts = elements
+                    .iter()
+                    .zip(indices)
+                    .filter_map(|(element, index)| Some((element, index?)))
+                    .map(|(element, index)| {
+                        let ty = tuple_ty.types[index].clone();
+                        let assignee = self.mirror_assignee(element, &ty)?;
+                        Ok(ThirAssigneePart {
+                            projection: ThirAssigneeProjection::Field(index),
+                            ty,
+                            assignee,
+                        })
+                    })
+                    .collect::<Result<_, ThirError>>()?;
+                Ok(ThirAssignee::Destructure(parts))
+            }
+            RsExpr::CallExpr(call) => {
+                let call = PsiNode::new(call);
+                let owner = call
+                    .expr(db)
+                    .and_then(|callee| callee.cast::<RsPathExpr>())
+                    .and_then(|path| resolve_path_expr(db, &path))
+                    .and_then(|it| it.cast::<AnyRsFieldsOwner>())
+                    .filter(|owner| {
+                        crate::psi::ext::RsFieldsOwner::tuple_fields(owner, db).is_some()
+                    });
+                let Some(owner) = owner else {
+                    return Ok(ThirAssignee::Place(self.mirror_expr(expr, expr.as_span())?));
+                };
+                if !matches!(owner, AnyRsFieldsOwner::StructItem(_)) {
+                    return Err(unsupported("destructuring assignment of an enum variant"));
+                }
+                let arguments = value_arguments(
+                    call.syntax_node(db).value_argument_list(),
+                    "Could not get arguments of call expression",
+                )?;
+                let field_count = owner.positional_fields(db).len();
+                let indices = assignee_indices(db, &arguments, field_count)?;
+                let parts = arguments
+                    .iter()
+                    .zip(indices)
+                    .filter_map(|(argument, index)| Some((argument, index?)))
+                    .map(|(argument, index)| {
+                        let ty = argument.type_(db);
+                        let assignee = self.mirror_assignee(argument, &ty)?;
+                        Ok(ThirAssigneePart {
+                            projection: ThirAssigneeProjection::Field(index),
+                            ty,
+                            assignee,
+                        })
+                    })
+                    .collect::<Result<_, ThirError>>()?;
+                Ok(ThirAssignee::Destructure(parts))
+            }
+            RsExpr::StructLiteral(literal) => {
+                let TyKind::Adt(adt) = ty.kind() else {
+                    return Err(malformed("Unexpected type for struct literal"));
+                };
+                let AnyRsStructOrEnumItemElement::StructItem(struct_item) = &adt.item else {
+                    return Err(unsupported("destructuring assignment of an enum variant"));
+                };
+                let body = literal
+                    .struct_literal_body()
+                    .ok_or_else(|| malformed("Could not get body of struct literal"))?;
+                if body.expr().is_some() {
+                    return Err(malformed("Base expression in an assignee struct literal"));
+                }
+                let declarations = struct_item.named_fields(db);
+                let parts = body
+                    .struct_literal_field_list()
+                    .map(PsiNode::new)
+                    .map(|field| {
+                        let declaration = field
+                            .resolve_to_declaration(db)
+                            .ok_or_else(|| malformed("Could not resolve RsStructLiteralField"))?;
+                        let index = declarations
+                            .iter()
+                            .position(|it| it.node_key() == declaration.node_key())
+                            .ok_or_else(|| {
+                                malformed("Can't find RsFieldDecl for RsStructLiteralField")
+                            })?;
+                        let (ty, assignee) = match field.syntax_node(db).expr().map(PsiNode::new) {
+                            Some(expr) => {
+                                let ty = expr.type_(db);
+                                let assignee = self.mirror_assignee(&expr, &ty)?;
+                                (ty, assignee)
+                            }
+                            None => {
+                                let place = self.mirror_rs_struct_literal_field(&field)?;
+                                (place.ty.clone(), ThirAssignee::Place(place))
+                            }
+                        };
+                        Ok(ThirAssigneePart {
+                            projection: ThirAssigneeProjection::Field(index),
+                            ty,
+                            assignee,
+                        })
+                    })
+                    .collect::<Result<_, ThirError>>()?;
+                Ok(ThirAssignee::Destructure(parts))
+            }
+            RsExpr::ArrayExpr(array) => {
+                let TyKind::Array(array_ty) = ty.kind() else {
+                    return Err(unsupported("destructuring assignment of a non-array"));
+                };
+                let elements = PsiNode::new(array)
+                    .array_elements(db)
+                    .ok_or_else(|| malformed("Array repeat expression as an assignee"))?;
+                let rest = elements.iter().position(|it| is_rest_expr(db, it));
+                let min_length = elements.len() - usize::from(rest.is_some());
+                let element_ty = array_ty.base.clone();
+                let parts = elements
+                    .iter()
+                    .enumerate()
+                    .filter(|&(position, _)| Some(position) != rest)
+                    .map(|(position, element)| {
+                        let projection = match rest {
+                            Some(rest) if position > rest => {
+                                ThirAssigneeProjection::ConstantIndex {
+                                    offset: (elements.len() - position) as i64,
+                                    min_length: min_length as i64,
+                                    from_end: true,
+                                }
+                            }
+                            _ => ThirAssigneeProjection::ConstantIndex {
+                                offset: position as i64,
+                                min_length: min_length as i64,
+                                from_end: false,
+                            },
+                        };
+                        let assignee = self.mirror_assignee(element, &element_ty)?;
+                        Ok(ThirAssigneePart {
+                            projection,
+                            ty: element_ty.clone(),
+                            assignee,
+                        })
+                    })
+                    .collect::<Result<_, ThirError>>()?;
+                Ok(ThirAssignee::Destructure(parts))
+            }
+            _ => Ok(ThirAssignee::Place(self.mirror_expr(expr, expr.as_span())?)),
+        }
+    }
+
     fn mirror_exprs(&mut self, exprs: &[PsiNode<RsExpr>]) -> Result<Vec<ThirExpr>, ThirError> {
         exprs
             .iter()
@@ -1377,6 +1654,37 @@ fn loop_target(db: &RoverDb, expr: &impl RsLabelReferenceOwner) -> Result<AnyRsE
             .and_then(AnyRsElement::from_psi_node)
             .ok_or_else(|| malformed("Could not find the loop of a jump")),
     }
+}
+
+/// Whether `expr` is the rest `..` of a destructuring assignment.
+fn is_rest_expr(db: &RoverDb, expr: &PsiNode<RsExpr>) -> bool {
+    expr.cast::<RsRangeExpr>().is_some_and(|range| {
+        let range = range.syntax_node(db);
+        range.dotdot().is_some() && range.expr_list().next().is_none()
+    })
+}
+
+/// The indices of the fields the `elements` of a destructuring tuple or tuple struct with
+/// `field_count` fields are assigned from, `None` for the rest `..`.
+fn assignee_indices(
+    db: &RoverDb,
+    elements: &[PsiNode<RsExpr>],
+    field_count: usize,
+) -> Result<Vec<Option<usize>>, ThirError> {
+    let rest = elements.iter().position(|it| is_rest_expr(db, it));
+    let explicit = elements.len() - usize::from(rest.is_some());
+    if explicit > field_count || (rest.is_none() && explicit != field_count) {
+        return Err(malformed(
+            "Wrong number of fields in a destructuring assignment",
+        ));
+    }
+    Ok((0..elements.len())
+        .map(|position| match rest {
+            Some(rest) if position == rest => None,
+            Some(rest) if position > rest => Some(field_count - (elements.len() - position)),
+            _ => Some(position),
+        })
+        .collect())
 }
 
 fn has_let_expr(db: &RoverDb, expr: &PsiNode<RsExpr>) -> bool {

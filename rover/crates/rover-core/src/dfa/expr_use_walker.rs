@@ -6,7 +6,7 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsBlock, RsExpr, RsFunction, RsLetDecl, RsLetExpr, RsMacroBodyIdent, RsMacroCall, RsMatchArm,
-    RsPat, RsPatBinding, RsPathExpr, RsStmt, RsStructLiteralField,
+    RsOrPat, RsPat, RsPatBinding, RsPathExpr, RsStmt, RsStructLiteralField,
 };
 
 use crate::dfa::memory_categorization::{
@@ -766,10 +766,11 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
             &mut |sub_pat_cmt, sub_pat, binding| {
                 let mutability_category =
                     MutabilityCategory::from_mutability(binding.mutability(db));
+                let declaration = or_pattern_declaration(db, binding);
                 let binding_cmt = Cmt::new(
                     binding.clone().into(),
                     Some(Categorization::Local {
-                        declaration: binding.clone().into(),
+                        declaration: declaration.into(),
                     }),
                     mutability_category,
                     binding.type_(db),
@@ -792,6 +793,28 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
             },
         );
     }
+}
+
+/// The binding of an or-pattern that the uses of `binding` resolve to: the binding of the same
+/// name in the first alternative. Every alternative initializes this binding.
+fn or_pattern_declaration(db: &RoverDb, binding: &PsiNode<RsPatBinding>) -> PsiNode<RsPatBinding> {
+    let outermost_or_pat = binding
+        .ancestors(db)
+        .skip(1)
+        .take_while(|it| RsPat::can_cast(it.raw_kind()))
+        .filter_map(|it| it.cast::<RsOrPat>())
+        .last();
+    let Some(first_alternative) =
+        outermost_or_pat.and_then(|it| it.syntax_node(db).pat_list().next())
+    else {
+        return binding.clone();
+    };
+    let name = binding.name(db);
+    PsiNode::new(first_alternative)
+        .descendants_of_type::<PsiNode<RsPatBinding>>(db)
+        .into_iter()
+        .find(|it| it.name(db) == name)
+        .unwrap_or_else(|| binding.clone())
 }
 
 pub fn copy_or_move(
