@@ -913,6 +913,9 @@ impl<'db> MirrorContext<'db> {
                 .operator_type(db)
             {
                 BinaryOperator::Bool(BoolOp::Logic(op)) => {
+                    if !cond.is_at_least_edition_2024(db) {
+                        return Err(unsupported("let chains before edition 2024"));
+                    }
                     ThirExprKind::Logical { op, left, right }
                 }
                 op => ThirExprKind::Binary { op, left, right },
