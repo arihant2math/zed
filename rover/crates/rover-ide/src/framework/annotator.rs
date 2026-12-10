@@ -858,6 +858,23 @@ pub fn annotate_tree(
     }
 }
 
+/// The ranges of the host file `root` that hold the text of the files injected into it, one
+/// per non-empty shred: the `INJECTED_LANGUAGE_BACKGROUND` highlights of IntelliJ's
+/// `InjectedGeneralHighlightingPass` (the `<inject>` tags of highlighting tests).
+pub fn injected_fragment_ranges(db: &RoverDb, root: &SyntaxNode) -> Vec<TextRange> {
+    injected_files(db, root)
+        .iter()
+        .flat_map(|injected| {
+            let host_start = injected.host().text_range().start();
+            injected
+                .shreds()
+                .iter()
+                .filter(|shred| !shred.range_in_host.is_empty())
+                .map(move |shred| shred.range_in_host + host_start)
+        })
+        .collect()
+}
+
 /// Runs `inspection` over every element of the tree of `root` and of the files injected into
 /// it, reporting the problems of injected files at the corresponding ranges of the host file.
 pub fn inspect_tree(

@@ -11,7 +11,6 @@ use rover_base::user_data::Key;
 use rover_db::edit::text_diff;
 use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::doc_syntax::RsDocCommentElementType;
 use rover_syntax::parser::parse_file_with_origin;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_syntax::text_edit::TextEdit;
@@ -309,30 +308,27 @@ pub fn injected_files(db: &RoverDb, root: &SyntaxNode) -> Vec<InjectedFile> {
 fn compute_injected_files(db: &RoverDb, host_file: FileId, root: &SyntaxNode) -> Vec<InjectedFile> {
     let injector = RsDoctestLanguageInjector;
     let mut result = Vec::new();
-    for token in root
+    // The traversal descends into the parsed contents of doc comments
+    for host in root
         .descendants_with_tokens()
-        .filter_map(SyntaxElement::into_token)
-    {
-        let Some(contents) = RsDocCommentElementType::contents(&token) else {
-            continue;
-        };
-        for host in contents.descendants().filter(|node| {
+        .filter_map(SyntaxElement::into_node)
+        .filter(|node| {
             injector
                 .elements_to_inject_in()
                 .iter()
                 .any(|kind| kind.raw() == node.kind())
-        }) {
-            let mut registrar = MultiHostRegistrar::new();
-            let context = PsiNode::new(RsNode::from(host.clone()));
-            injector.get_languages_to_inject(db, &mut registrar, &context);
-            result.extend(
-                registrar
-                    .into_injections()
-                    .iter()
-                    .filter(|injection| injection.language == InjectedLanguage::Rust)
-                    .map(|injection| InjectedFile::new(host_file, host.clone(), injection)),
-            );
-        }
+        })
+    {
+        let mut registrar = MultiHostRegistrar::new();
+        let context = PsiNode::new(RsNode::from(host.clone()));
+        injector.get_languages_to_inject(db, &mut registrar, &context);
+        result.extend(
+            registrar
+                .into_injections()
+                .iter()
+                .filter(|injection| injection.language == InjectedLanguage::Rust)
+                .map(|injection| InjectedFile::new(host_file, host.clone(), injection)),
+        );
     }
     result
 }
@@ -350,13 +346,8 @@ mod tests {
         let root = parse_file(text, FileId(0)).syntax_node();
         let fence = root
             .descendants_with_tokens()
-            .filter_map(SyntaxElement::into_token)
-            .find_map(|token| RsDocCommentElementType::contents(&token))
-            .and_then(|contents| {
-                contents
-                    .descendants()
-                    .find(|node| node.kind() == SyntaxKind::DOC_CODE_FENCE.raw())
-            })
+            .filter_map(SyntaxElement::into_node)
+            .find(|node| node.kind() == SyntaxKind::DOC_CODE_FENCE.raw())
             .unwrap();
         let fence_text = fence.text();
         let lines: Vec<TextRange> = fence_text

@@ -219,9 +219,9 @@ impl<'t> BlockParser<'t> {
                     let rest = &line_rest[bytes..];
                     let run = rest.bytes().take_while(|b| *b == *fence_char).count();
                     if cols <= 3 && run >= *fence_len && is_blank(&rest[run..]) {
-                        let marker_start = line.pos + bytes;
-                        *close = Some((marker_start, marker_start + run));
-                        *fence_end = marker_start + run;
+                        let marker_end = line.pos + bytes + run;
+                        *close = Some((line.pos, marker_end));
+                        *fence_end = marker_end;
                         self.close_leaf();
                     } else {
                         *fence_end = line.end;
@@ -321,7 +321,7 @@ impl<'t> BlockParser<'t> {
                             fence_char: c,
                             fence_len: run,
                             start: line.pos,
-                            marker: (q, q + run),
+                            marker: (line.pos, q + run),
                             lang: (info_end > info_start).then_some((info_start, info_end)),
                             close: None,
                             end: line.end,

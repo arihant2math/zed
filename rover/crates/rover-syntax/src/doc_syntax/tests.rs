@@ -595,6 +595,21 @@ fn test_code_fences() {
         nodes_of_kind(&node, DOC_CODE_FENCE),
         vec!["```\n    missing asterisk\n    ```"]
     );
+
+    // The indentation of the fences belongs to them, as in `intellij-markdown`
+    let node = parse_doc(
+        OUTER_EOL_DOC_COMMENT,
+        "/// foo\n///    ```rust\n///    let a = 0;\n///  ```",
+    );
+    assert_eq!(
+        nodes_of_kind(&node, DOC_CODE_FENCE),
+        vec!["   ```rust\n///    let a = 0;\n///  ```"]
+    );
+    assert_eq!(
+        nodes_of_kind(&node, DOC_CODE_FENCE_START_END),
+        vec!["   ```", " ```"]
+    );
+    assert_eq!(nodes_of_kind(&node, DOC_CODE_FENCE_LANG), vec!["rust"]);
 }
 
 #[test]
