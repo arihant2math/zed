@@ -242,6 +242,13 @@ impl DefMapService {
             .clone()
     }
 
+    /// Whether the `DefMap` of any crate was built.
+    pub fn has_built_def_maps(&self) -> bool {
+        self.def_maps
+            .iter()
+            .any(|holder| holder.value().def_map().is_some())
+    }
+
     pub fn has_def_map_for(&self, crate_: CratePersistentId) -> bool {
         self.def_maps.contains_key(&crate_)
     }

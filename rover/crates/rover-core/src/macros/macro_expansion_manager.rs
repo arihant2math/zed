@@ -927,7 +927,12 @@ impl MacroExpansionServiceImplInner {
         let Some(file) = RsFile::from_file_id(db, event.file) else {
             return;
         };
-        db.def_map_service().on_file_changed(&file);
+        let def_map_service = db.def_map_service();
+        def_map_service.on_file_changed(&file);
+        // `DefMap`s that were never built are built on first use, nothing to bring up to date
+        if !def_map_service.has_built_def_maps() {
+            return;
+        }
         self.process_changed_macros(db);
     }
 

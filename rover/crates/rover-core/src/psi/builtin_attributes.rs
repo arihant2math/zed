@@ -9,7 +9,7 @@ use smol_str::SmolStr;
 
 /// Bump each time `RS_BUILTIN_ATTRIBUTES` content is modified (that is, `builtin-attributes.json`
 /// content is modified).
-pub const RS_BUILTIN_ATTRIBUTES_VERSION: i32 = 2;
+pub const RS_BUILTIN_ATTRIBUTES_VERSION: i32 = 3;
 
 pub static RS_BUILTIN_ATTRIBUTES: LazyLock<FxHashMap<SmolStr, AttributeInfo>> =
     LazyLock::new(load_attributes);
@@ -88,10 +88,12 @@ fn load_attributes() -> FxHashMap<SmolStr, AttributeInfo> {
         "simd_test",
         "assert_instr",
         "derive",
+        "derive_const",
         "test",
         "bench",
         "test_case",
         "global_allocator",
+        "alloc_error_handler",
         "cfg_accessible",
     ] {
         attributes.insert(
