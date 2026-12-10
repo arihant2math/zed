@@ -119,6 +119,7 @@ impl RsImportOptimizer {
             inserted.pop();
         }
         editor.insert_all_before(first.clone(), inserted);
+        delete_leading_whitespace_of_file(editor, &first);
         delete_runs(editor, &runs, Some(&first), true);
     }
 
@@ -388,10 +389,13 @@ impl RsImportOptimizer {
                     .into(),
             );
         }
-        if !inserted.is_empty() {
+        if inserted.is_empty() {
+            delete_runs(editor, &runs, None, false);
+        } else {
             editor.insert_all_before(first.clone(), inserted);
+            delete_leading_whitespace_of_file(editor, &first);
+            delete_runs(editor, &runs, Some(&first), false);
         }
-        delete_runs(editor, &runs, Some(&first), false);
     }
 }
 
@@ -662,6 +666,17 @@ fn delete_runs(
         {
             editor.delete(after.clone());
         }
+    }
+}
+
+/// Deletes the whitespace before `element` if it starts the file: the formatter run on the
+/// inserted items leaves no whitespace at the start of a file.
+fn delete_leading_whitespace_of_file(editor: &mut SyntaxEditor, element: &SyntaxNode) {
+    if element.parent().is_some_and(|parent| parent.parent().is_none())
+        && let Some(whitespace) = element.prev_sibling_or_token().filter(is_whitespace)
+        && whitespace.prev_sibling_or_token().is_none()
+    {
+        editor.delete(whitespace);
     }
 }
 
