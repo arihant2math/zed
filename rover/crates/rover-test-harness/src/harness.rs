@@ -4561,6 +4561,9 @@ impl RsInlayParameterHintsTestBase {
     }
 }
 
+/// The id and group id of `VcsCodeVisionProvider`.
+pub const VCS_CODE_VISION_PROVIDER_ID: &str = "vcs.code.vision";
+
 test_base!(
     /// `CodeVisionTestCase`: the code vision entries of a file dumped by `InlayDumpUtil` as block
     /// inlays above the lines of their elements.
@@ -4587,21 +4590,40 @@ impl CodeVisionTestCase {
         self
     }
 
-    /// `testProviders(expectedText, fileName, ...)`: configures `file_name` with the text of
-    /// `expected_text` without its inlays and checks the dump of the entries of all code vision
-    /// providers, which are enabled by default, against it. The entries of a line form one block
-    /// inlay rendered as `[first   second]`.
+    /// `testProviders(expectedText, fileName, *enabledProviderGroupIds)`: configures `file_name`
+    /// with the text of `expected_text` without its inlays and checks the dump of the code vision
+    /// entries against it. The Rust providers are on unless the `VcsCodeVisionProvider` group is
+    /// the only enabled one (`RsImplementationsCodeVisionTest` enables `rust.inheritors` alone and
+    /// expects usages too); the `VcsCodeVisionProvider` has no annotation in tests and only gives
+    /// entries, with its preview author info, when its group is enabled. The entries of a line
+    /// form one block inlay rendered as `[first   second]`.
     #[track_caller]
-    pub fn test_providers(&self, expected_text: &str, file_name: &str) {
+    pub fn test_providers(
+        &self,
+        expected_text: &str,
+        file_name: &str,
+        enabled_provider_group_ids: &[&str],
+    ) {
         let style = InlayDumpStyle::of(expected_text);
         let source = remove_inlays(expected_text, style);
         self.base.run(|fixture| {
             let file = fixture.configure_by_text_named(file_name, &source);
-            let lenses = expect_hook(fixture.hooks().code_vision(
-                fixture.db(),
-                file,
-                self.slow_usages,
-            ));
+            let mut lenses = Vec::new();
+            if enabled_provider_group_ids
+                .iter()
+                .any(|&it| it != VCS_CODE_VISION_PROVIDER_ID)
+            {
+                lenses = expect_hook(fixture.hooks().code_vision(
+                    fixture.db(),
+                    file,
+                    self.slow_usages,
+                ));
+            }
+            if enabled_provider_group_ids.contains(&VCS_CODE_VISION_PROVIDER_ID) {
+                lenses.extend(expect_hook(
+                    fixture.hooks().vcs_code_vision(fixture.db(), file),
+                ));
+            }
             let text = fixture.file_text();
             let mut lines: Vec<(TextSize, Vec<String>)> = Vec::new();
             for lens in lenses {

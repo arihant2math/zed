@@ -322,6 +322,45 @@ pub fn code_vision(
     Ok(lenses)
 }
 
+/// `RsVcsCodeVisionContext.isAccepted` in unit test mode, where the
+/// `org.rust.code.vision.author` registry key is not consulted.
+fn is_vcs_code_vision_accepted(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SyntaxKind::FUNCTION
+            | SyntaxKind::STRUCT_ITEM
+            | SyntaxKind::ENUM_ITEM
+            | SyntaxKind::TRAIT_ITEM
+            | SyntaxKind::IMPL_ITEM
+            | SyntaxKind::TYPE_ALIAS
+            | SyntaxKind::CONSTANT
+            | SyntaxKind::MACRO
+            | SyntaxKind::MACRO_2
+            | SyntaxKind::MOD_ITEM
+            | SyntaxKind::MOD_DECL_ITEM
+            | SyntaxKind::TRAIT_ALIAS
+    )
+}
+
+/// `VcsCodeVisionProvider.computeCodeVision` after `preparePreview`: every element accepted by
+/// `RsVcsCodeVisionContext`, in pre-order, gets the text of the preview author info
+/// `VcsCodeAuthorInfo("John Smith", 2, false)`, a main author with other unmodified authors.
+pub fn vcs_code_vision(db: &RoverDb, file: FileId) -> HookResult<Vec<CodeVisionLens>> {
+    const PROVIDER_ID: &str = "vcs.code.vision";
+    let (main_author, other_authors_count) = ("John Smith", 2);
+    let text = format!("{main_author} +{other_authors_count}");
+    let root = root(db, file)?;
+    Ok(root
+        .descendants()
+        .filter(|node| SyntaxKind::from_raw(node.kind()).is_some_and(is_vcs_code_vision_accepted))
+        .map(|node| CodeVisionLens {
+            provider_id: PROVIDER_ID.into(),
+            range: range_without_leading_comments(&node),
+            text: text.clone(),
+        })
+        .collect())
+}
+
 pub fn folding_regions(db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
     let rs_file = rs_file(db, file)?;
     let mut document =

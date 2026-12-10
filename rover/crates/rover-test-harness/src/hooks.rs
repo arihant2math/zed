@@ -1213,6 +1213,13 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("code_vision"))
     }
 
+    /// The entries of `VcsCodeVisionProvider` for a file in document order after
+    /// `preparePreview`, which gives every element the language's `VcsCodeVisionLanguageContext`
+    /// accepts the preview author info `John Smith` with two other authors.
+    fn vcs_code_vision(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<CodeVisionLens>> {
+        Err(HookError::Unwired("vcs_code_vision"))
+    }
+
     fn folding_regions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
         Err(HookError::Unwired("folding_regions"))
     }

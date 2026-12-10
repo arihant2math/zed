@@ -576,6 +576,10 @@ impl TestEngineHooks for RoverEngine {
         presentation::code_vision(db, file, slow_usages)
     }
 
+    fn vcs_code_vision(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<CodeVisionLens>> {
+        presentation::vcs_code_vision(db, file)
+    }
+
     fn folding_regions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
         presentation::folding_regions(db, file)
     }

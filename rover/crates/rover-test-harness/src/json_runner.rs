@@ -2232,12 +2232,13 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
 }
 
 /// The `doTest(text)` helpers of the code vision tests:
-/// `testProviders(text.trimIndent(), "main.rs", ...)`, `RsReferenceCodeVisionTest` with the
-/// `org.rust.code.vision.usage.slow` registry key set.
+/// `testProviders(text.trimIndent(), "main.rs", <the provider's group>)`,
+/// `RsReferenceCodeVisionTest` with the `org.rust.code.vision.usage.slow` registry key set.
 fn code_vision_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
-    let slow_usages = match ctx.file.class.as_str() {
-        "RsImplementationsCodeVisionTest" => false,
-        "RsReferenceCodeVisionTest" => true,
+    let (group_id, slow_usages) = match ctx.file.class.as_str() {
+        "RsImplementationsCodeVisionTest" => ("rust.inheritors", false),
+        "RsReferenceCodeVisionTest" => ("rust.references", true),
+        "RsVcsCodeVisionTestCase" => (crate::harness::VCS_CODE_VISION_PROVIDER_ID, false),
         other => {
             return Err(Unsupported::new(format!(
                 "no code vision driver for `{other}`"
@@ -2249,7 +2250,7 @@ fn code_vision_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         .test_wrapping(TestWrapping::None)
         .named(&ctx.method.name)
         .slow_usages(slow_usages)
-        .test_providers(&trim_indent(ctx.call.string(0)?), "main.rs");
+        .test_providers(&trim_indent(ctx.call.string(0)?), "main.rs", &[group_id]);
     Ok(())
 }
 
@@ -2890,6 +2891,7 @@ impl CorpusRunner {
         for class in [
             "RsImplementationsCodeVisionTest",
             "RsReferenceCodeVisionTest",
+            "RsVcsCodeVisionTestCase",
         ] {
             runner.register(class, "doTest", code_vision_driver);
         }
