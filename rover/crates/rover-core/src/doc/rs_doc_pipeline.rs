@@ -704,13 +704,11 @@ struct TextStyle {
     italic: bool,
 }
 
-fn token_style(kind: SyntaxKind) -> Option<TextStyle> {
-    let style = |color, bold, italic| {
-        Some(TextStyle {
-            color,
-            bold,
-            italic,
-        })
+fn token_style(kind: SyntaxKind) -> TextStyle {
+    let style = |color, bold, italic| TextStyle {
+        color,
+        bold,
+        italic,
     };
     let raw = kind.raw();
     if RS_KEYWORDS.contains(raw) || matches!(kind, SyntaxKind::TRUE | SyntaxKind::FALSE) {
@@ -729,7 +727,7 @@ fn token_style(kind: SyntaxKind) -> Option<TextStyle> {
     } else if kind == SyntaxKind::QUOTE_IDENTIFIER {
         style((0x20, 0x99, 0x9D), false, false)
     } else {
-        None
+        style((0x00, 0x00, 0x00), false, false)
     }
 }
 
@@ -741,9 +739,12 @@ fn highlight_code(code: &str) -> String {
         }
     }
 
+    let mut lexer = RsLexer::new(code);
+    if lexer.token_type().is_none() {
+        return String::new();
+    }
     let mut out = String::from("<pre>");
     let mut open: Option<TextStyle> = None;
-    let mut lexer = RsLexer::new(code);
     while let Some(kind) = lexer.token_type() {
         let token = &code[lexer.token_start()..lexer.token_end()];
         lexer.advance();
@@ -764,19 +765,17 @@ fn highlight_code(code: &str) -> String {
         }
 
         let style = token_style(kind);
-        if style != open {
+        if open != Some(style) {
             close_span(&mut out, &mut open);
-            if let Some(style) = style {
-                let _ = write!(out, "<span style=\"color:#{};", color_to_hex(style.color));
-                if style.bold {
-                    out.push_str("font-weight:bold;");
-                }
-                if style.italic {
-                    out.push_str("font-style:italic;");
-                }
-                out.push_str("\">");
+            let _ = write!(out, "<span style=\"color: #{};", color_to_hex(style.color));
+            if style.bold {
+                out.push_str(" font-weight: bold;");
             }
-            open = style;
+            if style.italic {
+                out.push_str(" font-style: italic;");
+            }
+            out.push_str("\">");
+            open = Some(style);
         }
         out.push_str(&escape_html(content));
     }
@@ -1302,8 +1301,8 @@ mod tests {
         provider.process_node(&mut out, "# use foo;\n#\nlet x = 1;\n## attr\n#[a]\n#!\n");
         assert_eq!(
             out,
-            "<pre style=\"text-indent: 20px;\"><span style=\"color:#000080;font-weight:bold;\">let </span>x = \
-             <span style=\"color:#1750eb;\">1</span>;\n# attr\n#[a]\n#!\n</pre>\n"
+            "<pre style=\"text-indent: 20px;\"><span style=\"color: #000080; font-weight: bold;\">let </span><span style=\"color: #000000;\">x = </span>\
+             <span style=\"color: #1750eb;\">1</span><span style=\"color: #000000;\">;</span>\n<span style=\"color: #000000;\"># attr</span>\n<span style=\"color: #000000;\">#[a]</span>\n<span style=\"color: #000000;\">#!</span>\n</pre>\n"
         );
     }
 
@@ -1312,14 +1311,14 @@ mod tests {
         let provider = RsCodeFenceProvider::new(RsDocRenderMode::QuickDocPopup);
         let mut out = String::new();
         provider.process_node(&mut out, "a < b");
-        assert_eq!(out, "<pre style=\"text-indent: 20px;\">a &lt; b\n</pre>\n");
+        assert_eq!(out, "<pre style=\"text-indent: 20px;\"><span style=\"color: #000000;\">a &lt; b</span>\n</pre>\n");
     }
 
     #[test]
     fn fenced_code_is_highlighted() {
         assert_eq!(
             html("```\nfn f() {}\n```\n", None),
-            "<pre style=\"text-indent: 20px;\"><span style=\"color:#000080;font-weight:bold;\">fn </span>f() {}\n</pre>\n"
+            "<pre style=\"text-indent: 20px;\"><span style=\"color: #000080; font-weight: bold;\">fn </span><span style=\"color: #000000;\">f() {}</span>\n</pre>\n"
         );
     }
 
