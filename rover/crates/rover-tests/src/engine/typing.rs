@@ -144,8 +144,8 @@ fn insert_string_at_caret(editor: &mut Editor, text: &str) -> HookResult<()> {
 }
 
 /// `CodeInsightTestFixture.type`: types every char of `text` at the caret, Enter for a line
-/// break, Backspace for `\u{8}`, the next template variable for a tab in a live template and
-/// the expansion of a live or postfix template for a tab after its key.
+/// break, Backspace for `\u{8}`, and for a tab the next template variable in a live template,
+/// the expansion of a live or postfix template after its key, or else `EditorTab`.
 pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
     if RsFile::from_file_id(db, editor.file_id()).is_none() {
         return Err(HookError::Unsupported(
@@ -162,16 +162,36 @@ pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()
             '\t' if super::live_templates::expand_by_tab(db, editor)? => continue,
             '\n' => enter(db, editor)?,
             '\u{8}' => backspace(db, editor)?,
-            '\t' => {
-                return Err(HookError::Unsupported(format!(
-                    "typing {c:?} is not supported"
-                )));
-            }
+            '\t' => tab(editor)?,
             _ => type_char(db, editor, c)?,
         }
         update_template_mirrors(editor)?;
     }
     commit(db, editor)
+}
+
+/// `TabAction`: replaces the selection with the indent up to the next indent stop.
+fn tab(editor: &mut Editor) -> HookResult<()> {
+    let settings = code_style_settings();
+    let options = &settings.common_settings().indent_options;
+    let text = editor.text();
+    let offset = usize::from(
+        editor
+            .selection_range()
+            .map_or(editor.caret_offset(), |selection| selection.start()),
+    );
+    let column = indent_width(
+        &text[line_start(text, offset)..offset],
+        options.tab_size.max(1) as usize,
+    );
+    let indent = if options.use_tab_character {
+        "\t".to_owned()
+    } else {
+        let indent_size = options.indent_size as usize;
+        " ".repeat(indent_size - column % indent_size.max(1))
+    };
+    delete_selected_text(editor)?;
+    insert_string_at_caret(editor, &indent)
 }
 
 /// `TemplateState` follows the document: an empty typing at the caret makes the editor copy
