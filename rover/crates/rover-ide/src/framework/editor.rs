@@ -519,6 +519,13 @@ impl Editor {
         self.take_pending_edit();
     }
 
+    /// Makes the editor edit `file_id`, the file its file was moved to, keeping the text, caret
+    /// and markers like IntelliJ's editors follow a moved `VirtualFile`. Uncommitted
+    /// modifications of the document are dropped.
+    pub fn follow_moved_file(&mut self, file_id: FileId) {
+        self.document = Document::new(file_id, self.document.text());
+    }
+
     /// Commits the modifications of the document to its file.
     pub fn commit(&mut self, db: &RoverDb) -> Result<AppliedChange, ChangeError> {
         if self.injection_host.is_some() {

@@ -136,7 +136,14 @@ pub(crate) fn flush_and_commit(
     } else {
         transaction.pending_text_edit(editor.file_id()).cloned()
     };
+    let moved_to = db
+        .vfs()
+        .path(editor.file_id())
+        .and_then(|path| transaction.pending_move_target(&path));
     transaction.commit_to_db(db)?;
+    if let Some(file_id) = moved_to.and_then(|path| db.vfs().file_id(&path)) {
+        editor.follow_moved_file(file_id);
+    }
     editor.sync_with_db_after_edit(db, edit.as_ref());
     Ok(())
 }

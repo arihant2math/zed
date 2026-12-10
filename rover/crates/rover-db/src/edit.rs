@@ -439,6 +439,27 @@ impl PsiTransaction {
         self.pending.add_file_system_edit(edit);
     }
 
+    /// Where the uncommitted file system edits move `path`, directly or with a moved ancestor
+    /// directory; `None` if they do not move it.
+    pub fn pending_move_target(&self, path: &VfsPath) -> Option<VfsPath> {
+        let mut current = path.clone();
+        let mut moved = false;
+        for edit in &self.pending.file_system_edits {
+            let FileSystemEdit::Move { from, to } = edit else {
+                continue;
+            };
+            if current == *from {
+                current = to.clone();
+            } else if let Some(relative) = current.relative_to(from) {
+                current = to.join(&relative);
+            } else {
+                continue;
+            }
+            moved = true;
+        }
+        moved.then_some(current)
+    }
+
     /// The uncommitted edit of `file_id`, relative to its current (committed) text.
     pub fn pending_text_edit(&self, file_id: FileId) -> Option<&TextEdit> {
         self.pending.text_edit(file_id)
