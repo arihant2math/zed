@@ -37,12 +37,13 @@ use crate::harness::{
     RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
     RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
     RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsSurrounderTestBase, RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase,
-    StructMemberSelection, TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
+    RsStdlibResolveLinkTestBase, RsSurrounderTestBase, RsTyTraitObjectRegionTestBase,
+    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
+    check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
-    HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind, TestEngineHooks,
-    TypeRenderMode, engine_hooks,
+    DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
+    TestEngineHooks, TypeRenderMode, engine_hooks,
 };
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
@@ -2165,6 +2166,30 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        ("RsStdlibResolveLinkTest", "doTest") => {
+            let context = match call.positional().get(3) {
+                None => DocLinkContext::NamedElement,
+                Some(arg) => match arg.as_code() {
+                    Some("RsNamedElement::class.java") => DocLinkContext::NamedElement,
+                    Some("PsiElement::class.java") => DocLinkContext::Leaf,
+                    _ => {
+                        return Err(Unsupported::new(format!(
+                            "unsupported `doTest` PSI class {arg:?}"
+                        )));
+                    }
+                },
+            };
+            RsStdlibResolveLinkTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test(
+                    call.string(0)?,
+                    call.string(1)?,
+                    call.optional_string(2)
+                        .unwrap_or(RsStdlibResolveLinkTestBase::DEFAULT_TEXT),
+                    context,
+                )
+        }
         ("RsQuickDefinitionTest", "doTest") => RsQuickDefinitionTestBase::new()
             .with_config(config)
             .named(name)
@@ -2808,6 +2833,7 @@ impl CorpusRunner {
         runner.register("RsQuickDefinitionTest", "doTest", presentation_driver);
         runner.register("RsRenderedDocumentationTest", "doTest", presentation_driver);
         runner.register("RsResolveLinkTest", "doTest", presentation_driver);
+        runner.register("RsStdlibResolveLinkTest", "doTest", presentation_driver);
         for callee in ["doUrlTestByText", "doUrlTestByFileTree"] {
             runner.register("RsDocumentationProviderTest", callee, presentation_driver);
         }

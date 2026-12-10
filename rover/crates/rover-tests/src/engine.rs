@@ -38,6 +38,7 @@ pub use highlight::EXTERNAL_LINTER_PASS;
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
+use rover_base::vfs::VfsPath;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::framework::{
@@ -52,11 +53,11 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
-    ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, LivenessAtPathExpr,
-    MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference, ParameterInfoHandlerKind,
-    ProducerContext, RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
-    RunConfigurationProducerKind, SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes,
-    TypeRenderMode,
+    DocLinkContext, ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs,
+    LivenessAtPathExpr, MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference,
+    ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
+    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
+    SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -592,6 +593,25 @@ impl TestEngineHooks for RoverEngine {
             db,
             file,
             offset,
+            link,
+            follow_macro_expansions,
+        )
+    }
+
+    fn documentation_link_target_file(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        context: DocLinkContext,
+        link: &str,
+        follow_macro_expansions: bool,
+    ) -> HookResult<Option<VfsPath>> {
+        presentation::documentation_link_target_file(
+            db,
+            file,
+            offset,
+            context,
             link,
             follow_macro_expansions,
         )

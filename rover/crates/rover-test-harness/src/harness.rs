@@ -44,10 +44,10 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
-    HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs, LivenessAtPathExpr,
-    LivenessElement, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
-    ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
-    expect_hook,
+    DocLinkContext, HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs,
+    LivenessAtPathExpr, LivenessElement, MacroExpansionScope, MirDataflowAnalysis,
+    ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome,
+    ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, HintMarker, INJECT_MARKER,
@@ -4926,6 +4926,71 @@ impl RsResolveLinkTestBase {
                 follow_macro_expansions,
             ));
             assert_eq!(actual, Some(expected));
+        });
+    }
+}
+
+test_base!(
+    /// `RsStdlibResolveLinkTest`: documentation links resolved to files of the standard library.
+    RsStdlibResolveLinkTestBase {}
+);
+
+impl Default for RsStdlibResolveLinkTestBase {
+    fn default() -> Self {
+        RsStdlibResolveLinkTestBase::new()
+    }
+}
+
+impl RsStdlibResolveLinkTestBase {
+    /// The code of tests that don't need a particular context: links are resolved in the
+    /// context of `Foo`.
+    pub const DEFAULT_TEXT: &'static str = "
+            struct Foo;
+                  //^
+        ";
+
+    pub fn new() -> RsStdlibResolveLinkTestBase {
+        RsStdlibResolveLinkTestBase {
+            base: RsTestBase::new().descriptor(ProjectDescriptor::WithStdlib),
+        }
+    }
+
+    /// `doTest(link, expectedPaths, code, psiClass)`: `link`, resolved in the context of the
+    /// `context` element at `//^`, refers to an element of a file whose path ends with one of
+    /// the `|`-separated `...suffix` paths of `expected_paths`.
+    #[track_caller]
+    pub fn do_test(&self, link: &str, expected_paths: &str, code: &str, context: DocLinkContext) {
+        let paths: Vec<&str> = expected_paths.split('|').collect();
+        let suffixes: Vec<&str> = paths
+            .iter()
+            .map(|path| {
+                path.strip_prefix("...").unwrap_or_else(|| {
+                    panic!("Expected path should start with '...', but '{path}' was found")
+                })
+            })
+            .collect();
+        self.base.run(|fixture| {
+            fixture.inline_file(code, "main.rs");
+            let marker = fixture.find_marker("^");
+            assert!(marker.data.is_empty(), "Did not expect marker data");
+            let actual = expect_hook(fixture.hooks().documentation_link_target_file(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+                context,
+                link,
+                fixture.config().follow_macro_expansions,
+            ))
+            .unwrap_or_else(|| panic!("Failed to resolve link {link}"));
+            if !suffixes.iter().any(|it| actual.as_str().ends_with(it)) {
+                match paths.as_slice() {
+                    [path] => panic!("Should resolve to {path}, was {actual} instead"),
+                    _ => panic!(
+                        "Should resolve to one of [{}], was {actual} instead",
+                        paths.join(", ")
+                    ),
+                }
+            }
         });
     }
 }

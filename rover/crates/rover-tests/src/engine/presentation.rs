@@ -3,8 +3,11 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
+use rover_base::vfs::VfsPath;
 use rover_core::doc::RsDocPipelineRsDocAndAttributeOwnerExt as _;
 use rover_core::doc::psi::RsDocComment;
+use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt as _;
+use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode as _, PsiElement, PsiNode, RsNode,
 };
@@ -40,8 +43,10 @@ use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::{SyntaxElement, SyntaxNode};
-use rover_test_harness::hooks::{CodeVisionLens, HookError, HookResult, ParameterInfoHandlerKind};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
+use rover_test_harness::hooks::{
+    CodeVisionLens, DocLinkContext, HookError, HookResult, ParameterInfoHandlerKind,
+};
 use rover_test_harness::markers::HintMarker;
 use rover_toml::toml::{CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider};
 
@@ -408,6 +413,51 @@ pub fn documentation_element_for_link(
         .get_documentation_element_for_link(db, link, &context)
         .and_then(SyntaxElement::into_node)
         .map(|it| it.node_key()))
+}
+
+pub fn documentation_link_target_file(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    context: DocLinkContext,
+    link: &str,
+    follow_macro_expansions: bool,
+) -> HookResult<Option<VfsPath>> {
+    let context = match context {
+        DocLinkContext::NamedElement => {
+            let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+                AnyRsNamedElement::can_cast(it.raw_kind())
+            })?
+            .ok_or_else(|| {
+                HookError::Failed("no named element at the context offset".to_owned())
+            })?;
+            SyntaxElement::Node(element.syntax(db))
+        }
+        DocLinkContext::Leaf => {
+            let token = find_element_at(&root(db, file)?, offset)
+                .ok_or_else(|| HookError::Failed("no element at the context offset".to_owned()))?;
+            let expanded = follow_macro_expansions
+                .then(|| token.find_expansion_elements(db, &AttrCache::NoCache))
+                .flatten()
+                .and_then(|it| <[SyntaxToken; 1]>::try_from(it).ok());
+            match expanded {
+                Some([expanded]) => SyntaxElement::Token(expanded),
+                None => SyntaxElement::Token(token),
+            }
+        }
+    };
+    let Some(target) = RsDocumentationProvider
+        .get_documentation_element_for_link(db, link, &context)
+        .and_then(SyntaxElement::into_node)
+    else {
+        return Ok(None);
+    };
+    let path = PsiNode::new(RsNode::from(target))
+        .containing_file(db)
+        .and_then(|it| it.rs_file_skipping_code_fragments(db))
+        .and_then(|it| it.path(db))
+        .ok_or_else(|| HookError::Failed("the link target is not in a file".to_owned()))?;
+    Ok(Some(path))
 }
 
 pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {

@@ -168,6 +168,16 @@ pub enum MirDataflowAnalysis {
     MaybeUninitializedPlaces,
 }
 
+/// The element a documentation link is resolved in the context of: the `psiClass` that
+/// `findElementInEditor` looks for at the marker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DocLinkContext {
+    /// `RsNamedElement`: the innermost named element containing the offset.
+    NamedElement,
+    /// `PsiElement`: the leaf element at the offset.
+    Leaf,
+}
+
 /// The parameter info handler of an `RsParameterInfoHandlerTestBase` subclass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParameterInfoHandlerKind {
@@ -1225,6 +1235,22 @@ pub trait TestEngineHooks: Send + Sync {
         _follow_macro_expansions: bool,
     ) -> HookResult<Option<NodeKey>> {
         Err(HookError::Unwired("documentation_element_for_link"))
+    }
+
+    /// `RsDocumentationProvider.getDocumentationElementForLink(link, context)` with the element
+    /// `context` at `offset` as the context: the path of the file containing the element the
+    /// link refers to (`containingFile.virtualFile`), `None` if the link doesn't resolve.
+    /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
+    fn documentation_link_target_file(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _context: DocLinkContext,
+        _link: &str,
+        _follow_macro_expansions: bool,
+    ) -> HookResult<Option<VfsPath>> {
+        Err(HookError::Unwired("documentation_link_target_file"))
     }
 
     /// The parameter info `handler` shows at the caret: `findElementForParameterInfo` with its
