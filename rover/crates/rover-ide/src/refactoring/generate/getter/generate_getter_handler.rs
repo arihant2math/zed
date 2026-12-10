@@ -9,14 +9,12 @@ use rover_core::types::extensions::{ExtensionsRsElementExt, ExtensionsRsTypeRefe
 use rover_core::types::infer::FoldExt;
 use rover_core::types::ty::{Ty, TyKind};
 use rover_db::RoverDb;
-use rover_syntax::ast_traits::AstNode;
-use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsStructItem};
-use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::generate::{
     BaseGenerateAction, BaseGenerateHandler, GenerateAccessorHandler, StructMember,
+    insert_accessors,
 };
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -77,56 +75,7 @@ impl GenerateAccessorHandler for GenerateGetterHandler {
                 )
             })
             .collect();
-        if accessors.is_empty() {
-            return Some(Vec::new());
-        }
-
-        let impl_syntax = impl_.try_syntax(db)?;
-        let impl_start = impl_syntax.text_range().start();
-        let file_id = impl_.file_id()?;
-        let rbrace = impl_.syntax_node(db).members()?.rbrace()?;
-
-        let mut editor = SyntaxEditor::new(impl_syntax);
-        let mut elements = Vec::with_capacity(accessors.len() * 2 + 1);
-        let after_whitespace = rbrace
-            .prev_sibling_or_token()
-            .is_some_and(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw());
-        if !after_whitespace {
-            elements.push(psi_factory.create_newline().into());
-        }
-        for accessor in &accessors {
-            elements.push(accessor.syntax().clone().into());
-            elements.push(psi_factory.create_newline().into());
-        }
-        editor.insert_all_before(rbrace, elements);
-        let committed = ctx
-            .transaction
-            .add_syntax_edit(editor)
-            .and_then(|_| ctx.commit());
-        if let Err(error) = committed {
-            tracing::error!("cannot generate accessors: {error}");
-            return None;
-        }
-
-        let updated_impl = db
-            .rust_syntax(file_id)?
-            .descendants()
-            .filter_map(RsImplItem::cast)
-            .find(|it| it.syntax().text_range().start() == impl_start)?;
-        let functions: Vec<RsFunction> = updated_impl
-            .members()?
-            .syntax()
-            .children()
-            .filter_map(RsFunction::cast)
-            .collect();
-        let added = functions.len().checked_sub(accessors.len())?;
-        Some(
-            functions[added..]
-                .iter()
-                .cloned()
-                .map(PsiNode::new)
-                .collect(),
-        )
+        insert_accessors(ctx, &impl_, &accessors, &psi_factory)
     }
 }
 
