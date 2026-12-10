@@ -1,7 +1,8 @@
 //! The external linter run by `rust-analyzer/runFlycheck`: `cargo check` or `cargo clippy` on
 //! the Cargo projects, outside of any database snapshot, its messages reported as the
 //! diagnostics of the `rustc` source. Their fixes travel in the `data` of the diagnostics and
-//! are offered as code actions applying all the replacements of a suggestion at once.
+//! are offered as code actions applying all the replacements of a suggestion at once. The
+//! imports of `unused_imports` warnings travel there too, for "Optimize imports".
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -30,9 +31,45 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{ExternalLinterOptions, LinterChannel, LinterTool};
 use crate::convert;
+use crate::protocol::{UnusedImportSpan, UnusedImportsData};
 
 /// The source of the diagnostics of the external linter, which Zed treats as disk-based.
 pub const FLYCHECK_SOURCE: &str = "rustc";
+
+/// The lint of unused imports, whose diagnostics carry [`UnusedImportsData`].
+pub const UNUSED_IMPORTS_LINT: &str = "unused_imports";
+
+/// The unused imports of `message` in the file `file_name` with the contents `text`, or `None`
+/// if `message` is not an `unused_imports` warning. Imports produced by macros are skipped, as
+/// their spans are not the text of the import.
+pub fn unused_imports_data(
+    message: &RustcMessage,
+    file_name: &str,
+    text: &str,
+) -> Option<UnusedImportsData> {
+    if message.code.as_ref()?.code != UNUSED_IMPORTS_LINT {
+        return None;
+    }
+    let unused_imports: Vec<UnusedImportSpan> = message
+        .spans
+        .iter()
+        .filter(|span| {
+            span.is_primary
+                && span.is_valid()
+                && span.expansion.is_none()
+                && span.file_name == file_name
+        })
+        .filter_map(|span| {
+            let text = text.get(span.byte_start as usize..span.byte_end as usize)?;
+            Some(UnusedImportSpan {
+                start: span.byte_start,
+                end: span.byte_end,
+                text: text.to_owned(),
+            })
+        })
+        .collect();
+    (!unused_imports.is_empty()).then_some(UnusedImportsData { unused_imports })
+}
 
 /// Stores the linter options in the settings of the engine.
 pub fn configure(db: &RoverDb, options: &ExternalLinterOptions) {
@@ -131,7 +168,11 @@ fn message_text(message: &RustcMessage) -> String {
 struct FlycheckData {
     /// The offset of the start of the diagnostic when the linter ran.
     offset: u32,
+    #[serde(default)]
     fixes: Vec<FlycheckFix>,
+    /// The imports of an `unused_imports` warning, read back as [`UnusedImportsData`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unused_imports: Vec<UnusedImportSpan>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,6 +261,8 @@ pub fn diagnostics(
         if !reported.insert((url.clone(), range, message_text.clone())) {
             continue;
         }
+        let unused_imports = unused_imports_data(message, &span.file_name, &text)
+            .map_or_else(Vec::new, |data| data.unused_imports);
         let (code, code_description) = match &message.code {
             Some(code) => {
                 let (code, description) = convert::diagnostic_code(&code.code);
@@ -234,11 +277,12 @@ pub fn diagnostics(
             .into_iter()
             .filter_map(FlycheckFix::new)
             .collect();
-        let data = (!fixes.is_empty())
+        let data = (!fixes.is_empty() || !unused_imports.is_empty())
             .then(|| {
                 serde_json::to_value(FlycheckData {
                     offset: start.into(),
                     fixes,
+                    unused_imports,
                 })
                 .ok()
             })

@@ -6,7 +6,9 @@ use rover_base::text::TextSize;
 use rover_core::crate_::CrateExt;
 use rover_core::injected::rs_doctest_language_injector::RsDoctestLanguageInjectorRsElementExt;
 use rover_core::macros::proc::ProcMacroApplicationService;
-use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
+use rover_core::macros::rs_expanded_element::{
+    RsExpandedElementPsiElementExt, RsExpandedElementSyntaxTokenExt,
+};
 use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
@@ -26,6 +28,7 @@ use rover_syntax::generated::nodes::{self, RsTraitItem, RsUseItem, RsUseSpeck};
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rustc_hash::FxHashSet;
 
+use crate::fixes::optimize_imports_fix::OptimizeImportsFix;
 use crate::fixes::remove_import_fix::RemoveImportFix;
 use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{InspectionProfile, RsProblemsHolder};
@@ -165,7 +168,15 @@ impl RsUnusedImportInspection {
         let fixes: Vec<Box<dyn LocalQuickFix>> = if use_speck.is_doctest_injection(db) {
             Vec::new()
         } else {
-            vec![Box::new(RemoveImportFix::new(element.clone()))]
+            let mut fixes: Vec<Box<dyn LocalQuickFix>> =
+                vec![Box::new(RemoveImportFix::new(element.clone()))];
+            let file_id = use_speck
+                .find_macro_call_expanded_from(db)
+                .map_or_else(|| use_speck.psi().file_id(), |call| call.psi().file_id());
+            if let Some(file_id) = file_id {
+                fixes.push(Box::new(OptimizeImportsFix::new(file_id)));
+            }
+            fixes
         };
         self.register_lint_problem(
             db,

@@ -112,6 +112,8 @@ pub mod make_public_fix;
 pub use self::make_public_fix::*;
 pub mod name_suggestion_fix;
 pub use self::name_suggestion_fix::*;
+pub mod optimize_imports_fix;
+pub use self::optimize_imports_fix::*;
 pub mod qualify_path_fix;
 pub use self::qualify_path_fix::*;
 pub mod reload_project_quick_fix;

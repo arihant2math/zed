@@ -541,6 +541,7 @@ fn config_schema_describes_the_initialization_options() {
             "externalLinter",
             "inlayHints",
             "linkedProjects",
+            "organizeImports",
             "procMacros",
             "rustfmt",
             "toolchainPath",
@@ -570,6 +571,7 @@ fn config_schema_describes_the_initialization_options() {
         },
         "procMacros": { "enable": false },
         "cfgOptions": ["feature=\"x\""],
+        "organizeImports": { "largeFileThreshold": 800 },
         "experiments": { "org.rust.cargo.features.settings.gutter": true }
     }))
     .unwrap();
@@ -579,6 +581,11 @@ fn config_schema_describes_the_initialization_options() {
     assert_eq!(options.external_linter.envs["RUSTFLAGS"], "-Dwarnings");
     assert!(!options.proc_macros.enable && options.proc_macros.attributes);
     assert_eq!(options.cfg_options, ["feature=\"x\""]);
+    assert_eq!(options.organize_imports.large_file_threshold, 800);
+    assert_eq!(
+        properties["organizeImports"]["properties"]["largeFileThreshold"]["default"],
+        5000
+    );
     assert_eq!(
         InitializationOptions::parse(Some(&json!({ "externalLinter": 1 }))),
         InitializationOptions::default()
@@ -2084,4 +2091,93 @@ fn flycheck_suggestions_become_atomic_code_actions() {
     db.apply_change(change).unwrap();
     assert_eq!(actions(&db, &diagnostics[1]), json!([]));
     assert_eq!(db.vfs().file_id(&path), Some(file_id));
+}
+
+#[test]
+fn flycheck_unused_imports_keep_their_fixes_and_imports() {
+    use rover_db::Change;
+
+    use crate::protocol::{UnusedImportSpan, UnusedImportsData};
+
+    const TEXT: &str = "use std::io::{Read, Write};\n";
+    let db = RoverDb::new();
+    let path = VfsPath::new_local("/rover-lsp-flycheck-unused/src/lib.rs");
+    let mut change = Change::new();
+    change.set_file_text(path.clone(), TEXT);
+    db.apply_change(change).unwrap();
+    let file_id = db.vfs().file_id(&path).unwrap();
+    let span = |start: u32, end: u32, replacement: Option<&str>| {
+        json!({
+            "file_name": "src/lib.rs",
+            "byte_start": start,
+            "byte_end": end,
+            "line_start": 1,
+            "line_end": 1,
+            "column_start": start + 1,
+            "column_end": end + 1,
+            "is_primary": true,
+            "text": [],
+            "label": null,
+            "suggested_replacement": replacement,
+            "suggestion_applicability": replacement.map(|_| "MachineApplicable"),
+            "expansion": null
+        })
+    };
+    let line = json!({
+        "reason": "compiler-message",
+        "package_id": "unused 0.1.0",
+        "target": { "kind": ["lib"], "crate_types": ["lib"], "name": "unused", "src_path": "/rover-lsp-flycheck-unused/src/lib.rs" },
+        "message": {
+            "children": [{
+                "children": [],
+                "code": null,
+                "level": "help",
+                "message": "remove the whole `use` item",
+                "rendered": null,
+                "spans": [span(0, 28, Some(""))]
+            }],
+            "code": { "code": "unused_imports", "explanation": null },
+            "level": "warning",
+            "message": "unused imports: `Read` and `Write`",
+            "rendered": null,
+            "spans": [span(14, 18, None), span(20, 25, None)]
+        }
+    })
+    .to_string();
+    let result = rover_ide::annotator::RsExternalLinterResult::new(&[line], 10);
+    let mut diagnostics = FxHashMap::default();
+    crate::engine::flycheck::diagnostics(
+        &db,
+        camino::Utf8Path::new("/rover-lsp-flycheck-unused"),
+        &result,
+        &mut diagnostics,
+    );
+    let uri = lsp::Url::parse("file:///rover-lsp-flycheck-unused/src/lib.rs").unwrap();
+    let diagnostics = &diagnostics[&uri];
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(
+        UnusedImportsData::from_diagnostic(&diagnostics[0]).unwrap().unused_imports,
+        [
+            UnusedImportSpan { start: 14, end: 18, text: "Read".to_owned() },
+            UnusedImportSpan { start: 20, end: 25, text: "Write".to_owned() },
+        ]
+    );
+    let context = lsp::CodeActionContext {
+        diagnostics: diagnostics.clone(),
+        only: None,
+        trigger_kind: None,
+    };
+    let range = FileRange {
+        file_id,
+        range: TextRange::empty(TextSize::new(0)),
+    };
+    let actions = crate::engine::flycheck::code_actions(&db, range, &context);
+    let titles: Vec<&str> = actions
+        .iter()
+        .map(|action| match action {
+            lsp::CodeActionOrCommand::CodeAction(action) => action.title.as_str(),
+            lsp::CodeActionOrCommand::Command(command) => command.title.as_str(),
+        })
+        .collect();
+    assert_eq!(titles, ["External Linter: remove the whole `use` item"]);
 }

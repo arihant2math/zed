@@ -1256,7 +1256,23 @@ fn code_action(
     params: lsp::CodeActionParams,
 ) -> Handled<req::CodeActionRequest> {
     let range = cx.file_range(&params.text_document, params.range)?;
-    let actions = cx.hooks.code_actions(cx.db, range, &params.context);
+    let mut context = params.context;
+    let organizes_imports = context.only.as_ref().is_some_and(|only| {
+        only.iter().any(|kind| {
+            lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS
+                .as_str()
+                .starts_with(kind.as_str())
+        })
+    });
+    if organizes_imports {
+        let unused_imports = cx.state.unused_imports.lock();
+        let reported = unused_imports
+            .iter()
+            .filter(|(uri, _)| cx.file_id(uri).is_ok_and(|file_id| file_id == range.file_id))
+            .flat_map(|(_, diagnostics)| diagnostics.iter().cloned());
+        context.diagnostics.extend(reported);
+    }
+    let actions = cx.hooks.code_actions(cx.db, range, &context);
     Ok((!actions.is_empty()).then_some(actions))
 }
 

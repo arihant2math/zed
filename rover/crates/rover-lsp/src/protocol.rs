@@ -155,6 +155,31 @@ impl Notification for ClearFlycheck {
 /// The progress token of external linter runs, which Zed treats as disk-based diagnostics.
 pub const FLYCHECK_PROGRESS_TOKEN: &str = "rust-analyzer/flycheck";
 
+/// The `data` of the diagnostics of `unused_imports` warnings of the external linter: every
+/// import the warning reports, which may be several for a single warning, e.g.
+/// ``unused imports: `Read` and `Write` ``.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnusedImportsData {
+    pub unused_imports: Vec<UnusedImportSpan>,
+}
+
+/// An unused import: its byte range in the file and the text of the range when the linter
+/// ran.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnusedImportSpan {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+}
+
+impl UnusedImportsData {
+    /// The unused imports `diagnostic` reports, if it is an `unused_imports` warning.
+    pub fn from_diagnostic(diagnostic: &lsp_types::Diagnostic) -> Option<UnusedImportsData> {
+        serde_json::from_value(diagnostic.data.clone()?).ok()
+    }
+}
+
 pub enum ServerStatusNotification {}
 
 impl Notification for ServerStatusNotification {

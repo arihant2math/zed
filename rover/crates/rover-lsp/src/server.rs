@@ -46,6 +46,7 @@ use crate::protocol::{
     FLYCHECK_PROGRESS_TOKEN, Health, LinterStatusNotification, REFRESH_CARGO_COMMAND,
     RunFlycheck, RunFlycheckParams, ServerStatusNotification, ServerStatusParams,
     SuggestedRefactoringNotification, SuggestedRefactoringParams, TOGGLE_CARGO_FEATURE_COMMAND,
+    UnusedImportsData,
 };
 use crate::state::{SharedState, SuggestedRefactoring};
 use crate::sandbox::Sandbox;
@@ -963,6 +964,17 @@ impl Server {
     /// Replaces the diagnostics of the external linter, publishing them for the documents
     /// that are not open; the ones of open documents are merged with the other diagnostics.
     fn set_flycheck_diagnostics(&mut self, diagnostics: FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>) {
+        *self.shared.unused_imports.lock() = diagnostics
+            .iter()
+            .filter_map(|(uri, diagnostics)| {
+                let unused: Vec<lsp::Diagnostic> = diagnostics
+                    .iter()
+                    .filter(|diagnostic| UnusedImportsData::from_diagnostic(diagnostic).is_some())
+                    .cloned()
+                    .collect();
+                (!unused.is_empty()).then(|| (uri.clone(), unused))
+            })
+            .collect();
         let old = std::mem::replace(&mut self.flycheck_diagnostics, diagnostics);
         let mut closed: Vec<&lsp::Url> = old
             .keys()

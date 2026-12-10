@@ -1,6 +1,7 @@
 //! Actions changing code: quick fixes and intentions, rename, and formatting.
 
 use lsp_types as lsp;
+use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
 use rover_base::notifications::LoggingNotificationSink;
 use rover_base::text::{TextRange, TextSize};
@@ -19,12 +20,16 @@ use rover_ide::framework::{
     IntentionAction, find_applicable_intention, format_file, format_ranges,
 };
 use rover_ide::intentions::ALL_INTENTIONS;
-use rover_ide::refactoring::{AllRenames, RenameTarget, RsRenameProcessor, UsageInfo};
+use rover_ide::refactoring::{
+    AllRenames, ExternalUnusedImport, ImportOptimizerOptions, RenameTarget, RsImportOptimizer,
+    RsRenameProcessor, RustfmtImportStyle, UsageInfo,
+};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::names_validator::RsNamesValidator;
 use rover_syntax::text_edit::TextEdit;
 use serde::{Deserialize, Serialize};
 
+use crate::config::InitializationOptions;
 use crate::convert;
 use crate::engine::analysis::{
     reference_at, reference_range, rust_root, target_elements, token_at_position,
@@ -33,6 +38,7 @@ use crate::engine::diagnostics::{self, Passes};
 use crate::engine::diff;
 use crate::engine::flycheck;
 use crate::engine::{RustfmtOptions, guarded};
+use crate::protocol::UnusedImportsData;
 use crate::sandbox::Sandbox;
 
 /// What a code action applies, kept in its `data` until it is resolved.
@@ -134,11 +140,13 @@ fn range_of(start: u32, end: u32) -> Option<TextRange> {
     TextRange::try_new(TextSize::new(start), TextSize::new(end))
 }
 
-/// The quick fixes of the problems in `range` and the intentions available at its start.
+/// The quick fixes of the problems in `range`, the intentions available at its start and,
+/// when asked for explicitly, the organization of the imports of the file.
 pub fn code_actions(
     db: &RoverDb,
     range: FileRange,
     context: &lsp::CodeActionContext,
+    options: &InitializationOptions,
 ) -> Vec<lsp::CodeActionOrCommand> {
     let Ok(uri) = convert::file_url(db, range.file_id) else {
         return Vec::new();
@@ -183,6 +191,46 @@ pub fn code_actions(
         }
         actions.extend(flycheck::code_actions(db, range, context));
     }
+    let reported: Vec<lsp::Diagnostic> = context
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| UnusedImportsData::from_diagnostic(diagnostic).is_some())
+        .cloned()
+        .collect();
+    let title = RsBundle::message("intention.name.optimize.imports", &[]);
+    let has_fix = actions.iter().any(|action| {
+        matches!(action, lsp::CodeActionOrCommand::CodeAction(action) if action.title == title)
+    });
+    if wants(&lsp::CodeActionKind::QUICKFIX)
+        && !reported.is_empty()
+        && !has_fix
+        && let Some(edit) = organize_imports(db, range.file_id, &context.diagnostics, options)
+    {
+        actions.push(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+            title: title.clone(),
+            kind: Some(lsp::CodeActionKind::QUICKFIX),
+            diagnostics: Some(reported),
+            edit: Some(edit),
+            ..lsp::CodeAction::default()
+        }));
+    }
+    let organizes_imports = context.only.as_ref().is_some_and(|only| {
+        only.iter().any(|kind| {
+            lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS
+                .as_str()
+                .starts_with(kind.as_str())
+        })
+    });
+    if organizes_imports
+        && let Some(edit) = organize_imports(db, range.file_id, &context.diagnostics, options)
+    {
+        actions.push(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+            title,
+            kind: Some(lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS),
+            edit: Some(edit),
+            ..lsp::CodeAction::default()
+        }));
+    }
     if wants(&lsp::CodeActionKind::REFACTOR_REWRITE)
         && let (Some(root), Some(editor)) = (rust_root(db, range.file_id), editor_at(db, range))
     {
@@ -210,6 +258,73 @@ pub fn code_actions(
         }
     }
     actions
+}
+
+/// The imports of `diagnostics` the external linter reported unused.
+fn external_unused_imports(diagnostics: &[lsp::Diagnostic]) -> Vec<ExternalUnusedImport> {
+    let mut imports: Vec<ExternalUnusedImport> = diagnostics
+        .iter()
+        .filter_map(UnusedImportsData::from_diagnostic)
+        .flat_map(|data| data.unused_imports)
+        .filter_map(|span| {
+            Some(ExternalUnusedImport {
+                range: range_of(span.start, span.end)?,
+                text: span.text,
+            })
+        })
+        .collect();
+    imports.sort_by_key(|import| (import.range.start(), import.range.end()));
+    imports.dedup();
+    imports
+}
+
+/// The import layout of rustfmt for `file_id`: the one of the closest `rustfmt.toml`, the
+/// defaults of rustfmt if the project formats with it, `None` for the layout of the engine.
+pub(crate) fn rustfmt_import_style(
+    db: &RoverDb,
+    file_id: FileId,
+    options: &RustfmtOptions,
+) -> Option<RustfmtImportStyle> {
+    let path = db.file_path(file_id)?;
+    let configured = path.as_local().and_then(|path| {
+        path.ancestors().skip(1).find_map(|directory| {
+            RustfmtImportStyle::CONFIG_FILES
+                .iter()
+                .find_map(|name| std::fs::read_to_string(directory.join(name)).ok())
+        })
+    });
+    match configured {
+        Some(config) => Some(RustfmtImportStyle::parse(&config)),
+        None => options.use_rustfmt.then(RustfmtImportStyle::default),
+    }
+}
+
+/// The edit of `source.organizeImports`: "Optimize imports" with the unused imports the
+/// external linter reported in `diagnostics`. Computed on a snapshot, off the main loop of the
+/// server, and cancelled by changes of the documents.
+pub(crate) fn organize_imports(
+    db: &RoverDb,
+    file_id: FileId,
+    diagnostics: &[lsp::Diagnostic],
+    options: &InitializationOptions,
+) -> Option<lsp::WorkspaceEdit> {
+    if db.source_root(file_id) != SourceRootKind::Workspace {
+        return None;
+    }
+    let import_options = ImportOptimizerOptions {
+        external_unused: external_unused_imports(diagnostics),
+        large_file_threshold: Some(options.organize_imports.large_file_threshold),
+        rustfmt: rustfmt_import_style(db, file_id, &options.rustfmt),
+    };
+    let edit = guarded("Optimize imports", || {
+        RsImportOptimizer::optimize_imports(db, file_id, &import_options)
+    })
+    .flatten()?;
+    let mut transaction = PsiTransaction::new();
+    transaction.add_file_edit(file_id, edit).ok()?;
+    convert::workspace_edit(db, &transaction.into_workspace_edit())
+        .inspect_err(|error| tracing::error!("failed to convert the optimized imports: {error:#}"))
+        .ok()
 }
 
 /// Computes the edit of a code action by applying it in the sandbox.

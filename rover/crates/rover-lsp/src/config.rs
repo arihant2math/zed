@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use camino::Utf8PathBuf;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::settings::DEFAULT_AUTO_UPDATE_DELAY_MS;
+use rover_ide::refactoring::DEFAULT_LARGE_FILE_THRESHOLD;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -28,6 +29,7 @@ pub struct InitializationOptions {
     pub inlay_hints: InlayHintsOptions,
     pub code_vision: CodeVisionOptions,
     pub rustfmt: RustfmtOptions,
+    pub organize_imports: OrganizeImportsOptions,
     /// Experimental features of the engine to turn on or off, by id.
     pub experiments: BTreeMap<String, bool>,
 }
@@ -195,6 +197,23 @@ impl Default for RustfmtOptions {
         RustfmtOptions {
             use_rustfmt: true,
             additional_arguments: String::new(),
+        }
+    }
+}
+
+/// `source.organizeImports`, the "Optimize imports" of the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct OrganizeImportsOptions {
+    /// Files with more lines only lose the imports the external linter reported unused, and
+    /// nothing is reordered.
+    pub large_file_threshold: usize,
+}
+
+impl Default for OrganizeImportsOptions {
+    fn default() -> OrganizeImportsOptions {
+        OrganizeImportsOptions {
+            large_file_threshold: DEFAULT_LARGE_FILE_THRESHOLD,
         }
     }
 }
@@ -430,6 +449,21 @@ pub fn schema() -> Value {
                         ),
                     ],
                     "Formatting.",
+                ),
+            ),
+            (
+                "organizeImports",
+                object(
+                    vec![(
+                        "largeFileThreshold",
+                        json!({
+                            "type": "integer",
+                            "minimum": 0,
+                            "default": DEFAULT_LARGE_FILE_THRESHOLD,
+                            "description": "Files with more lines only lose the imports the external linter reported unused, and their imports are not reordered.",
+                        }),
+                    )],
+                    "Optimize imports (`source.organizeImports`), which removes unused imports and sorts imports like rustfmt.",
                 ),
             ),
             (

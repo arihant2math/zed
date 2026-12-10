@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use lsp_types as lsp;
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_ide::framework::FileRange;
@@ -28,6 +29,9 @@ pub struct SharedState {
     pub linter: Mutex<LinterTracker>,
     pub suggested: Mutex<SuggestedRefactorings>,
     pub consoles: Consoles,
+    /// The `unused_imports` diagnostics of the last external linter run, by document, for
+    /// `source.organizeImports`.
+    pub unused_imports: Mutex<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>>,
     next_id: AtomicU64,
 }
 
@@ -39,6 +43,7 @@ impl SharedState {
             refactorings: Mutex::new(RefactoringSessions::default()),
             linter: Mutex::new(LinterTracker::new(ExternalLinterOptions::default())),
             suggested: Mutex::new(SuggestedRefactorings::default()),
+            unused_imports: Mutex::new(FxHashMap::default()),
             next_id: AtomicU64::new(1),
         }
     }

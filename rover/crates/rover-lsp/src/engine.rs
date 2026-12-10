@@ -307,7 +307,7 @@ impl EngineHooks for RoverEngine {
         range: FileRange,
         context: &lsp::CodeActionContext,
     ) -> Vec<lsp::CodeActionOrCommand> {
-        actions::code_actions(db, range, context)
+        actions::code_actions(db, range, context, &self.options())
     }
 
     fn resolve_code_action(&self, sandbox: &Sandbox, action: lsp::CodeAction) -> lsp::CodeAction {

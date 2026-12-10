@@ -13,6 +13,7 @@ use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_cargo::toolchain::impl_::rustc_message::RustcMessage;
 use rover_db::edit::{FileSystemEdit, WorkspaceEdit};
 use rover_db::{Change, DbSnapshot, RoverDb};
 use rover_ide::framework::{
@@ -22,10 +23,15 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
 
-use crate::config::ExternalLinterOptions;
+use crate::config::{ExternalLinterOptions, InitializationOptions, OrganizeImportsOptions};
 use crate::convert;
+use crate::engine::project::ProjectModel;
+use crate::engine::{actions, flycheck};
 use crate::handlers::{EngineHooks, HoverResult, NoEngine, SourceChange};
-use crate::protocol::{CargoRunnableArgs, ExpandedMacro, ExternalDocsUrls, Runnable, RunnableArgs};
+use crate::protocol::{
+    CargoRunnableArgs, ExpandedMacro, ExternalDocsUrls, Runnable, RunnableArgs, UnusedImportSpan,
+    UnusedImportsData,
+};
 use crate::sandbox::Sandbox;
 use crate::server::{Notifier, ServerOptions, run};
 use crate::transport::{
@@ -316,6 +322,129 @@ fn workspace_edits_put_text_edits_before_file_operations() {
             ]
         })
     );
+}
+
+/// The text of `file_id` after the text edits of `edit`.
+fn apply_workspace_edit(db: &RoverDb, file_id: FileId, edit: &lsp::WorkspaceEdit) -> String {
+    let text = db.file_text(file_id).unwrap();
+    let line_index = LineIndex::new(&text);
+    let changes: Vec<&lsp::TextDocumentEdit> = match &edit.document_changes {
+        Some(lsp::DocumentChanges::Edits(changes)) => changes.iter().collect(),
+        Some(lsp::DocumentChanges::Operations(operations)) => operations
+            .iter()
+            .filter_map(|operation| match operation {
+                lsp::DocumentChangeOperation::Edit(change) => Some(change),
+                lsp::DocumentChangeOperation::Op(_) => None,
+            })
+            .collect(),
+        None => panic!("no text edits in {edit:?}"),
+    };
+    let mut indels: Vec<(TextRange, String)> = changes
+        .iter()
+        .flat_map(|change| &change.edits)
+        .map(|edit| match edit {
+            lsp::OneOf::Left(edit) => edit,
+            lsp::OneOf::Right(edit) => &edit.text_edit,
+        })
+        .map(|edit| {
+            let start = convert::offset(&line_index, edit.range.start);
+            let end = convert::offset(&line_index, edit.range.end);
+            (TextRange::new(start, end), edit.new_text.clone())
+        })
+        .collect();
+    indels.sort_by_key(|(range, _)| std::cmp::Reverse(range.start()));
+    let mut result = text.to_string();
+    for (range, new_text) in indels {
+        result.replace_range(std::ops::Range::<usize>::from(range), &new_text);
+    }
+    result
+}
+
+#[test]
+fn unused_imports_warnings_carry_every_reported_import() {
+    let text = "use std::io::{Read, Write};\n";
+    let message: RustcMessage = serde_json::from_value(json!({
+        "message": "unused imports: `Read` and `Write`",
+        "code": { "code": "unused_imports", "explanation": null },
+        "level": "warning",
+        "spans": [
+            {
+                "file_name": "src/lib.rs", "byte_start": 14, "byte_end": 18,
+                "line_start": 1, "line_end": 1, "column_start": 15, "column_end": 19,
+                "is_primary": true
+            },
+            {
+                "file_name": "src/lib.rs", "byte_start": 20, "byte_end": 25,
+                "line_start": 1, "line_end": 1, "column_start": 21, "column_end": 26,
+                "is_primary": true
+            }
+        ]
+    }))
+    .unwrap();
+    let data = flycheck::unused_imports_data(&message, "src/lib.rs", text).unwrap();
+    assert_eq!(
+        data.unused_imports,
+        [
+            UnusedImportSpan { start: 14, end: 18, text: "Read".to_owned() },
+            UnusedImportSpan { start: 20, end: 25, text: "Write".to_owned() },
+        ]
+    );
+    let diagnostic = lsp::Diagnostic {
+        data: Some(serde_json::to_value(&data).unwrap()),
+        ..lsp::Diagnostic::default()
+    };
+    assert_eq!(UnusedImportsData::from_diagnostic(&diagnostic), Some(data));
+    assert_eq!(UnusedImportsData::from_diagnostic(&lsp::Diagnostic::default()), None);
+
+    let dead_code: RustcMessage = serde_json::from_value(json!({
+        "message": "function `f` is never used",
+        "code": { "code": "dead_code", "explanation": null },
+        "level": "warning",
+        "spans": []
+    }))
+    .unwrap();
+    assert_eq!(flycheck::unused_imports_data(&dead_code, "src/lib.rs", text), None);
+}
+
+#[test]
+fn organize_imports_removes_imports_reported_by_the_external_linter() {
+    let text = "use std::io::Result;\nuse std::collections::HashMap;\n\nuse crate::App;\n\npub struct App;\n\npub fn app() -> Result<App> {\n    Ok(App)\n}\n";
+    let db = Arc::new(RoverDb::new());
+    ProjectModel::install(&db);
+    let path = VfsPath::new_local("/rover-lsp-test/src/lib.rs");
+    let mut change = Change::new();
+    change.set_file_text(path.clone(), text);
+    db.apply_change(change).unwrap();
+    let file_id = db.vfs().file_id(&path).unwrap();
+    let start = text.find("std::collections::HashMap").unwrap() as u32;
+    let reported = lsp::Diagnostic {
+        source: Some(flycheck::FLYCHECK_SOURCE.to_owned()),
+        data: Some(json!({
+            "unusedImports": [
+                { "start": start, "end": start + 25, "text": "std::collections::HashMap" }
+            ]
+        })),
+        ..lsp::Diagnostic::default()
+    };
+    let options = InitializationOptions::default();
+    let edit = actions::organize_imports(&db, file_id, &[reported.clone()], &options).unwrap();
+    assert_eq!(
+        apply_workspace_edit(&db, file_id, &edit),
+        "use std::io::Result;\n\nuse crate::App;\n\npub struct App;\n\npub fn app() -> Result<App> {\n    Ok(App)\n}\n"
+    );
+
+    let large = InitializationOptions {
+        organize_imports: OrganizeImportsOptions {
+            large_file_threshold: 1,
+        },
+        ..InitializationOptions::default()
+    };
+    let edit = actions::organize_imports(&db, file_id, &[reported], &large).unwrap();
+    assert_eq!(
+        apply_workspace_edit(&db, file_id, &edit),
+        "use std::io::Result;\n\nuse crate::App;\n\npub struct App;\n\npub fn app() -> Result<App> {\n    Ok(App)\n}\n"
+    );
+    assert_eq!(actions::organize_imports(&db, file_id, &[], &large), None);
 }
 
 #[test]

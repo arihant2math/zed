@@ -39,4 +39,6 @@ pub mod rs_promote_module_to_directory_action;
 pub use self::rs_promote_module_to_directory_action::*;
 pub mod rs_rename_processor;
 pub use self::rs_rename_processor::*;
+pub mod rustfmt_import_style;
+pub use self::rustfmt_import_style::*;
 pub mod suggested;
