@@ -193,12 +193,22 @@ pub fn check_caret_move(base: &RsTestBase, code: &str, action: impl Fn(&mut Test
     });
 }
 
-/// `myFixture.performEditorAction(actionId)`.
+/// `myFixture.performEditorAction(actionId)`, a command the undo manager records; `$Undo` and
+/// `$Redo` act on the undo history of the editor.
 #[track_caller]
 pub fn perform_editor_action(fixture: &mut TestFixture, action_id: &str) {
-    let hooks = fixture.hooks().clone();
-    fixture
-        .with_editor(|db, editor| expect_hook(hooks.perform_editor_action(db, editor, action_id)));
+    match action_id {
+        "$Undo" => fixture.undo(),
+        "$Redo" => fixture.redo(),
+        _ => {
+            let hooks = fixture.hooks().clone();
+            fixture.execute_command(None, |fixture| {
+                fixture.with_editor(|db, editor| {
+                    expect_hook(hooks.perform_editor_action(db, editor, action_id))
+                })
+            });
+        }
+    }
 }
 
 /// `checkEditorAction`: multi-file fixtures with `//-` are checked as directories.

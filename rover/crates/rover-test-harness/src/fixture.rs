@@ -42,6 +42,7 @@ use rover_cargo::toolchain::impl_::RustcVersion;
 use rover_cargo::util::ToolchainUtilStrExt;
 use rover_core::psi::rs_psi_manager::RsPsiManager;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
+use rover_db::edit::text_diff;
 use rover_db::index::SourceRootKind;
 use rover_db::{Change, RoverDb};
 use rover_ide::framework::{Editor, RangeMarkerId};
@@ -50,12 +51,15 @@ use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
 use crate::file_tree::{Entry, FileTree, TestProject, file_tree_from_text};
-use crate::hooks::{HighlightRequest, MacroExpansionScope, TestEngineHooks, engine_hooks};
+use crate::hooks::{
+    HighlightRequest, MacroExpansionScope, TestEngineHooks, engine_hooks, expect_hook,
+};
 use crate::markers::{
     CaretState, LineMarker, extract_carets, find_line_markers, find_single_line_marker,
     has_caret_marker, render_carets, replace_caret_marker,
 };
 use crate::test_wrapping::{TestUnwrapper, TestWrapping};
+use crate::undo::{CommandGroupId, EditorState, UndoManager};
 use crate::util::{convert_line_separators, trim_indent};
 
 /// Decides by path which files a test may load the syntax tree of.
@@ -587,6 +591,7 @@ pub struct TestFixture {
     secondary_carets: Vec<RangeMarkerId>,
     /// The selections of the secondary carets, as range markers of the editor.
     secondary_selections: Vec<RangeMarkerId>,
+    undo_manager: UndoManager,
     unwrapper: Option<TestUnwrapper>,
     _restore: Vec<RestoreOnDrop>,
     _features: Vec<FeatureOverrideGuard>,
@@ -673,6 +678,7 @@ impl TestFixture {
             editor: None,
             secondary_carets: Vec::new(),
             secondary_selections: Vec::new(),
+            undo_manager: UndoManager::default(),
             unwrapper: None,
             _restore: Vec::new(),
             _features: Vec::new(),
@@ -1195,6 +1201,72 @@ impl TestFixture {
                 .commit(&db)
                 .unwrap_or_else(|error| panic!("cannot commit the editor: {error}"));
         }
+    }
+
+    /// Runs `f` as a command of the group `group_id`, recording its change of the editor
+    /// document in the undo history.
+    #[track_caller]
+    pub fn execute_command<R>(
+        &mut self,
+        group_id: Option<CommandGroupId>,
+        f: impl FnOnce(&mut TestFixture) -> R,
+    ) -> R {
+        let before = EditorState::of(self.editor());
+        let result = f(self);
+        if let Some(editor) = &self.editor {
+            let after = EditorState::of(editor);
+            self.undo_manager.command_finished(group_id, before, after);
+        }
+        result
+    }
+
+    /// `myFixture.type(text)`: types `text` char by char, each char a command of the typing
+    /// group of the document.
+    #[track_caller]
+    pub fn type_text(&mut self, text: &str) {
+        let hooks = self.hooks.clone();
+        for c in text.chars() {
+            let group_id = CommandGroupId::Typing(self.file_id());
+            self.execute_command(Some(group_id), |fixture| {
+                fixture.with_editor(|db, editor| {
+                    expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                })
+            });
+        }
+    }
+
+    /// `$Undo`: reverts the last undoable group of the editor document, restoring the caret and
+    /// the selection it started with. Does nothing when there is nothing to undo.
+    #[track_caller]
+    pub fn undo(&mut self) {
+        let file = self.file_id();
+        if let Some(state) = self.undo_manager.undo(file) {
+            self.restore_editor_state(&state);
+        }
+    }
+
+    /// `$Redo`: repeats the last undone group of the editor document.
+    #[track_caller]
+    pub fn redo(&mut self) {
+        let file = self.file_id();
+        if let Some(state) = self.undo_manager.redo(file) {
+            self.restore_editor_state(&state);
+        }
+    }
+
+    #[track_caller]
+    fn restore_editor_state(&mut self, state: &EditorState) {
+        let editor = self.editor_mut();
+        let edit = text_diff(editor.text(), &state.text);
+        editor
+            .apply_edit(&edit)
+            .unwrap_or_else(|error| panic!("cannot restore the editor text: {error:?}"));
+        editor.move_caret_to_offset(state.caret);
+        match state.selection {
+            Some(selection) => editor.set_selection(selection.start(), selection.end()),
+            None => editor.remove_selection(),
+        }
+        self.commit_editor();
     }
 
     /// Removes the test wrapping attributes from the editor, `testWrappingUnwrapper.unwrap()`.
