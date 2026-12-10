@@ -101,15 +101,7 @@ impl TomlVisitor for Visitor<'_, '_> {
         let Some(TomlValue::Literal(literal)) = element.value() else {
             return;
         };
-        let Some(path) = key_value_path(element) else {
-            return;
-        };
-        let Some((name, table)) = path.split_last() else {
-            return;
-        };
-        let Some(key) = KNOWN_VALUES_KEYS.iter().find(|key| {
-            key.name == name && key.tables.iter().any(|it| it.iter().eq(table.iter()))
-        }) else {
+        let Some(key) = known_values_key(element) else {
             return;
         };
         let value = match literal.kind() {
@@ -132,6 +124,21 @@ impl TomlVisitor for Visitor<'_, '_> {
             Vec::new(),
         ));
     }
+}
+
+/// The key with known values `key_value` defines.
+fn known_values_key(key_value: &TomlKeyValue) -> Option<&'static KnownValuesKey> {
+    let path = key_value_path(key_value)?;
+    let (name, table) = path.split_last()?;
+    KNOWN_VALUES_KEYS
+        .iter()
+        .find(|key| key.name == name && key.tables.iter().any(|it| it.iter().eq(table.iter())))
+}
+
+/// Whether the literal value of `key_value` is checked by [`CargoTomlInvalidValueInspection`].
+pub(crate) fn checks_value_of(key_value: &TomlKeyValue) -> bool {
+    matches!(key_value.value(), Some(TomlValue::Literal(_)))
+        && known_values_key(key_value).is_some()
 }
 
 /// The full dotted path of the key of `key_value`: the segments of the header of its table

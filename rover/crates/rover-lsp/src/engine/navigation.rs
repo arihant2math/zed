@@ -2,6 +2,7 @@
 //! and parent modules.
 
 use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{
     AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
@@ -17,6 +18,11 @@ use rover_ide::navigation::goto::{
     RsSymbolNavigationContributor, RsTypeDeclarationProvider, goto_super_targets,
 };
 use rover_ide::search::RsReadWriteAccessDetector;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::red::TokenAtOffset;
+use rover_syntax::toml_syntax::{TomlKeySegment, TomlSyntaxKind};
+use rover_toml::resolve::{CargoTomlReference, CargoTomlReferenceContributor};
+use rover_toml::toml::UtilFileIdExt;
 use rustc_hash::FxHashSet;
 
 use crate::engine::analysis::{
@@ -36,7 +42,98 @@ fn targets(db: &RoverDb, elements: &[AnyRsElement]) -> Vec<NavigationTarget> {
 }
 
 pub fn definition(db: &RoverDb, position: FilePosition) -> Vec<NavigationTarget> {
+    if position.file_id.is_cargo_toml(db) {
+        return cargo_toml_definition(db, position);
+    }
     targets(db, &target_elements(db, position))
+}
+
+/// The targets of the references of `Cargo.toml` at `position`: dependencies, paths, features
+/// and items inherited from the workspace.
+fn cargo_toml_definition(db: &RoverDb, position: FilePosition) -> Vec<NavigationTarget> {
+    let Some(file) = db.parse_toml_file(position.file_id) else {
+        return Vec::new();
+    };
+    let token = match file.syntax().token_at_offset(position.offset) {
+        TokenAtOffset::None => return Vec::new(),
+        TokenAtOffset::Single(token) => token,
+        TokenAtOffset::Between(left, right) => {
+            let is_trivia = |kind| {
+                kind == TomlSyntaxKind::WHITESPACE.raw() || kind == TomlSyntaxKind::NEWLINE.raw()
+            };
+            if is_trivia(right.kind()) { left } else { right }
+        }
+    };
+    let mut result = Vec::new();
+    for node in token.parent_ancestors() {
+        let start = node.text_range().start();
+        for reference in CargoTomlReferenceContributor::get_references(db, &node) {
+            if !(reference.range_in_element() + start).contains_inclusive(position.offset) {
+                continue;
+            }
+            match reference {
+                CargoTomlReference::Dependency(reference) => {
+                    result.extend(
+                        reference
+                            .resolve(db)
+                            .and_then(|file| file.file_id())
+                            .and_then(|file_id| file_target(db, file_id)),
+                    );
+                }
+                CargoTomlReference::File(reference) => {
+                    result.extend(
+                        reference.multi_resolve(db).iter().filter_map(|path| {
+                            file_target(db, db.vfs().find_file(path)?.file_id())
+                        }),
+                    );
+                }
+                CargoTomlReference::FeatureDependency(reference) => {
+                    result.extend(
+                        reference
+                            .multi_resolve(db)
+                            .iter()
+                            .filter_map(segment_target),
+                    );
+                }
+                CargoTomlReference::DependencyFeature(reference) => {
+                    result.extend(
+                        reference
+                            .multi_resolve(db)
+                            .iter()
+                            .filter_map(segment_target),
+                    );
+                }
+                CargoTomlReference::Workspace(reference) => {
+                    result.extend(reference.resolve(db).as_ref().and_then(segment_target));
+                }
+            }
+        }
+        if !result.is_empty() {
+            break;
+        }
+    }
+    result
+}
+
+fn segment_target(segment: &TomlKeySegment) -> Option<NavigationTarget> {
+    let range = segment.syntax().text_range();
+    let mut target = NavigationTarget::new(
+        segment.syntax().file_id()?,
+        range,
+        segment.name().unwrap_or_default(),
+    );
+    target.focus_range = Some(range);
+    Some(target)
+}
+
+fn file_target(db: &RoverDb, file_id: FileId) -> Option<NavigationTarget> {
+    let file = db.vfs().file(file_id)?;
+    let length = TextSize::from(u32::try_from(file.length()).unwrap_or(u32::MAX));
+    Some(NavigationTarget::new(
+        file_id,
+        TextRange::up_to(length),
+        file.name(),
+    ))
 }
 
 /// Like the definition, except that trait impl members lead to the trait member they

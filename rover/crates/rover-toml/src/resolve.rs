@@ -8,6 +8,8 @@ pub mod cargo_toml_file_rename;
 pub use self::cargo_toml_file_rename::*;
 pub mod cargo_toml_file_reference_provider;
 pub use self::cargo_toml_file_reference_provider::*;
+pub mod cargo_toml_workspace_reference_provider;
+pub use self::cargo_toml_workspace_reference_provider::*;
 pub mod cargo_toml_name_resolution;
 pub use self::cargo_toml_name_resolution::*;
 pub mod cargo_toml_reference_contributor;

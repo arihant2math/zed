@@ -7,6 +7,8 @@ mod async_fn_in_trait_tests;
 #[cfg(test)]
 mod call_hierarchy_tests;
 mod cargo;
+#[cfg(test)]
+mod cargo_manifest_tests;
 mod core;
 #[cfg(test)]
 mod crate_def_map_impls_tests;

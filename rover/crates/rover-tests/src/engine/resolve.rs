@@ -224,6 +224,11 @@ fn resolve_toml_reference(db: &RoverDb, token: &SyntaxToken, offset: TextSize) -
             .iter()
             .map(|it| resolved_key_segment(db, it))
             .collect(),
+        CargoTomlReference::Workspace(it) => it
+            .resolve(db)
+            .iter()
+            .map(|it| resolved_key_segment(db, it))
+            .collect(),
     };
     outcome_of(variants)
 }

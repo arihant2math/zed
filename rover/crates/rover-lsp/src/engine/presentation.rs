@@ -38,6 +38,7 @@ use rover_ide::structure::RsPsiStructureViewFactory;
 use rover_ide::word_selection::ALL_WORD_SELECTION_HANDLERS;
 use rover_syntax::lexer::Lexer;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_toml::toml::{CargoTomlWorkspaceInlayHintsProvider, UtilFileIdExt};
 
 use crate::engine::analysis::{navigation_target, rust_root, token_at};
 use crate::engine::diagnostics::{self, Passes};
@@ -175,6 +176,9 @@ pub fn highlighting(
 }
 
 pub fn inlay_hints(db: &RoverDb, range: FileRange, options: InlayHintsOptions) -> Vec<InlayHint> {
+    if range.file_id.is_cargo_toml(db) {
+        return cargo_toml_inlay_hints(db, range, options);
+    }
     let Some(file) = RsFile::from_file_id(db, range.file_id) else {
         return Vec::new();
     };
@@ -207,6 +211,26 @@ pub fn inlay_hints(db: &RoverDb, range: FileRange, options: InlayHintsOptions) -
         hints.extend(values.into_iter().flatten());
     }
     hints.retain(|hint| range.range.contains_inclusive(hint.offset));
+    hints.sort_by_key(|hint| hint.offset);
+    hints
+}
+
+/// The values `Cargo.toml` inherits from the workspace, shown with the type hints.
+fn cargo_toml_inlay_hints(
+    db: &RoverDb,
+    range: FileRange,
+    options: InlayHintsOptions,
+) -> Vec<InlayHint> {
+    if !options.type_hints {
+        return Vec::new();
+    }
+    let Some(file) = db.parse_toml_file(range.file_id) else {
+        return Vec::new();
+    };
+    let mut hints = guarded("CargoTomlWorkspaceInlayHintsProvider", || {
+        CargoTomlWorkspaceInlayHintsProvider.collect_hints(db, &file, Some(range.range))
+    })
+    .unwrap_or_default();
     hints.sort_by_key(|hint| hint.offset);
     hints
 }

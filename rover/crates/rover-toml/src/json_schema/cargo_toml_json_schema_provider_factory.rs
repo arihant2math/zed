@@ -4,6 +4,8 @@ use rover_base::bundle::RsBundle;
 use rover_base::vfs::VirtualFile;
 use rover_db::RoverDb;
 
+use crate::json_schema::cargo_toml_schema::CARGO_TOML_SCHEMA_JSON;
+
 /// Where a JSON schema comes from. Embedded schemas have priority over remote ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SchemaType {
@@ -35,7 +37,7 @@ impl JsonSchemaProviderFactory for CargoTomlJsonSchemaProviderFactory {
     }
 }
 
-/// Provides an empty json schema for `Cargo.toml` files.
+/// Provides the bundled JSON schema of `Cargo.toml` files.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CargoTomlJsonSchemaFileProvider;
 
@@ -61,8 +63,6 @@ impl JsonSchemaFileProvider for CargoTomlJsonSchemaFileProvider {
     }
 
     fn schema_file(&self) -> Option<&'static str> {
-        Some(EMPTY_CARGO_TOML_SCHEMA)
+        Some(CARGO_TOML_SCHEMA_JSON)
     }
 }
-
-const EMPTY_CARGO_TOML_SCHEMA: &str = "{}";

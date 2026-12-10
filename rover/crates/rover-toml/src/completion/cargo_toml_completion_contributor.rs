@@ -5,8 +5,8 @@ use std::sync::Arc;
 use rover_core::lang_core::DbPsiPattern;
 use rover_db::RoverDb;
 use rover_ide::framework::completion::{
-    CompletionContributor, CompletionParameters, CompletionProvider, CompletionProviders, CompletionResultSet,
-    CompletionType, LookupElement,
+    CompletionContributor, CompletionParameters, CompletionProvider, CompletionProviders,
+    CompletionResultSet, CompletionType, LookupElement,
 };
 use rover_syntax::pattern::ProcessingContext;
 
@@ -17,12 +17,15 @@ use crate::completion::cargo_toml_dependency_completion_providers::{
 use crate::completion::cargo_toml_dependency_features_completion_provider::CargoTomlDependencyFeaturesCompletionProvider;
 use crate::completion::cargo_toml_feature_dependency_completion_provider::CargoTomlFeatureDependencyCompletionProvider;
 use crate::completion::cargo_toml_known_values_completion_provider::CargoTomlKnownValuesCompletionProvider;
+use crate::completion::cargo_toml_schema_values_completion_provider::CargoTomlSchemaValuesCompletionProvider;
+use crate::completion::cargo_toml_workspace_completion_provider::CargoTomlWorkspaceCompletionProvider;
 use crate::completion::local_cargo_toml_dependency_completion_providers::{
     CargoTomlDependencyKeysCompletionProvider, LocalCargoTomlInlineTableVersionCompletionProvider,
 };
 use crate::completion::rs_toml_keys_completion_provider::CargoTomlKeysCompletionProvider;
-use crate::inspections::cargo_toml_invalid_value_inspection::{CARGO_EDITIONS, CARGO_RESOLVERS};
-use crate::resolve::cargo_toml_reference_contributor::{CargoTomlReference, CargoTomlReferenceContributor};
+use crate::resolve::cargo_toml_reference_contributor::{
+    CargoTomlReference, CargoTomlReferenceContributor,
+};
 use crate::toml::cargo_toml_psi_pattern::CargoTomlPsiPattern;
 use crate::toml::util::toml_plugin_is_abi_compatible;
 
@@ -36,7 +39,8 @@ impl CargoTomlCompletionContributor {
         let mut providers = CompletionProviders::new();
         if toml_plugin_is_abi_compatible() {
             let basic = Some(CompletionType::Basic);
-            let known_values = |values: &[&str]| values.iter().map(|it| it.to_string()).collect::<Vec<_>>();
+            let known_values =
+                |values: &[&str]| values.iter().map(|it| it.to_string()).collect::<Vec<_>>();
             extend_with_db_pattern(
                 &mut providers,
                 basic,
@@ -46,20 +50,22 @@ impl CargoTomlCompletionContributor {
             extend_with_db_pattern(
                 &mut providers,
                 basic,
-                CargoTomlPsiPattern::in_value_with_key("edition"),
-                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(CARGO_EDITIONS))),
+                CargoTomlPsiPattern::in_key(),
+                Arc::new(CargoTomlWorkspaceCompletionProvider),
             );
             extend_with_db_pattern(
                 &mut providers,
                 basic,
-                CargoTomlPsiPattern::in_value_with_key("resolver"),
-                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(CARGO_RESOLVERS))),
+                CargoTomlPsiPattern::in_value(),
+                Arc::new(CargoTomlSchemaValuesCompletionProvider),
             );
             extend_with_db_pattern(
                 &mut providers,
                 basic,
                 CargoTomlPsiPattern::in_value_with_key("license"),
-                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(POPULAR_SPDX_LICENSES))),
+                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(
+                    POPULAR_SPDX_LICENSES,
+                ))),
             );
             extend_with_db_pattern(
                 &mut providers,
@@ -125,7 +131,8 @@ impl CompletionContributor for CargoTomlCompletionContributor {
         parameters: &CompletionParameters,
         result: &mut CompletionResultSet,
     ) {
-        self.providers.fill_completion_variants(db, parameters, result);
+        self.providers
+            .fill_completion_variants(db, parameters, result);
         if parameters.completion_type == CompletionType::Basic {
             add_reference_variants(db, parameters, result);
         }
@@ -134,11 +141,16 @@ impl CompletionContributor for CargoTomlCompletionContributor {
 
 /// Adds the variants of the references containing the caret, each matched against the text of
 /// its reference before the caret, like IntelliJ's `LegacyCompletionContributor` does.
-fn add_reference_variants(db: &RoverDb, parameters: &CompletionParameters, result: &mut CompletionResultSet) {
+fn add_reference_variants(
+    db: &RoverDb,
+    parameters: &CompletionParameters,
+    result: &mut CompletionResultSet,
+) {
     let Some(element) = parameters.position.parent() else {
         return;
     };
-    let Some(offset_in_element) = parameters.offset.checked_sub(element.text_range().start()) else {
+    let Some(offset_in_element) = parameters.offset.checked_sub(element.text_range().start())
+    else {
         return;
     };
     let element_text = element.text();
@@ -150,7 +162,9 @@ fn add_reference_variants(db: &RoverDb, parameters: &CompletionParameters, resul
         if !range.contains_inclusive(offset_in_element) {
             continue;
         }
-        let Some(prefix) = element_text.get(usize::from(range.start())..usize::from(offset_in_element)) else {
+        let Some(prefix) =
+            element_text.get(usize::from(range.start())..usize::from(offset_in_element))
+        else {
             continue;
         };
         let mut result = result.with_prefix_matcher(prefix);
@@ -209,8 +223,12 @@ impl CompletionProvider for DbPatternCompletionProvider {
         context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        if self.pattern.accepts_in(db, &parameters.position_element(), context) {
-            self.provider.add_completion_variants(db, parameters, context, result);
+        if self
+            .pattern
+            .accepts_in(db, &parameters.position_element(), context)
+        {
+            self.provider
+                .add_completion_variants(db, parameters, context, result);
         }
     }
 }

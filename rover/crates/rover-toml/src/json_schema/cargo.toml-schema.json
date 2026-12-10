@@ -1,0 +1,384 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cargo manifest",
+  "description": "The `Cargo.toml` manifest of a Cargo package or workspace.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "cargo-features": {
+      "description": "Unstable Cargo features enabled for the package.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "package": { "$ref": "#/definitions/Package" },
+    "project": { "$ref": "#/definitions/Package", "deprecated": true },
+    "lib": { "$ref": "#/definitions/Target" },
+    "bin": { "$ref": "#/definitions/Targets" },
+    "example": { "$ref": "#/definitions/Targets" },
+    "test": { "$ref": "#/definitions/Targets" },
+    "bench": { "$ref": "#/definitions/Targets" },
+    "dependencies": { "$ref": "#/definitions/Dependencies" },
+    "dev-dependencies": { "$ref": "#/definitions/Dependencies" },
+    "dev_dependencies": { "$ref": "#/definitions/Dependencies", "deprecated": true },
+    "build-dependencies": { "$ref": "#/definitions/Dependencies" },
+    "build_dependencies": { "$ref": "#/definitions/Dependencies", "deprecated": true },
+    "target": {
+      "description": "Platform-specific dependencies, keyed by a target triple or a `cfg(...)` expression.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/Platform" }
+    },
+    "features": {
+      "description": "Conditional compilation features of the package.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    },
+    "badges": {
+      "description": "Badges to display on a registry.",
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "profile": { "$ref": "#/definitions/Profiles" },
+    "workspace": { "$ref": "#/definitions/Workspace" },
+    "patch": {
+      "description": "Overrides of dependencies, keyed by the registry name or source URL.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/Dependencies" }
+    },
+    "replace": {
+      "description": "Overrides of dependencies, keyed by `name:version` (deprecated in favor of `[patch]`).",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/Dependency" }
+    },
+    "lints": { "$ref": "#/definitions/Lints" }
+  },
+  "definitions": {
+    "WorkspaceInheritance": {
+      "description": "Inherits the value from the workspace root manifest.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspace": { "type": "boolean", "enum": [true] }
+      }
+    },
+    "Edition": {
+      "description": "The Rust edition.",
+      "type": "string",
+      "enum": ["2015", "2018", "2021", "2024"]
+    },
+    "Resolver": {
+      "description": "The version of the dependency resolver.",
+      "type": "string",
+      "enum": ["1", "2", "3"]
+    },
+    "StringList": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "Package": {
+      "description": "The package being built.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "The name of the package.", "type": "string" },
+        "version": {
+          "description": "The version of the package.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "authors": {
+          "description": "The authors of the package.",
+          "anyOf": [{ "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "edition": {
+          "anyOf": [{ "$ref": "#/definitions/Edition" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "rust-version": {
+          "description": "The minimal supported Rust version.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "description": {
+          "description": "A description of the package.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "documentation": {
+          "description": "The URL of the package documentation.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "readme": {
+          "description": "The path to the package's README file.",
+          "anyOf": [{ "type": "string" }, { "type": "boolean" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "homepage": {
+          "description": "The URL of the package homepage.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "repository": {
+          "description": "The URL of the package source repository.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "license": {
+          "description": "The SPDX license expression of the package.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "license-file": {
+          "description": "The path to the license text.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "keywords": {
+          "description": "Search keywords of the package.",
+          "anyOf": [{ "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "categories": {
+          "description": "Registry categories of the package.",
+          "anyOf": [{ "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "workspace": { "description": "The path to the workspace root.", "type": "string" },
+        "build": {
+          "description": "The path to the build script, or `false` to disable it.",
+          "anyOf": [{ "type": "string" }, { "type": "boolean" }]
+        },
+        "links": { "description": "The name of the native library being linked.", "type": "string" },
+        "exclude": {
+          "description": "Files to exclude when publishing.",
+          "anyOf": [{ "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "include": {
+          "description": "Files to include when publishing.",
+          "anyOf": [{ "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "publish": {
+          "description": "Whether, or to which registries, the package can be published.",
+          "anyOf": [{ "type": "boolean" }, { "$ref": "#/definitions/StringList" }, { "$ref": "#/definitions/WorkspaceInheritance" }]
+        },
+        "metadata": { "description": "Extra settings for external tools.", "type": "object" },
+        "default-run": { "description": "The default binary to run by `cargo run`.", "type": "string" },
+        "forced-target": { "type": "string" },
+        "autolib": { "type": "boolean" },
+        "autobins": { "type": "boolean" },
+        "autoexamples": { "type": "boolean" },
+        "autotests": { "type": "boolean" },
+        "autobenches": { "type": "boolean" },
+        "resolver": { "$ref": "#/definitions/Resolver" },
+        "im-a-teapot": { "type": "boolean" }
+      }
+    },
+    "Target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "The name of the target.", "type": "string" },
+        "path": { "description": "The source file of the target.", "type": "string" },
+        "test": { "type": "boolean" },
+        "doctest": { "type": "boolean" },
+        "bench": { "type": "boolean" },
+        "doc": { "type": "boolean" },
+        "doc-scrape-examples": { "type": "boolean" },
+        "plugin": { "type": "boolean", "deprecated": true },
+        "proc-macro": { "type": "boolean" },
+        "proc_macro": { "type": "boolean", "deprecated": true },
+        "harness": { "type": "boolean" },
+        "edition": { "$ref": "#/definitions/Edition" },
+        "crate-type": { "$ref": "#/definitions/StringList" },
+        "crate_type": { "$ref": "#/definitions/StringList", "deprecated": true },
+        "required-features": { "$ref": "#/definitions/StringList" }
+      }
+    },
+    "Targets": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/Target" }
+    },
+    "Dependencies": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/Dependency" }
+    },
+    "Dependency": {
+      "anyOf": [
+        { "description": "The version requirement of the dependency.", "type": "string" },
+        { "$ref": "#/definitions/DetailedDependency" }
+      ]
+    },
+    "DetailedDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": { "description": "The version requirement of the dependency.", "type": "string" },
+        "path": { "description": "The path to a local dependency.", "type": "string" },
+        "git": { "description": "The URL of a git repository.", "type": "string" },
+        "branch": { "type": "string" },
+        "tag": { "type": "string" },
+        "rev": { "type": "string" },
+        "registry": { "type": "string" },
+        "registry-index": { "type": "string" },
+        "package": { "description": "The name of the package if the dependency is renamed.", "type": "string" },
+        "features": { "$ref": "#/definitions/StringList" },
+        "default-features": { "type": "boolean" },
+        "default_features": { "type": "boolean", "deprecated": true },
+        "optional": { "type": "boolean" },
+        "public": { "type": "boolean" },
+        "workspace": {
+          "description": "Inherits the dependency from `[workspace.dependencies]` of the workspace root manifest.",
+          "type": "boolean"
+        },
+        "artifact": { "anyOf": [{ "type": "string" }, { "$ref": "#/definitions/StringList" }] },
+        "lib": { "type": "boolean" },
+        "target": { "type": "string" }
+      }
+    },
+    "Platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dependencies": { "$ref": "#/definitions/Dependencies" },
+        "dev-dependencies": { "$ref": "#/definitions/Dependencies" },
+        "dev_dependencies": { "$ref": "#/definitions/Dependencies", "deprecated": true },
+        "build-dependencies": { "$ref": "#/definitions/Dependencies" },
+        "build_dependencies": { "$ref": "#/definitions/Dependencies", "deprecated": true }
+      }
+    },
+    "Profiles": {
+      "type": "object",
+      "properties": {
+        "dev": { "$ref": "#/definitions/Profile" },
+        "release": { "$ref": "#/definitions/Profile" },
+        "test": { "$ref": "#/definitions/Profile" },
+        "bench": { "$ref": "#/definitions/Profile" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/Profile" }
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inherits": { "description": "The profile this one inherits from.", "type": "string" },
+        "opt-level": {
+          "anyOf": [
+            { "type": "integer", "enum": [0, 1, 2, 3] },
+            { "type": "string", "enum": ["0", "1", "2", "3", "s", "z"] }
+          ]
+        },
+        "debug": {
+          "anyOf": [
+            { "type": "boolean" },
+            { "type": "integer", "enum": [0, 1, 2] },
+            { "type": "string", "enum": ["none", "line-directives-only", "line-tables-only", "limited", "full", "0", "1", "2"] }
+          ]
+        },
+        "split-debuginfo": { "type": "string", "enum": ["off", "packed", "unpacked"] },
+        "strip": {
+          "anyOf": [
+            { "type": "boolean" },
+            { "type": "string", "enum": ["none", "debuginfo", "symbols"] }
+          ]
+        },
+        "debug-assertions": { "type": "boolean" },
+        "overflow-checks": { "type": "boolean" },
+        "lto": {
+          "anyOf": [
+            { "type": "boolean" },
+            { "type": "string", "enum": ["fat", "thin", "off"] }
+          ]
+        },
+        "panic": { "type": "string", "enum": ["unwind", "abort"] },
+        "incremental": { "type": "boolean" },
+        "codegen-units": { "type": "integer" },
+        "rpath": { "type": "boolean" },
+        "trim-paths": {
+          "anyOf": [{ "type": "boolean" }, { "type": "string" }, { "$ref": "#/definitions/StringList" }]
+        },
+        "codegen-backend": { "type": "string" },
+        "rustflags": { "$ref": "#/definitions/StringList" },
+        "package": {
+          "description": "Overrides for dependencies, keyed by a package name or `*`.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/Profile" }
+        },
+        "build-override": { "$ref": "#/definitions/Profile" }
+      }
+    },
+    "Workspace": {
+      "description": "The workspace the manifest is the root of.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "members": { "description": "The packages of the workspace.", "$ref": "#/definitions/StringList" },
+        "default-members": { "$ref": "#/definitions/StringList" },
+        "exclude": { "$ref": "#/definitions/StringList" },
+        "resolver": { "$ref": "#/definitions/Resolver" },
+        "package": { "$ref": "#/definitions/WorkspacePackage" },
+        "dependencies": { "$ref": "#/definitions/Dependencies" },
+        "lints": { "$ref": "#/definitions/LintTools" },
+        "metadata": { "type": "object" }
+      }
+    },
+    "WorkspacePackage": {
+      "description": "Package keys members can inherit with `key.workspace = true`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "string" },
+        "authors": { "$ref": "#/definitions/StringList" },
+        "edition": { "$ref": "#/definitions/Edition" },
+        "rust-version": { "type": "string" },
+        "description": { "type": "string" },
+        "documentation": { "type": "string" },
+        "readme": { "anyOf": [{ "type": "string" }, { "type": "boolean" }] },
+        "homepage": { "type": "string" },
+        "repository": { "type": "string" },
+        "license": { "type": "string" },
+        "license-file": { "type": "string" },
+        "keywords": { "$ref": "#/definitions/StringList" },
+        "categories": { "$ref": "#/definitions/StringList" },
+        "exclude": { "$ref": "#/definitions/StringList" },
+        "include": { "$ref": "#/definitions/StringList" },
+        "publish": { "anyOf": [{ "type": "boolean" }, { "$ref": "#/definitions/StringList" }] },
+        "badges": { "type": "object" }
+      }
+    },
+    "Lints": {
+      "description": "Lint levels of the package.",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "Inherits the lints from `[workspace.lints]` of the workspace root manifest.",
+          "type": "boolean"
+        },
+        "rust": { "$ref": "#/definitions/LintTool" },
+        "clippy": { "$ref": "#/definitions/LintTool" },
+        "rustdoc": { "$ref": "#/definitions/LintTool" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/LintTool" }
+    },
+    "LintTools": {
+      "type": "object",
+      "properties": {
+        "rust": { "$ref": "#/definitions/LintTool" },
+        "clippy": { "$ref": "#/definitions/LintTool" },
+        "rustdoc": { "$ref": "#/definitions/LintTool" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/LintTool" }
+    },
+    "LintTool": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/Lint" }
+    },
+    "LintLevel": {
+      "type": "string",
+      "enum": ["forbid", "deny", "warn", "allow"]
+    },
+    "Lint": {
+      "anyOf": [
+        { "$ref": "#/definitions/LintLevel" },
+        {
+          "type": "object",
+          "properties": {
+            "level": { "$ref": "#/definitions/LintLevel" },
+            "priority": { "type": "integer" },
+            "check-cfg": { "$ref": "#/definitions/StringList" }
+          }
+        }
+      ]
+    }
+  }
+}

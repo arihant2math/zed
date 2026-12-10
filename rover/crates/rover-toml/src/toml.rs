@@ -10,3 +10,7 @@ pub mod cargo_toml_psi_pattern;
 pub use self::cargo_toml_psi_pattern::*;
 pub mod util;
 pub use self::util::*;
+pub mod workspace_inheritance;
+pub use self::workspace_inheritance::*;
+pub mod cargo_toml_workspace_inlay_hints_provider;
+pub use self::cargo_toml_workspace_inlay_hints_provider::*;

@@ -4,7 +4,7 @@ mod cargo_toml_find_usages_test;
 mod cargo_toml_psi_pattern_test;
 mod cargo_toml_rename_test;
 mod completion;
-mod crates;
+pub(crate) mod crates;
 mod inspections;
 mod resolve;
 

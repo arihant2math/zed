@@ -31,6 +31,15 @@ impl CargoTomlPsiPattern {
         in_cargo_toml(psi_element().with_parent(cargo_toml_psi_element::<TomlKeySegment>()))
     }
 
+    /// Any element inside the value of a key-value in `Cargo.toml`.
+    pub fn in_value() -> DbPsiPattern {
+        in_cargo_toml(
+            psi_element()
+                .inside(psi_element_of::<TomlKeyValue>())
+                .and_not(psi_element().inside(psi_element_of::<TomlKey>())),
+        )
+    }
+
     pub fn in_value_with_key(key: &str) -> DbPsiPattern {
         in_cargo_toml(psi_element().inside(CargoTomlPsiPattern::toml_key_value(key)))
     }

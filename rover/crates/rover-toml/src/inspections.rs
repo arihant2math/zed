@@ -4,6 +4,12 @@ pub mod cargo_toml_cyclic_feature_inspection;
 pub use self::cargo_toml_cyclic_feature_inspection::*;
 pub mod cargo_toml_invalid_value_inspection;
 pub use self::cargo_toml_invalid_value_inspection::*;
+pub mod cargo_toml_redundant_package_inspection;
+pub use self::cargo_toml_redundant_package_inspection::*;
+pub mod cargo_toml_schema_inspection;
+pub use self::cargo_toml_schema_inspection::*;
+pub mod cargo_toml_workspace_inheritance_inspection;
+pub use self::cargo_toml_workspace_inheritance_inspection::*;
 pub mod cargo_toml_inspection_tool_base;
 pub use self::cargo_toml_inspection_tool_base::*;
 pub mod crate_not_found_inspection;
@@ -38,4 +44,7 @@ pub static ALL_INSPECTIONS: &[&dyn LocalInspection] = &[
     &TomlInvalidKeywordSegmentInspection,
     &TomlDuplicatedKeyInspection,
     &CargoTomlInvalidValueInspection,
+    &CargoTomlSchemaInspection,
+    &CargoTomlWorkspaceInheritanceInspection,
+    &CargoTomlRedundantPackageInspection,
 ];
