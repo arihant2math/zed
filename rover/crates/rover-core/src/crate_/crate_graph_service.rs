@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use rover_base::ids::FileId;
 use rover_db::RoverDb;
+use rustc_hash::FxHashSet;
 
 use crate::crate_::crate_::CrateRef;
 use crate::crate_::crate_persistent_id::CratePersistentId;
@@ -41,6 +42,52 @@ pub trait CrateGraphService: Send + Sync {
     fn find_crate_by_id(&self, db: &RoverDb, id: CratePersistentId) -> Option<CrateRef>;
 
     fn find_crate_by_root_mod(&self, db: &RoverDb, root_mod_file: FileId) -> Option<CrateRef>;
+
+    /// The transitive reverse dependencies ("rdeps") of `crates`, including `crates`
+    /// themselves: every crate that can refer to an item of one of `crates`. Cyclic
+    /// `[dev-dependencies]` count as dependencies, since the `--cfg=test` crate of a package
+    /// can refer to the items of its dev-dependencies. Topologically sorted.
+    fn reverse_dependencies_closure(&self, db: &RoverDb, crates: &[CrateRef]) -> Vec<CrateRef> {
+        let all_crates = self.top_sorted_crates(db);
+        // Crates of one graph are compared by identity; the queried crates by value, as they
+        // may come from a previous build of the graph.
+        let identity = |crate_: &CrateRef| Arc::as_ptr(crate_).cast::<()>();
+        let mut reached: FxHashSet<*const ()> = all_crates
+            .iter()
+            .filter(|crate_| crates.iter().any(|it| **it == ***crate_))
+            .map(identity)
+            .collect();
+        // A single pass in the topological order reaches all dependents through regular
+        // dependencies; a cyclic dev-dependency points forward and needs one more pass.
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for crate_ in all_crates.iter() {
+                if reached.contains(&identity(crate_)) {
+                    continue;
+                }
+                let depends_on_reached = crate_
+                    .dependencies_with_cyclic()
+                    .iter()
+                    .any(|dep| reached.contains(&identity(&dep.crate_)));
+                if depends_on_reached {
+                    reached.insert(identity(crate_));
+                    changed = true;
+                }
+            }
+        }
+        let mut closure: Vec<CrateRef> = all_crates
+            .iter()
+            .filter(|crate_| reached.contains(&identity(crate_)))
+            .cloned()
+            .collect();
+        for crate_ in crates {
+            if !closure.iter().any(|it| **it == **crate_) {
+                closure.push(crate_.clone());
+            }
+        }
+        closure
+    }
 }
 
 pub trait CrateGraphServiceExt {

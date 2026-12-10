@@ -1,9 +1,12 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsElement.kt
 
 use std::iter;
+use std::slice;
 use std::sync::Arc;
 
-use rover_base::ids::FileId;
+use indexmap::IndexMap;
+
+use rover_base::ids::{FileId, TreeId};
 use rover_base::text::{TextRange, TextSize};
 use rover_cargo::project::model::CargoProject;
 use rover_cargo::project::workspace::{CargoWorkspace, Edition, Package, PackageOrigin, Target};
@@ -517,62 +520,142 @@ fn file_search_scope(file: &RsFileBase) -> SearchScope {
 
 /// The scope `element` can be referenced from, IntelliJ's `getUseScope`.
 fn use_scope(db: &RoverDb, element: &AnyRsElement) -> SearchScope {
-    let scope =
-        match element.kind() {
-            SyntaxKind::TYPE_PARAMETER
-            | SyntaxKind::LIFETIME_PARAMETER
-            | SyntaxKind::CONST_PARAMETER
-            | SyntaxKind::LIFETIME => RsPsiImplUtil::get_parameter_use_scope(db, element),
-            SyntaxKind::TRAIT_ITEM
-            | SyntaxKind::CONSTANT
-            | SyntaxKind::EXTERN_CRATE_ITEM
-            | SyntaxKind::NAMED_FIELD_DECL
-            | SyntaxKind::FUNCTION
-            | SyntaxKind::TUPLE_FIELD_DECL
-            | SyntaxKind::MOD_DECL_ITEM
-            | SyntaxKind::TYPE_ALIAS
-            | SyntaxKind::STRUCT_ITEM
-            | SyntaxKind::ENUM_ITEM
-            | SyntaxKind::ENUM_VARIANT
-            | SyntaxKind::MOD_ITEM => RsPsiImplUtil::get_declaration_use_scope(db, element),
-            SyntaxKind::MACRO_BINDING => element
+    let scope = match element.kind() {
+        SyntaxKind::TYPE_PARAMETER
+        | SyntaxKind::LIFETIME_PARAMETER
+        | SyntaxKind::CONST_PARAMETER
+        | SyntaxKind::LIFETIME => RsPsiImplUtil::get_parameter_use_scope(db, element),
+        SyntaxKind::TRAIT_ITEM
+        | SyntaxKind::CONSTANT
+        | SyntaxKind::EXTERN_CRATE_ITEM
+        | SyntaxKind::NAMED_FIELD_DECL
+        | SyntaxKind::FUNCTION
+        | SyntaxKind::TUPLE_FIELD_DECL
+        | SyntaxKind::MOD_DECL_ITEM
+        | SyntaxKind::TYPE_ALIAS
+        | SyntaxKind::STRUCT_ITEM
+        | SyntaxKind::ENUM_ITEM
+        | SyntaxKind::ENUM_VARIANT
+        | SyntaxKind::MOD_ITEM => RsPsiImplUtil::get_declaration_use_scope(db, element),
+        SyntaxKind::MACRO_BINDING => {
+            element
                 .context_strict::<AnyRsMacroDefinitionBase>(db)
                 .map(|owner| {
                     SearchScope::Local(RsPsiImplUtil::local_or_macro_search_scope(db, &owner))
-                }),
-            SyntaxKind::PAT_BINDING => {
-                let owner =
-                    iter::successors(element.context(db), |node| node.context(db)).find(|node| {
-                        matches!(
-                            node.kind(),
-                            SyntaxKind::BLOCK | SyntaxKind::FUNCTION | SyntaxKind::LAMBDA_EXPR
-                        )
-                    });
-                owner.map(|owner| {
-                    SearchScope::Local(RsPsiImplUtil::local_or_macro_search_scope(db, &owner))
                 })
-            }
-            _ => None,
-        };
+        }
+        SyntaxKind::PAT_BINDING => {
+            let owner =
+                iter::successors(element.context(db), |node| node.context(db)).find(|node| {
+                    matches!(
+                        node.kind(),
+                        SyntaxKind::BLOCK | SyntaxKind::FUNCTION | SyntaxKind::LAMBDA_EXPR
+                    )
+                });
+            owner.map(|owner| {
+                SearchScope::Local(RsPsiImplUtil::local_or_macro_search_scope(db, &owner))
+            })
+        }
+        // `self` can only be referred to from the body of its method
+        SyntaxKind::SELF_PARAMETER => {
+            iter::successors(element.context(db), |node| node.context(db))
+                .find(|node| node.kind() == SyntaxKind::FUNCTION)
+                .map(|function| {
+                    SearchScope::Local(RsPsiImplUtil::local_or_macro_search_scope(db, &function))
+                })
+        }
+        _ => None,
+    };
     scope.unwrap_or(SearchScope::Global(GlobalSearchScope::All))
 }
 
-/// The roots of the trees whose tokens `scope` contains.
-fn scope_roots(db: &RoverDb, scope: &SearchScope) -> Vec<SyntaxNode> {
+/// The roots of the trees whose tokens `scope` contains, among the files accepted by
+/// `file_filter`. Files are parsed only if they pass the filter.
+fn scope_roots(
+    db: &RoverDb,
+    scope: &SearchScope,
+    file_filter: &dyn Fn(FileId) -> bool,
+) -> Vec<SyntaxNode> {
     match scope {
         SearchScope::Local(local) => local
             .scope
             .iter()
+            .filter(|element| element.file_id().is_none_or(file_filter))
             .filter_map(|element| element.try_syntax(db))
             .collect(),
-        SearchScope::Union(scopes) => scopes.iter().flat_map(|it| scope_roots(db, it)).collect(),
+        SearchScope::Union(scopes) => scopes
+            .iter()
+            .flat_map(|it| scope_roots(db, it, file_filter))
+            .collect(),
+        SearchScope::Global(GlobalSearchScope::Files(files)) => files
+            .iter()
+            .copied()
+            .filter(|&file_id| file_filter(file_id) && file_in_scope(db, scope, file_id))
+            .filter_map(|file_id| db.rust_syntax(file_id))
+            .collect(),
         SearchScope::Global(_) | SearchScope::Directory { .. } => db
             .files()
             .file_ids()
             .into_iter()
-            .filter(|&file_id| file_in_scope(db, scope, file_id))
+            .filter(|&file_id| file_in_scope(db, scope, file_id) && file_filter(file_id))
             .filter_map(|file_id| db.rust_syntax(file_id))
             .collect(),
+    }
+}
+
+/// The roots of the trees whose tokens both `scope` and `restriction` may contain. The roots
+/// come from the narrower of the two scopes, so that a local `restriction` (like the body of
+/// a function) is searched without parsing any other file, and a crate-restricted one without
+/// parsing the files of unrelated crates.
+fn search_roots(
+    db: &RoverDb,
+    scope: &SearchScope,
+    restriction: Option<&SearchScope>,
+) -> Vec<SyntaxNode> {
+    match restriction {
+        None => scope_roots(db, scope, &|_| true),
+        Some(restriction) if breadth(restriction) < breadth(scope) => {
+            scope_roots(db, restriction, &|file_id| {
+                may_contain_file(db, scope, file_id)
+            })
+        }
+        Some(restriction) => scope_roots(db, scope, &|file_id| {
+            may_contain_file(db, restriction, file_id)
+        }),
+    }
+}
+
+/// How many roots enumerating `scope` takes: subtrees only, an explicit set of files, or a
+/// walk over all files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum ScopeBreadth {
+    Local,
+    Files,
+    AllFiles,
+}
+
+fn breadth(scope: &SearchScope) -> ScopeBreadth {
+    match scope {
+        SearchScope::Local(_) => ScopeBreadth::Local,
+        SearchScope::Global(GlobalSearchScope::Files(_)) => ScopeBreadth::Files,
+        SearchScope::Global(_) | SearchScope::Directory { .. } => ScopeBreadth::AllFiles,
+        SearchScope::Union(scopes) => scopes
+            .iter()
+            .map(breadth)
+            .max()
+            .unwrap_or(ScopeBreadth::Local),
+    }
+}
+
+/// Whether some tokens of `file_id` can be in `scope`.
+fn may_contain_file(db: &RoverDb, scope: &SearchScope, file_id: FileId) -> bool {
+    match scope {
+        SearchScope::Local(local) => local
+            .scope
+            .iter()
+            .any(|element| element.file_id().is_none_or(|it| it == file_id)),
+        SearchScope::Union(scopes) => scopes.iter().any(|it| may_contain_file(db, it, file_id)),
+        SearchScope::Global(_) | SearchScope::Directory { .. } => file_in_scope(db, scope, file_id),
     }
 }
 
@@ -633,6 +716,22 @@ fn search_words(db: &RoverDb, element: &AnyRsElement) -> Vec<SmolStr> {
         .collect()
 }
 
+/// The references to any of `targets` in `scope`, each target limited to its own use scope.
+///
+/// Targets found by the same word, like a trait member and the members of its impls, are
+/// searched in a single pass: every occurrence of the word is resolved once, and only if the
+/// use scope of some target contains it. As the use scope of an impl member only covers the
+/// crates depending on the crate of the impl, the call sites in other crates are skipped
+/// without being resolved.
+pub fn search_references_to_any(
+    db: &RoverDb,
+    targets: &[AnyRsElement],
+    scope: Option<GlobalSearchScope>,
+) -> Vec<Box<dyn RsReference>> {
+    let scope = scope.map(SearchScope::Global);
+    references_search_all(db, targets, scope.as_ref(), false)
+}
+
 /// The references to `target` in `scope`, or in its use scope if `scope` is `None`, IntelliJ's
 /// `ReferencesSearch`. Unless `ignore_access_scope`, the search is also limited to the use
 /// scope of `target`.
@@ -642,55 +741,143 @@ fn references_search(
     scope: Option<&SearchScope>,
     ignore_access_scope: bool,
 ) -> Vec<Box<dyn RsReference>> {
-    let access_scope = (scope.is_none() || !ignore_access_scope).then(|| use_scope(db, target));
-    let (primary, secondary) = match (scope, access_scope) {
-        (Some(scope), access_scope) => (scope.clone(), access_scope),
-        (None, Some(access_scope)) => (access_scope, None),
-        (None, None) => return Vec::new(),
-    };
-    let in_scope = |token: &SyntaxToken| {
-        scope_contains_token(db, &primary, token)
-            && secondary
-                .as_ref()
-                .is_none_or(|it| scope_contains_token(db, it, token))
-    };
+    references_search_all(db, slice::from_ref(target), scope, ignore_access_scope)
+}
+
+fn references_search_all(
+    db: &RoverDb,
+    targets: &[AnyRsElement],
+    scope: Option<&SearchScope>,
+    ignore_access_scope: bool,
+) -> Vec<Box<dyn RsReference>> {
+    let targets: Vec<SearchTarget> = targets
+        .iter()
+        .filter_map(|target| SearchTarget::new(db, target, scope, ignore_access_scope))
+        .collect();
+    let mut by_word: IndexMap<SmolStr, Vec<&SearchTarget>> = IndexMap::default();
+    for target in &targets {
+        for word in search_words(db, &target.element) {
+            let group = by_word.entry(word).or_default();
+            if !group.iter().any(|it| it.element == target.element) {
+                group.push(target);
+            }
+        }
+    }
 
     let mut search = ReferencesSearch {
         db,
-        in_scope: &in_scope,
         seen: FxHashSet::default(),
         references: Vec::new(),
     };
-    let roots = scope_roots(db, &primary);
-    for word in search_words(db, target) {
-        search.search_word(&word, target, &roots);
+    for (word, group) in &by_word {
+        let roots = outermost_roots(group.iter().flat_map(|target| target.roots(db)));
+        search.search_word(word, group, &roots);
     }
-    let global_scope = match &primary {
-        SearchScope::Global(global) => global.clone(),
-        _ => GlobalSearchScope::All,
-    };
-    for request in RsReferencesSearchExtensionImpl::process_query(db, target, &global_scope) {
-        let roots = scope_roots(db, &SearchScope::Global(request.scope.clone()));
-        search.search_word(&request.word, &request.search_target, &roots);
+    for target in &targets {
+        let global_scope = match &target.primary {
+            SearchScope::Global(global) => global.clone(),
+            _ => GlobalSearchScope::All,
+        };
+        for request in
+            RsReferencesSearchExtensionImpl::process_query(db, &target.element, &global_scope)
+        {
+            let request_scope = SearchScope::Global(request.scope.clone());
+            let roots: Vec<SyntaxNode> =
+                search_roots(db, &request_scope, target.secondary.as_ref())
+                    .into_iter()
+                    .filter(|root| {
+                        root.file_id()
+                            .is_none_or(|file_id| may_contain_file(db, &target.primary, file_id))
+                    })
+                    .collect();
+            let request_target = SearchTarget {
+                element: request.search_target,
+                primary: target.primary.clone(),
+                secondary: target.secondary.clone(),
+            };
+            search.search_word(&request.word, &[&request_target], &roots);
+        }
     }
     search.references
 }
 
+/// An element whose references are searched, with the scopes its references can be in.
+struct SearchTarget {
+    element: AnyRsElement,
+    primary: SearchScope,
+    /// The use scope of the element when the search has an explicit scope.
+    secondary: Option<SearchScope>,
+}
+
+impl SearchTarget {
+    fn new(
+        db: &RoverDb,
+        element: &AnyRsElement,
+        scope: Option<&SearchScope>,
+        ignore_access_scope: bool,
+    ) -> Option<SearchTarget> {
+        let access_scope =
+            (scope.is_none() || !ignore_access_scope).then(|| use_scope(db, element));
+        let (primary, secondary) = match (scope, access_scope) {
+            (Some(scope), access_scope) => (scope.clone(), access_scope),
+            (None, Some(access_scope)) => (access_scope, None),
+            (None, None) => return None,
+        };
+        Some(SearchTarget {
+            element: element.clone(),
+            primary,
+            secondary,
+        })
+    }
+
+    fn contains(&self, db: &RoverDb, token: &SyntaxToken) -> bool {
+        scope_contains_token(db, &self.primary, token)
+            && self
+                .secondary
+                .as_ref()
+                .is_none_or(|it| scope_contains_token(db, it, token))
+    }
+
+    fn roots(&self, db: &RoverDb) -> Vec<SyntaxNode> {
+        search_roots(db, &self.primary, self.secondary.as_ref())
+    }
+}
+
+/// `roots` without duplicates and without the roots inside other roots, so that no
+/// occurrence is visited twice.
+fn outermost_roots(roots: impl IntoIterator<Item = SyntaxNode>) -> Vec<SyntaxNode> {
+    let mut by_tree: IndexMap<TreeId, Vec<SyntaxNode>> = IndexMap::default();
+    for root in roots {
+        let tree_roots = by_tree.entry(root.tree_id()).or_default();
+        let range = root.text_range();
+        if tree_roots
+            .iter()
+            .any(|it| it.text_range().contains_range(range))
+        {
+            continue;
+        }
+        tree_roots.retain(|it| !range.contains_range(it.text_range()));
+        tree_roots.push(root);
+    }
+    by_tree.into_values().flatten().collect()
+}
+
 struct ReferencesSearch<'a> {
     db: &'a RoverDb,
-    in_scope: &'a dyn Fn(&SyntaxToken) -> bool,
     seen: FxHashSet<(NodeKey, TextRange)>,
     references: Vec<Box<dyn RsReference>>,
 }
 
 impl ReferencesSearch<'_> {
-    /// Collects the references to `target` among the occurrences of `word` in `roots`: the
+    /// Collects the references to `targets` among the occurrences of `word` in `roots`: the
     /// references of the elements around an occurrence whose range contains the occurrence.
-    fn search_word(&mut self, word: &str, target: &AnyRsElement, roots: &[SyntaxNode]) {
+    /// An occurrence is resolved only if it is in the scope of some target.
+    fn search_word(&mut self, word: &str, targets: &[&SearchTarget], roots: &[SyntaxNode]) {
         if word.is_empty() {
             return;
         }
         let db = self.db;
+        let mut candidates: Vec<&SearchTarget> = Vec::with_capacity(targets.len());
         for root in roots {
             let text = root.text();
             let root_start = root.text_range().start();
@@ -711,8 +898,12 @@ impl ReferencesSearch<'_> {
                 };
                 if bare_text != word
                     || token.text_range().start() + TextSize::new(prefix_len) != offset
-                    || !(self.in_scope)(&token)
                 {
+                    continue;
+                }
+                candidates.clear();
+                candidates.extend(targets.iter().filter(|it| it.contains(db, &token)));
+                if candidates.is_empty() {
                     continue;
                 }
                 for ancestor in token.parent_ancestors() {
@@ -722,7 +913,9 @@ impl ReferencesSearch<'_> {
                     if let Some(reference) = references_of(db, &element) {
                         let range = reference.range_in_element(db);
                         if range.contains_inclusive(offset_in_element)
-                            && reference.is_reference_to(db, target)
+                            && candidates
+                                .iter()
+                                .any(|it| reference.is_reference_to(db, &it.element))
                             && self.seen.insert((element.node_key(), range))
                         {
                             self.references.push(reference);

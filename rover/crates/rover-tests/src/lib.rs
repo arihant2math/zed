@@ -20,6 +20,8 @@ mod diagnostic_attribute_tests;
 mod edition_2024_tests;
 mod let_chains_tests;
 pub mod engine;
+#[cfg(test)]
+mod find_usages_scope_tests;
 mod ide;
 #[cfg(test)]
 mod inline_const_tests;

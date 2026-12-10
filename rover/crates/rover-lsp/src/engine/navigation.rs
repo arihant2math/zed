@@ -6,7 +6,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{
     AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
-use rover_core::psi::ext::{AnyRsAbstractable, RsAbstractableExt, RsElementExt};
+use rover_core::psi::ext::{AnyRsAbstractable, RsAbstractableExt, search_references_to_any};
 use rover_core::psi::rs_file::RsFile;
 use rover_core::stubs::index::rs_modules_index::RsModulesIndex;
 use rover_db::{GlobalSearchScope, RoverDb};
@@ -200,34 +200,36 @@ pub fn usages(
     };
     let mut usages = Vec::new();
     let mut seen = FxHashSet::default();
-    for element in target_elements(db, position) {
-        if include_declaration
-            && let Some(target) = navigation_target(db, &element)
-            && let Some(range) = target.focus_range
-            && file.is_none_or(|file| file == target.file_id)
-            && seen.insert((target.file_id, range))
-        {
-            let mut usage = UsageInfo::new(target.file_id, range);
-            usage.access = Some(ReadWriteAccess::Write);
-            usages.push(usage);
-        }
-        for reference in element.search_references(db, Some(scope.clone())) {
-            let referencing = reference.element();
-            let Some(file_id) = referencing.psi().file_id() else {
-                continue;
-            };
-            let Some(range) = reference_range(db, reference.as_ref()) else {
-                continue;
-            };
-            if !seen.insert((file_id, range)) {
-                continue;
+    let elements = target_elements(db, position);
+    if include_declaration {
+        for element in &elements {
+            if let Some(target) = navigation_target(db, element)
+                && let Some(range) = target.focus_range
+                && file.is_none_or(|file| file == target.file_id)
+                && seen.insert((target.file_id, range))
+            {
+                let mut usage = UsageInfo::new(target.file_id, range);
+                usage.access = Some(ReadWriteAccess::Write);
+                usages.push(usage);
             }
-            let mut usage = UsageInfo::new(file_id, range);
-            usage.element = Some(referencing.psi().node_key());
-            usage.access =
-                Some(RsReadWriteAccessDetector.get_expression_access(db, &referencing.psi()));
-            usages.push(usage);
         }
+    }
+    for reference in search_references_to_any(db, &elements, Some(scope)) {
+        let referencing = reference.element();
+        let Some(file_id) = referencing.psi().file_id() else {
+            continue;
+        };
+        let Some(range) = reference_range(db, reference.as_ref()) else {
+            continue;
+        };
+        if !seen.insert((file_id, range)) {
+            continue;
+        }
+        let mut usage = UsageInfo::new(file_id, range);
+        usage.element = Some(referencing.psi().node_key());
+        usage.access =
+            Some(RsReadWriteAccessDetector.get_expression_access(db, &referencing.psi()));
+        usages.push(usage);
     }
     usages.sort_by_key(|usage| (usage.file_id, usage.range.start()));
     usages

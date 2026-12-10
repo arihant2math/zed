@@ -549,26 +549,23 @@ pub fn find_usages(
         false,
         &mut TestDialog(dialog),
     );
-    let elements = std::iter::once(handler.psi_element()).chain(handler.secondary_elements());
     let mut usages = Vec::new();
-    for element in elements {
-        for reference in element.search_references(db, None) {
-            let usage = reference.element().psi();
-            let Some(file) = usage.file_id().and_then(|it| db.file_path(it)) else {
-                continue;
-            };
-            let Some(syntax) = usage.try_syntax(db) else {
-                continue;
-            };
-            let usage_type = RsUsageTypeProvider
-                .get_usage_type(db, &SyntaxElement::Node(syntax.clone()))
-                .map(|it| it.to_string());
-            usages.push(FoundUsage {
-                file,
-                offset: syntax.text_range().start(),
-                usage_type,
-            });
-        }
+    for reference in handler.find_references(db, None) {
+        let usage = reference.element().psi();
+        let Some(file) = usage.file_id().and_then(|it| db.file_path(it)) else {
+            continue;
+        };
+        let Some(syntax) = usage.try_syntax(db) else {
+            continue;
+        };
+        let usage_type = RsUsageTypeProvider
+            .get_usage_type(db, &SyntaxElement::Node(syntax.clone()))
+            .map(|it| it.to_string());
+        usages.push(FoundUsage {
+            file,
+            offset: syntax.text_range().start(),
+            usage_type,
+        });
     }
     Ok(usages)
 }

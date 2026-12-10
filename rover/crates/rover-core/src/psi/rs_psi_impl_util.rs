@@ -4,7 +4,9 @@ use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::TargetKind;
 use rover_db::{GlobalSearchScope, RoverDb};
 
-use crate::crate_::Crate;
+use crate::crate_::{
+    CrateGraphServiceExt, CrateRef, crates_search_scope, reverse_dependencies_search_scope,
+};
 use crate::macros::RsExpandedElementPsiElementExt;
 use crate::psi::element::{
     AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
@@ -15,7 +17,8 @@ use crate::psi::ext::{
     RsItemsOwnerExt, RsMod, RsModExt, RsNamedElement, RsQualifiedNamedElement, RsTraitRefExt,
     RsVisibility, RsVisible,
 };
-use crate::resolve2::FacadeMetaInfoRsModExt;
+use crate::psi::rs_file::RsFile;
+use crate::resolve2::{DefMapServiceExt, FacadeMetaInfoRsModExt};
 
 /// IntelliJ's `LocalSearchScope`: the subtrees of the given elements.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -125,11 +128,19 @@ impl RsPsiImplUtil {
             AnyRsElement::TraitItem(_) => RsPsiImplUtil::get_declaration_use_scope(db, &owner),
 
             AnyRsElement::ImplItem(impl_item) => {
-                // Members of `impl Trait for ...` inherit visibility from the implemented trait
+                // Members of `impl Trait for ...` inherit visibility from the implemented trait,
+                // or, when the trait comes from another crate, from the crate of the impl, as
+                // only the crates depending on it can see the impl
                 if let Some(trait_ref) = impl_item.trait_ref(db) {
                     let trait_ =
                         AnyRsElement::from_psi_node(trait_ref.resolve_to_trait(db)?.upcast())?;
-                    return RsPsiImplUtil::get_declaration_use_scope(db, &trait_);
+                    let trait_scope = RsPsiImplUtil::get_declaration_use_scope(db, &trait_);
+                    if *trait_.containing_crate(db) == *owner.containing_crate(db) {
+                        return trait_scope;
+                    }
+                    return reverse_dependencies_search_scope(db, &defining_crates(db, &owner))
+                        .map(SearchScope::Global)
+                        .or(trait_scope);
                 }
 
                 // Inherent impl members
@@ -174,8 +185,12 @@ impl RsPsiImplUtil {
         let restricted_mod = match visibility {
             RsVisibility::Public => {
                 let crate_ = containing_mod.containing_crate(db);
-                if crate_.is_fake() || matches!(crate_.kind(), TargetKind::Lib(_)) {
+                if crate_.is_fake() {
                     return None;
+                }
+                if matches!(crate_.kind(), TargetKind::Lib(_)) {
+                    return reverse_dependencies_search_scope(db, &defining_crates(db, element))
+                        .map(SearchScope::Global);
                 }
                 AnyRsMod::from(crate_.root_mod(db)?)
             }
@@ -192,10 +207,14 @@ impl RsPsiImplUtil {
         }
 
         let contained_directory = restricted_mod.get_directory_contained_all_child_files(db)?;
-        let contained_directory_scope = SearchScope::Directory {
-            path: db.file_path(contained_directory)?,
-            with_subdirectories: true,
-        };
+        let contained_directory = db.file_path(contained_directory)?;
+        // Other crates can share the directory, e.g. `src/main.rs` and `src/lib.rs`
+        let contained_directory_scope = crate_files_in_directory(db, element, &contained_directory)
+            .map(SearchScope::Global)
+            .unwrap_or(SearchScope::Directory {
+                path: contained_directory,
+                with_subdirectories: true,
+            });
         Some(SearchScope::Union(vec![
             contained_directory_scope,
             restricted_mod_scope,
@@ -211,6 +230,49 @@ impl RsPsiImplUtil {
             None => LocalSearchScope::new(scope.psi()),
         }
     }
+}
+
+/// The crates the file of `element` belongs to: usually one, but a file can be included in
+/// several crates, e.g. with `#[path]` attributes.
+fn defining_crates(db: &RoverDb, element: &AnyRsElement) -> Vec<CrateRef> {
+    let mut crates = vec![element.containing_crate(db)];
+    let file = element
+        .psi()
+        .file_id()
+        .and_then(|file_id| RsFile::from_file_id(db, file_id));
+    if let Some(file) = file {
+        let crate_graph = db.crate_graph();
+        for id in db.def_map_service().find_crates(&file) {
+            if let Some(crate_) = crate_graph.find_crate_by_id(db, id)
+                && !crates.iter().any(|it| **it == *crate_)
+            {
+                crates.push(crate_);
+            }
+        }
+    }
+    crates
+}
+
+/// The files of the crates of `element` inside `directory`, `None` if the crates of `element`
+/// have no files, e.g. if they aren't part of the crate graph.
+fn crate_files_in_directory(
+    db: &RoverDb,
+    element: &AnyRsElement,
+    directory: &VfsPath,
+) -> Option<GlobalSearchScope> {
+    let crates = defining_crates(db, element);
+    let GlobalSearchScope::Files(files) = crates_search_scope(db, &crates)? else {
+        return None;
+    };
+    if files.is_empty() {
+        return None;
+    }
+    Some(GlobalSearchScope::files(files.iter().copied().filter(
+        |&file_id| {
+            db.file_path(file_id)
+                .is_some_and(|path| path.starts_with(directory))
+        },
+    )))
 }
 
 /// The visibility of an element implementing `RsVisible`.
