@@ -317,6 +317,25 @@ pub struct CmtInfo {
     pub mutability_category: MutabilityCategoryKind,
 }
 
+/// An element checked by `RsLivenessTest`: its kind, its range and the text of the expression
+/// statement containing it (`ancestorOrSelf<RsExprStmt>()`), if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivenessElement {
+    pub kind: SyntaxKind,
+    pub range: TextRange,
+    pub expr_stmt_text: Option<String>,
+}
+
+/// The path expression at a marker of `RsLivenessTest` and the liveness of the function
+/// containing it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivenessAtPathExpr {
+    pub path_expr: LivenessElement,
+    /// `RsFunction.liveness.lastUsages.values`, in the order of the bindings; `None` if the
+    /// function has no liveness.
+    pub last_usages: Option<Vec<Vec<LivenessElement>>>,
+}
+
 /// A refactoring invocation: the kind and its options, e.g. `inline` with
 /// `{"mode": "all"}`, `move_top_level_items` with `{"target": "crate::mod2"}` or
 /// `implement_members` with `{"chooser": [{"member": "f()", "by_default": true,
@@ -702,6 +721,18 @@ pub trait TestEngineHooks: Send + Sync {
         _offset: TextSize,
     ) -> HookResult<Option<Option<CmtInfo>>> {
         Err(HookError::Unwired("expr_cmt_at"))
+    }
+
+    /// The innermost path expression containing `offset` with the liveness of the function
+    /// containing it (`ancestorStrict<RsFunction>()!!.liveness`); `None` if there is no path
+    /// expression.
+    fn liveness_at_path_expr(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<LivenessAtPathExpr>> {
+        Err(HookError::Unwired("liveness_at_path_expr"))
     }
 
     /// The functions declared at the top level of a file, each with the timestamp of its

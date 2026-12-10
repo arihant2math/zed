@@ -43,9 +43,10 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
-    HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs, MacroExpansionScope,
-    MirDataflowAnalysis, ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest,
-    ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
+    HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs, LivenessAtPathExpr,
+    LivenessElement, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
+    ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
+    expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, INJECT_MARKER, InlayDumpEntry,
@@ -1097,6 +1098,100 @@ impl RsMemoryCategorizationTestBase {
             );
         });
     }
+}
+
+test_base!(
+    /// `RsLivenessTest`: the path expressions at the `//^` markers are exactly the last usages
+    /// of the single binding of their function.
+    RsLivenessTestBase {}
+);
+
+impl Default for RsLivenessTestBase {
+    fn default() -> Self {
+        RsLivenessTestBase::new()
+    }
+}
+
+impl RsLivenessTestBase {
+    pub fn new() -> RsLivenessTestBase {
+        RsLivenessTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    pub fn check(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let markers = fixture.find_markers("^");
+            let at_markers: Vec<LivenessAtPathExpr> = markers
+                .iter()
+                .map(|marker| {
+                    expect_hook(fixture.hooks().liveness_at_path_expr(
+                        fixture.db(),
+                        fixture.file_id(),
+                        marker.offset,
+                    ))
+                    .unwrap_or_else(|| panic!("No RsPathExpr at the `//^ {}` marker", marker.data))
+                })
+                .collect();
+            let first = at_markers.first().expect("No `//^` markers");
+            let last_usages = first
+                .last_usages
+                .as_ref()
+                .expect("The function has no liveness");
+            let [last_usages] = last_usages.as_slice() else {
+                panic!(
+                    "Expected last usages of a single binding, got {}",
+                    last_usages.len()
+                );
+            };
+
+            let expected = distinct_elements(at_markers.iter().map(|it| &it.path_expr));
+            let actual = distinct_elements(last_usages.iter());
+            let identities = |elements: &[&LivenessElement]| {
+                elements
+                    .iter()
+                    .map(|it| (it.range, it.kind))
+                    .collect::<BTreeSet<_>>()
+            };
+            if identities(&expected) != identities(&actual) {
+                let stmts_text = |elements: &[&LivenessElement]| {
+                    elements
+                        .iter()
+                        .map(|it| {
+                            it.expr_stmt_text.clone().unwrap_or_else(|| {
+                                panic!("No RsExprStmt around the element at {:?}", it.range)
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                assert_eq!(stmts_text(&expected), stmts_text(&actual));
+                let identities = |elements: &[&LivenessElement]| {
+                    elements
+                        .iter()
+                        .map(|it| format!("{:?} at {:?}", it.kind, it.range))
+                        .collect::<Vec<_>>()
+                };
+                panic!(
+                    "expected last usages {:?}, actual {:?}",
+                    identities(&expected),
+                    identities(&actual)
+                );
+            }
+        });
+    }
+}
+
+/// The distinct elements in their first order, like `mapToSet`/`toSet`.
+fn distinct_elements<'a>(
+    elements: impl Iterator<Item = &'a LivenessElement>,
+) -> Vec<&'a LivenessElement> {
+    let mut seen = BTreeSet::new();
+    elements
+        .filter(|it| seen.insert((it.range, it.kind)))
+        .collect()
 }
 
 /// `"${cmt?.category?.javaClass?.simpleName}, ${cmt?.mutabilityCategory}"`.

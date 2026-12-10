@@ -51,9 +51,9 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
-    ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
-    MirDataflowAnalysis, MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext,
-    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, LivenessAtPathExpr,
+    MacroExpansionScope, MirDataflowAnalysis, MultiResolvedReference, ParameterInfoHandlerKind,
+    ProducerContext, RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
     RunConfigurationProducerKind, SuggestedSignatureChange, TestEngineHooks, TypeReferenceTypes,
     TypeRenderMode,
 };
@@ -215,6 +215,15 @@ impl TestEngineHooks for RoverEngine {
         offset: TextSize,
     ) -> HookResult<Option<Option<CmtInfo>>> {
         dfa::expr_cmt_at(db, file, offset)
+    }
+
+    fn liveness_at_path_expr(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<LivenessAtPathExpr>> {
+        dfa::liveness_at_path_expr(db, file, offset)
     }
 
     fn inference_timestamps(

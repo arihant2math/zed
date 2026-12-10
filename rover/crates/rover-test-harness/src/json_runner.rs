@@ -32,7 +32,7 @@ use crate::harness::{
     RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
     RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
     RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsLivenessTestBase, RsMacroExpansionTestBase,
     RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
     RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
     RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
@@ -1291,6 +1291,14 @@ fn memory_categorization_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupport
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .test_expr(call.string(0)?, description);
+    Ok(())
+}
+
+fn liveness_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsLivenessTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check(ctx.call.string(0)?);
     Ok(())
 }
 
@@ -2569,6 +2577,7 @@ impl CorpusRunner {
             "testExpr",
             memory_categorization_driver,
         );
+        runner.register("RsLivenessTest", "check", liveness_driver);
         runner.register(
             "RsControlFlowGraphTest",
             "testCFG",
