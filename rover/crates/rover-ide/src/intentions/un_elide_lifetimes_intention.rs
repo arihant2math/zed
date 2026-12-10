@@ -20,6 +20,7 @@ use rover_syntax::red::SyntaxToken;
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::token_set::TokenSet;
 
+use crate::fixes::add_remaining_arms_fix::{commit_syntax_edit, reformat_ranges};
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -198,32 +199,26 @@ impl RsElementBaseIntentionAction for UnElideLifetimesIntention {
             }
         }
 
-        let Some(file_id) = syntax_editor.root().file_id() else {
-            tracing::error!("cannot un-elide lifetimes: the function does not belong to a file");
-            return;
-        };
         let fn_start = fn_syntax.syntax().text_range().start();
-        let edit = match syntax_editor.finish() {
-            Ok(edit) => edit,
+        let committed = match commit_syntax_edit(ctx, syntax_editor) {
+            Ok(committed) => committed,
             Err(error) => {
                 tracing::error!("cannot un-elide lifetimes: {error}");
                 return;
             }
         };
-        let result = ctx
-            .transaction
-            .add_file_edit(file_id, edit.text_edit)
-            .map_err(Into::into)
-            .and_then(|()| ctx.commit());
-        if let Err(error) = result {
-            tracing::error!("cannot un-elide lifetimes: {error}");
+        if let Err(error) = reformat_ranges(ctx, committed.file_id, &committed.inserted) {
+            tracing::error!("cannot reformat un-elided lifetimes: {error}");
             return;
         }
 
         if !select_unknown_lifetime {
             return;
         }
-        let new_fn = edit.new_root.descendants().find_map(|node| {
+        let Some(root) = db.rust_syntax(committed.file_id) else {
+            return;
+        };
+        let new_fn = root.descendants().find_map(|node| {
             RsFunction::cast(node).filter(|it| it.syntax().text_range().start() == fn_start)
         });
         let Some(new_output) = new_fn
