@@ -1459,12 +1459,13 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         "Cargo.toml"
     } else {
         let index = match call.callee.as_str() {
-            "doAvailableTest" | "doAvailableTestWithLiveTemplate" => 3,
-            _ => 1,
+            "doAvailableTest" | "doAvailableTestWithLiveTemplate" => Some(3),
+            "doAvailableSymmetricTest" => None,
+            _ => Some(1),
         };
         match call
             .named("fileName")
-            .or_else(|| call.positional().get(index).copied())
+            .or_else(|| index.and_then(|index| call.positional().get(index).copied()))
         {
             Some(arg) => arg
                 .as_str()
@@ -1484,6 +1485,9 @@ fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .or_else(|| call.positional().get(2).copied())
                 .and_then(Arg::as_str),
         ),
+        "doAvailableSymmetricTest" => {
+            base.do_available_symmetric_test(call.string(0)?, call.string(1)?)
+        }
         "doAvailableTestWithLiveTemplate" => base.do_available_test_with_live_template(
             call.string(0)?,
             call.string(1)?,
@@ -2681,6 +2685,7 @@ impl CorpusRunner {
         runner.register("RsMacroGraphWalkerTest", "check", macro_graph_walker_driver);
         for callee in [
             "doAvailableTest",
+            "doAvailableSymmetricTest",
             "doAvailableTestWithLiveTemplate",
             "doUnavailableTest",
             "doAvailableTestWithFileTreeComplete",

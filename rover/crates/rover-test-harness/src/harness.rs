@@ -3026,6 +3026,14 @@ impl RsIntentionTestBase {
         });
     }
 
+    /// `doAvailableSymmetricTest(before, after)`: the intention turns `before` into `after` and
+    /// back, ignoring the caret in the results.
+    #[track_caller]
+    pub fn do_available_symmetric_test(&self, before: &str, after: &str) {
+        self.do_available_test(before, &after.replace("/*caret*/", ""));
+        self.do_available_test(after, &before.replace("/*caret*/", ""));
+    }
+
     /// `doAvailableTestWithLiveTemplate(before, toType, after)`: the intention starts a
     /// template, which typing `to_type` finishes.
     #[track_caller]
