@@ -686,8 +686,8 @@ impl<'db> RsMoveCommonProcessor<'db> {
         ))
     }
 
-    /// Moves the elements with `move_elements`, which returns the moved elements, and updates
-    /// all references.
+    /// Moves the elements with `move_elements`, which returns the moved elements and the files
+    /// moved along with them, and updates all references.
     ///
     /// The pending edits of `transaction` are committed whenever the following steps need the
     /// edited code; the nodes recorded before (the references, their targets and the moved
@@ -699,7 +699,7 @@ impl<'db> RsMoveCommonProcessor<'db> {
         move_elements: impl FnOnce(
             &RsMoveCommonProcessor<'db>,
             &mut PsiTransaction,
-        ) -> Result<Vec<ElementToMove>, PsiTransactionError>,
+        ) -> Result<MovedElements, PsiTransactionError>,
     ) -> Result<(), PsiTransactionError> {
         let db = self.db;
         let vis_restriction_edits =
@@ -717,7 +717,10 @@ impl<'db> RsMoveCommonProcessor<'db> {
                     .chain(self.targets_before_move.iter().map(PsiElement::psi)),
             ),
         );
-        let elements_after_move = move_elements(self, transaction)?;
+        let MovedElements {
+            elements: elements_after_move,
+            moved_files,
+        } = move_elements(self, transaction)?;
         let texts_of_moved_elements = FileTexts::take(
             db,
             file_ids(
@@ -735,6 +738,7 @@ impl<'db> RsMoveCommonProcessor<'db> {
             texts_before_move,
             &elements_before_move,
             &elements_after_move,
+            &moved_files,
         );
         self.elements_to_move = elements_after_move;
         if let Some(source_mod) = relocate(db, &relocator, &self.source_mod) {
@@ -768,7 +772,11 @@ impl<'db> RsMoveCommonProcessor<'db> {
             self.target_mod.clone(),
         );
         self.restore_outside_reference_infos_after_move(&path_mapping, &target_mapping);
-        retarget_references_processor.retarget_references(&self.outside_references, transaction)?;
+        self.retarget_references(
+            &mut retarget_references_processor,
+            &self.outside_references,
+            transaction,
+        )?;
 
         commit_pending_edits(db, transaction)?;
         self.elements_to_move =
@@ -802,8 +810,62 @@ impl<'db> RsMoveCommonProcessor<'db> {
         for (usage, reference) in path_usages.iter_mut().zip(&inside_references) {
             usage.reference_info = Some(reference.clone());
         }
-        retarget_references_processor.retarget_references(&inside_references, transaction)?;
+        self.retarget_references(
+            &mut retarget_references_processor,
+            &inside_references,
+            transaction,
+        )?;
         retarget_references_processor.optimize_imports(transaction)
+    }
+
+    /// Replaces the paths in `use` directives first and commits them, so that the other paths
+    /// are checked for still resolving to their targets with the updated imports.
+    fn retarget_references(
+        &self,
+        processor: &mut RsMoveRetargetReferencesProcessor<'db>,
+        references: &[RsMoveReferenceInfo],
+        transaction: &mut PsiTransaction,
+    ) -> Result<(), PsiTransactionError> {
+        let db = self.db;
+        let (directly, mut other): (Vec<_>, Vec<_>) =
+            references.iter().cloned().partition(|reference| {
+                reference.is_inside_use_directive(db) || reference.force_replace_directly
+            });
+        processor.retarget_references(&directly, transaction)?;
+        if directly.is_empty() || other.is_empty() {
+            return processor.retarget_references(&other, transaction);
+        }
+
+        let texts =
+            FileTexts::take(
+                db,
+                file_ids(other.iter().flat_map(|reference| {
+                    [reference.path_old_original.psi(), reference.target.psi()]
+                })),
+            );
+        commit_pending_edits(db, transaction)?;
+        for reference in &mut other {
+            if let Some(path_old_original) = texts
+                .relocate(db, &reference.path_old_original.psi())
+                .and_then(AnyRsElement::from_psi_node)
+            {
+                if let Some(path_old) = RsMoveUtil::convert_from_path_original(
+                    db,
+                    &path_old_original,
+                    &self.code_fragment_factory,
+                ) {
+                    reference.path_old = path_old;
+                }
+                reference.path_old_original = path_old_original;
+            }
+            if let Some(target) = texts
+                .relocate(db, &reference.target.psi())
+                .and_then(AnyRsQualifiedNamedElement::from_psi_node)
+            {
+                reference.target = target;
+            }
+        }
+        processor.retarget_references(&other, transaction)
     }
 
     /// Updates the `pub(in path)` visibility restrictions in the moved elements. The edits of
@@ -1127,6 +1189,13 @@ fn find_file_node(db: &RoverDb, file_id: FileId) -> Option<PsiNode<RsNode>> {
     )
 }
 
+/// The result of moving the elements: the elements at their new places and the files moved
+/// along with them, as pairs of their old and new ids.
+pub struct MovedElements {
+    pub elements: Vec<ElementToMove>,
+    pub moved_files: Vec<(FileId, FileId)>,
+}
+
 /// Finds the nodes recorded before the move after it: nodes inside the moved elements in
 /// their copies, other nodes in the edited versions of their files.
 struct MoveRelocator {
@@ -1149,6 +1218,7 @@ impl MoveRelocator {
         texts_before_move: FileTexts,
         elements_before_move: &[ElementToMove],
         elements_after_move: &[ElementToMove],
+        moved_files: &[(FileId, FileId)],
     ) -> MoveRelocator {
         let mut copies = Vec::new();
         if elements_before_move.len() == elements_after_move.len() {
@@ -1204,6 +1274,24 @@ impl MoveRelocator {
                 elements_before_move.len(),
                 elements_after_move.len()
             );
+        }
+        for &(old_file, new_file) in moved_files {
+            if copies.iter().any(|copy| copy.old_file == old_file) {
+                continue;
+            }
+            let (Some(old_text), Some(new_text)) = (
+                texts_before_move.texts.get(&old_file),
+                db.file_text(new_file),
+            ) else {
+                continue;
+            };
+            copies.push(MovedElementCopy {
+                old_file,
+                old_range: TextRange::up_to(TextSize::of(old_text)),
+                new_file,
+                new_start: TextSize::ZERO,
+                offset_map: OffsetMap::new(old_text, &new_text),
+            });
         }
         MoveRelocator {
             texts_before_move,

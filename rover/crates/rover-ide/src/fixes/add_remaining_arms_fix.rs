@@ -361,6 +361,21 @@ pub(crate) fn apply_and_reformat(
     reformat_ranges(ctx, file_id, &inserted)
 }
 
+/// The ranges of the text after `edit` that it changed; deletions give empty ranges.
+pub(crate) fn changed_ranges(edit: &TextEdit) -> Vec<TextRange> {
+    let mut shift = 0i64;
+    let mut ranges = Vec::new();
+    for indel in edit.iter() {
+        let inserted = TextSize::of(&indel.insert);
+        let start = i64::from(u32::from(indel.delete.start())) + shift;
+        if let Ok(start) = u32::try_from(start) {
+            ranges.push(TextRange::at(TextSize::new(start), inserted));
+        }
+        shift += i64::from(u32::from(inserted)) - i64::from(u32::from(indel.delete.len()));
+    }
+    ranges
+}
+
 /// The ranges of the text `edit` inserts, in the edited text.
 pub(crate) fn inserted_ranges(edit: &TextEdit) -> Vec<TextRange> {
     let mut shift = 0i64;

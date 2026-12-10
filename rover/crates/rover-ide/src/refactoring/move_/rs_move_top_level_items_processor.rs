@@ -22,7 +22,7 @@ use smol_str::SmolStr;
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
 use crate::refactoring::move_::common::{
-    ElementToMove, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo, RsMoveUtil,
+    ElementToMove, MovedElements, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo, RsMoveUtil,
 };
 use crate::refactoring::move_::rs_move_files_or_directories_processor::{
     copy_item, editor_for, live_sibling, moved_item_text, refactoring_conflicts,
@@ -146,7 +146,12 @@ impl<'db> RsMoveTopLevelItemsProcessor<'db> {
             usages,
             &mut ctx.transaction,
             |common_processor, transaction| {
-                Self::move_items(db, items_to_move, target_mod, common_processor, transaction)
+                let elements =
+                    Self::move_items(db, items_to_move, target_mod, common_processor, transaction)?;
+                Ok(MovedElements {
+                    elements,
+                    moved_files: Vec::new(),
+                })
             },
         );
         if let Err(error) = result {

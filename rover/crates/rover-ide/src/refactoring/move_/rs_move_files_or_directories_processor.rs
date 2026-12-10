@@ -3,6 +3,7 @@
 use indexmap::{IndexMap, IndexSet};
 use rover_base::ids::FileId;
 use rover_base::stdext::MultiMap;
+use rover_base::text::TextRange;
 use rover_base::vfs::VfsPath;
 use rover_core::psi::element::{AnyRsElement, AnyRsItemElement, AnyRsMod, PsiElement, PsiNode};
 use rover_core::psi::ext::{RsItemsOwnerExt, RsMod, RsModRsItemsOwnerExt, RsQualifiedNamedElement};
@@ -13,15 +14,18 @@ use rover_db::edit::{FileSystemEdit, PsiTransaction, PsiTransactionError};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsModDeclItem, RsUseItem};
-use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::parser::{SpaceRequirements, space_existence_type_between_tokens};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
+use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, changed_ranges};
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
 use crate::refactoring::move_::common::{
-    ElementToMove, RsModDeclUsageInfo, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo,
+    ElementToMove, MovedElements, RsModDeclUsageInfo, RsMoveCommonProcessor, RsMoveError,
+    RsMoveUsageInfo,
 };
 use crate::refactoring::move_::rs_move_files_or_directories_handler::FileOrDirectory;
 use crate::utils::import::ImportUtilsListExt;
@@ -213,18 +217,24 @@ impl<'db> RsMoveFilesOrDirectoriesProcessor<'db> {
                     transaction,
                 );
                 match moved {
-                    Ok(files) => {
+                    Ok((files, file_moves)) => {
                         let elements = files
                             .iter()
                             .map(|file| ElementToMove::ModToMove(AnyRsMod::from(file.clone())))
                             .collect();
                         moved_files = Some(files);
-                        Ok(elements)
+                        Ok(MovedElements {
+                            elements,
+                            moved_files: file_moves,
+                        })
                     }
                     Err(RsMoveFilesOrDirectoriesError::Transaction(error)) => Err(error),
                     Err(error) => {
                         failure = Some(error);
-                        Ok(elements_to_move.clone())
+                        Ok(MovedElements {
+                            elements: elements_to_move.clone(),
+                            moved_files: Vec::new(),
+                        })
                     }
                 }
             },
@@ -261,7 +271,11 @@ impl<'db> RsMoveFilesOrDirectoriesProcessor<'db> {
     }
 }
 
-/// Moves the mod declarations and the files, and returns the moved files at their new locations.
+/// The old and new ids of moved files.
+type FileMoves = Vec<(FileId, FileId)>;
+
+/// Moves the mod declarations and the files, and returns the moved files at their new locations
+/// together with the old and new ids of all moved files.
 #[expect(clippy::too_many_arguments)]
 fn move_files_and_mod_declarations(
     db: &RoverDb,
@@ -272,8 +286,20 @@ fn move_files_and_mod_declarations(
     files_to_move: &IndexSet<RsFile>,
     old_mod_declarations: &[RsModDeclUsageInfo],
     transaction: &mut PsiTransaction,
-) -> Result<IndexSet<RsFile>, RsMoveFilesOrDirectoriesError> {
-    move_mod_declaration(db, common, target_mod, old_mod_declarations, transaction)?;
+) -> Result<(IndexSet<RsFile>, FileMoves), RsMoveFilesOrDirectoriesError> {
+    let edited_files =
+        move_mod_declaration(db, common, target_mod, old_mod_declarations, transaction)?;
+    let changed: Vec<(FileId, Vec<TextRange>)> = edited_files
+        .into_iter()
+        .filter_map(|file_id| {
+            let edit = transaction.pending_text_edit(file_id)?;
+            Some((file_id, changed_ranges(edit)))
+        })
+        .collect();
+    transaction.commit_to_db(db)?;
+    for (file_id, ranges) in changed {
+        add_reformat_edit(db, transaction, file_id, &ranges)?;
+    }
     let moves =
         move_files_or_directories(db, transaction, files_or_directories_to_move, new_parent)?;
     transaction.commit_to_db(db)?;
@@ -300,7 +326,12 @@ fn move_files_and_mod_declarations(
         }
         moved_files.insert(moved_file);
     }
-    Ok(moved_files)
+    let vfs = db.vfs();
+    let file_moves = moves
+        .iter()
+        .filter_map(|(from, to)| Some((vfs.file_id(from)?, vfs.file_id(to)?)))
+        .collect();
+    Ok((moved_files, file_moves))
 }
 
 fn move_mod_declaration(
@@ -309,7 +340,7 @@ fn move_mod_declaration(
     target_mod: &AnyRsMod,
     old_mod_declarations_all: &[RsModDeclUsageInfo],
     transaction: &mut PsiTransaction,
-) -> Result<(), PsiTransactionError> {
+) -> Result<Vec<FileId>, PsiTransactionError> {
     let psi_factory = RsPsiFactory::new();
     let mut old_mod_declarations_by_file: IndexMap<&RsFile, Vec<&RsModDeclUsageInfo>> =
         IndexMap::new();
@@ -341,10 +372,10 @@ fn move_mod_declaration(
         let editor = editor_for(&mut editors, &target_mod.syntax(db))?;
         insert_mod_decls(db, editor, &psi_factory, target_mod, &new_mod_declarations);
     }
-    for editor in editors.into_values() {
-        transaction.add_syntax_edit(editor)?;
-    }
-    Ok(())
+    editors
+        .into_values()
+        .map(|editor| transaction.add_syntax_edit(editor))
+        .collect()
 }
 
 /// Deletes `element` together with the whitespace that separated it from its siblings, so that
@@ -538,9 +569,10 @@ pub(crate) fn move_files_or_directories(
         match element {
             FileOrDirectory::File(path) => {
                 let is_in_new_parent = path.parent().as_ref() == Some(new_parent);
-                if !is_in_new_parent && vfs.find_file(&destination).is_none() {
-                    moves.insert(path.clone(), destination);
+                if is_in_new_parent || vfs.find_file(&destination).is_some() {
+                    continue;
                 }
+                moves.insert(path.clone(), destination.clone());
             }
             FileOrDirectory::Directory(directory) => {
                 let Some(directory_file) = vfs.find_file(directory) else {
@@ -555,11 +587,9 @@ pub(crate) fn move_files_or_directories(
                 }
             }
         }
-    }
-    for (from, to) in &moves {
         transaction.add_file_system_edit(FileSystemEdit::Move {
-            from: from.clone(),
-            to: to.clone(),
+            from: element.path().clone(),
+            to: destination,
         });
     }
     Ok(moves)
@@ -604,8 +634,9 @@ impl RsMoveFilesOrDirectoriesProcessorExt for AnyRsMod {
 }
 
 /// Inserts the mod declarations after the last mod declaration (or `use` item) of `module`, or
-/// before its first item. The declarations are inserted in order, like repeated calls of
-/// [`RsMoveFilesOrDirectoriesProcessorExt::insert_mod_decl`] would do.
+/// before its first item, like repeated calls of
+/// [`RsMoveFilesOrDirectoriesProcessorExt::insert_mod_decl`] do. The whitespace around them is
+/// left to the formatter.
 fn insert_mod_decls(
     db: &RoverDb,
     editor: &mut SyntaxEditor,
@@ -613,26 +644,22 @@ fn insert_mod_decls(
     module: &AnyRsMod,
     mod_decls: &[SyntaxNode],
 ) {
+    let mut new: Vec<SyntaxElement> = mod_decls.iter().cloned().map(Into::into).collect();
     let mod_decl_items = module.children_of_type::<PsiNode<RsModDeclItem>>(db);
     let use_items = module.children_of_type::<PsiNode<RsUseItem>>(db);
     let anchor = match mod_decl_items.last_element(db) {
         Some(anchor) => Some(anchor.syntax(db)),
         None => use_items.last_element(db).map(|anchor| anchor.syntax(db)),
     };
-    let syntax = module.syntax(db);
     if let Some(anchor) = anchor {
         let is_last = SyntaxElement::from(anchor.clone())
             .next_sibling_or_token()
             .is_none();
-        for mod_decl in mod_decls {
-            editor.insert_all_after(
-                anchor.clone(),
-                vec![psi_factory.create_newline().into(), mod_decl.clone().into()],
-            );
-        }
         if is_last {
-            editor.insert_after(anchor, psi_factory.create_newline());
+            new.push(psi_factory.create_newline().into());
         }
+        insert_separator(psi_factory, anchor.last_token(), &mut new);
+        editor.insert_all_after(anchor, new);
         return;
     }
 
@@ -647,20 +674,41 @@ fn insert_mod_decls(
         });
     match first_item {
         Some(first_item) => {
-            for mod_decl in mod_decls {
-                editor.insert_all_before(
-                    first_item.clone(),
-                    vec![mod_decl.clone().into(), psi_factory.create_newline().into()],
-                );
-            }
+            insert_separator(psi_factory, first_item.prev_token(), &mut new);
+            editor.insert_all_before(first_item, new);
         }
         None => {
-            for mod_decl in mod_decls {
-                editor.append_child(&syntax, mod_decl.clone());
+            let syntax = module.syntax(db);
+            new.push(psi_factory.create_newline().into());
+            insert_separator(psi_factory, syntax.last_token(), &mut new);
+            for element in new {
+                editor.append_child(&syntax, element);
             }
-            editor.append_child(&syntax, psi_factory.create_newline());
         }
     }
+}
+
+/// Prepends to the inserted elements `new` the whitespace they need to be separated from the
+/// preceding token `left`, like IntelliJ's `CodeEditUtil` does when adding elements.
+fn insert_separator(
+    psi_factory: &RsPsiFactory,
+    left: Option<SyntaxToken>,
+    new: &mut Vec<SyntaxElement>,
+) {
+    let right = match new.first() {
+        Some(SyntaxElement::Node(node)) => node.first_token(),
+        Some(SyntaxElement::Token(token)) => Some(token.clone()),
+        None => None,
+    };
+    let (Some(left), Some(right)) = (left, right) else {
+        return;
+    };
+    let separator = match space_existence_type_between_tokens(&left.into(), &right.into()) {
+        SpaceRequirements::MustLineBreak => psi_factory.create_newline(),
+        SpaceRequirements::Must => psi_factory.create_whitespace(" "),
+        SpaceRequirements::May | SpaceRequirements::MustNot => return,
+    };
+    new.insert(0, separator.into());
 }
 
 #[cfg(test)]
@@ -695,7 +743,7 @@ mod tests {
         let db = RoverDb::new();
         assert_eq!(
             with_mod_decl_inserted(&db, "use a::b;\nmod x;\nfn f() {}\n", false),
-            "use a::b;\nmod x;\nmod foo;\nfn f() {}\n"
+            "use a::b;\nmod x;mod foo;\nfn f() {}\n"
         );
     }
 
@@ -704,7 +752,7 @@ mod tests {
         let db = RoverDb::new();
         assert_eq!(
             with_mod_decl_inserted(&db, "use a::b;\nfn f() {}\n", false),
-            "use a::b;\nmod foo;\nfn f() {}\n"
+            "use a::b;mod foo;\nfn f() {}\n"
         );
     }
 
@@ -713,7 +761,7 @@ mod tests {
         let db = RoverDb::new();
         assert_eq!(
             with_mod_decl_inserted(&db, "mod x;", false),
-            "mod x;\nmod foo;\n"
+            "mod x;mod foo;\n"
         );
     }
 
@@ -722,9 +770,18 @@ mod tests {
         let db = RoverDb::new();
         assert_eq!(
             with_mod_decl_inserted(&db, "fn f() {}\n", false),
-            "mod foo;\nfn f() {}\n"
+            "mod foo;fn f() {}\n"
         );
         assert_eq!(with_mod_decl_inserted(&db, "", false), "mod foo;\n");
+    }
+
+    #[test]
+    fn mod_decl_is_separated_from_preceding_comment() {
+        let db = RoverDb::new();
+        assert_eq!(
+            with_mod_decl_inserted(&db, "//! comment", false),
+            "//! comment\nmod foo;\n"
+        );
     }
 
     #[test]
@@ -732,7 +789,7 @@ mod tests {
         let db = RoverDb::new();
         assert_eq!(
             with_mod_decl_inserted(&db, "mod m {}", true),
-            "mod m {mod foo;\n}"
+            "mod m {mod foo;}"
         );
     }
 

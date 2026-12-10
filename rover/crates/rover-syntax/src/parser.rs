@@ -32,7 +32,7 @@ use crate::green::{GreenElement, GreenLazyNode, GreenNode, RawSyntaxKind};
 use crate::lexer::{Lexer, RsLexer};
 use crate::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use crate::token_set::TokenSet;
-use crate::token_type::{RS_ALL_STRING_LITERALS, RS_COMMENTS, token_set_of};
+use crate::token_type::{RS_ALL_STRING_LITERALS, RS_COMMENTS, RS_DOC_COMMENTS, token_set_of};
 
 pub use self::util::{create_adapted_rust_psi_builder, create_rust_psi_builder};
 
@@ -393,7 +393,13 @@ pub fn space_existence_type_between_tokens(
     if left_kind == Some(EOL_COMMENT) {
         return SpaceRequirements::MustLineBreak;
     }
-    let is_doc_leaf = |kind: Option<SyntaxKind>| kind.is_some_and(is_doc_comment_leaf_token);
+    // A doc comment is a single token here; its first and last leaves in IntelliJ's lazily
+    // parsed doc comment element are doc leaf tokens.
+    let is_doc_leaf = |kind: Option<SyntaxKind>| {
+        kind.is_some_and(|kind| {
+            is_doc_comment_leaf_token(kind) || RS_DOC_COMMENTS.contains(kind.raw())
+        })
+    };
     let parent_is_path = |element: &SyntaxElement| {
         element
             .parent()

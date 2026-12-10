@@ -23,7 +23,7 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ExtensionsRsTypeReferenceExt;
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
-use rover_db::edit::FileSystemEdit;
+use rover_db::edit::{FileSystemEdit, compose_text_edits};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsImplItem, RsModDeclItem, RsTraitItem};
@@ -34,6 +34,7 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashSet;
 
 use crate::docs::rs_documentation_provider::RsDocumentationProviderExt;
+use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, changed_ranges};
 use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::{
@@ -748,10 +749,31 @@ fn create_new_rust_file(
             ctx.transaction
                 .add_file_edit(file_id, text_edit.clone())
                 .map_err(|it| Some(it.to_string()))?;
-            edit = Some((file_id, text_edit));
+            let original_len = db
+                .file_text(file_id)
+                .map_or(TextSize::ZERO, |text| TextSize::of(&text));
+            edit = Some((file_id, original_len, text_edit));
         }
     }
     ctx.commit().map_err(|it| Some(it.to_string()))?;
+    let edit = match edit {
+        Some((file_id, original_len, text_edit)) => {
+            add_reformat_edit(
+                db,
+                &mut ctx.transaction,
+                file_id,
+                &changed_ranges(&text_edit),
+            )
+            .map_err(|it| Some(it.to_string()))?;
+            let text_edit = match ctx.transaction.pending_text_edit(file_id) {
+                Some(reformat) => compose_text_edits(original_len, &text_edit, reformat),
+                None => text_edit,
+            };
+            ctx.commit().map_err(|it| Some(it.to_string()))?;
+            Some((file_id, text_edit))
+        }
+        None => None,
+    };
     let file = db
         .vfs()
         .find_file(file_path)

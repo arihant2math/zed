@@ -919,7 +919,7 @@ fn doc_link_paths() {
 
 #[test]
 fn space_requirements() {
-    let parse = file("fn f() { a + b; x.y; } // c\nfn g() {}");
+    let parse = file("//! d\nfn f() { a + b; x.y; } // c\nfn g() {}");
     let root = parse.syntax_node();
     let tokens: Vec<SyntaxElement> = root
         .descendants_with_tokens()
@@ -947,6 +947,10 @@ fn space_requirements() {
     assert_eq!(
         space_existence_type_between_tokens(&find("+"), &find("+")),
         SpaceRequirements::May
+    );
+    assert_eq!(
+        space_existence_type_between_tokens(&find("//! d"), &find("fn")),
+        SpaceRequirements::MustLineBreak
     );
 }
 
