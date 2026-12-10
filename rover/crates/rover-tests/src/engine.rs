@@ -45,6 +45,7 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_cargo::toolchain::CargoCommandLine;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::framework::{
@@ -778,6 +779,16 @@ impl TestEngineHooks for RoverEngine {
         listener: &mut dyn FnMut(BuildViewEvent),
     ) -> HookResult<CargoBuildResult> {
         runconfig::build(db, configuration, indicator, listener)
+    }
+
+    fn perform_build_action(
+        &self,
+        db: &RoverDb,
+        selected_configuration: Option<&CargoCommandConfiguration>,
+        indicator: Arc<dyn BuildProgress>,
+        listener: &mut dyn FnMut(BuildViewEvent),
+    ) -> HookResult<Option<CargoCommandLine>> {
+        runconfig::perform_build_action(db, selected_configuration, indicator, listener)
     }
 
     fn test_location(&self, db: &RoverDb, url: &str) -> HookResult<Option<(FileId, TextSize)>> {

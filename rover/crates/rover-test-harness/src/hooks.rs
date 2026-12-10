@@ -13,6 +13,7 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_cargo::toolchain::CargoCommandLine;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::framework::suggested_refactoring::{ErrorLevel, Signature, TextFragment};
@@ -408,6 +409,8 @@ pub enum RunConfigurationProducerKind {
     Test,
     /// `CargoBenchRunConfigurationProducer`.
     Bench,
+    /// `CompositeCargoRunConfigurationProducer`: the first of the others that applies.
+    Composite,
 }
 
 /// What a run configuration is created for, IntelliJ's `ConfigurationContext`.
@@ -1445,6 +1448,21 @@ pub trait TestEngineHooks: Send + Sync {
         _listener: &mut dyn FnMut(BuildViewEvent),
     ) -> HookResult<CargoBuildResult> {
         Err(HookError::Unwired("build"))
+    }
+
+    /// `RsBuildAction.performForContext`: with the build tool window, `CargoBuildTaskRunner`
+    /// building the module with `CargoBuildManager.build`, either the build configuration of
+    /// `selected_configuration` (`RunManager.selectedConfiguration`) or all Cargo projects.
+    /// Returns `CargoBuildManager.lastBuildCommandLine`, the command line of the last build
+    /// started, if any.
+    fn perform_build_action(
+        &self,
+        _db: &RoverDb,
+        _selected_configuration: Option<&CargoCommandConfiguration>,
+        _indicator: Arc<dyn BuildProgress>,
+        _listener: &mut dyn FnMut(BuildViewEvent),
+    ) -> HookResult<Option<CargoCommandLine>> {
+        Err(HookError::Unwired("perform_build_action"))
     }
 
     /// Where the test tree node with the location URL `url` (`cargo:test://...`) navigates

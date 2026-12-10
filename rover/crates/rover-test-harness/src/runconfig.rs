@@ -121,8 +121,10 @@ impl ToolchainFixture {
         self.create_run_configuration_from_context(RunConfigurationProducerKind::Bench, location)
     }
 
+    /// `createRunnerAndConfigurationSettingsFromContext(producer, location)`: the configuration
+    /// `producer` creates from the file or directory `location`, or the caret of the editor.
     #[track_caller]
-    fn create_run_configuration_from_context(
+    pub fn create_run_configuration_from_context(
         &self,
         producer: RunConfigurationProducerKind,
         location: Option<FileId>,

@@ -8,9 +8,11 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use rover_base::cancel::{CancellationSource, CancellationToken};
+use rover_cargo::toolchain::CargoCommandLine;
 use rover_ide::runconfig::buildtool::{
     BuildEvent, BuildEventId, BuildProgress, CargoBuildResult, EventResult, MessageEventKind,
 };
+use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rustc_hash::FxHashMap;
 
 use crate::hooks::{BuildViewEvent, expect_hook};
@@ -539,6 +541,8 @@ pub struct CargoBuildFixture {
     fixture: ToolchainFixture,
     test_build_view_manager: TestBuildViewManager,
     mock_progress_indicator: Arc<MockProgressIndicator>,
+    selected_configuration: Option<CargoCommandConfiguration>,
+    last_build_command_line: Option<CargoCommandLine>,
 }
 
 impl Deref for CargoBuildFixture {
@@ -564,6 +568,8 @@ impl CargoBuildFixture {
                 fixture,
                 test_build_view_manager: TestBuildViewManager::new(),
                 mock_progress_indicator: Arc::new(MockProgressIndicator::new()),
+                selected_configuration: None,
+                last_build_command_line: None,
             },
             body,
         );
@@ -588,6 +594,40 @@ impl CargoBuildFixture {
             indicator,
             &mut |event| view.on_event(event),
         ))
+    }
+
+    /// `RunManager.selectedConfiguration = configuration`.
+    pub fn set_selected_configuration(&mut self, configuration: Option<CargoCommandConfiguration>) {
+        self.selected_configuration = configuration;
+    }
+
+    /// `RunManager.selectedConfiguration`.
+    pub fn selected_configuration(&self) -> Option<&CargoCommandConfiguration> {
+        self.selected_configuration.as_ref()
+    }
+
+    /// Performs the `Rust.Build` action, `RsBuildAction.performForContext`, and waits for the
+    /// builds it starts to finish.
+    #[track_caller]
+    pub fn perform_build_action(&mut self) {
+        self.fixture.save_all_documents();
+        let indicator: Arc<dyn BuildProgress> = self.mock_progress_indicator.clone();
+        let view = &mut self.test_build_view_manager;
+        let command_line = expect_hook(self.fixture.hooks().perform_build_action(
+            self.fixture.db(),
+            self.selected_configuration.as_ref(),
+            indicator,
+            &mut |event| view.on_event(event),
+        ));
+        if command_line.is_some() {
+            self.last_build_command_line = command_line;
+        }
+    }
+
+    /// `CargoBuildManager.lastBuildCommandLine`: the command line of the last build started by
+    /// [`CargoBuildFixture::perform_build_action`].
+    pub fn last_build_command_line(&self) -> Option<&CargoCommandLine> {
+        self.last_build_command_line.as_ref()
     }
 
     /// `buildProject()` with the default `build` command.

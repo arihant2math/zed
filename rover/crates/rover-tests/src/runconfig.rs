@@ -37,7 +37,7 @@ pub(crate) fn register_toolchain_tests(
 }
 
 /// Registers test methods of `class` running on a [`CargoBuildFixture`].
-fn register_build_tests(
+pub(crate) fn register_build_tests(
     runner: &mut CorpusRunner,
     class: &str,
     tests: Tests<'_, CargoBuildFixture>,

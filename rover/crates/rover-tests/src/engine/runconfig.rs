@@ -9,20 +9,25 @@ use std::sync::atomic::Ordering;
 
 use rover_base::bundle::RsBundle;
 use rover_base::cancel::CancellationToken;
+use rover_base::experiments::RsExperiments;
 use rover_base::ids::FileId;
 use rover_base::notifications::{NotificationSink, RecordingNotificationSink};
-use rover_base::openapiext::{CommandLineExt, ProcessListener, ProcessOutputType};
+use rover_base::openapiext::{
+    CommandLineExt, ProcessListener, ProcessOutputType, is_feature_enabled,
+};
 use rover_base::text::TextSize;
 use rover_base::user_data::UserDataMap;
 use rover_cargo::project::model::impl_::TestCargoProjectsServiceImpl;
 use rover_cargo::toolchain::impl_::CompilerArtifactMessage;
 use rover_cargo::toolchain::tools::{CargoExt, TEST_NOCAPTURE_ENABLED};
 use rover_cargo::toolchain::{CargoCommandLine, EnvironmentVariablesData};
+use rover_cargo::util::CargoArgsParser;
 use rover_cargo::util::ansi::AnsiEscapeDecoder;
 use rover_core::psi::element::{PsiElement as _, PsiNode, RsNode};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_db::index::GlobalSearchScope;
+use rover_ide::actions::RsBuildAction;
 use rover_ide::framework::find_element_at;
 use rover_ide::runconfig::CargoTestRunState;
 use rover_ide::runconfig::buildtool::{
@@ -31,14 +36,18 @@ use rover_ide::runconfig::buildtool::{
 };
 use rover_ide::runconfig::command::{
     CargoCommandConfiguration, CargoExecutableRunConfigurationProducer,
-    CargoRunConfigurationProducer, CleanConfiguration, ConfigurationContext, ContextElement,
-    Location,
+    CargoRunConfigurationProducer, CleanConfiguration, CompositeCargoRunConfigurationProducer,
+    ConfigurationContext, ContextElement, Location, ParsedCommand,
 };
+use rover_ide::runconfig::target::UtilsCargoCommandConfigurationExt;
 use rover_ide::runconfig::test::{
     CargoBenchRunConfigurationProducer, CargoTestEventsConverter, CargoTestLocator,
     CargoTestRunConfigurationProducer, ServiceMessageBuilder, ServiceMessageVisitor,
 };
-use rover_ide::runconfig::utils::add_format_json_option;
+use rover_ide::runconfig::utils::{
+    add_format_json_option, build_project, create_cargo_command_run_configuration,
+    has_cargo_project,
+};
 use rover_syntax::ast_traits::support;
 use rover_syntax::generated::SyntaxKind;
 use rover_test_harness::hooks::{
@@ -90,6 +99,9 @@ fn with_producer<R>(
         }
         RunConfigurationProducerKind::Test => f(&CargoTestRunConfigurationProducer::new()),
         RunConfigurationProducerKind::Bench => f(&CargoBenchRunConfigurationProducer::new()),
+        RunConfigurationProducerKind::Composite => {
+            f(&CompositeCargoRunConfigurationProducer::new())
+        }
     }
 }
 
@@ -393,6 +405,18 @@ pub fn build(
     indicator: Arc<dyn BuildProgress>,
     listener: &mut dyn FnMut(BuildViewEvent),
 ) -> HookResult<CargoBuildResult> {
+    build_recording_command_line(db, configuration, indicator, listener, &mut None)
+}
+
+/// [`build`], storing the command line of the build in `last_build_command_line` once the
+/// build is about to start, `CargoBuildManager.lastBuildCommandLine`.
+fn build_recording_command_line(
+    db: &RoverDb,
+    configuration: &CargoCommandConfiguration,
+    indicator: Arc<dyn BuildProgress>,
+    listener: &mut dyn FnMut(BuildViewEvent),
+    last_build_command_line: &mut Option<CargoCommandLine>,
+) -> HookResult<CargoBuildResult> {
     let canceled = CargoBuildResult::new(false, true, 0, 0, 0, 0, String::new());
     let CleanConfiguration::Ok(clean) = configuration.clean(db) else {
         return Ok(canceled);
@@ -406,6 +430,7 @@ pub fn build(
     };
     let context_projects = cargo_projects(db)?;
     let command_line = cargo_build_patch(clean.cmd.clone());
+    *last_build_command_line = Some(command_line.clone());
     let project_data = db.service_or_register(|| Arc::new(ProjectBuildData::default()));
     let notifications: Arc<dyn NotificationSink> = Arc::new(RecordingNotificationSink::default());
     let task_name = RsBundle::message("progress.title.build", &[]);
@@ -485,6 +510,154 @@ pub fn build(
         .result
         .get()
         .map_err(|error| HookError::Failed(format!("the build failed: {error:?}")))
+}
+
+const BUILDABLE_COMMANDS: [&str; 3] = ["run", "test", "bench"];
+
+/// `RsBuildAction.performForContext`: `ProjectTaskManager.buildAllModules` run by
+/// `CargoBuildTaskRunner` with the build tool window, `Project.buildProject` without it.
+pub fn perform_build_action(
+    db: &RoverDb,
+    selected_configuration: Option<&CargoCommandConfiguration>,
+    indicator: Arc<dyn BuildProgress>,
+    listener: &mut dyn FnMut(BuildViewEvent),
+) -> HookResult<Option<CargoCommandLine>> {
+    let mut last_build_command_line = None;
+    if !is_feature_enabled(RsExperiments::BUILD_TOOL_WINDOW)
+        || selected_configuration.is_some_and(CargoCommandConfiguration::has_remote_target)
+    {
+        RsBuildAction.perform_for_context(db);
+        return Ok(last_build_command_line);
+    }
+    if !can_run_module_build_task(db, selected_configuration) {
+        return Ok(last_build_command_line);
+    }
+    for configuration in expand_module_build_task(db, selected_configuration) {
+        let result = build_recording_command_line(
+            db,
+            &configuration,
+            indicator.clone(),
+            listener,
+            &mut last_build_command_line,
+        )?;
+        if result.canceled || !result.succeeded {
+            break;
+        }
+    }
+    Ok(last_build_command_line)
+}
+
+/// `CargoBuildTaskRunner.canRun` for the `ModuleBuildTask` of the project.
+fn can_run_module_build_task(
+    db: &RoverDb,
+    selected_configuration: Option<&CargoCommandConfiguration>,
+) -> bool {
+    has_cargo_project(db) || selected_configuration.is_some_and(is_build_tool_window_available)
+}
+
+/// `CargoBuildManager.isBuildToolWindowAvailable` of a configuration building before it runs.
+fn is_build_tool_window_available(configuration: &CargoCommandConfiguration) -> bool {
+    is_feature_enabled(RsExperiments::BUILD_TOOL_WINDOW)
+        && (!configuration.has_remote_target() || configuration.build_target.is_local())
+}
+
+/// `CargoBuildTaskRunner.expandTask`: the build configuration of the selected configuration,
+/// or `cargo build --all` for every Cargo project.
+fn expand_module_build_task(
+    db: &RoverDb,
+    selected_configuration: Option<&CargoCommandConfiguration>,
+) -> Vec<CargoCommandConfiguration> {
+    if let Some(selected_configuration) = selected_configuration {
+        return get_build_configuration(selected_configuration)
+            .into_iter()
+            .collect();
+    }
+    build_project(db)
+        .into_iter()
+        .map(|(_, command_line)| {
+            let mut configuration = create_cargo_command_run_configuration(db, &command_line, None);
+            configuration.emulate_terminal = false;
+            configuration
+        })
+        .collect()
+}
+
+/// `CargoBuildManager.isBuildConfiguration`.
+fn is_build_configuration(configuration: &CargoCommandConfiguration) -> bool {
+    let Some(parsed) = ParsedCommand::parse(&configuration.command) else {
+        return false;
+    };
+    match parsed.command.as_str() {
+        "build" | "check" | "clippy" => true,
+        "test" | "bench" => {
+            CargoArgsParser::parse_args(&parsed.command, &parsed.additional_arguments)
+                .command_arguments
+                .iter()
+                .any(|it| it == "--no-run")
+        }
+        _ => false,
+    }
+}
+
+/// `CargoBuildManager.getBuildConfiguration`: the configuration building what `configuration`
+/// runs.
+fn get_build_configuration(
+    configuration: &CargoCommandConfiguration,
+) -> Option<CargoCommandConfiguration> {
+    if is_build_configuration(configuration) {
+        return Some(configuration.clone());
+    }
+    let parsed = ParsedCommand::parse(&configuration.command)?;
+    if !BUILDABLE_COMMANDS.contains(&parsed.command.as_str()) {
+        return None;
+    }
+    let mut command_arguments =
+        CargoArgsParser::parse_args(&parsed.command, &parsed.additional_arguments)
+            .command_arguments;
+    command_arguments.extend(configuration.local_build_args_for_remote_run(&[]));
+
+    // https://github.com/intellij-rust/intellij-rust/issues/3707
+    if parsed.command == "test" && command_arguments.iter().any(|it| it == "--doc") {
+        return None;
+    }
+
+    let build_command: &[&str] = match parsed.command.as_str() {
+        "run" => &["build"],
+        "test" => &["test", "--no-run"],
+        "bench" => &["bench", "--no-run"],
+        _ => return None,
+    };
+    let toolchain = parsed.toolchain.map(|it| format!("+{it}"));
+    let mut build_configuration = configuration.clone();
+    build_configuration.name = format!("Build `{}`", build_configuration.name);
+    build_configuration.command = toolchain
+        .iter()
+        .map(String::as_str)
+        .chain(build_command.iter().copied())
+        .chain(command_arguments.iter().map(String::as_str))
+        .map(escape_parameter)
+        .collect::<Vec<_>>()
+        .join(" ");
+    build_configuration.emulate_terminal = false;
+    // Building requires neither root privileges nor input.
+    build_configuration.with_sudo = false;
+    build_configuration.set_redirect_input(false);
+    if !build_configuration.build_target.is_remote() {
+        build_configuration.set_default_target_name(None);
+    }
+    Some(build_configuration)
+}
+
+/// `ParametersListUtil.escape`: quotes an argument so that `ParametersListUtil.parse` reads it
+/// back.
+fn escape_parameter(argument: &str) -> String {
+    let mut escaped = argument.replace('"', "\\\"");
+    if escaped.is_empty() || escaped.contains(char::is_whitespace) || escaped.contains('|') {
+        let trailing_backslashes = escaped.len() - escaped.trim_end_matches('\\').len();
+        escaped = format!("\"{escaped}\"");
+        escaped.push_str(&"\\".repeat(trailing_backslashes));
+    }
+    escaped
 }
 
 /// Splits the output of a build into lines; progress messages end with `\r` instead of `\n`
