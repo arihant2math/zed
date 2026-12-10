@@ -20,6 +20,8 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, inserted_ranges};
+
 /// A usage of the converted struct or of one of its fields. `field_name` is the new name of the
 /// field for field usages, and `None` for usages of the struct itself.
 pub struct RsConvertToNamedFieldsUsageInfo {
@@ -144,8 +146,20 @@ impl RsConvertToNamedFieldsProcessor {
             self.convert_fields(db, &factory, &element_node, editor);
         }
 
+        let mut files = Vec::with_capacity(editors.len());
         for (_, editor) in editors {
-            transaction.add_syntax_edit(editor)?;
+            files.push(transaction.add_syntax_edit(editor)?);
+        }
+        let inserted: Vec<_> = files
+            .into_iter()
+            .filter_map(|file_id| {
+                let edit = transaction.pending_text_edit(file_id)?;
+                Some((file_id, inserted_ranges(edit)))
+            })
+            .collect();
+        transaction.commit_to_db(db)?;
+        for (file_id, ranges) in &inserted {
+            add_reformat_edit(db, transaction, *file_id, ranges)?;
         }
         Ok(())
     }
@@ -366,7 +380,7 @@ mod tests {
     fn converts_struct_fields() {
         assert_eq!(
             convert("struct S(pub u32, i32);"),
-            "struct S{pub _0: u32,\n_1: i32,\n}"
+            "struct S {\n    pub _0: u32,\n    _1: i32,\n}"
         );
     }
 
@@ -374,7 +388,7 @@ mod tests {
     fn converts_struct_with_where_clause() {
         assert_eq!(
             convert("struct S<T>(T) where T: Copy ;"),
-            "struct S<T> where T: Copy{_0: T,\n}"
+            "struct S<T> where T: Copy {\n    _0: T,\n}"
         );
     }
 }
