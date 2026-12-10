@@ -590,7 +590,16 @@ fn insert_all_before_first_item(
             let normalized = RsPsiFactory::new().create_whitespace(&format!("\n{indent}"));
             editor.replace(whitespace, normalized);
         }
-        new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+        // The formatter puts a blank line only between top level items.
+        let is_top_level_macro_call = first_item.as_ref().is_some_and(|first_item| {
+            first_item.kind() == SyntaxKind::MACRO_CALL.raw()
+                && first_item
+                    .parent()
+                    .is_some_and(|parent| matches!(parent.kind(), k if k == SyntaxKind::FILE.raw() || k == SyntaxKind::MOD_ITEM.raw()))
+        });
+        if !is_top_level_macro_call {
+            new.push(RsPsiFactory::new().create_whitespace(&format!("\n{indent}")).into());
+        }
     }
     let anchor = if first_item.is_none() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
