@@ -685,6 +685,31 @@ fn function_bodies_are_lazy() {
 }
 
 #[test]
+fn reparsed_files_reuse_parsed_function_bodies() {
+    let function_blocks = |root: &SyntaxNode| -> Vec<SyntaxNode> {
+        root.children()
+            .filter(|node| node.kind() == FUNCTION.raw())
+            .filter_map(|function| function.children().find(|node| node.kind() == BLOCK.raw()))
+            .collect()
+    };
+    let old = file("fn f() { a + b; }\nfn g() { foo!(x); }\nfn h() {}");
+    let old_root = old.syntax_node();
+    let _ = old.syntax_errors();
+    let new_text = "fn f() { a + b; }\nfn g() { foo!(x); }\nfn h() { c }";
+    let new = file(new_text);
+    let new_root = new.syntax_node();
+    new_root.green().reuse_parsed_lazy_nodes(old_root.green());
+
+    let blocks = function_blocks(&new_root);
+    let old_blocks = function_blocks(&old_root);
+    assert!(!blocks[0].green().is_unparsed_lazy());
+    assert!(!blocks[1].green().is_unparsed_lazy());
+    assert!(blocks[2].green().is_unparsed_lazy());
+    assert_eq!(blocks[1].green().children(), old_blocks[1].green().children());
+    assert_eq!(psi_dump(&new_root), psi_dump(&file(new_text).syntax_node()));
+}
+
+#[test]
 fn macro_call_arguments_are_lazy() {
     let parse = file("foo!(a, b + c, $x [ { } ]);");
     let argument = parse

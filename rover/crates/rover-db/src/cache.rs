@@ -10,7 +10,9 @@ use std::sync::{Arc, LazyLock};
 
 use dashmap::DashMap;
 use parking_lot::{Mutex, RwLock};
+use rayon::prelude::*;
 use rover_base::ids::{CratePersistentId, FileId, TreeId};
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::stdext::{mark_stack, recursion_guard};
 use rover_syntax::ptr::NodeKey;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
@@ -188,7 +190,7 @@ impl Default for CacheConfig {
         CacheConfig {
             max_global_entries: 100_000,
             max_entries_per_tree: 50_000,
-            max_ephemeral_trees: 1024,
+            max_ephemeral_trees: 8192,
         }
     }
 }
@@ -442,13 +444,17 @@ impl CacheStorage {
 
     /// Drops all values owned by nodes of `tree_id` or by the tree itself.
     pub fn drop_tree(&self, tree_id: TreeId) {
-        if self.trees.remove(&tree_id).is_some() && !tree_id.is_physical() {
+        let Some((_, caches)) = self.trees.remove(&tree_id) else {
+            return;
+        };
+        if !tree_id.is_physical() {
             let _ =
                 self.ephemeral_trees
                     .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
                         Some(count.saturating_sub(1))
                     });
         }
+        drop_in_background(caches);
     }
 
     /// Drops the values of the tree of `relocation` like [`CacheStorage::drop_tree`], except
@@ -466,37 +472,46 @@ impl CacheStorage {
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
             return;
         };
-        let mut relocated = FileCaches::default();
-        for (key, entry) in caches.entries {
-            let Some(relocate) = entry.relocate else {
-                continue;
-            };
-            let CacheOwner::Node(node) = key.owner else {
-                continue;
-            };
-            if entry.stamp != stamp(revisions, &key, entry.deps) {
-                continue;
-            }
-            let Some(node) = relocation.relocate_owner(node) else {
-                continue;
-            };
-            let Some(value) = relocate(&*entry.value, relocation) else {
-                continue;
-            };
-            let key = CacheKey {
-                owner: CacheOwner::Node(node),
-                ..key
-            };
-            let stamp = entry.stamp.wrapping_add(shift.of(entry.deps));
-            relocated.entries.insert(
-                key,
-                CacheEntry {
+        let relocate_entry = |(key, entry): (CacheKey, CacheEntry)| {
+            let new_entry = entry.relocate.and_then(|relocate| {
+                let CacheOwner::Node(node) = key.owner else {
+                    return None;
+                };
+                if entry.stamp != stamp(revisions, &key, entry.deps) {
+                    return None;
+                }
+                let node = relocation.relocate_owner(node)?;
+                let value = relocate(&*entry.value, relocation)?;
+                let key = CacheKey {
+                    owner: CacheOwner::Node(node),
+                    ..key
+                };
+                let entry = CacheEntry {
                     value,
-                    stamp,
-                    ..entry
-                },
-            );
+                    deps: entry.deps,
+                    stamp: entry.stamp.wrapping_add(shift.of(entry.deps)),
+                    last_access: AtomicU64::new(entry.last_access.load(Ordering::Relaxed)),
+                    relocate: entry.relocate,
+                };
+                Some((key, entry))
+            });
+            (new_entry, entry.value)
+        };
+        let entries: Vec<(CacheKey, CacheEntry)> = caches.entries.into_iter().collect();
+        let results: Vec<_> = if entries.len() < PARALLEL_RELOCATION_THRESHOLD {
+            entries.into_iter().map(relocate_entry).collect()
+        } else {
+            relocation_pool().install(|| entries.into_par_iter().map(relocate_entry).collect())
+        };
+        let mut relocated = FileCaches::default();
+        let mut stale = Vec::with_capacity(results.len());
+        for (new_entry, value) in results {
+            if let Some((key, entry)) = new_entry {
+                relocated.entries.insert(key, entry);
+            }
+            stale.push(value);
         }
+        drop_in_background(stale);
         if !relocated.entries.is_empty() {
             self.trees.insert(tree_id, relocated);
         }
@@ -537,6 +552,33 @@ impl fmt::Debug for CacheStorage {
             .field("trees", &self.trees.len())
             .field("global", &self.global.len())
             .finish()
+    }
+}
+
+/// The number of cached values of a tree from which on they are relocated in parallel.
+const PARALLEL_RELOCATION_THRESHOLD: usize = 256;
+
+/// The threads relocating cached values while the writer that changed a file waits: apart
+/// from the global pool, which may be busy with long background work.
+fn relocation_pool() -> &'static rayon::ThreadPool {
+    static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
+        let threads = std::thread::available_parallelism().map_or(1, |it| it.get().min(8));
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .thread_name(|index| format!("rover-relocate-{index}"))
+            .build()
+            .expect("failed to start the relocation threads")
+    });
+    &POOL
+}
+
+/// Drops `value` on a thread of the global thread pool: dropping large caches and trees takes
+/// long enough to delay the writer that discards them.
+pub fn drop_in_background<T: Send + 'static>(value: T) {
+    if is_unit_test_mode() {
+        drop(value);
+    } else {
+        rayon::spawn(move || drop(value));
     }
 }
 

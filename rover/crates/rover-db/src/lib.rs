@@ -16,7 +16,7 @@ pub mod revision;
 pub mod services;
 pub mod stubs;
 
-pub use crate::cache::{CacheKey, CacheNs, CacheOwner, Deps, ProjectCache};
+pub use crate::cache::{CacheKey, CacheNs, CacheOwner, Deps, ProjectCache, drop_in_background};
 pub use crate::db::{AppliedChange, Change, ChangeError, DbSnapshot, RoverDb, StructureChange};
 pub use crate::index::{GlobalSearchScope, IndexNotReady, StubIndex};
 pub use crate::preserved::{PreservedCache, PreservedStats, Rebind};

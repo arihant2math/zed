@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 
-use rover_base::cancel::Cancelled;
+use rover_base::cancel::{Cancelled, check_canceled_current};
 use rover_base::colors::RsColor;
 use rover_base::ids::{FileId, TreeId};
 use rover_base::openapiext::is_unit_test_mode;
@@ -616,11 +616,22 @@ impl ProblemsHolder {
 /// from macros to the macro calls and skipping elements that do not exist after expansion.
 pub struct RsProblemsHolder<'h> {
     pub holder: &'h mut ProblemsHolder,
+    /// Whether inspections that are not syntax-only apply to the file, once known.
+    is_file_applicable: Option<bool>,
 }
 
 impl<'h> RsProblemsHolder<'h> {
     pub fn new(holder: &'h mut ProblemsHolder) -> RsProblemsHolder<'h> {
-        RsProblemsHolder { holder }
+        RsProblemsHolder {
+            holder,
+            is_file_applicable: None,
+        }
+    }
+
+    /// Whether inspections that are not syntax-only apply to the file, computed by `compute`
+    /// for the first element visited.
+    pub fn is_file_applicable(&mut self, compute: impl FnOnce() -> bool) -> bool {
+        *self.is_file_applicable.get_or_insert_with(compute)
     }
 
     pub fn file_id(&self) -> FileId {
@@ -925,6 +936,7 @@ fn annotate_elements(
     holder: &mut AnnotationHolder,
 ) {
     for element in root.descendants_with_tokens() {
+        check_canceled_current();
         holder.set_current_element(element.text_range());
         for annotator in annotators {
             annotator.annotate(db, &element, holder);
@@ -1214,6 +1226,7 @@ fn inspect_elements(
 ) {
     let mut holder = RsProblemsHolder::new(holder);
     for element in root.descendants_with_tokens() {
+        check_canceled_current();
         inspection.visit(db, &element, &mut holder);
     }
 }

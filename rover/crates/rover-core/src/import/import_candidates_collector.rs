@@ -2,10 +2,11 @@
 
 use std::cell::OnceCell;
 use std::fmt;
+use std::hash::BuildHasher;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use rover_base::ids::CratePersistentId;
 use rover_base::openapiext::Testmark;
 use rover_base::settings::{ExclusionType, RsCodeInsightSettings, RsProjectCodeInsightSettings};
@@ -13,7 +14,7 @@ use rover_base::stdext::MultiMap;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_cargo::toolchain::RustChannel;
 use rover_cargo::util::AutoInjectedCrates;
-use rover_db::RoverDb;
+use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
 use rover_syntax::generated::nodes::{RsPath, RsTraitItem};
 use rover_syntax::literal::escape_identifier_if_needed;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
@@ -239,6 +240,120 @@ impl ImportCandidatesCollector {
     }
 }
 
+const ACCESSIBLE_TRAIT_PATHS: CacheNs = CacheNs::new("ACCESSIBLE_TRAIT_PATHS");
+
+/// How many sets of trait paths [`recent_trait_paths`] keeps.
+const ACCESSIBLE_TRAIT_PATHS_CAPACITY: usize = 16;
+
+/// The trait paths computed for the contexts completion was invoked in recently, the most
+/// recently used last. Entries are keyed by the def maps they were computed from, which are
+/// replaced on every change of their crates.
+#[derive(Default)]
+struct RecentTraitPaths(Mutex<Vec<(u64, Arc<FxHashSet<ModPath>>)>>);
+
+/// The trait paths cached under `key`, computed by `compute` if absent.
+fn recent_trait_paths(
+    db: &RoverDb,
+    key: u64,
+    compute: impl FnOnce() -> FxHashSet<ModPath>,
+) -> Arc<FxHashSet<ModPath>> {
+    let recent = db.cached(
+        CacheKey::project(ACCESSIBLE_TRAIT_PATHS),
+        Deps::CARGO,
+        || Arc::new(RecentTraitPaths::default()),
+    );
+    {
+        let mut entries = recent.0.lock();
+        if let Some(index) = entries.iter().position(|(it, _)| *it == key) {
+            let entry = entries.remove(index);
+            let paths = entry.1.clone();
+            entries.push(entry);
+            return paths;
+        }
+    }
+    let paths = Arc::new(compute());
+    let mut entries = recent.0.lock();
+    if entries.len() >= ACCESSIBLE_TRAIT_PATHS_CAPACITY {
+        entries.remove(0);
+    }
+    entries.push((key, paths.clone()));
+    paths
+}
+
+/// The paths of all traits that can be imported into a context, and of the traits already
+/// imported into it.
+struct AccessibleTraitPaths {
+    /// The traits reachable through the paths of other crates, the same for every mod of a
+    /// crate (only public items of other crates are visible).
+    of_other_crates: Arc<FxHashSet<ModPath>>,
+    /// The traits reachable through the paths of the crate of the context. Visibility only
+    /// depends on the path of the mod, so these are the same for all local scopes of a mod.
+    of_crate: Arc<FxHashSet<ModPath>>,
+    imported: FxHashSet<ModPath>,
+}
+
+impl AccessibleTraitPaths {
+    fn new(db: &RoverDb, context: &ImportContext) -> AccessibleTraitPaths {
+        let excluded_paths = get_excluded_paths(db, true);
+        let def_map = context.root_def_map();
+        let crate_ = def_map.crate_;
+        let mut mod_data = context.root_mod_data();
+        while let Some(parent) = &mod_data.context {
+            mod_data = parent;
+        }
+        let trait_paths = |of_crate: bool| {
+            get_mod_paths(db, context, |it| (it == crate_) == of_crate)
+                .iter()
+                .flat_map(|it| get_all_traits_paths_in_mod(context, it, &excluded_paths))
+                .collect()
+        };
+        let of_other_crates = recent_trait_paths(
+            db,
+            FxBuildHasher.hash_one((false, def_map.timestamp, &excluded_paths)),
+            || trait_paths(false),
+        );
+        let of_crate = recent_trait_paths(
+            db,
+            FxBuildHasher.hash_one((
+                true,
+                def_map.timestamp,
+                mod_data.timestamp,
+                &mod_data.path,
+                &excluded_paths,
+            )),
+            || trait_paths(true),
+        );
+        let mut paths = AccessibleTraitPaths {
+            of_other_crates,
+            of_crate,
+            imported: FxHashSet::default(),
+        };
+        // Suggest methods from excluded traits which are already imported.
+        let imported: Vec<ModPath> = context
+            .root_mod_data()
+            .visible_items
+            .read()
+            .values()
+            .flat_map(|per_ns| {
+                per_ns
+                    .types
+                    .into_iter()
+                    .filter(|it| it.is_trait)
+                    .map(|it| it.path)
+            })
+            .filter(|it| !paths.contains(it))
+            .collect();
+        paths.imported.extend(imported);
+        paths
+    }
+
+    fn contains(&self, path: &ModPath) -> bool {
+        self.of_crate.contains(path)
+            || self.of_other_crates.contains(path)
+            || self.imported.contains(path)
+    }
+}
+
 /// A scope entry that may be a method requiring its trait to be in scope.
 trait TraitSourceEntry: ScopeEntry {
     fn method_source(&self) -> Option<&TraitImplSource>;
@@ -260,7 +375,7 @@ impl TraitSourceEntry for AnyDotExprResolveVariant {
 }
 
 /// The paths of all traits importable into a context, and the context itself.
-type AccessibleTraits = Option<(FxHashSet<ModPath>, ImportContext)>;
+type AccessibleTraits = Option<(AccessibleTraitPaths, ImportContext)>;
 
 struct AccessibleTraitsFilter<'a, T: ScopeEntry> {
     db: &'a RoverDb,
@@ -288,26 +403,7 @@ impl<'a, T: ScopeEntry> AccessibleTraitsFilter<'a, T> {
             let db = self.db;
             let context = self.context.as_ref()?;
             let import_context = ImportContext::from_rs_element(db, context, Type::Other, None)?;
-            let excluded_paths = get_excluded_paths(db, true);
-            let mut trait_paths: FxHashSet<ModPath> = get_all_mod_paths(db, &import_context)
-                .iter()
-                .flat_map(|it| get_all_traits_paths_in_mod(&import_context, it, &excluded_paths))
-                .collect();
-            // Suggest methods from excluded traits which are already imported.
-            let root_traits: Vec<ModPath> = import_context
-                .root_mod_data()
-                .visible_items
-                .read()
-                .values()
-                .flat_map(|per_ns| {
-                    per_ns
-                        .types
-                        .into_iter()
-                        .filter(|it| it.is_trait)
-                        .map(|it| it.path)
-                })
-                .collect();
-            trait_paths.extend(root_traits);
+            let trait_paths = AccessibleTraitPaths::new(db, &import_context);
             Some((trait_paths, import_context))
         })
     }
@@ -450,6 +546,15 @@ impl fmt::Display for ModUsePath {
 }
 
 fn get_all_mod_paths(db: &RoverDb, context: &ImportContext) -> Vec<ModUsePath> {
+    get_mod_paths(db, context, |_| true)
+}
+
+/// The paths of the mods reachable from the roots of the crates accepted by `roots`.
+fn get_mod_paths(
+    db: &RoverDb,
+    context: &ImportContext,
+    roots: impl Fn(CratePersistentId) -> bool,
+) -> Vec<ModUsePath> {
     let crate_graph = db.crate_graph();
     let def_maps = get_initial_def_maps_to_search(db, context.root_def_map(), &*crate_graph);
     let explicit_crates: FxHashSet<CratePersistentId> = def_maps
@@ -458,7 +563,7 @@ fn get_all_mod_paths(db: &RoverDb, context: &ImportContext) -> Vec<ModUsePath> {
         .map(|(_, def_map)| def_map.crate_)
         .collect();
     let mut result = Vec::new();
-    for (crate_name, def_map) in &def_maps.all {
+    for (crate_name, def_map) in def_maps.all.iter().filter(|(_, it)| roots(it.crate_)) {
         let filter_crate = |crate_: CratePersistentId| {
             crate_ == def_map.crate_ || !explicit_crates.contains(&crate_)
         };
@@ -781,19 +886,24 @@ fn get_all_traits_paths_in_mod(
     entries
         .into_iter()
         .flat_map(|(name, per_ns)| {
-            let use_path = format!("{}::{name}", mod_path.path.join("::"));
             per_ns
                 .types
                 .into_iter()
                 .filter(|it| {
                     it.is_trait
                         && check_visibility(context, it, &mod_path.mod_)
-                        && !excluded_paths.contains(&use_path)
+                        && !is_excluded(excluded_paths, &mod_path.path, &name)
                 })
                 .map(|it| it.path)
                 .collect::<Vec<_>>()
         })
         .collect()
+}
+
+/// Whether `mod_path::name` is one of `excluded_paths`.
+fn is_excluded(excluded_paths: &[String], mod_path: &[SmolStr], name: &str) -> bool {
+    !excluded_paths.is_empty()
+        && excluded_paths.contains(&format!("{}::{name}", mod_path.join("::")))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

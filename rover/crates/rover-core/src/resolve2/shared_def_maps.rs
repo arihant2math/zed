@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_base::stdext::HashCode;
-use rover_base::vfs::VfsPath;
+use rover_base::vfs::InternedPaths;
 use rover_cargo::project::workspace::{PackageOrigin, TargetKind};
 use rover_db::RoverDb;
 use rover_db::stubs::StubTree;
@@ -38,7 +38,7 @@ struct SharedDefMap {
     crate_: CrateFingerprint,
     expansion_mode: MacroExpansionMode,
     /// The paths of the files interned when the def map was built, indexed by their ids.
-    vfs_paths: Vec<VfsPath>,
+    vfs_paths: InternedPaths,
     files: Vec<(FileId, Arc<str>)>,
     expansions: Vec<(
         HashCode,
@@ -179,14 +179,14 @@ impl SharedDefMap {
 /// Whether the files of `db` have the ids they had in the database that interned `paths`.
 /// File ids are assigned in the order files are discovered, so the ids of files `db` has not
 /// discovered yet are assigned by interning them in the same order.
-fn has_same_file_ids(db: &RoverDb, paths: &[VfsPath]) -> bool {
+fn has_same_file_ids(db: &RoverDb, paths: &InternedPaths) -> bool {
     let vfs = db.vfs();
     let interned = vfs.interned_paths();
     let common = interned.len().min(paths.len());
-    if interned[..common] != paths[..common] {
+    if !interned.has_same_prefix(paths, common) {
         return false;
     }
-    paths[common..].iter().enumerate().all(|(index, path)| {
+    paths.iter().skip(common).enumerate().all(|(index, path)| {
         usize::try_from(vfs.intern(path).0).is_ok_and(|id| id == common + index)
     })
 }

@@ -96,7 +96,9 @@ impl<T: RsLocalInspectionTool> LocalInspection for T {
         let Some(file) = RsFile::from_file_id(db, holder.file_id()) else {
             return;
         };
-        if !is_applicable_to(db, &file, RsLocalInspectionTool::is_syntax_only(self)) {
+        if !RsLocalInspectionTool::is_syntax_only(self)
+            && !holder.is_file_applicable(|| is_applicable_to(db, &file))
+        {
             return;
         }
         RsLocalInspectionTool::visit(self, db, element, holder);
@@ -109,10 +111,8 @@ impl<T: RsLocalInspectionTool> LocalInspection for T {
     }
 }
 
-fn is_applicable_to(db: &RoverDb, file: &RsFile, is_syntax_only: bool) -> bool {
-    if is_syntax_only {
-        return true;
-    }
+/// Whether inspections that are not syntax-only apply to `file`.
+fn is_applicable_to(db: &RoverDb, file: &RsFile) -> bool {
     if !is_deeply_enabled_by_cfg(db, file) {
         return false;
     }

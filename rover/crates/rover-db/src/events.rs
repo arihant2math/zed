@@ -20,6 +20,9 @@ pub struct FilesChanged {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RustStructureChanged {
     pub file: Option<FileId>,
+    /// Whether the change only touched the workspace, so that values computed for the
+    /// dependencies stay valid, see [`crate::revision::DbRevisions::deps_structure_stamp`].
+    pub in_workspace: bool,
 }
 
 /// A Rust file changed.
@@ -31,6 +34,9 @@ pub struct RustPsiChanged {
     /// so that handles of its nodes kept since before the change are stale, see
     /// [`crate::revision::DbRevisions::rust_structure_stamp`].
     pub moves_nodes: bool,
+    /// Whether the file belongs to the workspace: values computed for the dependencies never
+    /// refer to its nodes.
+    pub in_workspace: bool,
 }
 
 /// The Cargo project model changed.
@@ -138,11 +144,15 @@ mod tests {
         bus.emit(&SettingsChanged);
         bus.emit(&RustStructureChanged {
             file: Some(FileId(1)),
+            in_workspace: true,
         });
         assert_eq!(*seen.lock().unwrap(), vec![Some(FileId(1))]);
         bus.unsubscribe(id);
         assert!(!bus.has_listeners::<RustStructureChanged>());
-        bus.emit(&RustStructureChanged { file: None });
+        bus.emit(&RustStructureChanged {
+            file: None,
+            in_workspace: false,
+        });
         assert_eq!(seen.lock().unwrap().len(), 1);
     }
 

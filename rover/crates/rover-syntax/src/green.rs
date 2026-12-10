@@ -306,6 +306,49 @@ impl GreenNode {
         }
     }
 
+    /// Gives the unparsed lazy nodes of this tree the contents of the parsed lazy nodes of
+    /// `old` with the same kind and text, so that a reparsed file does not parse the function
+    /// bodies an edit left untouched once more. Lazy nodes are only looked for outside of
+    /// other lazy nodes.
+    pub fn reuse_parsed_lazy_nodes(&self, old: &GreenNode) {
+        let mut parsed = FxHashMap::default();
+        old.collect_parsed_lazy_nodes(&mut parsed);
+        if !parsed.is_empty() {
+            self.adopt_parsed_lazy_nodes(&parsed);
+        }
+    }
+
+    fn collect_parsed_lazy_nodes<'a>(
+        &'a self,
+        parsed: &mut FxHashMap<(RawSyntaxKind, &'a str), &'a [GreenChild]>,
+    ) {
+        if let Some(lazy) = self.lazy() {
+            if let Some(children) = lazy.parsed.get() {
+                parsed.insert((lazy.kind, lazy.text()), children);
+            }
+            return;
+        }
+        for child in self.0.children.iter() {
+            if let GreenElement::Node(node) = &child.element {
+                node.collect_parsed_lazy_nodes(parsed);
+            }
+        }
+    }
+
+    fn adopt_parsed_lazy_nodes(&self, parsed: &FxHashMap<(RawSyntaxKind, &str), &[GreenChild]>) {
+        if let Some(lazy) = self.lazy() {
+            if let Some(children) = parsed.get(&(lazy.kind, lazy.text())) {
+                let _ = lazy.parsed.set(children.to_vec().into_boxed_slice());
+            }
+            return;
+        }
+        for child in self.0.children.iter() {
+            if let GreenElement::Node(node) = &child.element {
+                node.adopt_parsed_lazy_nodes(parsed);
+            }
+        }
+    }
+
     /// Returns a copy of this node with the child at `index` replaced by `new_child`.
     pub fn replace_child(&self, index: usize, new_child: GreenElement) -> GreenNode {
         self.splice_children(index..index + 1, [new_child])

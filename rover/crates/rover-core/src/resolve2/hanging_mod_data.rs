@@ -51,17 +51,30 @@ pub fn get_hanging_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<RsM
                 .is_some_and(|file| file.as_code_fragment().is_some()),
         "a hanging scope is a block or a code fragment"
     );
-    if !should_create_hanging_mod_info(db, scope) {
-        return None;
-    }
-
-    let context_info = get_context_mod_info(db, &scope_to_element(scope)?)?;
-    Some(get_hanging_mod_info_with_context_info(
-        db,
-        scope,
-        &context_info,
-    ))
+    db.cached(
+        CacheKey::new(HANGING_MOD_INFO, scope.node_key()),
+        HANGING_MOD_INFO_DEPS,
+        || {
+            if !should_create_hanging_mod_info(db, scope) {
+                return None;
+            }
+            let context_info = get_context_mod_info(db, &scope_to_element(scope)?)?;
+            Some(get_hanging_mod_info_with_context_info(
+                db,
+                scope,
+                &context_info,
+            ))
+        },
+    )
 }
+
+const HANGING_MOD_INFO: CacheNs = CacheNs::new("HANGING_MOD_INFO");
+
+/// The dependencies of the cached infos of local scopes. Name resolution asks for the info of
+/// every enclosing scope of every path, while the info only changes with the PSI and the def
+/// maps.
+pub(crate) const HANGING_MOD_INFO_DEPS: Deps =
+    Deps::RUST_STRUCTURE.union(Deps::CARGO).union(Deps::PSI_ANY);
 
 pub fn get_tmp_mod_info(db: &RoverDb, scope: &PsiNode<RsModItem>) -> Option<RsModInfo> {
     let context = AnyRsMod::from_psi_node(scope.context(db)?)?;

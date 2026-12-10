@@ -170,9 +170,9 @@ impl FileData {
         let _ = self.stub.set(stub);
     }
 
-    /// The stub tree of the file if it is already built.
-    pub(crate) fn built_stub(&self) -> Option<Option<&Arc<StubTree>>> {
-        self.stub.get().map(Option::as_ref)
+    /// The stub tree of the file if it was built already, or found not to exist.
+    pub(crate) fn built_stub(&self) -> Option<Option<Arc<StubTree>>> {
+        self.stub.get().cloned()
     }
 
     /// The stub tree of the file, provided by `prebuilt` or built with `builder` from the loaded
@@ -306,6 +306,12 @@ impl FileStore {
 
     pub fn get(&self, file_id: FileId) -> Option<Arc<FileData>> {
         self.files.get(&file_id).map(|it| it.clone())
+    }
+
+    /// Applies `f` to the data of `file_id` without taking a reference to it: shared data of
+    /// hot files is accessed by many threads at once.
+    pub fn with<R>(&self, file_id: FileId, f: impl FnOnce(&FileData) -> R) -> Option<R> {
+        self.files.get(&file_id).map(|it| f(&it))
     }
 
     pub fn contains(&self, file_id: FileId) -> bool {

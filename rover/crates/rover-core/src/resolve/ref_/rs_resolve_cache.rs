@@ -10,7 +10,8 @@ use rover_base::ids::TreeId;
 use rover_base::openapiext::Testmark;
 use rover_base::stdext::{mark_stack, recursion_guard};
 use rover_db::events::{FilesChanged, RustPsiChanged, RustStructureChanged};
-use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
+use rover_db::index::SourceRootKind;
+use rover_db::{CacheKey, CacheNs, Deps, RoverDb, drop_in_background};
 use rover_syntax::generated::syntax_kind::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::TreeOrigin;
@@ -30,6 +31,9 @@ type ResolveMap = DashMap<NodeKey, CachedValue, FxBuildHasher>;
 pub struct RsResolveCache {
     /// Cleared on a Rust structure change.
     rust_structure_dependent_cache: Mutex<Option<Arc<ResolveMap>>>,
+    /// The values of the references of dependencies, which depend on the Rust structure but
+    /// never on workspace files: kept on changes of workspace files.
+    deps_structure_dependent_cache: Mutex<Option<Arc<ResolveMap>>>,
     /// Cleared on any PSI change.
     any_psi_change_dependent_cache: Mutex<Option<Arc<ResolveMap>>>,
 }
@@ -39,14 +43,15 @@ impl RsResolveCache {
     pub fn new(db: &RoverDb) -> Arc<RsResolveCache> {
         let cache = Arc::new(RsResolveCache {
             rust_structure_dependent_cache: Mutex::new(None),
+            deps_structure_dependent_cache: Mutex::new(None),
             any_psi_change_dependent_cache: Mutex::new(None),
         });
         let events = db.events();
         events.subscribe::<RustStructureChanged>({
             let cache = Arc::downgrade(&cache);
-            move |_| {
+            move |event| {
                 if let Some(cache) = cache.upgrade() {
-                    cache.on_rust_structure_changed();
+                    cache.on_rust_structure_changed(event);
                 }
             }
         });
@@ -145,18 +150,22 @@ impl RsResolveCache {
         match dep {
             ResolveCacheDependency::Local | ResolveCacheDependency::LocalAndRustStructure => {
                 let Some(owner) = element.find_modification_tracker_owner(db, false) else {
-                    return self.rust_structure_dependent_cache();
+                    return self.rust_structure_dependent_cache(db, element.tree_id());
                 };
                 let local_revision = owner.modification_tracker(db).get();
                 let (ns, deps) = if dep == ResolveCacheDependency::Local {
                     (LOCAL_CACHE_KEY, Deps::NONE)
+                } else if is_dependency_tree(db, owner.tree_id()) {
+                    (LOCAL_CACHE_KEY2, Deps::DEPS_STRUCTURE | Deps::CARGO)
                 } else {
                     (LOCAL_CACHE_KEY2, Deps::RUST_STRUCTURE)
                 };
                 let key = CacheKey::new(ns, owner.node_key()).with_discriminator(local_revision);
                 db.cached(key, deps, create_local_map)
             }
-            ResolveCacheDependency::RustStructure => self.rust_structure_dependent_cache(),
+            ResolveCacheDependency::RustStructure => {
+                self.rust_structure_dependent_cache(db, element.tree_id())
+            }
             ResolveCacheDependency::AnyPsiChange => self.any_psi_change_dependent_cache(),
         }
     }
@@ -170,21 +179,35 @@ impl RsResolveCache {
         }
     }
 
-    fn rust_structure_dependent_cache(&self) -> Arc<ResolveMap> {
-        get_or_create_map(&self.rust_structure_dependent_cache)
+    /// The Rust structure dependent cache for the elements of `tree_id`.
+    fn rust_structure_dependent_cache(&self, db: &RoverDb, tree_id: TreeId) -> Arc<ResolveMap> {
+        if is_dependency_tree(db, tree_id) {
+            get_or_create_map(&self.deps_structure_dependent_cache)
+        } else {
+            get_or_create_map(&self.rust_structure_dependent_cache)
+        }
     }
 
     fn any_psi_change_dependent_cache(&self) -> Arc<ResolveMap> {
         get_or_create_map(&self.any_psi_change_dependent_cache)
     }
 
-    fn on_rust_structure_changed(&self) {
+    fn on_rust_structure_changed(&self, event: &RustStructureChanged) {
         RsResolveCacheTestmarks::RUST_STRUCTURE_DEPENDENT_CACHE_CLEARED.hit();
-        *self.rust_structure_dependent_cache.lock() = None;
+        self.drop_structure_dependent_caches(event.in_workspace);
+    }
+
+    /// Drops the Rust structure dependent caches, except for the values of dependencies if
+    /// only workspace files changed.
+    fn drop_structure_dependent_caches(&self, in_workspace: bool) {
+        drop_in_background(self.rust_structure_dependent_cache.lock().take());
+        if !in_workspace {
+            drop_in_background(self.deps_structure_dependent_cache.lock().take());
+        }
     }
 
     fn on_any_psi_changed(&self) {
-        *self.any_psi_change_dependent_cache.lock() = None;
+        drop_in_background(self.any_psi_change_dependent_cache.lock().take());
     }
 
     /// Drops the values of reference elements of the changed file from the Rust structure
@@ -198,16 +221,21 @@ impl RsResolveCache {
             return;
         }
         if event.moves_nodes {
-            *self.rust_structure_dependent_cache.lock() = None;
+            self.drop_structure_dependent_caches(event.in_workspace);
             return;
         }
-        let Some(map) = self.rust_structure_dependent_cache.lock().clone() else {
-            return;
-        };
         let tree_id = TreeId::from_file(event.file);
-        map.retain(|key, _| {
-            key.tree_id != tree_id || !REFERENCE_ELEMENT_KINDS.contains(key.ptr.raw_kind)
-        });
+        for cache in [
+            &self.rust_structure_dependent_cache,
+            &self.deps_structure_dependent_cache,
+        ] {
+            let Some(map) = cache.lock().clone() else {
+                continue;
+            };
+            map.retain(|key, _| {
+                key.tree_id != tree_id || !REFERENCE_ELEMENT_KINDS.contains(key.ptr.raw_kind)
+            });
+        }
     }
 }
 
@@ -233,6 +261,14 @@ pub enum ResolveCacheDependency {
     LocalAndRustStructure,
     /// Depends on any PSI change, not only in Rust files.
     AnyPsiChange,
+}
+
+/// Whether `tree_id` is the tree of a file of a dependency: its elements only refer to
+/// elements of dependencies, so their values stay valid when workspace files change.
+fn is_dependency_tree(db: &RoverDb, tree_id: TreeId) -> bool {
+    tree_id
+        .file_id()
+        .is_some_and(|file_id| db.source_root(file_id) == SourceRootKind::Library)
 }
 
 fn get_or_create_map(slot: &Mutex<Option<Arc<ResolveMap>>>) -> Arc<ResolveMap> {

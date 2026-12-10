@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
+use rover_base::ids::FileId;
 use rover_cargo::project::workspace::PackageOrigin;
-use rover_db::RoverDb;
+use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsBlock, RsEnumItem, RsMacroCall, RsMetaItem, RsModItem, RsPath,
@@ -53,8 +54,8 @@ use crate::resolve2::def_collector::{MacroDefInfo, ProcMacroDefInfo};
 use crate::resolve2::def_map_service::DefMapServiceExt;
 use crate::resolve2::detached_def_map::{get_detached_mod_info, get_doctest_mod_info};
 use crate::resolve2::hanging_mod_data::{
-    get_hanging_mod_info, get_hanging_mod_info_with_context_info, get_local_mod_info,
-    get_nearest_ancestor_mod_info, get_tmp_mod_info,
+    HANGING_MOD_INFO_DEPS, get_hanging_mod_info, get_hanging_mod_info_with_context_info,
+    get_local_mod_info, get_nearest_ancestor_mod_info, get_tmp_mod_info,
 };
 use crate::resolve2::mod_collector_base::{
     ModCollectorBasePsiElementExt, ModCollectorBaseStubElementExt,
@@ -872,6 +873,13 @@ pub trait DataPsiHelper: Send + Sync {
 
 /// See also `get_nearest_ancestor_mod_info`.
 pub fn get_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<RsModInfo> {
+    if matches!(scope, AnyRsItemsOwner::Block(_)) {
+        return db.cached(
+            CacheKey::new(BLOCK_MOD_INFO, scope.node_key()),
+            HANGING_MOD_INFO_DEPS,
+            || get_hanging_mod_info(db, &original_or_self(db, scope)),
+        );
+    }
     let scope = original_or_self(db, scope);
     let Some(mod_) = AnyRsMod::from_psi_node(scope.psi()) else {
         return get_hanging_mod_info(db, &scope);
@@ -1414,6 +1422,29 @@ fn get_expanded_items_with_name<T: FromPsiNode>(
         .unwrap_or_default()
 }
 
+const BLOCK_MOD_INFO: CacheNs = CacheNs::new("BLOCK_MOD_INFO");
+
+const PACKAGE_CRATES: CacheNs = CacheNs::new("PACKAGE_CRATES");
+
+/// The crates of the targets of the package `file_id` belongs to, `None` if it belongs to no
+/// package.
+fn package_crates(db: &RoverDb, file_id: FileId) -> Option<Arc<[CratePersistentId]>> {
+    let key = CacheKey::project(PACKAGE_CRATES).with_discriminator(u64::from(file_id.0));
+    db.cached(key, Deps::CARGO, || {
+        let pkg = db
+            .cargo_projects()
+            .zip(db.file_path(file_id))
+            .and_then(|(cargo_projects, path)| cargo_projects.find_package_for_file(&path))?;
+        let crate_graph = db.crate_graph();
+        Some(
+            pkg.targets()
+                .filter_map(|target| db.vfs().file_id(&target.crate_root()))
+                .filter_map(|crate_root| crate_graph.find_crate_by_root_mod(db, crate_root)?.id())
+                .collect(),
+        )
+    })
+}
+
 pub fn find_file_inclusion_points_for(db: &RoverDb, file: &RsFile) -> Vec<FileInclusionPoint> {
     let def_map_service = db.def_map_service();
     let Some(file_id) = file.file_id() else {
@@ -1423,20 +1454,8 @@ pub fn find_file_inclusion_points_for(db: &RoverDb, file: &RsFile) -> Vec<FileIn
     if !def_map_service.are_all_def_maps_up_to_date(db) {
         // Ensure def maps are up-to-date (`find_crates` may return an old crate if def maps
         // haven't updated)
-        let pkg = db
-            .cargo_projects()
-            .zip(db.file_path(file_id))
-            .and_then(|(cargo_projects, path)| cargo_projects.find_package_for_file(&path));
-        match pkg {
-            Some(pkg) => {
-                let crate_graph = db.crate_graph();
-                let crate_ids: Vec<CratePersistentId> = pkg
-                    .targets()
-                    .filter_map(|target| db.vfs().file_id(&target.crate_root()))
-                    .filter_map(|crate_root| {
-                        crate_graph.find_crate_by_root_mod(db, crate_root)?.id()
-                    })
-                    .collect();
+        match package_crates(db, file_id) {
+            Some(crate_ids) => {
                 def_map_service.get_or_update_if_needed_list(db, &crate_ids);
             }
             None => {

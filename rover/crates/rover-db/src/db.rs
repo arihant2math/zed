@@ -718,13 +718,13 @@ impl RoverDb {
                 let is_package_directory_change = update.new.is_none()
                     && !has_created_files
                     && update.source_root != SourceRootKind::MacroExpansion;
-                self.revisions.bump_rust_structure(
-                    !is_package_directory_change
-                        && hooks.is_workspace_file(file_id, update.source_root),
-                );
+                let in_workspace = !is_package_directory_change
+                    && hooks.is_workspace_file(file_id, update.source_root);
+                self.revisions.bump_rust_structure(in_workspace);
                 applied.rust_structure_changed = true;
                 events.structure.push(RustStructureChanged {
                     file: Some(file_id),
+                    in_workspace,
                 });
             }
             if update.kind == FileKind::Rust {
@@ -732,6 +732,7 @@ impl RoverDb {
                     file: file_id,
                     is_structure_modification: update.structural,
                     moves_nodes: update.moves_nodes,
+                    in_workspace: hooks.is_workspace_file(file_id, update.source_root),
                 });
             }
         }
@@ -744,7 +745,10 @@ impl RoverDb {
         if change.rust_structure_changed || change.drop_caches {
             self.revisions.bump_rust_structure(false);
             applied.rust_structure_changed = true;
-            events.structure.push(RustStructureChanged { file: None });
+            events.structure.push(RustStructureChanged {
+                file: None,
+                in_workspace: false,
+            });
         }
         if change.cargo_changed {
             self.revisions.bump_cargo();
@@ -824,6 +828,10 @@ impl RoverDb {
                         .flat_map(TextEdit::iter)
                         .any(|indel| indel.delete.len() != TextSize::of(indel.insert.as_str()));
                 if old.is_ast_loaded() {
+                    parse
+                        .syntax_node()
+                        .green()
+                        .reuse_parsed_lazy_nodes(old_tree.green());
                     if let StructureChange::Local { scopes } = change {
                         relocation = Some(
                             TreeRelocation::new(
@@ -910,7 +918,10 @@ impl RoverDb {
             self.revisions.bump_global();
             self.revisions.bump_rust_structure(false);
         });
-        self.events.emit(&RustStructureChanged { file: None });
+        self.events.emit(&RustStructureChanged {
+            file: None,
+            in_workspace: false,
+        });
     }
 
     // Revisions & events
@@ -1144,8 +1155,8 @@ impl RoverDb {
     }
 
     pub fn source_root(&self, file_id: FileId) -> SourceRootKind {
-        match self.files.get(file_id) {
-            Some(data) => data.source_root(),
+        match self.files.with(file_id, FileData::source_root) {
+            Some(source_root) => source_root,
             None => match self.vfs.path(file_id) {
                 Some(path) => self.hooks.read().source_root(file_id, &path),
                 None => SourceRootKind::Workspace,
@@ -1201,11 +1212,22 @@ impl RoverDb {
         self.set_ast_load_filter(move |file_id| !forbidden(file_id));
     }
 
+    /// The kind of `file_id`, `None` if it does not exist.
+    pub fn file_kind(&self, file_id: FileId) -> Option<FileKind> {
+        match self.files.with(file_id, FileData::kind) {
+            Some(kind) => Some(kind),
+            None => Some(self.file_data(file_id)?.kind()),
+        }
+    }
+
     /// The stub tree of a Rust file, built without retaining the syntax tree.
     pub fn file_stub(&self, file_id: FileId) -> Option<Arc<StubTree>> {
+        if let Some(Some(stub)) = self.files.with(file_id, FileData::built_stub) {
+            return stub;
+        }
         let data = self.file_data(file_id)?;
         if let Some(stub) = data.built_stub() {
-            return stub.cloned();
+            return stub;
         }
         let (builder, shared, prebuilt, persistent) = {
             let hooks = self.hooks.read();
@@ -1790,6 +1812,50 @@ mod tests {
     }
 
     #[test]
+    fn change_events_tell_workspace_changes_apart() {
+        let db = indexed_db();
+        db.set_source_root_classifier(|_, path| {
+            if path.as_str().starts_with("/lib/") {
+                SourceRootKind::Library
+            } else {
+                SourceRootKind::Workspace
+            }
+        });
+        let library = write(&db, "/lib/lib.rs", "pub fn f() { 1 }\n");
+        let workspace = write(&db, "/src/main.rs", "fn main() { 1 }\n");
+        let log = Arc::new(Mutex::new(Vec::new()));
+        db.events().subscribe::<RustPsiChanged>({
+            let log = log.clone();
+            move |event| {
+                log.lock()
+                    .push(format!("psi {:?} {}", event.file, event.in_workspace))
+            }
+        });
+        db.events().subscribe::<RustStructureChanged>({
+            let log = log.clone();
+            move |event| {
+                log.lock()
+                    .push(format!("structure {:?} {}", event.file, event.in_workspace))
+            }
+        });
+        insert_at(&db, workspace, "1", "22");
+        insert_at(&db, library, "1", "22");
+        insert_at(&db, workspace, "fn main", "fn g() {}\n");
+        insert_at(&db, library, "pub fn f", "pub fn h() {}\n");
+        assert_eq!(
+            *log.lock(),
+            [
+                format!("psi {workspace:?} true"),
+                format!("psi {library:?} false"),
+                format!("psi {workspace:?} true"),
+                format!("structure Some({workspace:?}) true"),
+                format!("psi {library:?} false"),
+                format!("structure Some({library:?}) false"),
+            ]
+        );
+    }
+
+    #[test]
     fn cached_values_follow_revisions_and_trees() {
         let db = indexed_db();
         let a = write(&db, "/a.rs", "fn a() { 1 }\n");
@@ -1875,6 +1941,38 @@ mod tests {
         insert_at(&db, file, "fn bar", "struct X;\n");
         let bar = functions()[2];
         assert_eq!(cached(bar, true, "bar3"), (bar, "bar3"));
+    }
+
+    #[test]
+    fn many_relocatable_values_follow_their_nodes() {
+        let db = indexed_db();
+        let text: String = (0..400)
+            .map(|index| format!("fn f{index}() {{ 1; }}\n"))
+            .collect();
+        let file = write(&db, "/main.rs", &text);
+        let functions = || -> Vec<NodeKey> {
+            let root = db.rust_syntax(file).unwrap();
+            root.children().map(|it| it.node_key()).collect()
+        };
+        let cached = |key: NodeKey, value: usize| {
+            db.cached_relocatable(CacheKey::new(NS, key), Deps::RUST_STRUCTURE, || {
+                (key, value)
+            })
+        };
+        for (index, key) in functions().into_iter().enumerate() {
+            cached(key, index);
+        }
+
+        insert_at(&db, file, "1", "10");
+        let moved = functions();
+        assert_eq!(
+            db.caches().tree_entry_count(TreeId::from_file(file)),
+            moved.len() - 1
+        );
+        assert_eq!(cached(moved[0], 1000), (moved[0], 1000));
+        for (index, key) in moved.into_iter().enumerate().skip(1) {
+            assert_eq!(cached(key, 1000), (key, index));
+        }
     }
 
     /// Like [`classify`], but an edit inside a body containing `struct` invalidates the body.

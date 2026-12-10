@@ -203,9 +203,52 @@ struct Entry {
     disk_exists: Option<bool>,
 }
 
+/// The number of paths of a chunk of [`InternedPaths`].
+const PATH_CHUNK: usize = 1024;
+
+/// A snapshot of the interned paths of a [`Vfs`], indexed by their ids. Snapshots share the
+/// storage of all but the most recently interned paths.
+#[derive(Debug, Clone)]
+pub struct InternedPaths {
+    chunks: Vec<Arc<[VfsPath]>>,
+    len: usize,
+}
+
+impl InternedPaths {
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &VfsPath> {
+        self.chunks.iter().flat_map(|chunk| chunk.iter())
+    }
+
+    /// Whether the first `len` paths of both snapshots are the same.
+    pub fn has_same_prefix(&self, other: &InternedPaths, len: usize) -> bool {
+        if len > self.len || len > other.len {
+            return false;
+        }
+        self.chunks
+            .iter()
+            .zip(&other.chunks)
+            .enumerate()
+            .take_while(|(index, _)| index * PATH_CHUNK < len)
+            .all(|(index, (a, b))| {
+                let end = (len - index * PATH_CHUNK).min(PATH_CHUNK);
+                Arc::ptr_eq(a, b) || a[..end] == b[..end]
+            })
+    }
+}
+
 #[derive(Default)]
 struct VfsState {
     paths: Vec<VfsPath>,
+    /// The full chunks of `paths`, shared by the snapshots [`Vfs::interned_paths`] takes.
+    path_chunks: Vec<Arc<[VfsPath]>>,
     ids: FxHashMap<VfsPath, FileId>,
     entries: Vec<Entry>,
     last_stamp: u64,
@@ -222,6 +265,10 @@ impl VfsState {
         let file_id = FileId(raw);
         self.last_stamp += 1;
         self.paths.push(path.clone());
+        if self.paths.len() % PATH_CHUNK == 0 {
+            let chunk = &self.paths[self.paths.len() - PATH_CHUNK..];
+            self.path_chunks.push(Arc::from(chunk));
+        }
         self.ids.insert(path.clone(), file_id);
         self.entries.push(Entry {
             node: None,
@@ -390,8 +437,17 @@ impl Vfs {
     }
 
     /// The paths of all interned files, indexed by their ids.
-    pub fn interned_paths(&self) -> Vec<VfsPath> {
-        self.state.read().paths.clone()
+    pub fn interned_paths(&self) -> InternedPaths {
+        let state = self.state.read();
+        let mut chunks = state.path_chunks.clone();
+        let tail = &state.paths[chunks.len() * PATH_CHUNK..];
+        if !tail.is_empty() {
+            chunks.push(Arc::from(tail));
+        }
+        InternedPaths {
+            chunks,
+            len: state.paths.len(),
+        }
     }
 
     /// A handle to an interned file, whether or not it currently exists.
@@ -1106,6 +1162,32 @@ mod tests {
 
     fn memory(path: &str) -> VfsPath {
         VfsPath::new_memory(path)
+    }
+
+    #[test]
+    fn interned_paths_share_full_chunks() {
+        let vfs = Vfs::new();
+        for index in 0..PATH_CHUNK + 10 {
+            vfs.intern(&memory(&format!("/f{index}.rs")));
+        }
+        let before = vfs.interned_paths();
+        vfs.intern(&memory("/last.rs"));
+        let after = vfs.interned_paths();
+        assert_eq!(before.len(), PATH_CHUNK + 10);
+        assert_eq!(after.len(), PATH_CHUNK + 11);
+        assert!(Arc::ptr_eq(&before.chunks[0], &after.chunks[0]));
+        assert!(after.has_same_prefix(&before, before.len()));
+        assert!(!after.has_same_prefix(&before, after.len()));
+        assert_eq!(after.iter().last(), Some(&memory("/last.rs")));
+        assert_eq!(
+            after.iter().nth(PATH_CHUNK + 3),
+            vfs.path(FileId((PATH_CHUNK + 3) as u32)).as_ref()
+        );
+
+        let other = Vfs::new();
+        other.intern(&memory("/other.rs"));
+        assert!(!other.interned_paths().has_same_prefix(&before, 1));
+        assert!(other.interned_paths().has_same_prefix(&before, 0));
     }
 
     fn names(files: &[VirtualFile<'_>]) -> Vec<String> {

@@ -452,6 +452,8 @@ struct ImplLookupData<'db> {
     selection_stack: RefCell<Vec<TraitRef>>,
     selection_state: Cell<SelectionState>,
     find_impls_and_traits_cache: RefCell<FxHashMap<Ty, Rc<[TraitImplSource]>>>,
+    /// The impls [`ImplLookup::find_potential_impls`] found for a fingerprint.
+    potential_impls_cache: RefCell<FxHashMap<TyFingerprint, Rc<[Arc<RsCachedImplItem>]>>>,
     index_cache: Arc<RsImplIndexAndTypeAliasCache>,
     impls_def_maps: OnceCell<Vec<ImplsDefMap>>,
     fn_traits: Vec<PsiNode<RsTraitItem>>,
@@ -690,6 +692,7 @@ impl<'db> ImplLookup<'db> {
             selection_stack: RefCell::default(),
             selection_state: Cell::default(),
             find_impls_and_traits_cache: RefCell::default(),
+            potential_impls_cache: RefCell::default(),
             index_cache: RsImplIndexAndTypeAliasCache::get_instance(db),
             impls_def_maps: OnceCell::new(),
             fn_traits,
@@ -995,7 +998,7 @@ impl<'db> ImplLookup<'db> {
                         .filter(|it| seen.insert(it.element.clone()))
                         .map(|it| TraitImplSource::Object(it.element)),
                 );
-                for it in self.find_blanket_impls() {
+                for it in self.find_blanket_impls().iter() {
                     if !it.is_negative_impl {
                         impls_and_traits.push(it.explicit_impl());
                     }
@@ -1112,11 +1115,15 @@ impl<'db> ImplLookup<'db> {
             .get_or_init(|| impls_def_maps(self.0.db, &self.0.containing_crate))
     }
 
-    fn find_potential_impls(&self, tyf: &TyFingerprint) -> Vec<Arc<RsCachedImplItem>> {
+    fn find_potential_impls(&self, tyf: &TyFingerprint) -> Rc<[Arc<RsCachedImplItem>]> {
+        if let Some(impls) = self.0.potential_impls_cache.borrow().get(tyf) {
+            return impls.clone();
+        }
         let filter = self.impls_filter();
         // The impls of a doctest are both in its def map and collected as nested ones
         let mut seen = FxHashSet::default();
-        self.0
+        let impls: Rc<[Arc<RsCachedImplItem>]> = self
+            .0
             .index_cache
             .find_potential_impls(self.0.db, self.impls_def_maps(), tyf)
             .iter()
@@ -1128,7 +1135,12 @@ impl<'db> ImplLookup<'db> {
             )
             .filter(|it| filter.can_process_impl(it) && seen.insert(it.impl_.clone()))
             .cloned()
-            .collect()
+            .collect();
+        self.0
+            .potential_impls_cache
+            .borrow_mut()
+            .insert(tyf.clone(), impls.clone());
+        impls
     }
 
     fn find_potential_aliases(&self, tyf: &TyFingerprint) -> Arc<[smol_str::SmolStr]> {
@@ -1186,7 +1198,7 @@ impl<'db> ImplLookup<'db> {
     }
 
     /// The impls for a generic type: `impl<T> Trait for T {}`.
-    fn find_blanket_impls(&self) -> Vec<Arc<RsCachedImplItem>> {
+    fn find_blanket_impls(&self) -> Rc<[Arc<RsCachedImplItem>]> {
         self.find_potential_impls(&TyFingerprint::TYPE_PARAMETER_OR_MACRO_FINGERPRINT)
     }
 

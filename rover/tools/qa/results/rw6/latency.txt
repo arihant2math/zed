@@ -1,0 +1,25 @@
+before (rover-lsp of the base commit)
+project          n  hit%   med   p95    max peakMiB diagMiB readyMiB
+clap            50  92.0    98  1411   1473    8125    7820     6964
+ripgrep         50  96.0    72   343    408    3071    2914     2425
+rustlings-sol   50 100.0    34    92    119    2245    2217     2128
+rustlings       50 100.0    59   202    234    3098    3028     2941
+serde           50  88.0    81   373    806    3784    3428     2173
+tokio           48  89.6   108   229    319    5242    5064     4577
+ALL            298  94.3    72   278   1473  >1s: 3  failed: 2
+  ident    med    63 p90   172 p95   319 max   1455
+  method   med   106 p90   210 p95   245 max   1473
+  path     med    51 p90   154 p95   220 max    593
+
+after
+project          n  hit%   med   p95    max peakMiB diagMiB readyMiB
+clap            50  92.0    58   423    433    5280    5047     4253
+ripgrep         50  96.0    35    94    107    2922    2793     2287
+rustlings-sol   50 100.0    16    46     72    2096    2070     1979
+rustlings       50 100.0    32   119    132    2786    2747     2658
+serde           50  88.0    40   141    257    3342    3054     2073
+tokio           48  89.6    64   142    163    4042    3889     3381
+ALL            298  94.3    38   123    433  >1s: 0  failed: 2
+  ident    med    34 p90    86 p95   115 max    433
+  method   med    58 p90   119 p95   142 max    423
+  path     med    24 p90    72 p95    83 max    150

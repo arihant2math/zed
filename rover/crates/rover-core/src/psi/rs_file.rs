@@ -35,7 +35,7 @@ impl RsFile {
     /// The Rust file `file_id`, backed by its root stub if it has stubs. `None` if the file
     /// does not exist or is not a Rust file.
     pub fn from_file_id(db: &RoverDb, file_id: FileId) -> Option<RsFile> {
-        if db.file_data(file_id)?.kind() != FileKind::Rust {
+        if db.file_kind(file_id)? != FileKind::Rust {
             return None;
         }
         if let Some(tree) = db.file_stub(file_id)
