@@ -110,6 +110,15 @@ pub struct FoundUsage {
     pub usage_type: Option<String>,
 }
 
+/// An entry of a code vision provider: its `longPresentation` at the range the provider
+/// computed for the element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeVisionLens {
+    pub provider_id: SmolStr,
+    pub range: TextRange,
+    pub text: String,
+}
+
 /// The outcome of resolving the reference at an offset, `PsiReference.resolve` plus
 /// `RsReference.multiResolve`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1074,6 +1083,19 @@ pub trait TestEngineHooks: Send + Sync {
         _smart: bool,
     ) -> HookResult<Vec<HintMarker>> {
         Err(HookError::Unwired("parameter_hints"))
+    }
+
+    /// The entries of the code vision providers of a file, provider after provider in the order
+    /// of the `CodeVisionHost` and in document order for each provider, the way the daemon's
+    /// code vision pass computes them. `slow_usages` is the `org.rust.code.vision.usage.slow`
+    /// registry value.
+    fn code_vision(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _slow_usages: bool,
+    ) -> HookResult<Vec<CodeVisionLens>> {
+        Err(HookError::Unwired("code_vision"))
     }
 
     fn folding_regions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<FoldingDescriptor>> {

@@ -48,10 +48,11 @@ use crate::hooks::{
     ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
-    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
-    extract_hints, has_caret_marker, parse_highlighting, render_folds, render_hints,
-    replace_caret_marker, replace_highlighting_comments_with_xml_tags,
-    replace_highlighting_xml_tags_with_rust_comments, replace_selection_marker,
+    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, InlayDumpEntry, InlayDumpStyle,
+    dump_inlays, extract_carets, extract_folds, extract_hints, has_caret_marker,
+    parse_highlighting, remove_inlays, render_folds, render_hints, replace_caret_marker,
+    replace_highlighting_comments_with_xml_tags, replace_highlighting_xml_tags_with_rust_comments,
+    replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
 use crate::util::{assert_same_elements, assert_same_lines, kotlin_lines, trim_indent};
@@ -4175,6 +4176,71 @@ impl RsInlayParameterHintsTestBase {
                 let expected = render_hints(&extract_carets(&text).text, &expected_hints);
                 assert_same_lines(&expected, &actual);
             }
+        });
+    }
+}
+
+test_base!(
+    /// `CodeVisionTestCase`: the code vision entries of a file dumped by `InlayDumpUtil` as block
+    /// inlays above the lines of their elements.
+    CodeVisionTestCase { slow_usages: bool }
+);
+
+impl Default for CodeVisionTestCase {
+    fn default() -> Self {
+        CodeVisionTestCase::new()
+    }
+}
+
+impl CodeVisionTestCase {
+    pub fn new() -> CodeVisionTestCase {
+        CodeVisionTestCase {
+            base: RsTestBase::new().test_wrapping(TestWrapping::None),
+            slow_usages: false,
+        }
+    }
+
+    /// Sets the `org.rust.code.vision.usage.slow` registry value.
+    pub fn slow_usages(mut self, enabled: bool) -> CodeVisionTestCase {
+        self.slow_usages = enabled;
+        self
+    }
+
+    /// `testProviders(expectedText, fileName, ...)`: configures `file_name` with the text of
+    /// `expected_text` without its inlays and checks the dump of the entries of all code vision
+    /// providers, which are enabled by default, against it. The entries of a line form one block
+    /// inlay rendered as `[first   second]`.
+    #[track_caller]
+    pub fn test_providers(&self, expected_text: &str, file_name: &str) {
+        let style = InlayDumpStyle::of(expected_text);
+        let source = remove_inlays(expected_text, style);
+        self.base.run(|fixture| {
+            let file = fixture.configure_by_text_named(file_name, &source);
+            let lenses = expect_hook(fixture.hooks().code_vision(
+                fixture.db(),
+                file,
+                self.slow_usages,
+            ));
+            let text = fixture.file_text();
+            let mut lines: Vec<(TextSize, Vec<String>)> = Vec::new();
+            for lens in lenses {
+                let start = usize::from(lens.range.start());
+                let line_start =
+                    TextSize::from(text[..start].rfind('\n').map_or(0, |it| it + 1) as u32);
+                match lines.iter_mut().find(|(offset, _)| *offset == line_start) {
+                    Some((_, entries)) => entries.push(lens.text),
+                    None => lines.push((line_start, vec![lens.text])),
+                }
+            }
+            let inlays: Vec<InlayDumpEntry> = lines
+                .into_iter()
+                .map(|(offset, entries)| InlayDumpEntry {
+                    offset,
+                    block: true,
+                    content: format!("[{}]", entries.join("   ")),
+                })
+                .collect();
+            assert_same_lines(expected_text, &dump_inlays(&text, &inlays, style));
         });
     }
 }

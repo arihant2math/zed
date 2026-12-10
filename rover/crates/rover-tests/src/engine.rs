@@ -46,8 +46,8 @@ use rover_ide::typing::paste::Transferable;
 use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
-    AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
-    FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
+    AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CodeVisionLens, CompletionOutcome,
+    ExecutionOutcome, FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
     MultiResolvedReference, ParameterInfoHandlerKind, ProducerContext, RefactoringRequest,
     ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
     TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
@@ -470,6 +470,15 @@ impl TestEngineHooks for RoverEngine {
         smart: bool,
     ) -> HookResult<Vec<HintMarker>> {
         presentation::parameter_hints(db, file, smart)
+    }
+
+    fn code_vision(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        slow_usages: bool,
+    ) -> HookResult<Vec<CodeVisionLens>> {
+        presentation::code_vision(db, file, slow_usages)
     }
 
     fn folding_regions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {

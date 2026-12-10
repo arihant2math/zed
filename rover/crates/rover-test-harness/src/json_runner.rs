@@ -23,21 +23,22 @@ use crate::file_tree::file_tree_from_text;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::{GoldenDir, dirs};
 use crate::harness::{
-    AutoImportFixTestBase, CargoTomlLineMarkerProviderTestBase, ExtractFunctionAnswers,
-    HighlightFlags, ImplementMemberSelection, MirBuildTestBase, ProcMacroAttributeTestBase,
-    RsAddImportOnCopyPasteTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
-    RsCompletionSortingTestBase, RsCompletionTestBase, RsConsoleCompletionTestBase,
-    RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase,
-    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest,
-    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
-    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase,
-    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
-    RsParsingTestBase, RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
-    StructMemberSelection, TestProcMacroAttribute,
+    AutoImportFixTestBase, CargoTomlLineMarkerProviderTestBase, CodeVisionTestCase,
+    ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
+    ProcMacroAttributeTestBase, RsAddImportOnCopyPasteTestBase, RsAdjustmentTestBase,
+    RsAnnotationTestBase, RsCompletionSortingTestBase, RsCompletionTestBase,
+    RsConsoleCompletionTestBase, RsControlFlowGraphTestBase,
+    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsGenerateBaseTest, RsHighlightUsagesTestBase,
+    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
+    RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
+    RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
+    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
+    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
+    TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -45,7 +46,7 @@ use crate::hooks::{
 };
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
-use crate::util::{intellij_testdata_dir, panic_message};
+use crate::util::{intellij_testdata_dir, panic_message, trim_indent};
 
 /// An argument of a call or annotation, as extracted from Kotlin.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -1942,6 +1943,28 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// The `doTest(text)` helpers of the code vision tests:
+/// `testProviders(text.trimIndent(), "main.rs", ...)`, `RsReferenceCodeVisionTest` with the
+/// `org.rust.code.vision.usage.slow` registry key set.
+fn code_vision_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let slow_usages = match ctx.file.class.as_str() {
+        "RsImplementationsCodeVisionTest" => false,
+        "RsReferenceCodeVisionTest" => true,
+        other => {
+            return Err(Unsupported::new(format!(
+                "no code vision driver for `{other}`"
+            )));
+        }
+    };
+    CodeVisionTestCase::new()
+        .with_config(ctx.config.clone())
+        .test_wrapping(TestWrapping::None)
+        .named(&ctx.method.name)
+        .slow_usages(slow_usages)
+        .test_providers(&trim_indent(ctx.call.string(0)?), "main.rs");
+    Ok(())
+}
+
 /// `RsParameterInfoHandlerTestBase.checkByText` in its `(code, hint, index)` and
 /// `(code, *hintWithIndex)` forms, and `RsGenericParameterInfoHandlerTest.checkByText(code,
 /// hint, where, index)`.
@@ -2517,6 +2540,12 @@ impl CorpusRunner {
             "checkByText",
             parameter_info_driver,
         );
+        for class in [
+            "RsImplementationsCodeVisionTest",
+            "RsReferenceCodeVisionTest",
+        ] {
+            runner.register(class, "doTest", code_vision_driver);
+        }
         for callee in ["doTest", "checkSingleMacro", "checkSingleMacroByTree"] {
             runner.register("RsMacroExpansionTestBase", callee, macro_expansion_driver);
         }

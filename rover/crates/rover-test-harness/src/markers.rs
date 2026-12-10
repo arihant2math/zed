@@ -717,6 +717,76 @@ pub fn render_folds(text: &str, folds: &[FoldMarker]) -> String {
     result
 }
 
+/// The markup of inlays in an `InlayDumpUtil` dump: `/*<# ... #>*/` comments, or the bare
+/// `<# ... #>` of older platform versions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlayDumpStyle {
+    Comment,
+    Bare,
+}
+
+impl InlayDumpStyle {
+    /// The style of the inlay markup in `text`.
+    pub fn of(text: &str) -> InlayDumpStyle {
+        if text.contains("/*<#") {
+            InlayDumpStyle::Comment
+        } else {
+            InlayDumpStyle::Bare
+        }
+    }
+
+    fn pattern(self) -> Regex {
+        let pattern = match self {
+            InlayDumpStyle::Comment => {
+                r"(?ms)^[ \t]*/\*<# block .*?#>\*/[ \t]*(?:\r\n|\r|\n)|/\*<#.*?#>\*/"
+            }
+            InlayDumpStyle::Bare => r"(?m)^[ \t]*<# block [^#]*#>(?:\r\n|\r|\n)|<#[^#]*#>",
+        };
+        Regex::new(pattern).expect("invariant: a valid inlay regex")
+    }
+}
+
+/// An inlay of a dump, `InlayDumpUtil.InlayData`. Block inlays are anchored at line starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InlayDumpEntry {
+    pub offset: TextSize,
+    pub block: bool,
+    pub content: String,
+}
+
+/// `InlayDumpUtil.removeInlays`.
+pub fn remove_inlays(text: &str, style: InlayDumpStyle) -> String {
+    style.pattern().replace_all(text, "").into_owned()
+}
+
+/// `InlayDumpUtil.dumpInlays`: renders `inlays` into `source`, in offset order.
+pub fn dump_inlays(source: &str, inlays: &[InlayDumpEntry], style: InlayDumpStyle) -> String {
+    let mut sorted: Vec<&InlayDumpEntry> = inlays.iter().collect();
+    sorted.sort_by_key(|it| it.offset);
+    let (open, close) = match style {
+        InlayDumpStyle::Comment => ("/*<# ", " #>*/"),
+        InlayDumpStyle::Bare => ("<# ", " #>"),
+    };
+    let mut result = String::with_capacity(source.len());
+    let mut last = 0;
+    for inlay in sorted {
+        let offset = usize::from(inlay.offset);
+        result.push_str(&source[last..offset]);
+        result.push_str(open);
+        if inlay.block {
+            result.push_str("block ");
+        }
+        result.push_str(&inlay.content);
+        result.push_str(close);
+        if inlay.block {
+            result.push('\n');
+        }
+        last = offset;
+    }
+    result.push_str(&source[last..]);
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -963,5 +1033,36 @@ mod tests {
         assert_eq!(folds.len(), 2);
         assert!(folds[1].collapsed_by_default);
         assert_eq!(render_folds(&text, &folds), markup);
+    }
+
+    #[test]
+    fn inlay_dumps() {
+        for (markup, style) in [
+            (
+                "/*<# block [1 usage] #>*/\ntrait T {\n/*<# block [2 overrides] #>*/\n    fn foo() {}\n}",
+                InlayDumpStyle::Comment,
+            ),
+            (
+                "<# block [1 usage] #>\ntrait T {\n<# block [2 overrides] #>\n    fn foo() {}\n}",
+                InlayDumpStyle::Bare,
+            ),
+        ] {
+            assert_eq!(InlayDumpStyle::of(markup), style);
+            let source = remove_inlays(markup, style);
+            assert_eq!(source, "trait T {\n    fn foo() {}\n}");
+            let inlays = [
+                InlayDumpEntry {
+                    offset: size(0),
+                    block: true,
+                    content: "[1 usage]".to_owned(),
+                },
+                InlayDumpEntry {
+                    offset: size(10),
+                    block: true,
+                    content: "[2 overrides]".to_owned(),
+                },
+            ];
+            assert_eq!(dump_inlays(&source, &inlays, style), markup);
+        }
     }
 }

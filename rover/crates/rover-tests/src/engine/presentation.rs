@@ -2,10 +2,12 @@
 //! the IntelliJ daemon and views collect them from the Rust extensions.
 
 use rover_base::ids::FileId;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::doc::RsDocPipelineRsDocAndAttributeOwnerExt as _;
 use rover_core::doc::psi::RsDocComment;
-use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode as _, PsiElement, PsiNode, RsNode};
+use rover_core::psi::element::{
+    AnyRsElement, AnyRsNamedElement, FromPsiNode as _, PsiElement, PsiNode, RsNode,
+};
 use rover_core::psi::ext::{AnyRsDocAndAttributeOwner, RsReferenceElement};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
@@ -14,6 +16,9 @@ use rover_ide::folding::rs_folding_builder::{CodeFoldingSettings, RsFoldingBuild
 use rover_ide::framework::{
     CommonCodeStyleSettings, Editor, FoldingDescriptor, InlayHintKind, InlayHintPresentation,
     LineMarkerInfo, ParameterInfo, StructureViewElement, find_element_at,
+};
+use rover_ide::hints::code_vision::{
+    RsImplementationsCodeVisionProvider, RsReferenceCodeVisionProvider,
 };
 use rover_ide::hints::parameter::{
     InlayParameterHintsProvider, RsAsyncParameterInfoHandler, RsGenericParameterInfoHandler,
@@ -31,9 +36,10 @@ use rover_ide::line_markers::{
 };
 use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
-use rover_test_harness::hooks::{HookError, HookResult, ParameterInfoHandlerKind};
+use rover_test_harness::hooks::{CodeVisionLens, HookError, HookResult, ParameterInfoHandlerKind};
 use rover_test_harness::markers::HintMarker;
 use rover_toml::toml::{CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider};
 
@@ -221,6 +227,73 @@ pub fn parameter_hints(db: &RoverDb, file: FileId, smart: bool) -> HookResult<Ve
         }
     }
     Ok(hints)
+}
+
+/// `InlayHintsUtils.getTextRangeWithoutLeadingCommentsAndWhitespaces`.
+fn range_without_leading_comments(node: &SyntaxNode) -> TextRange {
+    let start = node
+        .children_with_tokens()
+        .find(|child| !SyntaxKind::from_raw(child.kind()).is_some_and(SyntaxKind::is_trivia))
+        .map_or(node.text_range().start(), |child| {
+            child.text_range().start()
+        });
+    TextRange::new(start, node.text_range().end())
+}
+
+/// The entries of `RsReferenceCodeVisionProvider` and then of
+/// `RsImplementationsCodeVisionProvider`, which is ordered after it, each computed by
+/// `CodeVisionProviderBase.computeForEditor` over the elements of the file.
+pub fn code_vision(
+    db: &RoverDb,
+    file: FileId,
+    slow_usages: bool,
+) -> HookResult<Vec<CodeVisionLens>> {
+    let rs_file = rs_file(db, file)?;
+    let root = root(db, file)?;
+    let elements: Vec<(AnyRsElement, TextRange)> = root
+        .descendants()
+        .filter_map(|node| {
+            let element = AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(node.clone())))?;
+            Some((element, range_without_leading_comments(&node)))
+        })
+        .collect();
+    let file_element = AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(root.clone())))
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    let references = RsReferenceCodeVisionProvider {
+        usage_enabled: true,
+        usage_slow_enabled: slow_usages,
+    };
+    let implementations = RsImplementationsCodeVisionProvider::default();
+    let mut lenses = Vec::new();
+    if references.accepts_file(&file_element) {
+        for (element, range) in &elements {
+            if !references.accepts_element(db, element) {
+                continue;
+            }
+            if let Some(text) = references.get_hint(db, element, rs_file.psi_node()) {
+                lenses.push(CodeVisionLens {
+                    provider_id: references.id().into(),
+                    range: *range,
+                    text,
+                });
+            }
+        }
+    }
+    if implementations.accepts_file(&file_element) {
+        for (element, range) in &elements {
+            if !implementations.accepts_element(db, element) {
+                continue;
+            }
+            if let Some(text) = implementations.get_hint(db, element) {
+                lenses.push(CodeVisionLens {
+                    provider_id: implementations.id().into(),
+                    range: *range,
+                    text,
+                });
+            }
+        }
+    }
+    Ok(lenses)
 }
 
 pub fn folding_regions(db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
