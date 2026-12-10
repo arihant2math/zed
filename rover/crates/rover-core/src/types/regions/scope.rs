@@ -854,6 +854,9 @@ impl<'db> RegionResolutionVisitor<'db> {
             }
             RsExpr::UnaryExpr(it) => self.visit_opt_expr(it.expr()),
             RsExpr::CastExpr(it) => self.visit_opt_expr(it.expr()),
+            RsExpr::TryExpr(it) => self.visit_opt_expr(it.expr()),
+            RsExpr::ParenExpr(it) => self.visit_opt_expr(it.expr()),
+            RsExpr::RangeExpr(it) => self.visit_exprs(it.expr_list()),
             RsExpr::LetExpr(it) => {
                 self.visit_opt_expr(it.expr());
                 self.visit_opt_pat(it.pat());

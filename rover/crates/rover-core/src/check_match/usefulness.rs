@@ -173,23 +173,37 @@ pub fn is_useful(
         None => pattern.ergonomic_type(),
     };
 
+    // Integer and `char` ranges are split at the borders of the ranges in the first column of
+    // `matrix`, so that each of them is either covered by a row or disjoint from it.
+    let int_ranges = Constructor::all_int_ranges(&type_);
+
     // If `pattern` is a constructor pattern, then its usefulness can be reduced to whether it is
     // useful when we ignore all the patterns in the first column of `matrix` that involve other
     // constructors.
     if let Some(constructors) = pattern.constructors()? {
+        let constructors = if int_ranges.is_some() {
+            Constructor::split_int_ranges(constructors, &first_column_constructors(matrix)?, &type_)
+        } else {
+            constructors
+        };
         return expand_constructors(&constructors, &type_);
     }
 
     // Otherwise, `pattern` is a wildcard (or a binding, which is basically the same).
     // We look at the list of constructors that appear in the first column of `matrix`.
-    let mut used_constructors = Vec::new();
-    for pattern in matrix.first_column() {
-        used_constructors.extend(pattern.constructors()?.unwrap_or_default());
-    }
-    let all_constructors = Constructor::all_constructors(db, &type_)?;
+    let used_constructors = first_column_constructors(matrix)?;
+    let is_int_range = int_ranges.is_some();
+    let all_constructors = match int_ranges {
+        Some(ranges) => Constructor::split_int_ranges(ranges, &used_constructors, &type_),
+        None => Constructor::all_constructors(db, &type_)?,
+    };
     let missing_constructors: Vec<Constructor> = all_constructors
         .iter()
-        .filter(|constructor| !used_constructors.contains(constructor))
+        .filter(|constructor| {
+            !used_constructors
+                .iter()
+                .any(|used| constructor.is_covered_by(used))
+        })
         .cloned()
         .collect();
 
@@ -245,31 +259,42 @@ pub fn is_useful(
     };
 
     let report_constructors = is_top_level && !type_.is_integral();
-    let new_witnesses =
-        if !report_constructors && (is_non_exhaustive || used_constructors.is_empty()) {
-            witnesses
-                .into_iter()
-                .map(|mut witness| {
-                    witness.patterns.push(Pattern::wild(type_.clone()));
-                    witness
-                })
-                .collect()
-        } else {
-            let mut new_witnesses = Vec::new();
-            for witness in witnesses {
-                for constructor in &missing_constructors {
-                    new_witnesses.push(witness.clone().push_wild_constructor(
-                        db,
-                        constructor,
-                        &type_,
-                    )?);
-                }
+    let new_witnesses = if is_int_range
+        || (!report_constructors && (is_non_exhaustive || used_constructors.is_empty()))
+    {
+        witnesses
+            .into_iter()
+            .map(|mut witness| {
+                witness.patterns.push(Pattern::wild(type_.clone()));
+                witness
+            })
+            .collect()
+    } else {
+        let mut new_witnesses = Vec::new();
+        for witness in witnesses {
+            for constructor in &missing_constructors {
+                new_witnesses.push(witness.clone().push_wild_constructor(
+                    db,
+                    constructor,
+                    &type_,
+                )?);
             }
-            new_witnesses
-        };
+        }
+        new_witnesses
+    };
     Ok(Usefulness::UsefulWithWitness {
         witnesses: new_witnesses,
     })
+}
+
+fn first_column_constructors(
+    matrix: &[Vec<Pattern>],
+) -> Result<Vec<Constructor>, CheckMatchException> {
+    let mut constructors = Vec::new();
+    for pattern in matrix.first_column() {
+        constructors.extend(pattern.constructors()?.unwrap_or_default());
+    }
+    Ok(constructors)
 }
 
 fn is_useful_specialized(

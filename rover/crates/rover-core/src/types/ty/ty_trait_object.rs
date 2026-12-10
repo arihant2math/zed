@@ -55,6 +55,15 @@ impl TyTraitObject {
         }
     }
 
+    /// The first non-auto trait of the object, or its first trait if all of them are auto
+    /// traits, e.g. `Fn()` for both `dyn Fn() + Send` and `dyn Send + Fn()`.
+    pub fn principal_trait(&self, db: &RoverDb) -> Option<&BoundElement<PsiNode<RsTraitItem>>> {
+        self.traits
+            .iter()
+            .find(|it| !it.element.is_auto(db))
+            .or_else(|| self.traits.first())
+    }
+
     pub fn has_non_auto_trait(&self, db: &RoverDb) -> bool {
         self.traits.iter().any(|it| !it.element.is_auto(db))
     }

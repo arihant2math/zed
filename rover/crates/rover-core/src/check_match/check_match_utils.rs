@@ -345,20 +345,34 @@ fn pat_kind(db: &RoverDb, pat: &PsiNode<RsPat>) -> Result<PatternKind, CheckMatc
 
         RsPat::PatRange(pat_range) => {
             let incomplete = || CheckMatchException::new("Incomplete range");
-            let bound = |index: usize| {
-                pat_range
-                    .pat_const_list()
-                    .nth(index)
-                    .and_then(|pat_const| pat_const_expr(db, &pat_const))
-                    .and_then(|expr| expr_value(db, &expr))
-                    .ok_or_else(incomplete)
+            let pat_range = PsiNode::new(pat_range);
+            let bound = |pat_const: Option<PsiNode<RsPatConst>>| {
+                pat_const
+                    .map(|pat_const| {
+                        pat_const_expr(db, &pat_const.syntax_node(db))
+                            .and_then(|expr| expr_value(db, &expr))
+                            .ok_or_else(incomplete)
+                    })
+                    .transpose()
             };
-            let lc = bound(0)?;
-            let rc = bound(1)?;
+            let is_inclusive = pat_range.is_inclusive(db);
+            let (lc, rc, is_inclusive) =
+                match (bound(pat_range.start(db))?, bound(pat_range.end(db))?) {
+                    (Some(lc), Some(rc)) => (lc, rc, is_inclusive),
+                    (lc, rc) => {
+                        let (min, max) =
+                            Constructor::int_bounds(&pat.type_(db)).ok_or_else(incomplete)?;
+                        match (lc, rc) {
+                            (Some(lc), None) => (lc, max, true),
+                            (None, Some(rc)) => (min, rc, is_inclusive),
+                            _ => return Err(incomplete()),
+                        }
+                    }
+                };
             Ok(PatternKind::Range {
                 lc,
                 rc,
-                is_inclusive: PsiNode::new(pat_range).is_inclusive(db),
+                is_inclusive,
             })
         }
 

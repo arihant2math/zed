@@ -1157,8 +1157,10 @@ impl<'db> RsInferenceContext<'db> {
                     });
             }
             (TyKind::TraitObject(object1), TyKind::TraitObject(object2))
-                // TODO: Use all trait bounds
-                if match (object1.traits.first(), object2.traits.first()) {
+                if match (
+                    object1.principal_trait(self.db),
+                    object2.principal_trait(self.db),
+                ) {
                     (Some(trait1), Some(trait2)) => self.combine_bound_elements(trait1, trait2),
                     _ => false,
                 } =>

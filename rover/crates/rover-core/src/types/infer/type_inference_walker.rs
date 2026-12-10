@@ -957,10 +957,21 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         let fields = struct_literal_fields(db, expr);
         let update_expr = body.and_then(|it| it.expr()).map(PsiNode::new);
 
-        let bound_element = expr
-            .path(db)
-            .and_then(|it| it.reference(db))
-            .and_then(|it| it.advanced_deep_resolve(db));
+        let reference = expr.path(db).and_then(|it| it.reference(db));
+        let bound_element = reference.as_ref().and_then(|reference| {
+            let bound_element = reference.advanced_deep_resolve(db)?;
+            let alias_generics = reference
+                .resolve(db)
+                .and_then(|it| it.cast::<PsiNode<RsTypeAlias>>())
+                .map(|alias| fresh_generics(db, &AnyRsGenericDeclaration::from(alias)));
+            Some(match alias_generics {
+                Some(alias_generics) => BoundElement {
+                    subst: bound_element.subst.substitute_in_values(&alias_generics),
+                    ..bound_element
+                },
+                None => bound_element,
+            })
+        });
 
         let Some(BoundElement { element, subst, .. }) = bound_element else {
             for field in &fields {
@@ -2538,10 +2549,11 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                     _ => None,
                 })
                 .and_then(|it| self.lookup.as_ty_function_bound_element(&it.trait_)),
-            // TODO: Use all trait bounds
             TyKind::TraitObject(trait_object) => trait_object
                 .traits
-                .first()
+                .iter()
+                .find(|it| is_fn_trait(&it.element))
+                .or_else(|| trait_object.traits.first())
                 .and_then(|it| self.lookup.as_ty_function_bound_element(it)),
             TyKind::FunctionDef(_) | TyKind::FunctionPointer(_) | TyKind::Closure(_) => {
                 Some(expected.clone())
@@ -3118,6 +3130,27 @@ fn find_try_output_type(
     try_trait
         .find_associated_type(db, "Output")
         .or_else(|| try_trait.find_associated_type(db, "Ok"))
+}
+
+/// Fresh inference variables for the type and const parameters of `declaration`.
+fn fresh_generics(db: &RoverDb, declaration: &AnyRsGenericDeclaration) -> Substitution {
+    let type_subst = declaration
+        .generics(db)
+        .into_iter()
+        .map(|it| {
+            let var = TyInfer::ty_var(Some(Ty::from(it.clone())));
+            (it, var)
+        })
+        .collect();
+    let const_subst = declaration
+        .const_generics(db)
+        .into_iter()
+        .map(|it| {
+            let var = Const::from(CtInferVar::new(Some(Const::from(it.clone()))));
+            (it, var)
+        })
+        .collect();
+    Substitution::new(type_subst, FxIndexMap::default(), const_subst)
 }
 
 fn struct_literal_fields(
