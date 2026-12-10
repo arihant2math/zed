@@ -13,8 +13,8 @@ use rover_core::psi::builtin_attributes::{
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
 use rover_core::psi::ext::{
     AnyRsAttr, AnyRsDocAndAttributeOwner, AttributeTemplateType, CfgUtilsExt,
-    RsDocAndAttributeOwnerExt, RsElementExt, RsLitExprExt, RsMetaItemExt,
-    RsMetaItemRsMetaItemPsiOrStubExt, RsMod,
+    RsDocAndAttributeOwnerExt, RsElementExt, RsElementPsiElementExt, RsLitExprExt, RsMetaItemExt,
+    RsMetaItemRsMetaItemPsiOrStubExt, RsMod, unsafe_wrapper_keyword,
 };
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::stubs::common::RsMetaItemPsiOrStub;
@@ -78,6 +78,7 @@ impl AnnotatorBase for RsAttrErrorAnnotator {
             check_meta_bad_delim(db, &meta_item, holder);
             check_attr_template_compatible(db, &meta_item, holder);
             check_literal_suffix(db, &meta_item, holder);
+            check_unsafe_attribute(db, &meta_item, holder);
 
             let Some(name) = meta_item.name(db) else {
                 return;
@@ -399,6 +400,85 @@ fn check_literal_suffix(
             Vec::new(),
         );
     }
+}
+
+/// Builtin attributes that must be wrapped in `unsafe(...)`, like `#[unsafe(no_mangle)]`.
+const UNSAFE_ATTRIBUTES: &[&str] = &[
+    "export_name",
+    "ffi_const",
+    "ffi_pure",
+    "link_section",
+    "naked",
+    "no_mangle",
+];
+
+/// Unsafe attributes that may be used without `unsafe(...)` before Edition 2024.
+const UNSAFE_SINCE_EDITION_2024_ATTRIBUTES: &[&str] = &["export_name", "link_section", "no_mangle"];
+
+fn check_unsafe_attribute(
+    db: &RoverDb,
+    meta_item: &PsiNode<RsMetaItem>,
+    holder: &mut AnnotationHolder,
+) {
+    let Some(name) = meta_item.name(db) else {
+        return;
+    };
+    let Some(file) = meta_item.containing_file(db) else {
+        return;
+    };
+    let syntax = meta_item.syntax(db);
+    let Some(keyword) = unsafe_wrapper_keyword(&syntax) else {
+        if !UNSAFE_SINCE_EDITION_2024_ATTRIBUTES.contains(&name.as_str())
+            || !meta_item.is_at_least_edition_2024(db)
+        {
+            return;
+        }
+        let Some(fix) = SubstituteTextFix::replace(
+            db,
+            RsBundle::message("intention.name.wrap.attribute.in.unsafe", &[]),
+            &file,
+            meta_item.text_range(),
+            format!("unsafe({})", meta_item.text(db)),
+        ) else {
+            return;
+        };
+        let target = meta_item
+            .path(db)
+            .map_or_else(|| meta_item.node_key(), |path| path.node_key());
+        let kind = RsDiagnosticKind::UnsafeAttributeWithoutUnsafe { fix: ide_fix(fix) };
+        add_to_holder(db, holder, RsDiagnostic::new(target, kind), Vec::new());
+        return;
+    };
+
+    if UNSAFE_ATTRIBUTES.contains(&name.as_str()) || !RS_BUILTIN_ATTRIBUTES.contains_key(&name) {
+        return;
+    }
+    let Some(closing_paren) = std::iter::successors(syntax.next_sibling_or_token(), |it| {
+        it.next_sibling_or_token()
+    })
+    .find(|it| it.kind() == SyntaxKind::RPAREN.raw()) else {
+        return;
+    };
+    let wrapper_range = keyword.text_range().cover(closing_paren.text_range());
+    let Some(fix) = SubstituteTextFix::replace(
+        db,
+        RsBundle::message("intention.name.remove.unsafe.from.attribute", &[]),
+        &file,
+        wrapper_range,
+        meta_item.text(db),
+    ) else {
+        return;
+    };
+    let kind = RsDiagnosticKind::NotAnUnsafeAttribute {
+        name,
+        fix: ide_fix(fix),
+    };
+    add_to_holder(
+        db,
+        holder,
+        RsDiagnostic::new(token_key(&keyword), kind),
+        Vec::new(),
+    );
 }
 
 fn check_attr_template_compatible(

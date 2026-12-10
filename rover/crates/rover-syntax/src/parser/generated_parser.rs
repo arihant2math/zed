@@ -181,14 +181,27 @@ pub fn outer_attr(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// MetaItemWithoutTT ']' | MetaItemWithTT ']'
+// UnsafeMetaItem ']' | MetaItemWithoutTT ']' | MetaItemWithTT ']'
 pub fn attr_upper(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "AttrUpper") {
         return false;
     }
     let marker = builder.enter_section_simple();
-    let mut result = attr_upper_0(builder, level + 1);
+    let mut result = attr_upper_unsafe(builder, level + 1);
+    result = result || attr_upper_0(builder, level + 1);
     result = result || attr_upper_1(builder, level + 1);
+    builder.exit_section_simple(marker, None, result);
+    result
+}
+
+// UnsafeMetaItem ']'
+fn attr_upper_unsafe(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "AttrUpper_unsafe") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = unsafe_meta_item(builder, level + 1);
+    result = result && builder.consume_token(RBRACK.raw());
     builder.exit_section_simple(marker, None, result);
     result
 }
@@ -220,6 +233,45 @@ fn attr_upper_1(builder: &mut PsiBuilder, level: i32) -> bool {
 // '#'
 pub fn outer_attr_first(builder: &mut PsiBuilder, _level: i32) -> bool {
     builder.consume_token_fast(SHA.raw())
+}
+
+// unsafe '(' (MetaItemWithoutTT ')' | MetaItemWithTT ')')
+pub fn unsafe_meta_item(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "UnsafeMetaItem") {
+        return false;
+    }
+    if !builder.next_token_is(UNSAFE.raw()) {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = builder.consume_tokens(0, &[UNSAFE.raw(), LPAREN.raw()]);
+    result = result && unsafe_meta_item_2(builder, level + 1);
+    builder.exit_section_simple(marker, None, result);
+    result
+}
+
+// MetaItemWithoutTT ')' | MetaItemWithTT ')'
+fn unsafe_meta_item_2(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "UnsafeMetaItem_2") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = unsafe_meta_item_2_0(builder, level + 1);
+    result = result || meta_item_args_1_1(builder, level + 1);
+    builder.exit_section_simple(marker, None, result);
+    result
+}
+
+// MetaItemWithoutTT ')'
+fn unsafe_meta_item_2_0(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "UnsafeMetaItem_2_0") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = meta_item_without_tt(builder, level + 1);
+    result = result && builder.consume_token(RPAREN.raw());
+    builder.exit_section_simple(marker, None, result);
+    result
 }
 
 // PathWithoutTypeArgs ('=' (LitExprWithoutAttrs | MacroCallInMetaItem) | MetaItemArgs)?
@@ -336,12 +388,13 @@ fn meta_item_args_1_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// LitExprWithoutAttrs | MetaItemWithoutTT
+// LitExprWithoutAttrs | UnsafeMetaItem | MetaItemWithoutTT
 fn meta_item_args_1_0_0_0_1(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "MetaItemArgs_1_0_0_0_1") {
         return false;
     }
     let mut result = lit_expr_without_attrs(builder, level + 1);
+    result = result || unsafe_meta_item(builder, level + 1);
     result = result || meta_item_without_tt(builder, level + 1);
     result
 }

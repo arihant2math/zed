@@ -363,6 +363,69 @@ pub extern "C" fn g() {}
 }
 
 #[test]
+fn unsafe_attributes() {
+    check_dump(
+        "#![unsafe(no_mangle)]\n#[unsafe(export_name = \"foo\")]\nfn f() {}",
+        r#"
+FILE
+  RsInnerAttrImpl(INNER_ATTR)
+    PsiElement(#)('#')
+    PsiElement(!)('!')
+    PsiElement([)('[')
+    PsiElement(unsafe)('unsafe')
+    PsiElement(()('(')
+    RsMetaItemImpl(META_ITEM)
+      RsPathImpl(PATH)
+        PsiElement(identifier)('no_mangle')
+    PsiElement())(')')
+    PsiElement(])(']')
+  PsiWhiteSpace('\n')
+  RsFunctionImpl(FUNCTION)
+    RsOuterAttrImpl(OUTER_ATTR)
+      PsiElement(#)('#')
+      PsiElement([)('[')
+      PsiElement(unsafe)('unsafe')
+      PsiElement(()('(')
+      RsMetaItemImpl(META_ITEM)
+        RsPathImpl(PATH)
+          PsiElement(identifier)('export_name')
+        PsiWhiteSpace(' ')
+        PsiElement(=)('=')
+        PsiWhiteSpace(' ')
+        RsLitExprImpl(LIT_EXPR)
+          PsiElement(STRING_LITERAL)('"foo"')
+      PsiElement())(')')
+      PsiElement(])(']')
+    PsiWhiteSpace('\n')
+    PsiElement(fn)('fn')
+    PsiWhiteSpace(' ')
+    PsiElement(identifier)('f')
+    RsValueParameterListImpl(VALUE_PARAMETER_LIST)
+      PsiElement(()('(')
+      PsiElement())(')')
+    PsiWhiteSpace(' ')
+    RsBlockImpl(BLOCK)
+      PsiElement({)('{')
+      PsiElement(})('}')
+"#,
+    );
+
+    let parse = assert_no_errors(
+        r#"
+#[unsafe(link_section = ".text")]
+static S: u32 = 1;
+#[cfg_attr(unix, unsafe(no_mangle), inline)]
+fn g() {}
+#[unsafe(no_mangle x)]
+fn h() {}
+"#,
+    );
+    let root = parse.syntax_node();
+    assert!(has_kind(&root, COMPACT_TT));
+    assert_eq!(count_kind(&root, META_ITEM), 6);
+}
+
+#[test]
 fn items() {
     let parse = assert_no_errors(
         r#"

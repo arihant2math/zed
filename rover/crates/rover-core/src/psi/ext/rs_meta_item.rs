@@ -1,8 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsMetaItem.kt
 
+use std::iter;
+
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind::{LPAREN, UNSAFE, WHITE_SPACE};
 use rover_syntax::generated::nodes::{RsMetaItem, RsMetaItemArgs, RsPath, RsTraitItem};
 use rover_syntax::pattern::ProcessingContext;
+use rover_syntax::red::{SyntaxNode, SyntaxToken};
+use rover_syntax::token_type::RS_COMMENTS;
 use smol_str::SmolStr;
 
 use crate::lang_core::rs_psi_pattern::RsPsiPattern;
@@ -26,6 +31,22 @@ impl<T: RsMetaItemPsiOrStub + ?Sized> RsMetaItemRsMetaItemPsiOrStubExt for T {
         }
         path.reference_name(db)
     }
+}
+
+/// The `unsafe` keyword of the `unsafe(...)` wrapper around the meta item `meta_item`, as in
+/// `#[unsafe(no_mangle)]` or `#[cfg_attr(unix, unsafe(no_mangle))]`.
+pub fn unsafe_wrapper_keyword(meta_item: &SyntaxNode) -> Option<SyntaxToken> {
+    let mut preceding = iter::successors(meta_item.prev_sibling_or_token(), |it| {
+        it.prev_sibling_or_token()
+    })
+    .filter(|it| it.kind() != WHITE_SPACE.raw() && !RS_COMMENTS.contains(it.kind()));
+    if preceding.next()?.kind() != LPAREN.raw() {
+        return None;
+    }
+    preceding
+        .next()?
+        .into_token()
+        .filter(|keyword| keyword.kind() == UNSAFE.raw())
 }
 
 /// The shape of an attribute in the templates of builtin attributes.
@@ -168,6 +189,13 @@ impl RsMetaItemPsiOrStub for PsiNode<RsMetaItem> {
 
     fn value(&self, db: &RoverDb) -> Option<String> {
         self.lit_expr(db)?.string_value(db)
+    }
+
+    fn is_unsafe(&self, db: &RoverDb) -> bool {
+        match self.green_stub(db) {
+            Some(stub) => stub.is_unsafe,
+            None => unsafe_wrapper_keyword(&self.syntax(db)).is_some(),
+        }
     }
 }
 

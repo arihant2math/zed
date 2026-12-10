@@ -28,6 +28,10 @@ pub trait RsMetaItemPsiOrStub: Sized {
 
     fn has_eq(&self, db: &RoverDb) -> bool;
     fn value(&self, db: &RoverDb) -> Option<String>;
+
+    /// Whether the meta item is wrapped in `unsafe(...)`, like `no_mangle` in
+    /// `#[unsafe(no_mangle)]`.
+    fn is_unsafe(&self, db: &RoverDb) -> bool;
 }
 
 pub trait RsMetaItemArgsPsiOrStub: Sized {

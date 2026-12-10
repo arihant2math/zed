@@ -1314,6 +1314,21 @@ impl RsDiagnostic {
                 error_annotation(None, message!("inspection.message.multiple.attributes", name)),
                 list_of_fixes([Some(fix.clone())]),
             ),
+            K::UnsafeAttributeWithoutUnsafe { fix } => with_fixes(
+                error_annotation(
+                    None,
+                    message!("inspection.message.unsafe.attribute.used.without.unsafe"),
+                ),
+                list_of_fixes([Some(fix.clone())]),
+            ),
+            K::NotAnUnsafeAttribute { name, fix } => PreparedAnnotation {
+                description: message!("tooltip.extraneous.unsafe.is.not.allowed.in.attributes"),
+                fixes: list_of_fixes([Some(fix.clone())]),
+                ..error_annotation(
+                    None,
+                    message!("inspection.message.not.an.unsafe.attribute", name),
+                )
+            },
             K::VariadicParametersUsedOnNonCABIError => error_annotation(
                 Some(E0045),
                 message!(
@@ -2074,6 +2089,15 @@ pub enum RsDiagnosticKind {
         is_future_warning: bool,
     },
     MultipleAttributes {
+        name: SmolStr,
+        fix: FixDescriptor,
+    },
+    /// An unsafe attribute like `#[no_mangle]` not wrapped in `unsafe(...)` in Edition 2024.
+    UnsafeAttributeWithoutUnsafe {
+        fix: FixDescriptor,
+    },
+    /// A safe builtin attribute wrapped in `unsafe(...)`, like `#[unsafe(inline)]`.
+    NotAnUnsafeAttribute {
         name: SmolStr,
         fix: FixDescriptor,
     },

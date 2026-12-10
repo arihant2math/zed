@@ -17,6 +17,8 @@ mod psi_util;
 mod runconfig;
 mod slow_tests;
 mod toml;
+#[cfg(test)]
+mod unsafe_attributes_tests;
 
 use std::sync::Arc;
 

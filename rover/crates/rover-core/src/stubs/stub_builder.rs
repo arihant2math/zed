@@ -903,6 +903,52 @@ mod tests {
     }
 
     #[test]
+    fn unsafe_attributes() {
+        let (_, tree) = build(
+            r#"
+            #![unsafe(no_mangle)]
+            #[unsafe(export_name = "foo")] struct A;
+            #[cfg_attr(unix, unsafe(link_section = ".text"))] struct B;
+            #[no_mangle] #[derive(unsafe)] struct C;
+        "#,
+        );
+        let root = RsStubNode::root(&tree).unwrap();
+        let meta_items: Vec<(Option<&str>, bool)> = root
+            .descendants()
+            .filter(|stub| stub.kind() == META_ITEM)
+            .map(|stub| {
+                let RsStubPayload::MetaItem(payload) = stub.payload() else {
+                    panic!()
+                };
+                (stub.meta_item_name(), payload.is_unsafe)
+            })
+            .collect();
+        assert_eq!(
+            meta_items,
+            [
+                (Some("no_mangle"), true),
+                (Some("export_name"), true),
+                (Some("cfg_attr"), false),
+                (Some("unix"), false),
+                (Some("link_section"), true),
+                (Some("no_mangle"), false),
+                (Some("derive"), false),
+                (None, false),
+            ]
+        );
+        let custom_attrs: Vec<bool> = root
+            .children_of_kind(STRUCT_ITEM)
+            .map(|it| {
+                let RsStubPayload::StructItem(stub) = it.payload() else {
+                    panic!()
+                };
+                stub.may_have_custom_attrs()
+            })
+            .collect();
+        assert_eq!(custom_attrs, [false, false, false]);
+    }
+
+    #[test]
     fn predefined_tool_attributes_are_not_custom() {
         let (_, tree) = build(
             r#"

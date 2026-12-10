@@ -23,6 +23,7 @@ use rover_syntax::token_type::RS_BINARY_OPS;
 use smol_str::SmolStr;
 
 use crate::psi::builtin_attributes::{RS_BUILTIN_ATTRIBUTES, RS_BUILTIN_TOOL_ATTRIBUTES};
+use crate::psi::ext::unsafe_wrapper_keyword;
 use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub, RsPathPsiOrStub};
 use crate::stubs::stub_interfaces::{
     CommonStubAttrFlags, FileStubAttrFlags, FunctionStubAttrFlags, ImplStubAttrFlags,
@@ -483,6 +484,7 @@ impl RsStubPayload {
             INNER_ATTR => RsStubPayload::InnerAttr(RsInnerAttrStub),
             META_ITEM => RsStubPayload::MetaItem(RsMetaItemStub {
                 has_eq: has_token(node, EQ),
+                is_unsafe: unsafe_wrapper_keyword(node).is_some(),
             }),
             META_ITEM_ARGS => RsStubPayload::MetaItemArgs(RsMetaItemArgsStub),
             BINARY_OP => RsStubPayload::BinaryOp(RsBinaryOpStub {
@@ -1212,6 +1214,7 @@ pub struct RsInnerAttrStub;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsMetaItemStub {
     pub has_eq: bool,
+    pub is_unsafe: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -1847,7 +1850,17 @@ impl<'a> RsMetaItemPsiOrStub for RsStubNode<'a> {
     fn has_eq(&self, _db: &RoverDb) -> bool {
         matches!(
             self.payload(),
-            RsStubPayload::MetaItem(RsMetaItemStub { has_eq: true })
+            RsStubPayload::MetaItem(RsMetaItemStub { has_eq: true, .. })
+        )
+    }
+
+    fn is_unsafe(&self, _db: &RoverDb) -> bool {
+        matches!(
+            self.payload(),
+            RsStubPayload::MetaItem(RsMetaItemStub {
+                is_unsafe: true,
+                ..
+            })
         )
     }
 
