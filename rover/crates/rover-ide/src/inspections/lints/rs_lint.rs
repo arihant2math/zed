@@ -116,8 +116,8 @@ impl RsLint {
             .unwrap_or_else(|| self.default_level())
     }
 
-    /// The level set by the innermost `#[allow(..)]`-like attribute naming the lint or one of its
-    /// groups on `el` or its contexts.
+    /// The level set by the innermost lint attribute (`#[allow(..)]`, `#[expect(..)]`, ...)
+    /// naming the lint or one of its groups on `el` or its contexts.
     pub fn explicit_level(&self, db: &RoverDb, el: &impl PsiElement) -> Option<RsLintLevel> {
         let id = self.id();
         let group_ids = self.group_ids();
@@ -132,7 +132,7 @@ impl RsLint {
                     })
                 })
             })
-            .find_map(|meta_item| RsLintLevel::value_for_id(&meta_item.name(db)?))
+            .find_map(|meta_item| RsLintLevel::for_attribute(&meta_item.name(db)?))
     }
 
     fn super_mods_level(&self, db: &RoverDb, el: &impl PsiElement) -> Option<RsLintLevel> {

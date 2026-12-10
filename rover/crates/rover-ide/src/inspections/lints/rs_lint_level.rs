@@ -33,4 +33,13 @@ impl RsLintLevel {
     pub fn value_for_id(id: &str) -> Option<RsLintLevel> {
         RsLintLevel::ALL.into_iter().find(|level| level.id() == id)
     }
+
+    /// The level set by the lint attribute `name`. `#[expect(..)]` suppresses the lint like
+    /// `#[allow(..)]` does; the compiler reports unfulfilled expectations itself.
+    pub fn for_attribute(name: &str) -> Option<RsLintLevel> {
+        match name {
+            "expect" => Some(RsLintLevel::Allow),
+            _ => RsLintLevel::value_for_id(name),
+        }
+    }
 }

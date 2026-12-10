@@ -10,6 +10,8 @@ mod diagnostic_attribute_tests;
 mod edition_2024_tests;
 pub mod engine;
 mod ide;
+#[cfg(test)]
+mod lint_expect_tests;
 mod performance_tests;
 mod psi_util;
 mod runconfig;

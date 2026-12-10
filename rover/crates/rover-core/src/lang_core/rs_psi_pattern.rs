@@ -38,7 +38,7 @@ const STATEMENT_BOUNDARIES: TokenSet = TokenSet::new(&[
     SyntaxKind::RBRACE.raw(),
 ]);
 
-const LINT_ATTRIBUTES: &[&str] = &["allow", "warn", "deny", "forbid"];
+const LINT_ATTRIBUTES: &[&str] = &["allow", "expect", "warn", "deny", "forbid"];
 
 type DbCondition = dyn Fn(&RoverDb, &SyntaxElement, &ProcessingContext) -> bool + Send + Sync;
 

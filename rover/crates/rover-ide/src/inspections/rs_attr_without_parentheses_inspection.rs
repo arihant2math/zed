@@ -25,6 +25,7 @@ const ATTRIBUTES_WITH_PARENTHESES: &[&str] = &[
     "cfg",
     "cfg_attr",
     "allow",
+    "expect",
     "warn",
     "forbid",
     "deny",
