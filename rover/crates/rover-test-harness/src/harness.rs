@@ -122,6 +122,32 @@ pub fn check_by_text(
     fixture.check_result(&replace_caret_marker(after));
 }
 
+/// `checkByTextWithLiveTemplate(before, after, toType) { action }`: like [`check_by_text`], but
+/// `action` must start a live template, which typing `to_type` finishes.
+#[track_caller]
+pub fn check_by_text_with_live_template(
+    fixture: &mut TestFixture,
+    before: &str,
+    after: &str,
+    to_type: &str,
+    file_name: &str,
+    action: impl FnOnce(&mut TestFixture),
+) {
+    check_by_text(fixture, before, after, file_name, |fixture| {
+        action(fixture);
+        assert!(
+            fixture.editor().template_state().is_some(),
+            "no template is running after the action"
+        );
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, to_type)));
+        assert!(
+            fixture.editor().template_state().is_none(),
+            "the template is still running after typing {to_type:?}"
+        );
+    });
+}
+
 /// `checkCaretMove(code) { action }`: configures `code` with the caret at `/*caret_before*/`,
 /// runs `action` and checks that the text is unchanged and the caret is at `/*caret_after*/`.
 #[track_caller]
@@ -1374,6 +1400,27 @@ impl RsCompletionTestBase {
                 Some(variants.into_iter().map(|it| it.lookup_string).collect())
             }
         }
+    }
+
+    /// `myFixture.completeBasic()`, then makes the first item whose presentable text is
+    /// `presentable_text` the current lookup item and types `completion_char`.
+    #[track_caller]
+    pub fn complete_and_select_presentable(
+        fixture: &mut TestFixture,
+        presentable_text: &str,
+        completion_char: char,
+    ) {
+        let variants = match Self::complete(fixture, true) {
+            CompletionOutcome::Lookup(variants) => variants,
+            CompletionOutcome::Inserted => {
+                panic!("completion inserted its single variant instead of showing a lookup")
+            }
+        };
+        let item = variants
+            .iter()
+            .find(|it| it.presentable_text == presentable_text)
+            .unwrap_or_else(|| panic!("No `{presentable_text}` completion found"));
+        Self::select(fixture, &item.lookup_string, completion_char);
     }
 
     /// `myFixture.completeBasicAllCarets(charToTypeAfterCompletion)`: basic completion at

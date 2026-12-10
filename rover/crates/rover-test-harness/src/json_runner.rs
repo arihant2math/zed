@@ -38,7 +38,7 @@ use crate::harness::{
     RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
     RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
     RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute,
+    TestProcMacroAttribute, check_by_text, check_by_text_with_live_template,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind, TestEngineHooks,
@@ -1578,6 +1578,46 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsLambdaExprCompletionTest.doTest(before, after)` and
+/// `doTestWithTemplate(before, toType, after)`: completes the lambda variant `|| {}` with `\n`.
+fn lambda_expr_completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = completion_base(ctx);
+    let check_completion = |fixture: &mut crate::fixture::TestFixture| {
+        RsCompletionTestBase::complete_and_select_presentable(fixture, "|| {}", '\n');
+    };
+    match call.callee.as_str() {
+        "doTest" => {
+            let before = trim_indent(call.string(0)?);
+            let after = trim_indent(call.string(1)?);
+            base.run(|fixture| {
+                check_by_text(fixture, &before, &after, "main.rs", check_completion);
+            });
+        }
+        "doTestWithTemplate" => {
+            let before = trim_indent(call.string(0)?);
+            let to_type = call.string(1)?;
+            let after = trim_indent(call.string(2)?);
+            base.run(|fixture| {
+                check_by_text_with_live_template(
+                    fixture,
+                    &before,
+                    &after,
+                    to_type,
+                    "main.rs",
+                    check_completion,
+                );
+            });
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no lambda completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `RsConsoleCompletionTestBase.checkContainsCompletion(*commands, variants)` and
 /// `checkSingleCompletion(previousCommands, lastCommandBefore, lastCommandAfter)`. The base
 /// class is annotated with `@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)`.
@@ -2608,6 +2648,13 @@ impl CorpusRunner {
             "doSingleCompletionWithLiveTemplate",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
+        }
+        for callee in ["doTest", "doTestWithTemplate"] {
+            runner.register(
+                "RsLambdaExprCompletionTest",
+                callee,
+                lambda_expr_completion_driver,
+            );
         }
         for callee in [
             "doSingleAttributeCompletion",
