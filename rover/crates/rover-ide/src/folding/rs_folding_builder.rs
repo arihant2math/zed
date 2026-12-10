@@ -23,6 +23,7 @@ use rover_syntax::token_type::{RS_COMMENTS, RS_DOC_COMMENTS, token_set_of};
 use smol_str::SmolStr;
 use std::iter;
 
+use crate::folding::custom_folding::CustomFoldingBuilder;
 use crate::folding::rs_code_folding_settings::RsCodeFoldingSettings;
 use crate::framework::{CommonCodeStyleSettings, FoldingDescriptor};
 
@@ -167,7 +168,8 @@ impl RsFoldingBuilder {
         visitor.descriptors
     }
 
-    /// The folding regions of `root` with resolved placeholder texts and initial states.
+    /// The folding regions of `root`, custom regions first, with resolved placeholder texts and
+    /// initial states.
     pub fn build_fold_regions(
         db: &RoverDb,
         root: &RsFile,
@@ -176,17 +178,41 @@ impl RsFoldingBuilder {
         code_style: &CommonCodeStyleSettings,
         code_folding_settings: &CodeFoldingSettings,
     ) -> Vec<FoldingDescriptor> {
-        RsFoldingBuilder::build_language_fold_regions(root, document, quick, code_style)
+        let mut custom = CustomFoldingBuilder::new();
+        let custom_regions = custom
+            .build_custom_regions(root.syntax(), RsFoldingBuilder::is_custom_folding_root)
+            .into_iter()
+            .map(|(start, range)| RsFoldingRegion::new(start.into(), range));
+        let regions: Vec<RsFoldingRegion> = custom_regions
+            .chain(RsFoldingBuilder::build_language_fold_regions(
+                root, document, quick, code_style,
+            ))
+            .collect();
+        regions
             .into_iter()
             .map(|region| FoldingDescriptor {
                 placeholder_text: region.placeholder_text.unwrap_or_else(|| {
-                    RsFoldingBuilder::get_language_placeholder_text(&region.element, region.range)
+                    custom
+                        .custom_placeholder_text(&region.element)
+                        .unwrap_or_else(|| {
+                            RsFoldingBuilder::get_language_placeholder_text(
+                                &region.element,
+                                region.range,
+                            )
+                        })
                 }),
-                collapsed_by_default: RsFoldingBuilder::is_region_collapsed_by_default(
-                    db,
-                    &region.element,
-                    code_folding_settings,
-                ),
+                collapsed_by_default: custom
+                    .custom_region_collapsed_by_default(
+                        &region.element,
+                        code_folding_settings.collapse_custom_folding_regions,
+                    )
+                    .unwrap_or_else(|| {
+                        RsFoldingBuilder::is_region_collapsed_by_default(
+                            db,
+                            &region.element,
+                            code_folding_settings,
+                        )
+                    }),
                 element: region.element.as_node().map(SyntaxNode::node_key),
                 range: region.range,
             })
