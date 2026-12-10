@@ -704,6 +704,17 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("expr_type_at"))
     }
 
+    /// `RsExpr.type.shortPresentableText` of the innermost expression containing `offset`;
+    /// `None` if there is no expression.
+    fn expr_short_type_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("expr_short_type_at"))
+    }
+
     /// The types of the innermost type reference containing `offset` (`rawType`, or
     /// `normType` with `normalize`) rendered in `mode`; `None` if there is no type reference.
     fn type_reference_types_at(

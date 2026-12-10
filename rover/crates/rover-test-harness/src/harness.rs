@@ -646,6 +646,42 @@ impl RsTypificationTestBase {
 }
 
 test_base!(
+    /// `RsShortTypeRenderingTest`.
+    RsShortTypeRenderingTestBase {}
+);
+
+impl Default for RsShortTypeRenderingTestBase {
+    fn default() -> Self {
+        RsShortTypeRenderingTestBase::new()
+    }
+}
+
+impl RsShortTypeRenderingTestBase {
+    pub fn new() -> RsShortTypeRenderingTestBase {
+        RsShortTypeRenderingTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testShortTypeExpr(code)`: the `shortPresentableText` of the type of the expression at
+    /// `//^ type` is `type`.
+    #[track_caller]
+    pub fn test_short_type_expr(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let marker = fixture.find_marker("^");
+            let actual = expect_hook(fixture.hooks().expr_short_type_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+            ))
+            .unwrap_or_else(|| panic!("No RsExpr at the `//^` marker"));
+            assert_eq!(marker.data, actual);
+        });
+    }
+}
+
+test_base!(
     /// `RsNeedsDropTest`.
     RsNeedsDropTestBase {}
 );

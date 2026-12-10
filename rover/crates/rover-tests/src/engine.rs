@@ -197,6 +197,15 @@ impl TestEngineHooks for RoverEngine {
         types::expr_type_at(db, file, offset, follow_macro_expansions)
     }
 
+    fn expr_short_type_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        types::expr_short_type_at(db, file, offset)
+    }
+
     fn type_reference_types_at(
         &self,
         db: &RoverDb,

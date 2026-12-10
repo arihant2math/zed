@@ -37,10 +37,11 @@ use crate::harness::{
     RsMacroGraphBuilderTestBase, RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase,
     RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
     RsParsingTestBase, RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase, RsSurrounderTestBase,
-    RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute, TodoItemsTestCase, check_by_text, check_by_text_with_live_template,
+    RsResolveLinkTestBase, RsResolveTestBase, RsShortTypeRenderingTestBase,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsStdlibResolveLinkTestBase,
+    RsSurrounderTestBase, RsTyTraitObjectRegionTestBase, RsTypificationTestBase, RsTypingTestBase,
+    StructMemberSelection, TestProcMacroAttribute, TodoItemsTestCase, check_by_text,
+    check_by_text_with_live_template,
 };
 use crate::hooks::{
     DocLinkContext, HookError, MacroExpansionScope, MirDataflowAnalysis, ParameterInfoHandlerKind,
@@ -1294,6 +1295,14 @@ fn type_resolving_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         .with_config(ctx.config.clone())
         .named(&ctx.method.name)
         .test_type(call.string(0)?, mode, normalize);
+    Ok(())
+}
+
+fn short_type_rendering_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    RsShortTypeRenderingTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_short_type_expr(ctx.call.string(0)?);
     Ok(())
 }
 
@@ -2792,6 +2801,11 @@ impl CorpusRunner {
             "RsIndexTypeInferenceTest",
             "doTest",
             index_type_inference_driver,
+        );
+        runner.register(
+            "RsShortTypeRenderingTest",
+            "testShortTypeExpr",
+            short_type_rendering_driver,
         );
         for callee in ["doCopyPasteTest", "doCopyPasteTestWithLiveTemplate"] {
             runner.register(

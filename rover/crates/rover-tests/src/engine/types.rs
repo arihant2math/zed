@@ -99,6 +99,23 @@ pub fn expr_type_at(
     Ok(Some(render(db, &expr.type_(db))))
 }
 
+/// `RsExpr.type.shortPresentableText` of the innermost expression at `offset`.
+pub fn expr_short_type_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+) -> HookResult<Option<String>> {
+    let expr = element_at_marker(db, file, offset, false, |it| {
+        PsiNode::<RsExpr>::from_psi_node(it.clone()).is_some()
+    })?;
+    Ok(expr.map(|expr| {
+        PsiNode::<RsExpr>::from_psi_node(expr)
+            .expect("invariant: checked above")
+            .type_(db)
+            .short_presentable_text(db)
+    }))
+}
+
 /// The adjustments of the innermost expression or struct literal field at `offset`.
 pub fn adjustments_at(
     db: &RoverDb,
