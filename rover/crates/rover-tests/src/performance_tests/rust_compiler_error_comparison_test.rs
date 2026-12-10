@@ -28,18 +28,33 @@ use super::logical_position;
 use super::rs_real_project_analysis_test::set_up_inspections;
 use crate::engine::highlight::highlight_infos;
 
+const CLASS: &str = "RustCompilerErrorComparisonTest";
+
 pub fn register(runner: &mut CorpusRunner) {
+    runner.register_skip_reason(CLASS, |_| {
+        (!ui_tests_dir().is_dir()).then(|| {
+            format!(
+                "the Rust compiler is not cloned: git clone https://github.com/rust-lang/rust.git {}",
+                real_projects_dir().join("rust").display()
+            )
+        })
+    });
     // `@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)`,
     // `@MockRustcVersion("1.70.0-nightly")`
-    runner.register_method("RustCompilerErrorComparisonTest", "test", |ctx| {
+    runner.register_method(CLASS, "test", |ctx| {
         test(&ctx.base());
         Ok(())
     });
 }
 
+/// The UI tests of the Rust compiler, `testData/rust/tests/ui`.
+fn ui_tests_dir() -> PathBuf {
+    real_projects_dir().join("rust/tests/ui")
+}
+
 fn test(base: &RsTestBase) {
     base.run(|f| {
-        let root = real_projects_dir().join("rust/tests/ui");
+        let root = ui_tests_dir();
         if !root.is_dir() {
             panic!(
                 "Please run `git clone https://github.com/rust-lang/rust.git {}`",
