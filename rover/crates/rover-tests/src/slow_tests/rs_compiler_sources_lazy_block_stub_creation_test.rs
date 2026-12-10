@@ -15,7 +15,7 @@ pub const TESTS: &[PortedTest] = &[PortedTest {
 fn stdlib_source(base: &RsTestBase) {
     base.run(|fixture| {
         let sources = rust_src_dir();
-        let files = collect_rust_files(&sources, &["tests", "test", "doc", "etc", "grammar"]);
+        let files = collect_rust_files(&sources, IGNORED);
         let files = files.into_iter().filter_map(|path| {
             let text = std::fs::read_to_string(&path).ok()?;
             let name = path.file_name().unwrap_or("lib.rs");
@@ -25,6 +25,19 @@ fn stdlib_source(base: &RsTestBase) {
         check_rust_files(fixture, files);
     });
 }
+
+/// The directories not to check: those of the Kotlin test, and the third-party crates newer
+/// `rust-src` components vendor (`vendor`, and `compiler-builtins`, whose `libm` uses the
+/// `no_panic` attribute proc macro), which are not sources of the stdlib.
+const IGNORED: &[&str] = &[
+    "tests",
+    "test",
+    "doc",
+    "etc",
+    "grammar",
+    "vendor",
+    "compiler-builtins",
+];
 
 /// `WithStdlibRustProjectDescriptor.stdlib`.
 fn rust_src_dir() -> Utf8PathBuf {
