@@ -4235,6 +4235,25 @@ impl RsTypingTestBase {
         });
     }
 
+    /// `RsBraceMatcherTest.doMatch(source, coBrace)`: the brace at the caret of `source`,
+    /// configured verbatim, matches the last occurrence of `co_brace`.
+    #[track_caller]
+    pub fn do_match(&self, source: &str, co_brace: &str) {
+        let expected = source
+            .replace("<caret>", "")
+            .rfind(co_brace)
+            .map(|it| TextSize::try_from(it).expect("a small file"));
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", source);
+            let actual = expect_hook(fixture.hooks().matched_brace_offset(
+                fixture.db(),
+                fixture.editor(),
+                true,
+            ));
+            assert_eq!(actual, expected, "matched brace offset in\n{source}");
+        });
+    }
+
     /// `RsEnterInStringLiteralHandlerTest.doTest(before, after)`: types a newline into an
     /// inline `main.rs` that must have a caret marker.
     #[track_caller]
