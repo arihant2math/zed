@@ -111,6 +111,20 @@ pub struct FoundUsage {
     pub usage_type: Option<String>,
 }
 
+/// What `FindUsagesManager.doFindUsages` shows in a usage view for the find usages handler of
+/// an element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageViewContent {
+    /// `UsageViewPresentation.targetsNodeText`: the capitalized `UsageViewUtil.getType` of the
+    /// element.
+    pub targets_node_text: String,
+    /// The presentable texts of the usage targets, the primary and secondary elements of the
+    /// handler.
+    pub targets: Vec<String>,
+    /// The usages, with the offset of the referenced range (`UsageInfo.navigationOffset`).
+    pub usages: Vec<FoundUsage>,
+}
+
 /// An entry of a code vision provider: its `longPresentation` at the range the provider
 /// computed for the element.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -675,6 +689,21 @@ pub trait TestEngineHooks: Send + Sync {
         _dialog: Option<bool>,
     ) -> HookResult<Vec<FoundUsage>> {
         Err(HookError::Unwired("find_usages"))
+    }
+
+    /// The usage view of `myFixture.getUsageViewTreeTextRepresentation(element)` for the
+    /// innermost `RsNamedElement` containing `offset` (`findElementInEditor<RsNamedElement>`).
+    /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`], `dialog` as in
+    /// [`TestEngineHooks::find_usages`].
+    fn usage_view(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _follow_macro_expansions: bool,
+        _dialog: Option<bool>,
+    ) -> HookResult<UsageViewContent> {
+        Err(HookError::Unwired("usage_view"))
     }
 
     /// Excludes the directory `path` from the indices, like adding an exclude folder to the

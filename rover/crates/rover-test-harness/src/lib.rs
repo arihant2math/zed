@@ -22,6 +22,7 @@ pub mod stdlib_cache;
 pub mod suggested_refactoring;
 pub mod test_wrapping;
 pub mod toolchain;
+pub mod usage_view;
 pub mod util;
 pub mod xml;
 

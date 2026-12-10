@@ -2,12 +2,18 @@
 //! `reference.resolve()`/`multiResolve()`, and the `//X` targets of resolve tests.
 
 use rover_base::ids::FileId;
+use rover_base::stdext::UtilsStrExt;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_core::injected::injected_files;
 use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
+use rover_core::presentation::{
+    ElementDescriptionLocation, RsDescriptionProvider, get_presentation,
+};
 use rover_core::psi::attr_cache::AttrCache;
-use rover_core::psi::element::{AnyRsElement, AnyRsNamedElement, PsiElement, PsiNode, RsNode};
+use rover_core::psi::element::{
+    AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
+};
 use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
 use rover_core::resolve::ref_::{RsLitExprReference, RsLitExprReferenceContributor};
 use rover_db::files::FileKind;
@@ -15,7 +21,10 @@ use rover_db::index::SourceRootKind;
 use rover_db::{GlobalSearchScope, RoverDb};
 use rover_ide::framework::{Editor, find_element_at};
 use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEvaluator;
-use rover_ide::search::{FindUsagesUi, RsFindUsagesHandlerFactory, RsUsageTypeProvider};
+use rover_ide::search::{
+    FindUsagesUi, RsFindUsagesHandler, RsFindUsagesHandlerFactory, RsFindUsagesProvider,
+    RsUsageTypeProvider,
+};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsLitExpr;
@@ -24,7 +33,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::toml_syntax::TomlKeySegment;
 use rover_test_harness::hooks::{
     FoundUsage, HookError, HookResult, MultiResolveVariant, MultiResolvedReference,
-    ReferenceElement, ResolveOutcome, ResolvedElement,
+    ReferenceElement, ResolveOutcome, ResolvedElement, UsageViewContent,
 };
 use rover_toml::resolve::{
     CargoTomlReference, CargoTomlReferenceContributor, RsCargoTomlIntegrationReferenceContributor,
@@ -549,6 +558,12 @@ pub fn find_usages(
         false,
         &mut TestDialog(dialog),
     );
+    Ok(found_usages(db, &handler, false))
+}
+
+/// The usages the references found by `handler` are, at the start of the reference element, or
+/// at the start of the referenced range with `at_range`.
+fn found_usages(db: &RoverDb, handler: &RsFindUsagesHandler, at_range: bool) -> Vec<FoundUsage> {
     let mut usages = Vec::new();
     for reference in handler.find_references(db, None) {
         let usage = reference.element().psi();
@@ -561,13 +576,63 @@ pub fn find_usages(
         let usage_type = RsUsageTypeProvider
             .get_usage_type(db, &SyntaxElement::Node(syntax.clone()))
             .map(|it| it.to_string());
+        let mut offset = syntax.text_range().start();
+        if at_range {
+            offset += reference.range_in_element(db).start();
+        }
         usages.push(FoundUsage {
             file,
-            offset: syntax.text_range().start(),
+            offset,
             usage_type,
         });
     }
-    Ok(usages)
+    usages
+}
+
+/// `myFixture.getUsageViewTreeTextRepresentation(findElementInEditor<RsNamedElement>())`: the
+/// targets and usages `FindUsagesManager.doFindUsages` shows for the handler of the element.
+pub fn usage_view(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    follow_macro_expansions: bool,
+    dialog: Option<bool>,
+) -> HookResult<UsageViewContent> {
+    let source = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+        AnyRsNamedElement::can_cast(it.raw_kind())
+    })?
+    .and_then(AnyRsElement::from_psi_node)
+    .ok_or_else(|| HookError::Failed("No RsNamedElement at the `//^` marker".to_owned()))?;
+    let handler = RsFindUsagesHandlerFactory.create_find_usages_handler(
+        db,
+        &source,
+        false,
+        &mut TestDialog(dialog),
+    );
+    let element_type = RsDescriptionProvider
+        .get_element_description(db, &source, ElementDescriptionLocation::UsageViewType)
+        .unwrap_or_else(|| RsFindUsagesProvider.get_type(&source).to_owned());
+    let targets = handler
+        .primary_and_secondary_elements()
+        .iter()
+        .map(|element| {
+            get_presentation(db, element)
+                .presentable_text
+                .or_else(|| {
+                    RsDescriptionProvider.get_element_description(
+                        db,
+                        element,
+                        ElementDescriptionLocation::UsageViewNodeText,
+                    )
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    Ok(UsageViewContent {
+        targets_node_text: element_type.capitalized(),
+        targets,
+        usages: found_usages(db, &handler, true),
+    })
 }
 
 /// `myFixture.findUsages(element)` for the feature declared by the `Cargo.toml` key segment

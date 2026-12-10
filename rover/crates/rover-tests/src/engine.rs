@@ -70,7 +70,7 @@ use rover_test_harness::hooks::{
     MultiResolvedReference, ParameterInfoHandlerKind, PostfixTemplateData, ProducerContext,
     RainbowHighlight, RefactoringRequest, ReferenceElement, ResolveOutcome,
     RunConfigurationContext, RunConfigurationProducerKind, SuggestedSignatureChange,
-    TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode,
+    TestEngineHooks, TodoItem, TypeReferenceTypes, TypeRenderMode, UsageViewContent,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -340,6 +340,17 @@ impl TestEngineHooks for RoverEngine {
         dialog: Option<bool>,
     ) -> HookResult<Vec<FoundUsage>> {
         resolve::find_usages(db, file, offset, dialog)
+    }
+
+    fn usage_view(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        follow_macro_expansions: bool,
+        dialog: Option<bool>,
+    ) -> HookResult<UsageViewContent> {
+        resolve::usage_view(db, file, offset, follow_macro_expansions, dialog)
     }
 
     fn highlight(
