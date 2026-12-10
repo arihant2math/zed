@@ -1,16 +1,20 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/intentions/RsIntentionDocumentationTest.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/inspections/RsInspectionsTestBase.kt
 //!
 //! Test methods checking the description pages of inspections, intentions and postfix
 //! templates shown in the IntelliJ settings, and the Swing color settings page.
 
+use std::collections::BTreeSet;
+
 use rover_ide::framework::action::{IntentionAction, short_type_name};
+use rover_ide::inspections::ALL_INSPECTIONS;
 use rover_ide::intentions::{
     ConvertToStructIntention, ConvertToTupleIntention, ExtractEnumVariantIntention,
     ExtractStructFieldsIntention, RsRefactoringAdaptorIntention,
 };
 use rover_test_harness::fixture::{check_html_style, html_style, resource_as_string};
 use rover_test_harness::json_runner::{
-    Arg, CorpusRunner, Unsupported, corpus_subclasses, corpus_subclasses_with_base_args,
+    Arg, CorpusRunner, corpus_subclasses, corpus_subclasses_with_base_args,
 };
 
 use crate::engine::highlight::{all_intentions, intention_by_class};
@@ -20,9 +24,8 @@ pub fn register(runner: &mut CorpusRunner) {
         "RsInspectionsTestBase",
         "testInspectionHasDocumentation",
         |_| {
-            Err(Unsupported::new(
-                "the `inspectionDescriptions` description resources are not part of the engine",
-            ))
+            inspection_test_classes_have_documentation();
+            Ok(())
         },
     );
     runner.register_method(
@@ -54,6 +57,51 @@ pub fn register(runner: &mut CorpusRunner) {
         "test color settings demo page",
         "IntelliJ Swing ColorSettingsPage preview panel",
     );
+}
+
+/// `RsInspectionsTestBase.testInspectionHasDocumentation`, run for the inspection of every test
+/// class extending `RsInspectionsTestBase`, as JUnit runs it once per such class. Only the
+/// `RsLocalInspectionTool`s are checked.
+fn inspection_test_classes_have_documentation() {
+    let tests = corpus_subclasses_with_base_args("RsInspectionsTestBase");
+    assert!(
+        !tests.is_empty(),
+        "no subclasses of `RsInspectionsTestBase`"
+    );
+    let inspections: BTreeSet<&str> = tests
+        .iter()
+        .map(|(test, args)| {
+            args.first()
+                .and_then(Arg::symbol_name)
+                .or_else(|| test.base_class_args.iter().find_map(Arg::symbol_name))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "`{}` does not pass an inspection class to `RsInspectionsTestBase`",
+                        test.class
+                    )
+                })
+        })
+        .collect();
+    let failures: Vec<String> = inspections
+        .into_iter()
+        .map(|class| (class, class.strip_suffix("Inspection").unwrap_or(class)))
+        .filter(|(_, short_name)| is_rs_local_inspection(short_name))
+        .filter_map(|(class, short_name)| inspection_documentation_failure(class, short_name).err())
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn is_rs_local_inspection(short_name: &str) -> bool {
+    ALL_INSPECTIONS
+        .iter()
+        .any(|it| it.short_name() == short_name)
+}
+
+fn inspection_documentation_failure(class: &str, short_name: &str) -> Result<(), String> {
+    let description = format!("inspectionDescriptions/{short_name}.html");
+    let text = resource_as_string(&description)
+        .ok_or_else(|| format!("No inspection description for {class} ({description})"))?;
+    html_style(&text).map_err(|message| format!("{class}: {message}"))
 }
 
 /// `RsIntentionDocumentationTest`: every registered intention, all of which are in a `Rust`
