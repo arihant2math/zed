@@ -8,6 +8,7 @@ pub mod docs;
 pub mod fixes;
 pub mod folding;
 pub mod formatter;
+pub mod hierarchy;
 pub mod highlight;
 pub mod hints;
 pub mod inspections;

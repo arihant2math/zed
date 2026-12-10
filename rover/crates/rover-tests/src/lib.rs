@@ -4,6 +4,8 @@
 
 #[cfg(test)]
 mod async_fn_in_trait_tests;
+#[cfg(test)]
+mod call_hierarchy_tests;
 mod cargo;
 mod core;
 #[cfg(test)]

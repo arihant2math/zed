@@ -11,6 +11,7 @@ pub mod diagnostics;
 pub mod diff;
 pub mod editing;
 pub mod flycheck;
+pub mod hierarchy;
 pub mod hover;
 pub mod join_lines;
 pub mod macros;
@@ -48,8 +49,8 @@ use crate::engine::diagnostics::Passes;
 use crate::engine::project::{ProjectEvent, ProjectModel};
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::handlers::{
-    CargoLens, EngineHooks, ExpressionTypeEntry, HoverResult, PlaygroundCode, RefactoringRun,
-    RefactoringRunOutcome, SourceChange,
+    CallHierarchyCall, CargoLens, EngineHooks, ExpressionTypeEntry, HoverResult, PlaygroundCode,
+    RefactoringRun, RefactoringRunOutcome, SourceChange,
 };
 use crate::protocol::{
     Banner, CargoAttachCandidate, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
@@ -235,6 +236,30 @@ impl EngineHooks for RoverEngine {
 
     fn inlay_hints(&self, db: &DbSnapshot<'_>, range: FileRange) -> Vec<InlayHint> {
         presentation::inlay_hints(db, range, self.options().inlay_hints)
+    }
+
+    fn call_hierarchy_targets(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+    ) -> Vec<NavigationTarget> {
+        hierarchy::targets(db, position)
+    }
+
+    fn incoming_calls(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+    ) -> Vec<CallHierarchyCall> {
+        hierarchy::incoming(db, position)
+    }
+
+    fn outgoing_calls(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+    ) -> Vec<CallHierarchyCall> {
+        hierarchy::outgoing(db, position)
     }
 
     fn parent_module(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Vec<NavigationTarget> {

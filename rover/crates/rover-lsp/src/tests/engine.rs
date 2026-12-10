@@ -391,6 +391,78 @@ fn navigates_to_definitions_declarations_types_and_implementations() {
 }
 
 #[test]
+fn shows_incoming_and_outgoing_calls_through_traits() {
+    let mut session = session();
+    let (main_uri, main) = session.open("src/main.rs");
+    let shapes_uri = session.uri("src/shapes.rs");
+    let shapes = session.disk_text("src/shapes.rs");
+    let lib_uri = session.uri("src/lib.rs");
+    let lib = session.disk_text("src/lib.rs");
+
+    let items = session.result(
+        "textDocument/prepareCallHierarchy",
+        at(&shapes_uri, &shapes, "area(&self) -> f64 {\n        3.0", 0),
+    );
+    let circle_area = &items[0];
+    assert_eq!(circle_area["name"], "area");
+    assert_eq!(circle_area["uri"], shapes_uri);
+
+    let at_call = session.result(
+        "textDocument/prepareCallHierarchy",
+        at(&main_uri, &main, "area()", 0),
+    );
+    assert_eq!(at_call[0]["selectionRange"], circle_area["selectionRange"]);
+
+    let incoming = session.result(
+        "callHierarchy/incomingCalls",
+        json!({ "item": circle_area }),
+    );
+    let main_call = incoming
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|call| call["from"]["name"] == "main")
+        .unwrap_or_else(|| panic!("no call from `main` in {incoming}"));
+    assert_eq!(main_call["from"]["uri"], main_uri);
+    assert_eq!(main_call["from"]["data"], Value::Null);
+    assert_eq!(text_at(&main, &main_call["fromRanges"][0]), "area");
+    let dyn_call = incoming
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|call| call["from"]["name"] == "total_area")
+        .unwrap_or_else(|| panic!("no call from `total_area` in {incoming}"));
+    assert_eq!(dyn_call["from"]["uri"], lib_uri);
+    assert_eq!(dyn_call["from"]["data"]["dispatch"], "trait");
+    assert!(
+        dyn_call["from"]["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("via trait `Shape::area`")),
+        "{dyn_call}"
+    );
+    assert_eq!(text_at(&lib, &dyn_call["fromRanges"][0]), "area");
+
+    let main_item = session.result(
+        "textDocument/prepareCallHierarchy",
+        at(&main_uri, &main, "fn main", 3),
+    );
+    let outgoing = session.result(
+        "callHierarchy/outgoingCalls",
+        json!({ "item": main_item[0] }),
+    );
+    let callees: Vec<&str> = outgoing
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|call| call["to"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(callees, ["new", "add", "area"]);
+    assert_eq!(text_at(&main, &outgoing[2]["fromRanges"][0]), "area");
+    assert_eq!(outgoing[2]["to"]["uri"], shapes_uri);
+    session.close(&main_uri);
+}
+
+#[test]
 fn finds_references_and_highlights_occurrences() {
     let mut session = session();
     let (main_uri, main) = session.open("src/main.rs");

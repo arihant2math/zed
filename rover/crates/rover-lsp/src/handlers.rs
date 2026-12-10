@@ -69,6 +69,31 @@ pub struct HoverResult {
 pub struct CallHierarchyCall {
     pub target: NavigationTarget,
     pub ranges: Vec<TextRange>,
+    pub dispatch: CallDispatchKind,
+}
+
+/// How the calls of a [`CallHierarchyCall`] reach the function, sent to the client as the
+/// `dispatch` of the `data` of the call hierarchy item.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CallDispatchKind {
+    /// The calls resolve to the function itself.
+    #[default]
+    Direct,
+    /// The calls go through a trait method, on a generic parameter or a trait object.
+    Trait,
+    /// The calls resolve to an implementation of the trait method.
+    Implementation,
+}
+
+impl CallDispatchKind {
+    fn data(self) -> Option<Value> {
+        let dispatch = match self {
+            CallDispatchKind::Direct => return None,
+            CallDispatchKind::Trait => "trait",
+            CallDispatchKind::Implementation => "implementation",
+        };
+        Some(serde_json::json!({ "dispatch": dispatch }))
+    }
 }
 
 /// An edit computed by an editing action together with the selection after it.
@@ -1562,8 +1587,10 @@ fn incoming_calls(
         .incoming_calls(cx.db, position)
         .iter()
         .map(|call| {
+            let mut from = convert::call_hierarchy_item(cx.db, &call.target)?;
+            from.data = call.dispatch.data();
             Ok(lsp::CallHierarchyIncomingCall {
-                from: convert::call_hierarchy_item(cx.db, &call.target)?,
+                from,
                 from_ranges: call_ranges(cx, call.target.file_id, &call.ranges)?,
             })
         })
@@ -1580,8 +1607,10 @@ fn outgoing_calls(
         .outgoing_calls(cx.db, position)
         .iter()
         .map(|call| {
+            let mut to = convert::call_hierarchy_item(cx.db, &call.target)?;
+            to.data = call.dispatch.data();
             Ok(lsp::CallHierarchyOutgoingCall {
-                to: convert::call_hierarchy_item(cx.db, &call.target)?,
+                to,
                 from_ranges: call_ranges(cx, position.file_id, &call.ranges)?,
             })
         })
