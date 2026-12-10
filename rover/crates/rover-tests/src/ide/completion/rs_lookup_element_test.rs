@@ -2,10 +2,13 @@
 
 use std::sync::Arc;
 
+use rover_base::stdext::MultiMap;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
-use rover_core::psi::ext::{RsNamedElement, RsTupleFieldDeclExt};
+use rover_core::psi::ext::{
+    AnyRsMethodOrField, RsNamedElement, RsReferenceElementBase, RsTupleFieldDeclExt,
+};
 use rover_core::psi::rs_file::RsFile;
 use rover_core::resolve::Namespaces;
 use rover_core::resolve::processors::AnyScopeEntry;
@@ -14,8 +17,10 @@ use rover_db::RoverDb;
 use rover_ide::completion::lookup_elements::{
     CompletionScopeEntry, RsDefaultInsertHandler, create_lookup_element_scope_entry,
 };
-use rover_ide::completion::rs_common_completion_provider::RsCompletionContext;
-use rover_ide::framework::completion::LookupElement;
+use rover_ide::completion::rs_common_completion_provider::{
+    RsCommonCompletionProvider, RsCompletionContext,
+};
+use rover_ide::framework::completion::{CompletionResultSet, LookupElement};
 use rover_syntax::generated::nodes::RsTupleFieldDecl;
 use rover_test_harness::file_tree::file_tree_from_text;
 use rover_test_harness::fixture::TestFixture;
@@ -28,6 +33,7 @@ use crate::engine::resolve::innermost_at;
 pub fn register(runner: &mut CorpusRunner) {
     runner.register("RsLookupElementTest", "check", check);
     runner.register("RsLookupElementTest", "checkInner", check);
+    runner.register("RsLookupElementTest", "checkProvider", check_provider);
     runner.register_ported("RsLookupElementTest", "test mod", test_mod);
 }
 
@@ -135,6 +141,67 @@ fn check(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             Arc::new(RsDefaultInsertHandler),
         );
         presentation.check(&lookup);
+    });
+    Ok(())
+}
+
+/// `checkProvider(code, ...)`: the presentation of the lookup element `RsCommonCompletionProvider`
+/// adds for the reference at the `//^` marker.
+fn check_provider(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let code = ctx.call.string(0)?;
+    let presentation = Presentation::of(ctx)?;
+    ctx.base().run(|fixture| {
+        fixture.inline_file(code, "main.rs");
+        let marker = fixture.find_marker("^");
+        assert!(marker.data.is_empty(), "Did not expect marker data");
+        let db = fixture.db();
+        let reference = innermost_at(db, fixture.file_id(), marker.offset, |it| {
+            it.is_reference_element()
+        })
+        .expect("the opened file is a Rust file")
+        .expect("No reference element at the marker");
+        let reference_name = reference.reference_name(db);
+        let element = AnyRsElement::from_psi_node(reference.clone()).expect("a Rust element");
+        let context = RsCompletionContext::new(db, Some(element.clone()), None, false);
+
+        let mut result = CompletionResultSet::new("");
+        RsCommonCompletionProvider::add_completion_variants(
+            db,
+            &element,
+            &mut result,
+            &context,
+            &mut MultiMap::new(),
+        );
+        if let Some(method_or_field) = AnyRsMethodOrField::from_psi_node(reference) {
+            RsCommonCompletionProvider::add_method_and_field_completion(
+                db,
+                &method_or_field,
+                &mut result,
+                &context,
+            );
+        }
+
+        let lookups: Vec<LookupElement> = result
+            .finish()
+            .into_iter()
+            .map(|it| it.element)
+            .filter(|lookup| {
+                let name = lookup.psi_element().and_then(|key| {
+                    let node =
+                        PsiNode::<RsNode>::from_file_ptr(db, key.tree_id.file_id()?, key.ptr)?;
+                    AnyRsNamedElement::from_psi_node(node)?.name(db)
+                });
+                name.is_some() && name == reference_name
+            })
+            .collect();
+        let [lookup] = lookups.as_slice() else {
+            panic!(
+                "Expected a single lookup element named `{}`, got {}",
+                reference_name.as_deref().unwrap_or_default(),
+                lookups.len()
+            );
+        };
+        presentation.check(lookup);
     });
     Ok(())
 }
