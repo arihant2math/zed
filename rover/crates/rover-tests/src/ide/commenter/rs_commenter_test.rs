@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/ide/commenter/RsCommenterTest.kt
 
-use rover_test_harness::harness::check_editor_action;
+use rover_test_harness::harness::{check_editor_action, check_editor_action_in};
+use rover_test_harness::hooks::expect_hook;
 use rover_test_harness::json_runner::{Call, CorpusRunner, DriverContext, Unsupported};
 
 const CLASS: &str = "RsCommenterTest";
@@ -51,11 +52,15 @@ fn check_option_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     }
     let before = call.string(1)?;
     let after_on = call.string(2)?;
-    call.string(3)?;
+    let after_off = call.string(3)?;
     let action_id = action_id(call, 4)?;
-    // `LINE_COMMENT_ADD_SPACE` is on by default for Rust.
-    check_editor_action(&ctx.base(), before, after_on, action_id, trim_indent(call));
-    Err(Unsupported::new(
-        "the `LINE_COMMENT_ADD_SPACE` code style option cannot be turned off in the engine",
-    ))
+    let trim = trim_indent(call);
+    ctx.base().run(|fixture| {
+        let hooks = fixture.hooks().clone();
+        expect_hook(hooks.set_line_comment_add_space(fixture.db(), true));
+        check_editor_action_in(fixture, before, after_on, action_id, trim);
+        expect_hook(hooks.set_line_comment_add_space(fixture.db(), false));
+        check_editor_action_in(fixture, before, after_off, action_id, trim);
+    });
+    Ok(())
 }

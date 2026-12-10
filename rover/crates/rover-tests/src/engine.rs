@@ -376,6 +376,10 @@ impl TestEngineHooks for RoverEngine {
         editing::reformat(db, editor, range)
     }
 
+    fn set_line_comment_add_space(&self, db: &RoverDb, enabled: bool) -> HookResult<()> {
+        comment::set_line_comment_add_space(db, enabled)
+    }
+
     fn type_text(&self, db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
         typing::type_text(db, editor, text)
     }

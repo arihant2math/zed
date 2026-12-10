@@ -885,6 +885,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("reformat"))
     }
 
+    /// Sets the `LINE_COMMENT_ADD_SPACE` option of the Rust common code style settings of the
+    /// project, which the commenter reads.
+    fn set_line_comment_add_space(&self, _db: &RoverDb, _enabled: bool) -> HookResult<()> {
+        Err(HookError::Unwired("set_line_comment_add_space"))
+    }
+
     /// Types `text` at the caret through the typed and enter handlers.
     fn type_text(&self, _db: &RoverDb, _editor: &mut Editor, _text: &str) -> HookResult<()> {
         Err(HookError::Unwired("type_text"))

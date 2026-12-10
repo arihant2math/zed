@@ -370,3 +370,16 @@ pub fn comment_by_line_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<
         .map(drop)
         .map_err(|error| failed(format!("cannot commit the editor: {error}")))
 }
+
+/// `CommonCodeStyleSettings.LINE_COMMENT_ADD_SPACE` of Rust, which is on by default and which the
+/// engine's `CommentHolder::use_space_after_line_comment` cannot turn off.
+pub fn set_line_comment_add_space(_db: &RoverDb, enabled: bool) -> HookResult<()> {
+    if enabled {
+        Ok(())
+    } else {
+        Err(failed(
+            "the engine has no `LINE_COMMENT_ADD_SPACE` code style option: \
+             `CommentHolder::use_space_after_line_comment` is always true",
+        ))
+    }
+}
