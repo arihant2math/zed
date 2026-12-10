@@ -76,7 +76,11 @@ impl RsInlineValueProcessor {
                         if let Some(name) = field.reference_name_element(db) {
                             editor.insert_all_after(
                                 name,
-                                vec![factory.create_colon().into(), expr_syntax],
+                                vec![
+                                    factory.create_colon().into(),
+                                    factory.create_whitespace(" ").into(),
+                                    expr_syntax,
+                                ],
                             );
                         }
                     } else if field_syntax.expr().is_none()
