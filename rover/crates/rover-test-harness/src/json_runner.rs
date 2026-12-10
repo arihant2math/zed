@@ -7,6 +7,7 @@ use std::fmt;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
 use rover_base::experiments::RsExperiments;
 use rover_cargo::project::workspace::{Edition, FeatureState};
@@ -3216,6 +3217,7 @@ pub struct CorpusRunner {
     dropped: FxHashMap<(SmolStr, SmolStr), SmolStr>,
     supported_deferred: Vec<SmolStr>,
     skip_reasons: FxHashMap<SmolStr, SkipTestReason>,
+    timeouts: FxHashMap<SmolStr, Duration>,
     toolchain_dependent: FxHashMap<(SmolStr, SmolStr), ToolchainDependency>,
     hooks: Arc<dyn TestEngineHooks>,
 }
@@ -3243,6 +3245,7 @@ impl CorpusRunner {
             dropped: FxHashMap::default(),
             supported_deferred: Vec::new(),
             skip_reasons: FxHashMap::default(),
+            timeouts: FxHashMap::default(),
             toolchain_dependent: FxHashMap::default(),
             hooks,
         };
@@ -3755,6 +3758,21 @@ impl CorpusRunner {
     /// reason, like an override of `runTestRunnable` returning early.
     pub fn register_skip_reason(&mut self, class: &str, reason: SkipTestReason) {
         self.skip_reasons.insert(SmolStr::new(class), reason);
+    }
+
+    /// Gives the tests of `class` (or of classes extending it) `timeout` instead of the shorter
+    /// default timeout of the corpus, for tests that take long by design, like the performance
+    /// tests, which JUnit runs without a time limit.
+    pub fn register_timeout(&mut self, class: &str, timeout: Duration) {
+        self.timeouts.insert(SmolStr::new(class), timeout);
+    }
+
+    /// The timeout registered for the nearest class of `class_chain`, a class and its base
+    /// classes.
+    pub fn timeout<'a>(&self, class_chain: impl IntoIterator<Item = &'a str>) -> Option<Duration> {
+        class_chain
+            .into_iter()
+            .find_map(|class| self.timeouts.get(class).copied())
     }
 
     /// Marks the method `method` of `class` as expecting the standard library or the tools of

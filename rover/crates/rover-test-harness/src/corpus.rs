@@ -6,7 +6,8 @@
 //! - `ROVER_CORPUS_FILTER`: only run tests whose Kotlin path or class contains this string (or
 //!   one of its `|`-separated parts);
 //! - `ROVER_CORPUS_REPORT`: append one JSON object per test method to this file;
-//! - `ROVER_CORPUS_TIMEOUT`: the per-test timeout in seconds (30 by default);
+//! - `ROVER_CORPUS_TIMEOUT`: the per-test timeout in seconds (30 by default), unless a longer
+//!   one is registered for the class with [`CorpusRunner::register_timeout`];
 //! - `ROVER_CORPUS_JOBS`: the number of worker processes (all cores by default);
 //! - `ROVER_CORPUS_MEMORY_MB`: the resident memory limit of a worker (8192 by default).
 //!
@@ -115,6 +116,8 @@ pub struct CorpusCase {
     pub kotlin: String,
     pub class: String,
     pub method: String,
+    /// The base classes of `class`, nearest first.
+    pub base_classes: Vec<String>,
     json: PathBuf,
     method_index: usize,
     /// Whether the test uses a project descriptor with the `test-proc-macros` package.
@@ -153,12 +156,20 @@ pub fn corpus_cases(select: impl Fn(&str) -> bool, filter: Option<&str>) -> Vec<
                 kotlin: file.file.clone(),
                 class: file.class.clone(),
                 method: method.name.clone(),
+                base_classes: file.base_classes.clone(),
                 json: json.clone(),
                 method_index,
             });
         }
     }
     cases
+}
+
+impl CorpusCase {
+    /// The class and its base classes, nearest first.
+    pub fn class_chain(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.class.as_str()).chain(self.base_classes.iter().map(String::as_str))
+    }
 }
 
 /// The `mapping_rules.json` rule of the plan applying to a Kotlin file.
@@ -503,10 +514,12 @@ impl Worker {
         let _ = self.child.wait();
     }
 
-    /// Runs the case `index`; `Err` means the worker is gone and must be replaced.
+    /// Runs the case `index` with `timeout`; `Err` means the worker is gone and must be
+    /// replaced.
     fn run(
         &mut self,
         index: usize,
+        timeout: Duration,
         options: &CorpusOptions,
     ) -> Result<ReportEntry, (ReportOutcome, String)> {
         self.clear_stderr();
@@ -531,11 +544,11 @@ impl Worker {
                     return Err((ReportOutcome::Panic, self.crash_message()));
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    if started.elapsed() > options.timeout {
+                    if started.elapsed() > timeout {
                         self.kill();
                         return Err((
                             ReportOutcome::Timeout,
-                            format!("the test exceeded the timeout of {:?}", options.timeout),
+                            format!("the test exceeded the timeout of {timeout:?}"),
                         ));
                     }
                     if let Some(resident) = self.resident_kb()
@@ -651,12 +664,13 @@ fn supervise(
                         break;
                     };
                     let case = &cases[index];
+                    let timeout = case_timeout(runner, case, options);
                     let result = match worker.as_mut() {
-                        Some(worker) => worker.run(index, options),
+                        Some(worker) => worker.run(index, timeout, options),
                         None => {
                             match Worker::spawn(options.filter.as_deref(), Duration::from_secs(900))
                             {
-                                Ok(spawned) => worker.insert(spawned).run(index, options),
+                                Ok(spawned) => worker.insert(spawned).run(index, timeout, options),
                                 Err(message) => Err((ReportOutcome::Panic, message)),
                             }
                         }
@@ -685,6 +699,13 @@ fn supervise(
         }
     });
     entries.into_inner().unwrap_or_else(|it| it.into_inner())
+}
+
+/// The timeout of `case`: the one registered for its class if longer than the default.
+fn case_timeout(runner: &CorpusRunner, case: &CorpusCase, options: &CorpusOptions) -> Duration {
+    runner
+        .timeout(case.class_chain())
+        .map_or(options.timeout, |timeout| timeout.max(options.timeout))
 }
 
 fn print_summary(binary: &str, entries: &[ReportEntry]) {
@@ -741,6 +762,37 @@ mod tests {
             planned_outcome(&rules, "src/test/kotlin/org/rust/C.kt"),
             None
         );
+    }
+
+    #[test]
+    fn registered_timeouts_extend_the_default() {
+        let mut runner = CorpusRunner::default();
+        runner.register_timeout("SlowTestBase", Duration::from_secs(3600));
+        runner.register_timeout("ShortTest", Duration::from_secs(1));
+        let options = CorpusOptions {
+            filter: None,
+            report: None,
+            timeout: Duration::from_secs(30),
+            jobs: 1,
+            memory_limit_kb: 0,
+        };
+        let case = |class: &str, base_classes: &[&str]| CorpusCase {
+            kotlin: "a.kt".to_owned(),
+            class: class.to_owned(),
+            method: "test a".to_owned(),
+            base_classes: base_classes.iter().map(|it| (*it).to_owned()).collect(),
+            json: PathBuf::new(),
+            method_index: 0,
+            uses_proc_macros: false,
+        };
+        let timeout = |case: CorpusCase| case_timeout(&runner, &case, &options).as_secs();
+        assert_eq!(
+            timeout(case("SlowTest", &["SlowTestBase", "RsTestBase"])),
+            3600
+        );
+        assert_eq!(timeout(case("SlowTestBase", &[])), 3600);
+        assert_eq!(timeout(case("OtherTest", &["RsTestBase"])), 30);
+        assert_eq!(timeout(case("ShortTest", &[])), 30);
     }
 
     #[test]

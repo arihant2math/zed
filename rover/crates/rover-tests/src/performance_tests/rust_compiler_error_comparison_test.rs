@@ -10,6 +10,7 @@ use std::fmt;
 use std::fmt::Write as _;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use indexmap::IndexMap;
 use rover_cargo::project::workspace::Edition;
@@ -30,7 +31,11 @@ use crate::engine::highlight::highlight_infos;
 
 const CLASS: &str = "RustCompilerErrorComparisonTest";
 
+/// Highlighting the thousands of UI tests takes hours.
+const TIMEOUT: Duration = Duration::from_secs(6 * 60 * 60);
+
 pub fn register(runner: &mut CorpusRunner) {
+    runner.register_timeout(CLASS, TIMEOUT);
     runner.register_skip_reason(CLASS, |_| {
         (!ui_tests_dir().is_dir()).then(|| {
             format!(
