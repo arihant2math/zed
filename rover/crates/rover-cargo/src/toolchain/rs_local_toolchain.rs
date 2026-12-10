@@ -8,6 +8,8 @@ use crate::util::{ToolchainUtilPathExt, expand_user_home, is_executable};
 
 use super::RsToolchainBase;
 
+const RUSTUP_TOOLCHAIN: &str = "RUSTUP_TOOLCHAIN";
+
 /// A toolchain on the machine running Rover.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsLocalToolchain {
@@ -35,7 +37,15 @@ impl RsToolchainBase for RsLocalToolchain {
         1000
     }
 
-    fn patch_command_line(&self, command_line: Command, _with_sudo: bool) -> Command {
+    /// Rustup proxies must pick the toolchain from the directory overrides of the project, not
+    /// from the `RUSTUP_TOOLCHAIN` that a rustup proxy (e.g. `cargo run`) set for this process.
+    fn patch_command_line(&self, mut command_line: Command, _with_sudo: bool) -> Command {
+        let explicit = command_line
+            .get_envs()
+            .any(|(name, _)| name == RUSTUP_TOOLCHAIN);
+        if !explicit {
+            command_line.env_remove(RUSTUP_TOOLCHAIN);
+        }
         command_line
     }
 
