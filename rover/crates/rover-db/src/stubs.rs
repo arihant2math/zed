@@ -15,6 +15,11 @@ use rustc_hash::FxHashMap;
 /// by `rover-core` with [`crate::RoverDb::set_stub_builder`].
 pub type StubBuilderFn = dyn Fn(FileId, &SyntaxNode) -> Option<StubTree> + Send + Sync;
 
+/// Provides the stub tree of a file from its path and text without parsing it, if it was built
+/// before, `PrebuiltStubsProvider`. Registered with
+/// [`crate::RoverDb::set_prebuilt_stubs_provider`].
+pub type PrebuiltStubsFn = dyn Fn(&VfsPath, &str) -> Option<Arc<StubTree>> + Send + Sync;
+
 /// A node of a [`StubTree`]. The children of a node are the contiguous id range
 /// `children_start..children_start + children_len`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

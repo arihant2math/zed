@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
+use rover_base::vfs::VfsPath;
+use rover_db::RoverDb;
 use rover_db::index::FileContent;
 use rover_db::macro_overlay::MacroExpansionOverlay;
 use rover_db::stubs::StubTree;
-use rover_db::RoverDb;
 use rover_syntax::parser::parse_file_with_origin;
 use rover_syntax::red::TreeOrigin;
 
@@ -21,6 +22,14 @@ use crate::stubs::stub_builder::RsStubBuilder;
 pub struct MacroExpansionStubsProvider;
 
 impl MacroExpansionStubsProvider {
+    /// Makes `db` take the stubs of expansion files from its [`MacroExpansionSharedCache`].
+    pub fn register(db: &RoverDb) {
+        let cache = MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db);
+        db.set_prebuilt_stubs_provider(move |path, text| {
+            MacroExpansionStubsProvider::find_stub_in(&cache, path, text)
+        });
+    }
+
     pub fn find_stub(&self, db: &RoverDb, file_content: &FileContent<'_>) -> Option<Arc<StubTree>> {
         MacroExpansionStubsProvider::find_stub_for_macro_expansion_file(db, file_content)
     }
@@ -31,19 +40,28 @@ impl MacroExpansionStubsProvider {
         db: &RoverDb,
         file_content: &FileContent<'_>,
     ) -> Option<Arc<StubTree>> {
-        if !MacroExpansionOverlay::is_expansion_path(file_content.path) {
+        MacroExpansionStubsProvider::find_stub_in(
+            &MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db),
+            file_content.path,
+            file_content.text,
+        )
+    }
+
+    fn find_stub_in(
+        cache: &MacroExpansionSharedCache<MacroExpansionError>,
+        path: &VfsPath,
+        text: &str,
+    ) -> Option<Arc<StubTree>> {
+        if !MacroExpansionOverlay::is_expansion_path(path) {
             return None;
         }
 
-        let (hash, _) = parse_expansion_file_name(file_content.path.name())
+        let (hash, _) = parse_expansion_file_name(path.name())
             .filter(|(_, version)| *version == MACRO_STORAGE_VERSION)?;
 
-        MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db).cached_build_stub(
-            hash,
-            || {
-                let file = parse_file_with_origin(file_content.text, TreeOrigin::synthetic());
-                Some(Arc::new(RsStubBuilder::build(&file.syntax_node())))
-            },
-        )
+        cache.cached_build_stub(hash, || {
+            let file = parse_file_with_origin(text, TreeOrigin::synthetic());
+            Some(Arc::new(RsStubBuilder::build(&file.syntax_node())))
+        })
     }
 }

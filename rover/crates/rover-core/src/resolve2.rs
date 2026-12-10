@@ -29,5 +29,6 @@ pub use self::mod_collector_base::*;
 pub mod path_resolution;
 pub use self::path_resolution::*;
 pub mod resolve_common_thread_pool;
+pub mod shared_def_maps;
 pub use self::resolve_common_thread_pool::*;
 pub mod util;

@@ -215,6 +215,32 @@ where
             .map(|it| it.use_in(self.generation()))
     }
 
+    /// The successful expansion with `hash` and, if cached, the stub built for it.
+    pub fn get_expansion_and_stub_if_cached(
+        &self,
+        hash: HashCode,
+    ) -> Option<(Arc<ExpansionResultOk>, Option<Option<Arc<StubTree>>>)> {
+        let expansion = self.get_expansion_if_cached(hash)?.ok()?;
+        let stub = self.stubs.get(&hash).map(|it| it.use_in(self.generation()));
+        Some((expansion, stub))
+    }
+
+    /// Caches an expansion and its stub (if built) computed elsewhere, e.g. by another
+    /// database.
+    pub fn insert_expansion_and_stub(
+        &self,
+        hash: HashCode,
+        expansion: Arc<ExpansionResultOk>,
+        stub: Option<Option<Arc<StubTree>>>,
+    ) {
+        let generation = self.generation();
+        self.expansions
+            .insert(hash, Slot::new(Ok(expansion), generation));
+        if let Some(stub) = stub {
+            self.stubs.insert(hash, Slot::new(stub, generation));
+        }
+    }
+
     /// The stub of the expansion with `hash`, built from the expansion text by `build_stub`
     /// unless cached. `None` if the expansion can't have stubs (e.g. it's too large).
     pub fn cached_build_stub(

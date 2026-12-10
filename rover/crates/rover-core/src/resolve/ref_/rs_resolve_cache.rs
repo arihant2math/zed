@@ -193,6 +193,10 @@ impl RsResolveCache {
     /// the values of all references may refer to stale nodes, so the cache is dropped.
     fn on_rust_psi_changed(&self, event: &RustPsiChanged) {
         RsResolveCacheTestmarks::REMOVE_CHANGED_ELEMENT.hit();
+        // A structure modification is followed by `RustStructureChanged`, which drops the cache
+        if event.is_structure_modification {
+            return;
+        }
         if event.moves_nodes {
             *self.rust_structure_dependent_cache.lock() = None;
             return;

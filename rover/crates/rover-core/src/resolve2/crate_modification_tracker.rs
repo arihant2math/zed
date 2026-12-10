@@ -109,7 +109,7 @@ impl CrateDefMap {
         Some(changed)
     }
 
-    fn has_any_missed_file_created(&self, db: &RoverDb) -> bool {
+    pub(crate) fn has_any_missed_file_created(&self, db: &RoverDb) -> bool {
         let vfs = db.vfs();
         self.missed_files.read().iter().any(|path| {
             vfs.find_file(path)

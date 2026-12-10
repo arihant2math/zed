@@ -14,6 +14,7 @@ use crate::crate_::CrateRef;
 use crate::resolve2::crate_def_map::{CrateDefMap, RESOLVE_LOG};
 use crate::resolve2::def_map_service::DefMapService;
 use crate::resolve2::facade_build_def_map::build_def_map;
+use crate::resolve2::shared_def_maps::SharedDefMaps;
 
 /// Builds [`CrateDefMap`]s for `crates` in parallel using `pool` and with respect to the
 /// dependency graph.
@@ -157,13 +158,27 @@ impl<'a> DefMapsBuilder<'a> {
                 Some((dependency.clone(), dependency_def_map))
             })
             .collect();
-        let def_map = build_def_map(
-            self.db,
-            crate_,
-            &all_dependencies_def_maps,
-            self.pool_for_macros,
-            true,
-        );
+        // A crate seen for the first time may reuse the def map another database built
+        let shared_def_maps = SharedDefMaps::get();
+        let holder = self.def_map_service.get_def_map_holder(crate_id);
+        let shared = holder
+            .def_map()
+            .is_none()
+            .then(|| shared_def_maps.find(self.db, crate_, &all_dependencies_def_maps))
+            .flatten();
+        let def_map = shared.or_else(|| {
+            let def_map = build_def_map(
+                self.db,
+                crate_,
+                &all_dependencies_def_maps,
+                self.pool_for_macros,
+                true,
+            );
+            if let Some(def_map) = &def_map {
+                shared_def_maps.insert(self.db, crate_, def_map);
+            }
+            def_map
+        });
         self.def_map_service
             .set_def_map(self.db, crate_id, def_map.clone());
         if let Some(def_map) = def_map {

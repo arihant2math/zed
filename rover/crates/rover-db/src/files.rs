@@ -13,7 +13,7 @@ use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
 use rustc_hash::FxBuildHasher;
 
 use crate::index::SourceRootKind;
-use crate::stubs::{SharedStubCache, StubBuilderFn, StubTree};
+use crate::stubs::{PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree};
 
 /// The language of a file, decided by its extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -168,13 +168,14 @@ impl FileData {
         let _ = self.stub.set(stub);
     }
 
-    /// The stub tree of the file, built with `builder` from the loaded tree or from a parse
-    /// that is dropped right away. Stubs of files other than macro expansions are shared through
-    /// `shared`.
+    /// The stub tree of the file, provided by `prebuilt` or built with `builder` from the loaded
+    /// tree or from a parse that is dropped right away. Stubs of files other than macro
+    /// expansions are shared through `shared`.
     pub(crate) fn stub(
         &self,
         builder: Option<&StubBuilderFn>,
         shared: Option<&SharedStubCache>,
+        prebuilt: Option<&PrebuiltStubsFn>,
     ) -> Option<Arc<StubTree>> {
         if let Some(stub) = self.stub.get() {
             return stub.clone();
@@ -185,6 +186,11 @@ impl FileData {
         }
         self.stub
             .get_or_init(|| {
+                if self.loaded_rust_tree().is_none()
+                    && let Some(stub) = prebuilt.and_then(|it| it(&self.path, &self.text))
+                {
+                    return Some(stub);
+                }
                 let build = || {
                     let root = self
                         .loaded_rust_tree()

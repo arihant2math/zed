@@ -15,6 +15,7 @@ use rover_syntax::generated::nodes::{RsImplItem, RsInnerAttr, RsMacro, RsMetaIte
 use smallvec::{SmallVec, smallvec};
 use smol_str::SmolStr;
 
+use crate::macros::macro_expansion_stubs_provider::MacroExpansionStubsProvider;
 use crate::psi::element::RsNode;
 use crate::stubs::stub_builder::build_stub_tree;
 use crate::stubs::stub_implementations::{
@@ -91,9 +92,10 @@ const ANY_FLOAT_FINGERPRINT: &str = "{float}";
 static SHARED_STUBS: LazyLock<Arc<SharedStubCache>> =
     LazyLock::new(|| Arc::new(SharedStubCache::new(512 << 20)));
 
-/// Makes `db` build stubs of Rust files with [`build_stub_tree`] and index them with
-/// [`index_stub_tree`].
+/// Makes `db` build stubs of Rust files with [`build_stub_tree`] (taking the stubs of macro
+/// expansions from [`MacroExpansionStubsProvider`]) and index them with [`index_stub_tree`].
 pub fn register_stub_indexing(db: &RoverDb) {
+    MacroExpansionStubsProvider::register(db);
     db.set_stub_builder(build_stub_tree);
     db.set_shared_stub_cache(SHARED_STUBS.clone());
     db.set_stub_indexer(index_stub_tree);

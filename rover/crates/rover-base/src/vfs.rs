@@ -114,13 +114,11 @@ static NEXT_VFS_ID: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone)]
 struct Content {
     text: Arc<str>,
-    hash: HashCode,
 }
 
 impl Content {
     fn new(text: Arc<str>) -> Content {
-        let hash = HashCode::compute(&text);
-        Content { text, hash }
+        Content { text }
     }
 }
 
@@ -328,6 +326,11 @@ impl Vfs {
         self.state.read().paths.get(file_id.0 as usize).cloned()
     }
 
+    /// The paths of all interned files, indexed by their ids.
+    pub fn interned_paths(&self) -> Vec<VfsPath> {
+        self.state.read().paths.clone()
+    }
+
     /// A handle to an interned file, whether or not it currently exists.
     pub fn file(&self, file_id: FileId) -> Option<VirtualFile<'_>> {
         let known = (file_id.0 as usize) < self.state.read().paths.len();
@@ -392,7 +395,7 @@ impl Vfs {
     }
 
     pub fn content_hash(&self, file_id: FileId) -> Result<HashCode, VfsError> {
-        Ok(self.read_content(file_id)?.hash)
+        Ok(HashCode::compute(&self.read_content(file_id)?.text))
     }
 
     fn read_content(&self, file_id: FileId) -> Result<Content, VfsError> {

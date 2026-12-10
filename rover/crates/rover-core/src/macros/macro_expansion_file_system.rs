@@ -33,9 +33,9 @@ pub fn macro_expansion_content_root(project_directory_name: &str) -> String {
 /// The file tree of macro expansion files.
 ///
 /// Expansions are stored at `"/rust_expanded_macros/<project_dir>/<crate_id>/a/b/<mix_hash>_<order>_<version>.rs"`
-/// (see [`expansion_name_to_path`]). The tree keeps per-file metadata (length, content hash and
-/// the [`RangeMap`] attribute mapping the expansion to its macro call body) while the contents
-/// live in the `macro://` layer of the VFS ([`rover_db::macro_overlay::MacroExpansionOverlay`]).
+/// (see [`expansion_name_to_path`]). The tree keeps per-file metadata (length, content and the
+/// [`RangeMap`] attribute mapping the expansion to its macro call body) while the files live in
+/// the `macro://` layer of the VFS ([`rover_db::macro_overlay::MacroExpansionOverlay`]).
 ///
 /// The tree and the overlay are only changed together, by applying a [`MacroExpansionVfsBatch`]
 /// in a write phase, so the tree always describes the expansion files known to the database.
@@ -63,7 +63,7 @@ pub struct FsFile {
     pub name: SmolStr,
     pub timestamp: u64,
     pub length: u32,
-    pub content_hash: HashCode,
+    pub content: Arc<str>,
     pub range_map: Option<Arc<RangeMap>>,
 }
 
@@ -309,7 +309,7 @@ impl MacroExpansionFileSystem {
             .read()
             .find(path)
             .and_then(FsItem::as_file)
-            .map(|it| it.content_hash)
+            .map(|it| HashCode::compute(&it.content))
     }
 
     /// The [`RangeMap`] attribute of the expansion file at `path`.
@@ -333,8 +333,7 @@ impl MacroExpansionFileSystem {
     pub fn create_file(
         &self,
         path: &str,
-        length: u32,
-        content_hash: HashCode,
+        content: Arc<str>,
         range_map: Option<Arc<RangeMap>>,
         mkdirs: bool,
     ) -> Result<(), FsException> {
@@ -344,23 +343,18 @@ impl MacroExpansionFileSystem {
         let file = FsFile {
             name: name.into(),
             timestamp: current_timestamp(),
-            length,
-            content_hash,
+            length: content.len() as u32,
+            content,
             range_map,
         };
         parent.add_child(FsItem::File(file), false, false)
     }
 
-    pub fn set_file_content(
-        &self,
-        path: &str,
-        length: u32,
-        content_hash: HashCode,
-    ) -> Result<(), FsException> {
+    pub fn set_file_content(&self, path: &str, content: Arc<str>) -> Result<(), FsException> {
         let mut root = self.root.write();
         let file = root.find_file_mut(path)?;
-        file.length = length;
-        file.content_hash = content_hash;
+        file.length = content.len() as u32;
+        file.content = content;
         file.timestamp = bumped(file.timestamp);
         Ok(())
     }
@@ -515,8 +509,7 @@ pub struct MacroExpansionVfsBatch<'a> {
 enum BatchOp {
     Write {
         path: String,
-        length: u32,
-        content_hash: HashCode,
+        content: Arc<str>,
         range_map: Option<Arc<RangeMap>>,
     },
     Delete {
@@ -589,36 +582,39 @@ impl<'a> MacroExpansionVfsBatch<'a> {
     /// Moves the existing file at `from` to `to` (both in the content root) and replaces its
     /// content and range map.
     pub fn move_file(&mut self, from: &str, to: &str, content: &str, range_map: Option<RangeMap>) {
+        let content: Arc<str> = content.into();
         self.change.delete_macro_expansion(from);
-        self.change.write_macro_expansion(to, content);
+        self.change.write_macro_expansion(to, content.clone());
         self.ops.push(BatchOp::Move {
             from: from.to_owned(),
             to: to.to_owned(),
         });
         self.ops.push(BatchOp::Write {
             path: to.to_owned(),
-            length: content.len() as u32,
-            content_hash: HashCode::compute(content),
+            content,
             range_map: range_map.map(Arc::new),
         });
     }
 
     fn write(&mut self, path: String, content: &str, range_map: Option<Arc<RangeMap>>) {
-        let content_hash = HashCode::compute(content);
         let existing = self.fs.file(&path);
-        let same_content = existing
-            .as_ref()
-            .is_some_and(|it| it.content_hash == content_hash);
-        if same_content && existing.is_some_and(|it| it.range_map == range_map) {
-            return;
-        }
-        if !same_content {
-            self.change.write_macro_expansion(&path, content);
-        }
+        let same_content = existing.as_ref().is_some_and(|it| *it.content == *content);
+        let content = match existing {
+            Some(existing) if same_content => {
+                if existing.range_map == range_map {
+                    return;
+                }
+                existing.content
+            }
+            _ => {
+                let content: Arc<str> = content.into();
+                self.change.write_macro_expansion(&path, content.clone());
+                content
+            }
+        };
         self.ops.push(BatchOp::Write {
             path,
-            length: content.len() as u32,
-            content_hash,
+            content,
             range_map,
         });
     }
@@ -637,19 +633,17 @@ impl<'a> MacroExpansionVfsBatch<'a> {
             let result = match op {
                 BatchOp::Write {
                     path,
-                    length,
-                    content_hash,
+                    content,
                     range_map,
                 } => match self.fs.file(&path) {
                     Some(_) => self
                         .fs
-                        .set_file_content(&path, length, content_hash)
+                        .set_file_content(&path, content)
                         .and_then(|()| self.fs.write_range_map(&path, range_map)),
                     None => {
                         // A directory may be replaced with a file
                         let _ = self.fs.delete_file(&path);
-                        self.fs
-                            .create_file(&path, length, content_hash, range_map, true)
+                        self.fs.create_file(&path, content, range_map, true)
                     }
                 },
                 BatchOp::Delete { path } => self.fs.delete_file(&path),
@@ -687,22 +681,22 @@ mod tests {
     #[test]
     fn file_tree_operations() {
         let fs = MacroExpansionFileSystem::new();
-        let hash = HashCode::compute("a");
+        let content: Arc<str> = "a".into();
         assert_eq!(
-            fs.create_file("/r/p/1/a/b/x.rs", 1, hash, None, false),
+            fs.create_file("/r/p/1/a/b/x.rs", content.clone(), None, false),
             Err(FsException::ItemNotFound("/r/p/1/a/b".to_owned()))
         );
-        fs.create_file("/r/p/1/a/b/x.rs", 1, hash, None, true)
+        fs.create_file("/r/p/1/a/b/x.rs", content.clone(), None, true)
             .unwrap();
         assert!(fs.exists("/r/p/1/a/b/x.rs"));
         assert!(fs.is_directory("/r/p/1/a"));
         assert!(!fs.is_directory("/r/p/1/a/b/x.rs"));
         assert!(matches!(
-            fs.create_file("/r/p/1/a/b/x.rs", 1, hash, None, true),
+            fs.create_file("/r/p/1/a/b/x.rs", content.clone(), None, true),
             Err(FsException::ItemAlreadyExists(_))
         ));
         assert_eq!(
-            fs.create_file("/r/p/1/a/b/x.rs/y.rs", 1, hash, None, true),
+            fs.create_file("/r/p/1/a/b/x.rs/y.rs", content.clone(), None, true),
             Err(FsException::ItemIsNotADirectory(
                 "/r/p/1/a/b/x.rs".to_owned()
             ))
@@ -710,12 +704,11 @@ mod tests {
         assert_eq!(fs.list("/r/p/1/a/b"), ["x.rs"]);
 
         let ts = fs.timestamp("/r/p/1/a/b/x.rs").unwrap();
-        fs.set_file_content("/r/p/1/a/b/x.rs", 2, HashCode::compute("bb"))
-            .unwrap();
+        fs.set_file_content("/r/p/1/a/b/x.rs", "bb".into()).unwrap();
         assert_eq!(fs.length("/r/p/1/a/b/x.rs"), Some(2));
         assert!(fs.timestamp("/r/p/1/a/b/x.rs").unwrap() > ts);
         assert_eq!(
-            fs.set_file_content("/r/p/1/a", 2, hash),
+            fs.set_file_content("/r/p/1/a", content.clone()),
             Err(FsException::ItemIsADirectory("/r/p/1/a".to_owned()))
         );
 
