@@ -47,7 +47,30 @@ pub fn reformat_editor(
 
     let root = parse_file(editor.text(), editor.file_id()).syntax_node();
     let (_, edit) = RsTrailingCommaFormatProcessor.process_text(&root, range, settings.rust());
+    let changed = changed_ranges(&edit);
+    apply_minimized(editor, &edit)?;
+    if changed.is_empty() {
+        return Ok(());
+    }
+
+    // PSI changes mark the whitespace around them for reformatting, so the whitespace left
+    // next to a removed comma follows the code style again.
+    let root = parse_file(editor.text(), editor.file_id()).syntax_node();
+    let model = RsFormattingModelBuilder.create_model(&root, settings);
+    let edit = format_ranges(&*model, editor.text(), &changed, settings.common_settings());
     apply_minimized(editor, &edit)
+}
+
+/// The ranges of the text inserted by `edit` in the edited text.
+fn changed_ranges(edit: &TextEdit) -> Vec<TextRange> {
+    let mut delta = 0i64;
+    edit.iter()
+        .map(|indel| {
+            let start = TextSize::new((i64::from(u32::from(indel.delete.start())) + delta) as u32);
+            delta += indel.insert.len() as i64 - i64::from(u32::from(indel.delete.len()));
+            TextRange::at(start, TextSize::of(indel.insert.as_str()))
+        })
+        .collect()
 }
 
 fn apply_minimized(editor: &mut Editor, edit: &TextEdit) -> Result<(), TextEditError> {

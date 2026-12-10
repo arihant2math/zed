@@ -28,11 +28,13 @@ pub struct IndentOptions {
     pub label_indent_size: i32,
 }
 
+/// The defaults of Rust files: `RsLanguageCodeStyleSettingsProvider.customizeDefaults` makes the
+/// continuation indent as wide as the normal one.
 impl Default for IndentOptions {
     fn default() -> IndentOptions {
         IndentOptions {
             indent_size: 4,
-            continuation_indent_size: 8,
+            continuation_indent_size: 4,
             tab_size: 4,
             use_tab_character: false,
             label_indent_size: 0,
@@ -48,16 +50,23 @@ pub struct CommonCodeStyleSettings {
     pub keep_line_breaks: bool,
     pub keep_blank_lines_in_code: i32,
     pub keep_blank_lines_in_declarations: i32,
+    pub align_multiline_parameters: bool,
+    pub align_multiline_parameters_in_calls: bool,
+    pub align_multiline_chained_methods: bool,
 }
 
+/// The defaults of Rust files, as customized by `RsLanguageCodeStyleSettingsProvider`.
 impl Default for CommonCodeStyleSettings {
     fn default() -> CommonCodeStyleSettings {
         CommonCodeStyleSettings {
             indent_options: IndentOptions::default(),
-            right_margin: 120,
+            right_margin: 100,
             keep_line_breaks: true,
             keep_blank_lines_in_code: 2,
             keep_blank_lines_in_declarations: 2,
+            align_multiline_parameters: true,
+            align_multiline_parameters_in_calls: true,
+            align_multiline_chained_methods: false,
         }
     }
 }
@@ -1035,7 +1044,10 @@ struct Layout {
     start_columns: Vec<i32>,
     line_indents: Vec<IndentData>,
     can_use_first_child_indent: Vec<bool>,
+    /// The first laid out node of each alignment, the one the later blocks are aligned to.
     alignment_anchors: Vec<Option<usize>>,
+    /// The last laid out leaf of each alignment.
+    alignment_last_leaves: Vec<Option<usize>>,
     used_dependencies: Vec<Option<bool>>,
 }
 
@@ -1276,6 +1288,7 @@ impl<'b> FormattingModel<'b> {
             line_indents: Vec::with_capacity(self.gaps.len()),
             can_use_first_child_indent: vec![true; self.nodes.len()],
             alignment_anchors: vec![None; self.alignment_keys.len()],
+            alignment_last_leaves: vec![None; self.alignment_keys.len()],
             used_dependencies: vec![None; self.gaps.len()],
         };
         let line_start_before_root = self.gaps.first().is_none_or(|gap| {
@@ -1323,7 +1336,13 @@ impl<'b> FormattingModel<'b> {
                     if let Some(spacing) = &gap.spacing {
                         arrange_spaces(&mut ws, spacing);
                     }
-                    if let Some(alignment) = self.leaf_alignment(leaf) {
+                    // Blocks not starting a line are only aligned by alignments allowing
+                    // backward shift, and only to blocks on previous lines.
+                    if let Some(alignment) = self.leaf_alignment(leaf).filter(|&alignment| {
+                        self.alignment_backward_shift[alignment]
+                            && layout.alignment_last_leaves[alignment]
+                                .is_none_or(|last| last < line_start_leaf)
+                    }) {
                         let current = column + ws.spaces;
                         let anchor_column = self.alignment_column(alignment, &layout);
                         let target = anchor_column
@@ -1367,7 +1386,8 @@ impl<'b> FormattingModel<'b> {
             layout.line_indents.push(line_indent);
             for node in self.nodes_starting_at(leaf) {
                 if let Some(alignment) = self.nodes[node].alignment {
-                    layout.alignment_anchors[alignment] = Some(node);
+                    layout.alignment_anchors[alignment].get_or_insert(node);
+                    layout.alignment_last_leaves[alignment] = Some(leaf);
                 }
             }
             let leaf_text = &self.text[self.leaf_range(leaf)];

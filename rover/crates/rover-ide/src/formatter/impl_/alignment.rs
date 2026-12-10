@@ -6,22 +6,10 @@ use rover_syntax::red::SyntaxElement;
 use crate::formatter::blocks::RsFmtBlock;
 use crate::formatter::impl_::{FN_DECLS, SPECIAL_MACRO_ARGS, UtilsAstNodeExt};
 use crate::formatter::{
-    NullStrategy, RsAlignmentStrategy, RsFmtContext, alignment_strategy_shared,
+    NullStrategy, RsAlignmentStrategy, alignment_strategy_shared,
     alignment_strategy_wrap,
 };
 use crate::framework::Alignment;
-
-fn align_multiline_parameters(_ctx: &RsFmtContext) -> bool {
-    true
-}
-
-fn align_multiline_parameters_in_calls(_ctx: &RsFmtContext) -> bool {
-    true
-}
-
-fn align_multiline_chained_methods(_ctx: &RsFmtContext) -> bool {
-    false
-}
 
 fn wrap() -> Box<dyn RsAlignmentStrategy> {
     alignment_strategy_wrap(Alignment::create())
@@ -77,15 +65,15 @@ impl AlignmentRsFmtBlockExt for RsFmtBlock {
                     }
                 })
                 .align_unless_block_delim()
-                .align_if_bool(align_multiline_parameters_in_calls(ctx))
+                .align_if_bool(ctx.common_settings.align_multiline_parameters_in_calls)
         } else if is(TUPLE_TYPE) || is(TUPLE_FIELDS) {
             wrap()
                 .align_unless_block_delim()
-                .align_if_bool(align_multiline_parameters(ctx))
+                .align_if_bool(ctx.common_settings.align_multiline_parameters)
         } else if is(VALUE_PARAMETER_LIST) {
             alignment_strategy_shared()
                 .align_unless_block_delim()
-                .align_if_bool(align_multiline_parameters(ctx))
+                .align_if_bool(ctx.common_settings.align_multiline_parameters)
         } else if FN_DECLS.contains(kind) {
             alignment_strategy_shared().align_if_predicate(move |child, _, _| {
                 let kind = child.kind();
@@ -100,12 +88,12 @@ impl AlignmentRsFmtBlockExt for RsFmtBlock {
                             parent.map(|it| SyntaxElement::from(it.clone())).as_ref(),
                         )
                 })
-                .align_if_bool(align_multiline_parameters_in_calls(ctx))
+                .align_if_bool(ctx.common_settings.align_multiline_parameters_in_calls)
         } else if is(DOT_EXPR) {
             // DOT is synthetic's block representative
             alignment_strategy_shared()
                 .align_if_syntax_kinds(&[DOT])
-                .align_if_bool(align_multiline_chained_methods(ctx))
+                .align_if_bool(ctx.common_settings.align_multiline_chained_methods)
         } else if is(WHERE_CLAUSE) {
             wrap()
                 .align_if_syntax_kinds(&[WHERE_PRED])

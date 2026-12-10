@@ -190,8 +190,8 @@ mod tests {
         editor.move_caret_to_offset(TextSize::new(18));
         let result = RsTypedHandler.char_typed(&db, '.', &mut editor);
         assert_eq!(result, TypedHandlerResult::Stop);
-        assert_eq!(editor.text(), "fn f() {\n    foo\n            .bar();\n}\n");
-        assert_eq!(editor.caret_offset(), TextSize::new(30));
+        assert_eq!(editor.text(), "fn f() {\n    foo\n        .bar();\n}\n");
+        assert_eq!(editor.caret_offset(), TextSize::new(26));
     }
 
     #[test]
