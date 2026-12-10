@@ -166,6 +166,8 @@ pub enum TypeRenderMode {
 pub enum MirDataflowAnalysis {
     /// `MaybeUninitializedPlaces(MoveData.gatherMoves(body))`.
     MaybeUninitializedPlaces,
+    /// `Borrows(BorrowSet.build(body, localsAreInvalidatedAtExit, MoveData.gatherMoves(body)), emptyMap())`.
+    Borrows,
 }
 
 /// The element a documentation link is resolved in the context of: the `psiClass` that

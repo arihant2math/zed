@@ -1397,6 +1397,7 @@ fn completion_sorting_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
 fn mir_dataflow_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let analysis = match ctx.file.class.as_str() {
         "MaybeUninitializedPlacesTest" => MirDataflowAnalysis::MaybeUninitializedPlaces,
+        "BorrowsTest" => MirDataflowAnalysis::Borrows,
         class => {
             return Err(Unsupported::new(format!(
                 "no dataflow analysis for `{class}`"
@@ -3088,11 +3089,9 @@ impl CorpusRunner {
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("RsEscapesLexerTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);
-        runner.register(
-            "MaybeUninitializedPlacesTest",
-            "doTest",
-            mir_dataflow_driver,
-        );
+        for class in ["MaybeUninitializedPlacesTest", "BorrowsTest"] {
+            runner.register(class, "doTest", mir_dataflow_driver);
+        }
         runner.register(
             "ProcMacroAttributeTest",
             "doTest",

@@ -1,14 +1,16 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/MirDataflowTestBase.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/MaybeUninitializedPlacesTest.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/BorrowsTest.kt
 
 use std::sync::Arc;
 
 use rover_base::ids::FileId;
-use rover_core::mir::dataflow::framework::{Analysis, BitSet, Results, ResultsVisitor};
-use rover_core::mir::dataflow::impls::MaybeUninitializedPlaces;
+use rover_core::mir::dataflow::framework::{Analysis, BitSet, BorrowSet, Results, ResultsVisitor};
+use rover_core::mir::dataflow::impls::{Borrows, MaybeUninitializedPlaces};
 use rover_core::mir::dataflow::move_::MoveData;
 use rover_core::mir::schemas::impls::{MirBasicBlockImpl, MirBodyImpl};
 use rover_core::mir::schemas::{MirBody, MirLocation, MirStatement, MirTerminator};
+use rover_core::psi::element::{AnyRsItemElement, PsiElement};
 use rover_db::RoverDb;
 use rover_test_harness::hooks::{HookResult, MirDataflowAnalysis};
 use rustc_hash::FxHashMap;
@@ -28,6 +30,17 @@ pub fn mir_dataflow_dump(
         MirDataflowAnalysis::MaybeUninitializedPlaces => {
             let move_data = Arc::new(MoveData::gather_moves(db, &body));
             let analysis = MaybeUninitializedPlaces::new(db, move_data);
+            let results = analysis.into_engine(&body).iterate_to_fix_point();
+            DataflowStateCommentSupplier::new(&body, &results, &BitSetFormat)
+        }
+        MirDataflowAnalysis::Borrows => {
+            let move_data = MoveData::gather_moves(db, &body);
+            let locals_are_invalidated_at_exit = matches!(
+                body.source_element().ancestor_or_self::<AnyRsItemElement>(db),
+                Some(AnyRsItemElement::Function(_))
+            );
+            let borrow_set = BorrowSet::build(&body, locals_are_invalidated_at_exit, &move_data);
+            let analysis = Borrows::new(Arc::new(borrow_set), FxHashMap::default());
             let results = analysis.into_engine(&body).iterate_to_fix_point();
             DataflowStateCommentSupplier::new(&body, &results, &BitSetFormat)
         }
