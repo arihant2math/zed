@@ -32,9 +32,7 @@ pub fn encode_stub_tree(tree: &StubTree, out: &mut ByteWriter) -> Option<()> {
 
 pub fn decode_stub_tree(input: &mut ByteReader<'_>) -> Option<StubTree> {
     let nodes = StubTree::read_nodes(input)?;
-    let payloads = (0..nodes.len())
-        .map(|_| read_payload(input))
-        .collect::<Option<Vec<RsStubPayload>>>()?;
+    let payloads = (0..nodes.len()).map_while(|_| read_payload(input));
     StubTree::from_parts(nodes, payloads)
 }
 
@@ -266,11 +264,11 @@ fn read_payload(input: &mut ByteReader<'_>) -> Option<RsStubPayload> {
         1 => RsStubPayload::Placeholder,
         2 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::ExternCrateItem(RsExternCrateItemStub {
+            RsStubPayload::ExternCrateItem(Box::new(RsExternCrateItemStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         3 => {
             let (_, flags, proc_macro_info) = read_item(input)?;
@@ -285,19 +283,19 @@ fn read_payload(input: &mut ByteReader<'_>) -> Option<RsStubPayload> {
         }),
         5 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::StructItem(RsStructItemStub {
+            RsStubPayload::StructItem(Box::new(RsStructItemStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         6 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::EnumItem(RsEnumItemStub {
+            RsStubPayload::EnumItem(Box::new(RsEnumItemStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         7 => {
             let (name, flags) = read_named(input)?;
@@ -309,19 +307,19 @@ fn read_payload(input: &mut ByteReader<'_>) -> Option<RsStubPayload> {
         }
         9 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::ModItem(RsModItemStub {
+            RsStubPayload::ModItem(Box::new(RsModItemStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         10 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::TraitItem(RsTraitItemStub {
+            RsStubPayload::TraitItem(Box::new(RsTraitItemStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         11 => {
             let (_, flags, proc_macro_info) = read_item(input)?;
@@ -332,44 +330,44 @@ fn read_payload(input: &mut ByteReader<'_>) -> Option<RsStubPayload> {
         }
         12 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::TraitAlias(RsTraitAliasStub {
+            RsStubPayload::TraitAlias(Box::new(RsTraitAliasStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         13 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::Function(RsFunctionStub {
+            RsStubPayload::Function(Box::new(RsFunctionStub {
                 name,
                 abi_name: read_opt_smol_str(input)?,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         14 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::Constant(RsConstantStub {
+            RsStubPayload::Constant(Box::new(RsConstantStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         15 => {
             let (name, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::TypeAlias(RsTypeAliasStub {
+            RsStubPayload::TypeAlias(Box::new(RsTypeAliasStub {
                 name,
                 flags,
                 proc_macro_info,
-            })
+            }))
         }
         16 => {
             let (_, flags, proc_macro_info) = read_item(input)?;
-            RsStubPayload::ForeignMod(RsForeignModStub {
+            RsStubPayload::ForeignMod(Box::new(RsForeignModStub {
                 flags,
                 proc_macro_info,
                 abi: read_opt_smol_str(input)?,
-            })
+            }))
         }
         17 => {
             let (name, flags) = read_named(input)?;

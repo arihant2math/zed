@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::stdext::HashCode;
 use rover_base::vfs::InternedPaths;
 use rover_cargo::project::workspace::{PackageOrigin, TargetKind};
@@ -80,9 +81,10 @@ impl SharedDefMaps {
         &SHARED_DEF_MAPS
     }
 
-    /// Whether def maps of `crate_` are shared. Workspace crates change too often.
+    /// Whether def maps of `crate_` are shared. Workspace crates change too often, and only the
+    /// test harness runs several databases in one process.
     pub fn is_shared(crate_: &CrateRef) -> bool {
-        crate_.id().is_some() && crate_.origin() != PackageOrigin::Workspace
+        is_unit_test_mode() && crate_.id().is_some() && crate_.origin() != PackageOrigin::Workspace
     }
 
     /// A def map of `crate_` built by any database that is valid in `db`, given the def maps

@@ -13,6 +13,7 @@ use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use smol_str::SmolStr;
+use triomphe::ThinArc;
 
 use crate::crate_::CratePersistentId;
 use crate::psi::RsProcMacroKind;
@@ -1185,11 +1186,82 @@ impl VisibilityType {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ModPath {
     pub crate_: CratePersistentId,
-    pub segments: Arc<[SmolStr]>,
+    pub segments: ModPathSegments,
+}
+
+/// The segments of a [`ModPath`], shared by the clones of the path.
+///
+/// A thin pointer: a [`ModPath`] takes two words, which matters for the many paths stored in
+/// the visible items of the modules of all crates.
+#[derive(Clone)]
+pub struct ModPathSegments(ThinArc<(), SmolStr>);
+
+impl ModPathSegments {
+    pub fn as_slice(&self) -> &[SmolStr] {
+        &self.0.slice
+    }
+}
+
+impl std::ops::Deref for ModPathSegments {
+    type Target = [SmolStr];
+
+    fn deref(&self) -> &[SmolStr] {
+        self.as_slice()
+    }
+}
+
+impl AsRef<[SmolStr]> for ModPathSegments {
+    fn as_ref(&self) -> &[SmolStr] {
+        self.as_slice()
+    }
+}
+
+impl std::borrow::Borrow<[SmolStr]> for ModPathSegments {
+    fn borrow(&self) -> &[SmolStr] {
+        self.as_slice()
+    }
+}
+
+impl PartialEq for ModPathSegments {
+    fn eq(&self, other: &ModPathSegments) -> bool {
+        self.0.ptr() == other.0.ptr() || self.as_slice() == other.as_slice()
+    }
+}
+
+impl Eq for ModPathSegments {}
+
+impl Hash for ModPathSegments {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.as_slice().hash(state);
+    }
+}
+
+impl fmt::Debug for ModPathSegments {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.as_slice().fmt(f)
+    }
+}
+
+impl From<Vec<SmolStr>> for ModPathSegments {
+    fn from(segments: Vec<SmolStr>) -> ModPathSegments {
+        ModPathSegments(ThinArc::from_header_and_iter((), segments.into_iter()))
+    }
+}
+
+impl<const N: usize> From<[SmolStr; N]> for ModPathSegments {
+    fn from(segments: [SmolStr; N]) -> ModPathSegments {
+        ModPathSegments(ThinArc::from_header_and_iter((), segments.into_iter()))
+    }
+}
+
+impl From<&[SmolStr]> for ModPathSegments {
+    fn from(segments: &[SmolStr]) -> ModPathSegments {
+        ModPathSegments(ThinArc::from_header_and_iter((), segments.iter().cloned()))
+    }
 }
 
 impl ModPath {
-    pub fn new(crate_: CratePersistentId, segments: impl Into<Arc<[SmolStr]>>) -> ModPath {
+    pub fn new(crate_: CratePersistentId, segments: impl Into<ModPathSegments>) -> ModPath {
         ModPath {
             crate_,
             segments: segments.into(),

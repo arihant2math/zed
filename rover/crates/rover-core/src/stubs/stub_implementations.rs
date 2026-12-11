@@ -12,7 +12,7 @@ use regex::Regex;
 use rover_base::ids::StubId;
 use rover_base::stdext::HashCode;
 use rover_base::text::{TextRange, TextSize};
-use rover_db::stubs::{StubNodeData, StubTree};
+use rover_db::stubs::{StubNodeData, StubPayload, StubPayloads, StubTree};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind::{self, *};
 use rover_syntax::generated::nodes::{RsExpr, RsPat};
@@ -142,21 +142,21 @@ pub enum RsStubPayload {
     File(RsFileStub),
     /// `RsPlaceholderStub`: the stub of an element type without stubbed data.
     Placeholder,
-    ExternCrateItem(RsExternCrateItemStub),
+    ExternCrateItem(Box<RsExternCrateItemStub>),
     UseItem(RsUseItemStub),
     UseSpeck(RsUseSpeckStub),
-    StructItem(RsStructItemStub),
-    EnumItem(RsEnumItemStub),
+    StructItem(Box<RsStructItemStub>),
+    EnumItem(Box<RsEnumItemStub>),
     EnumVariant(RsEnumVariantStub),
     ModDeclItem(RsModDeclItemStub),
-    ModItem(RsModItemStub),
-    TraitItem(RsTraitItemStub),
+    ModItem(Box<RsModItemStub>),
+    TraitItem(Box<RsTraitItemStub>),
     ImplItem(RsImplItemStub),
-    TraitAlias(RsTraitAliasStub),
-    Function(RsFunctionStub),
-    Constant(RsConstantStub),
-    TypeAlias(RsTypeAliasStub),
-    ForeignMod(RsForeignModStub),
+    TraitAlias(Box<RsTraitAliasStub>),
+    Function(Box<RsFunctionStub>),
+    Constant(Box<RsConstantStub>),
+    TypeAlias(Box<RsTypeAliasStub>),
+    ForeignMod(Box<RsForeignModStub>),
     NamedFieldDecl(RsNamedFieldDeclStub),
     Alias(RsAliasStub),
     Path(RsPathStub),
@@ -187,6 +187,31 @@ pub enum RsStubPayload {
     Vis(RsVisStub),
 }
 
+impl StubPayload for RsStubPayload {
+    /// The payloads made of a few flags, which repeat in every tree.
+    fn is_shareable(&self) -> bool {
+        matches!(
+            self,
+            RsStubPayload::Placeholder
+                | RsStubPayload::UseSpeck(_)
+                | RsStubPayload::SelfParameter(_)
+                | RsStubPayload::RefLikeType(_)
+                | RsStubPayload::TraitType(_)
+                | RsStubPayload::PathType(_)
+                | RsStubPayload::ArrayType(_)
+                | RsStubPayload::InnerAttr(_)
+                | RsStubPayload::MetaItem(_)
+                | RsStubPayload::MetaItemArgs(_)
+                | RsStubPayload::ExprStmt(_)
+                | RsStubPayload::LetDecl(_)
+                | RsStubPayload::BlockExpr(_)
+                | RsStubPayload::UnaryExpr(_)
+                | RsStubPayload::Polybound(_)
+                | RsStubPayload::Vis(_)
+        )
+    }
+}
+
 impl RsStubPayload {
     /// The name of a named stub.
     pub fn name(&self) -> Option<&str> {
@@ -195,17 +220,17 @@ impl RsStubPayload {
 
     pub fn as_named(&self) -> Option<&dyn RsNamedStub> {
         Some(match self {
-            RsStubPayload::ExternCrateItem(stub) => stub,
-            RsStubPayload::StructItem(stub) => stub,
-            RsStubPayload::EnumItem(stub) => stub,
+            RsStubPayload::ExternCrateItem(stub) => &**stub,
+            RsStubPayload::StructItem(stub) => &**stub,
+            RsStubPayload::EnumItem(stub) => &**stub,
             RsStubPayload::EnumVariant(stub) => stub,
             RsStubPayload::ModDeclItem(stub) => stub,
-            RsStubPayload::ModItem(stub) => stub,
-            RsStubPayload::TraitItem(stub) => stub,
-            RsStubPayload::TraitAlias(stub) => stub,
-            RsStubPayload::Function(stub) => stub,
-            RsStubPayload::Constant(stub) => stub,
-            RsStubPayload::TypeAlias(stub) => stub,
+            RsStubPayload::ModItem(stub) => &**stub,
+            RsStubPayload::TraitItem(stub) => &**stub,
+            RsStubPayload::TraitAlias(stub) => &**stub,
+            RsStubPayload::Function(stub) => &**stub,
+            RsStubPayload::Constant(stub) => &**stub,
+            RsStubPayload::TypeAlias(stub) => &**stub,
             RsStubPayload::NamedFieldDecl(stub) => stub,
             RsStubPayload::Alias(stub) => stub,
             RsStubPayload::TypeParameter(stub) => stub,
@@ -238,18 +263,18 @@ impl RsStubPayload {
 
     pub fn as_attr_proc_macro_owner(&self) -> Option<&dyn RsAttrProcMacroOwnerStub> {
         Some(match self {
-            RsStubPayload::ExternCrateItem(stub) => stub,
+            RsStubPayload::ExternCrateItem(stub) => &**stub,
             RsStubPayload::UseItem(stub) => stub,
-            RsStubPayload::StructItem(stub) => stub,
-            RsStubPayload::EnumItem(stub) => stub,
-            RsStubPayload::ModItem(stub) => stub,
-            RsStubPayload::TraitItem(stub) => stub,
+            RsStubPayload::StructItem(stub) => &**stub,
+            RsStubPayload::EnumItem(stub) => &**stub,
+            RsStubPayload::ModItem(stub) => &**stub,
+            RsStubPayload::TraitItem(stub) => &**stub,
             RsStubPayload::ImplItem(stub) => stub,
-            RsStubPayload::TraitAlias(stub) => stub,
-            RsStubPayload::Function(stub) => stub,
-            RsStubPayload::Constant(stub) => stub,
-            RsStubPayload::TypeAlias(stub) => stub,
-            RsStubPayload::ForeignMod(stub) => stub,
+            RsStubPayload::TraitAlias(stub) => &**stub,
+            RsStubPayload::Function(stub) => &**stub,
+            RsStubPayload::Constant(stub) => &**stub,
+            RsStubPayload::TypeAlias(stub) => &**stub,
+            RsStubPayload::ForeignMod(stub) => &**stub,
             RsStubPayload::Macro(stub) => &**stub,
             RsStubPayload::Macro2(stub) => &**stub,
             RsStubPayload::MacroCall(stub) => &**stub,
@@ -269,11 +294,11 @@ impl RsStubPayload {
             EXTERN_CRATE_ITEM => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::Mod);
                 let name = identifier_name(node).or_else(|| token_text(node, SELF));
-                RsStubPayload::ExternCrateItem(RsExternCrateItemStub {
+                RsStubPayload::ExternCrateItem(Box::new(RsExternCrateItemStub {
                     name,
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             USE_ITEM => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::UseItem);
@@ -293,19 +318,19 @@ impl RsStubPayload {
                     RsStructItemStub::IS_UNION_MASK,
                     has_token(node, UNION),
                 );
-                RsStubPayload::StructItem(RsStructItemStub {
+                RsStubPayload::StructItem(Box::new(RsStructItemStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             ENUM_ITEM => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::Common);
-                RsStubPayload::EnumItem(RsEnumItemStub {
+                RsStubPayload::EnumItem(Box::new(RsEnumItemStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             ENUM_VARIANT => RsStubPayload::EnumVariant(RsEnumVariantStub {
                 name: identifier_name(node),
@@ -317,11 +342,11 @@ impl RsStubPayload {
             }),
             MOD_ITEM => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::Mod);
-                RsStubPayload::ModItem(RsModItemStub {
+                RsStubPayload::ModItem(Box::new(RsModItemStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             TRAIT_ITEM => {
                 let mut flags = extract_flags_of(node, StubAttrFlagsKind::Common);
@@ -335,11 +360,11 @@ impl RsStubPayload {
                     RsTraitItemStub::AUTO_MASK,
                     has_token(node, AUTO),
                 );
-                RsStubPayload::TraitItem(RsTraitItemStub {
+                RsStubPayload::TraitItem(Box::new(RsTraitItemStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             IMPL_ITEM => {
                 let mut flags = extract_flags_of(node, StubAttrFlagsKind::Impl);
@@ -355,15 +380,16 @@ impl RsStubPayload {
             }
             TRAIT_ALIAS => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::Common);
-                RsStubPayload::TraitAlias(RsTraitAliasStub {
+                RsStubPayload::TraitAlias(Box::new(RsTraitAliasStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
-            FUNCTION => {
-                RsStubPayload::Function(RsFunctionStub::create(node, function_body_may_have_stubs))
-            }
+            FUNCTION => RsStubPayload::Function(Box::new(RsFunctionStub::create(
+                node,
+                function_body_may_have_stubs,
+            ))),
             CONSTANT => {
                 let mut flags = extract_flags_of(node, StubAttrFlagsKind::Common);
                 set(
@@ -381,19 +407,19 @@ impl RsStubPayload {
                     RsConstantStub::IS_SAFE_MASK,
                     has_token(node, SAFE),
                 );
-                RsStubPayload::Constant(RsConstantStub {
+                RsStubPayload::Constant(Box::new(RsConstantStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             TYPE_ALIAS => {
                 let flags = extract_flags_of(node, StubAttrFlagsKind::Common);
-                RsStubPayload::TypeAlias(RsTypeAliasStub {
+                RsStubPayload::TypeAlias(Box::new(RsTypeAliasStub {
                     name: identifier_name(node),
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
-                })
+                }))
             }
             FOREIGN_MOD_ITEM => {
                 let mut flags = extract_flags_of(node, StubAttrFlagsKind::Common);
@@ -402,11 +428,11 @@ impl RsStubPayload {
                     RsForeignModStub::UNSAFE_MASK,
                     has_token(node, UNSAFE),
                 );
-                RsStubPayload::ForeignMod(RsForeignModStub {
+                RsStubPayload::ForeignMod(Box::new(RsForeignModStub {
                     flags,
                     proc_macro_info: RsProcMacroStubInfo::extract_text_and_offset(flags, node),
                     abi: extern_abi_name(node),
-                })
+                }))
             }
             NAMED_FIELD_DECL => RsStubPayload::NamedFieldDecl(RsNamedFieldDeclStub {
                 name: identifier_name(node),
@@ -1587,7 +1613,7 @@ fn outer_documentation(owner: &SyntaxNode) -> String {
 #[derive(Clone, Copy)]
 pub struct RsStubNode<'a> {
     tree: &'a StubTree,
-    payloads: &'a [RsStubPayload],
+    payloads: StubPayloads<'a, RsStubPayload>,
     id: StubId,
 }
 
@@ -1636,7 +1662,9 @@ impl<'a> RsStubNode<'a> {
     }
 
     pub fn payload(&self) -> &'a RsStubPayload {
-        &self.payloads[self.id.0 as usize]
+        self.payloads
+            .get(self.id)
+            .expect("invariant: the stub has a payload")
     }
 
     /// The name of a named stub.
@@ -1645,7 +1673,7 @@ impl<'a> RsStubNode<'a> {
     }
 
     pub fn parent(&self) -> Option<RsStubNode<'a>> {
-        self.data().parent.map(|id| self.with_id(id))
+        self.data().parent().map(|id| self.with_id(id))
     }
 
     pub fn children(
@@ -1906,5 +1934,18 @@ impl<'a> RsMetaItemArgsPsiOrStub for RsStubNode<'a> {
 
     fn meta_item_list(&self, _db: &RoverDb) -> Vec<RsStubNode<'a>> {
         RsStubNode::meta_item_list(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A stub tree stores one payload per stub, so rare large stubs are boxed. Literal stubs
+    /// are the largest unboxed ones.
+    #[test]
+    fn payload_size() {
+        assert_eq!(size_of::<RsStubPayload>(), size_of::<RsLitExprStub>());
+        assert!(size_of::<RsStubPayload>() <= 40);
     }
 }

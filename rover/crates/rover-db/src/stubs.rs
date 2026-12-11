@@ -12,6 +12,7 @@ use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::SyntaxNode;
 use rustc_hash::FxHashMap;
+use smol_str::SmolStr;
 
 use crate::persistent::{
     ByteReader, ByteWriter, LoadMetrics, LoadMetricsRecorder, PersistentCache, content_hash,
@@ -33,12 +34,37 @@ pub struct StubNodeData {
     /// The syntax node the stub was built from, which makes stub-backed and AST-backed handles
     /// of the same node share one `NodeKey`.
     pub ptr: SyntaxNodePtr,
-    pub parent: Option<StubId>,
+    /// The id of the parent, or [`StubNodeData::NO_PARENT`] for the root.
+    parent: u32,
     pub children_start: u32,
     pub children_len: u32,
 }
 
 impl StubNodeData {
+    const NO_PARENT: u32 = u32::MAX;
+
+    pub fn new(
+        ptr: SyntaxNodePtr,
+        parent: Option<StubId>,
+        children_start: u32,
+        children_len: u32,
+    ) -> StubNodeData {
+        let parent = parent.map_or(StubNodeData::NO_PARENT, |it| {
+            debug_assert_ne!(it.0, StubNodeData::NO_PARENT);
+            it.0
+        });
+        StubNodeData {
+            ptr,
+            parent,
+            children_start,
+            children_len,
+        }
+    }
+
+    pub fn parent(&self) -> Option<StubId> {
+        (self.parent != StubNodeData::NO_PARENT).then_some(StubId(self.parent))
+    }
+
     pub fn kind(&self) -> RawSyntaxKind {
         self.ptr.raw_kind
     }
@@ -48,6 +74,152 @@ impl StubNodeData {
     }
 }
 
+/// The data a stub builder attaches to each stub of a [`StubTree`].
+pub trait StubPayload: PartialEq + Send + Sync + 'static {
+    /// Whether the payload carries no data specific to its stub, like the payloads of stubs
+    /// that only mark a syntax node. A tree stores equal shareable payloads once.
+    fn is_shareable(&self) -> bool {
+        false
+    }
+}
+
+impl StubPayload for () {
+    fn is_shareable(&self) -> bool {
+        true
+    }
+}
+
+impl StubPayload for SmolStr {}
+
+/// The payloads of the stubs of a tree.
+struct PayloadStore<P> {
+    values: Vec<P>,
+    /// The index in `values` of the payload of each stub, by [`StubId`].
+    indices: Box<[u32]>,
+}
+
+impl<P: StubPayload> PayloadStore<P> {
+    /// The number of distinct shareable payloads looked up before storing another one. Trees
+    /// have few of them, so a linear search is enough.
+    const MAX_SHARED: usize = 64;
+
+    /// Stores the payloads of the `len` stubs of a tree in `StubId` order.
+    fn new(len: usize, payloads: impl IntoIterator<Item = P>) -> PayloadStore<P> {
+        let mut values = Vec::new();
+        let mut indices = Vec::with_capacity(len);
+        let mut shared: Vec<u32> = Vec::new();
+        for payload in payloads {
+            let found = if payload.is_shareable() {
+                shared
+                    .iter()
+                    .copied()
+                    .find(|&index| values[index as usize] == payload)
+            } else {
+                None
+            };
+            let index = found.unwrap_or_else(|| {
+                let index = values.len() as u32;
+                if payload.is_shareable() && shared.len() < Self::MAX_SHARED {
+                    shared.push(index);
+                }
+                values.push(payload);
+                index
+            });
+            indices.push(index);
+        }
+        values.shrink_to_fit();
+        PayloadStore {
+            values,
+            indices: indices.into_boxed_slice(),
+        }
+    }
+}
+
+/// The payloads of the stubs of a [`StubTree`], indexed by [`StubId`].
+pub struct StubPayloads<'a, P> {
+    store: &'a PayloadStore<P>,
+}
+
+impl<'a, P> StubPayloads<'a, P> {
+    pub fn len(&self) -> usize {
+        self.store.indices.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.store.indices.is_empty()
+    }
+
+    pub fn get(&self, id: StubId) -> Option<&'a P> {
+        let index = *self.store.indices.get(id.0 as usize)?;
+        Some(&self.store.values[index as usize])
+    }
+
+    /// The payloads in `StubId` order.
+    pub fn iter(&self) -> StubPayloadsIter<'a, P> {
+        StubPayloadsIter {
+            values: &self.store.values,
+            indices: self.store.indices.iter(),
+        }
+    }
+}
+
+impl<P> Clone for StubPayloads<'_, P> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<P> Copy for StubPayloads<'_, P> {}
+
+impl<P: PartialEq> PartialEq for StubPayloads<'_, P> {
+    fn eq(&self, other: &Self) -> bool {
+        self.iter().eq(other.iter())
+    }
+}
+
+impl<P: fmt::Debug> fmt::Debug for StubPayloads<'_, P> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+
+impl<'a, P> IntoIterator for StubPayloads<'a, P> {
+    type Item = &'a P;
+    type IntoIter = StubPayloadsIter<'a, P>;
+
+    fn into_iter(self) -> StubPayloadsIter<'a, P> {
+        self.iter()
+    }
+}
+
+/// The iterator of [`StubPayloads::iter`].
+pub struct StubPayloadsIter<'a, P> {
+    values: &'a [P],
+    indices: std::slice::Iter<'a, u32>,
+}
+
+impl<'a, P> Iterator for StubPayloadsIter<'a, P> {
+    type Item = &'a P;
+
+    fn next(&mut self) -> Option<&'a P> {
+        let index = *self.indices.next()?;
+        Some(&self.values[index as usize])
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.indices.size_hint()
+    }
+}
+
+impl<P> DoubleEndedIterator for StubPayloadsIter<'_, P> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        let index = *self.indices.next_back()?;
+        Some(&self.values[index as usize])
+    }
+}
+
+impl<P> ExactSizeIterator for StubPayloadsIter<'_, P> {}
+
 /// The declaration-level skeleton of a file: a breadth-first arena of [`StubNodeData`] whose
 /// root (the file stub) is `StubId(0)`, plus one payload per node of a type chosen by the stub
 /// builder.
@@ -55,6 +227,7 @@ pub struct StubTree {
     nodes: Vec<StubNodeData>,
     /// Built on the first [`StubTree::find`]: most trees are only traversed.
     by_ptr: OnceLock<FxHashMap<SyntaxNodePtr, StubId>>,
+    /// A `PayloadStore` of the payload type.
     payloads: Box<dyn Any + Send + Sync>,
 }
 
@@ -98,7 +271,7 @@ impl StubTree {
     }
 
     pub fn parent(&self, id: StubId) -> Option<StubId> {
-        self.node(id).parent
+        self.node(id).parent()
     }
 
     pub fn children(
@@ -149,22 +322,23 @@ impl StubTree {
     }
 
     /// All payloads, indexed by `StubId`, if they have type `P`.
-    pub fn payloads<P: 'static>(&self) -> Option<&[P]> {
-        self.payloads.downcast_ref::<Vec<P>>().map(Vec::as_slice)
+    pub fn payloads<P: 'static>(&self) -> Option<StubPayloads<'_, P>> {
+        let store = self.payloads.downcast_ref::<PayloadStore<P>>()?;
+        Some(StubPayloads { store })
     }
 
     pub fn payload<P: 'static>(&self, id: StubId) -> Option<&P> {
-        self.payloads::<P>()?.get(id.0 as usize)
+        self.payloads::<P>()?.get(id)
     }
 
     /// Rebuilds a tree from the [`StubTree::nodes`] and [`StubTree::payloads`] of a tree, e.g.
     /// decoded from a [`PersistentCache`]. `None` unless `nodes` is a breadth-first arena like
     /// the ones [`StubTreeBuilder::finish`] lays out, with one payload per node.
-    pub fn from_parts<P: Send + Sync + 'static>(
+    pub fn from_parts<P: StubPayload>(
         nodes: Vec<StubNodeData>,
-        payloads: Vec<P>,
+        payloads: impl IntoIterator<Item = P>,
     ) -> Option<StubTree> {
-        if nodes.is_empty() || nodes.len() != payloads.len() || nodes[0].parent.is_some() {
+        if nodes.is_empty() || nodes[0].parent().is_some() {
             return None;
         }
         let mut next_child = 1u32;
@@ -175,11 +349,15 @@ impl StubTree {
             next_child = next_child.checked_add(node.children_len)?;
             let parent = Some(StubId(index as u32));
             let children = nodes.get(node.children_start as usize..next_child as usize)?;
-            if children.iter().any(|child| child.parent != parent) {
+            if children.iter().any(|child| child.parent() != parent) {
                 return None;
             }
         }
         if next_child as usize != nodes.len() {
+            return None;
+        }
+        let payloads = PayloadStore::new(nodes.len(), payloads.into_iter().take(nodes.len() + 1));
+        if payloads.indices.len() != nodes.len() {
             return None;
         }
         Some(StubTree {
@@ -214,12 +392,12 @@ impl StubTree {
             let start = TextSize::new(input.read_u32()?);
             let range = TextRange::at(start, TextSize::new(input.read_u32()?));
             let children_len = input.read_u32()?;
-            nodes.push(StubNodeData {
-                ptr: SyntaxNodePtr { raw_kind, range },
-                parent: None,
-                children_start: next_child,
+            nodes.push(StubNodeData::new(
+                SyntaxNodePtr { raw_kind, range },
+                None,
+                next_child,
                 children_len,
-            });
+            ));
             next_child = next_child.checked_add(children_len)?;
         }
         if next_child as usize != len.max(1) {
@@ -227,7 +405,7 @@ impl StubTree {
         }
         for index in 0..len {
             for child in nodes[index].children() {
-                nodes[child.0 as usize].parent = Some(StubId(index as u32));
+                nodes[child.0 as usize].parent = index as u32;
             }
         }
         Some(nodes)
@@ -396,7 +574,7 @@ pub struct StubTreeBuilder<P> {
     stack: Vec<usize>,
 }
 
-impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
+impl<P: StubPayload> StubTreeBuilder<P> {
     /// Starts a tree whose root is the file stub.
     pub fn new(root: SyntaxNodePtr, payload: P) -> StubTreeBuilder<P> {
         StubTreeBuilder {
@@ -453,12 +631,12 @@ impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
             new_ids[old] = cursor as u32;
             let children_start = order.len() as u32;
             order.extend_from_slice(&children[old]);
-            nodes.push(StubNodeData {
-                ptr: self.nodes[old].ptr,
-                parent: self.nodes[old].parent.map(|parent| StubId(new_ids[parent])),
+            nodes.push(StubNodeData::new(
+                self.nodes[old].ptr,
+                self.nodes[old].parent.map(|parent| StubId(new_ids[parent])),
                 children_start,
-                children_len: children[old].len() as u32,
-            });
+                children[old].len() as u32,
+            ));
             cursor += 1;
         }
         let mut pending: Vec<Option<P>> = self
@@ -466,14 +644,14 @@ impl<P: Send + Sync + 'static> StubTreeBuilder<P> {
             .into_iter()
             .map(|node| Some(node.payload))
             .collect();
-        let payloads: Vec<P> = order
-            .iter()
-            .map(|&old| {
+        let payloads = PayloadStore::new(
+            order.len(),
+            order.iter().map(|&old| {
                 pending[old]
                     .take()
                     .expect("invariant: every node is laid out exactly once")
-            })
-            .collect();
+            }),
+        );
         StubTree {
             nodes,
             by_ptr: OnceLock::new(),
@@ -488,6 +666,10 @@ mod tests {
     use rover_base::text::{TextRange, TextSize};
 
     use super::*;
+
+    impl StubPayload for &'static str {}
+
+    impl StubPayload for u8 {}
 
     fn ptr(kind: u16, start: u32, end: u32) -> SyntaxNodePtr {
         SyntaxNodePtr {
@@ -511,6 +693,11 @@ mod tests {
 
     fn name(tree: &StubTree, id: StubId) -> &'static str {
         tree.payload::<&'static str>(id).copied().unwrap()
+    }
+
+    #[test]
+    fn node_size() {
+        assert_eq!(size_of::<StubNodeData>(), 24);
     }
 
     #[test]
@@ -641,13 +828,53 @@ mod tests {
         let payloads = || vec![0u8; nodes.len()];
         assert!(StubTree::from_parts(nodes.clone(), payloads()).is_some());
         assert!(StubTree::from_parts(nodes.clone(), vec![0u8]).is_none());
+        assert!(StubTree::from_parts(nodes.clone(), vec![0u8; nodes.len() + 1]).is_none());
         assert!(StubTree::from_parts(Vec::new(), Vec::<u8>::new()).is_none());
         let mut wrong_parent = nodes.clone();
-        wrong_parent[3].parent = Some(StubId(2));
+        wrong_parent[3].parent = 2;
         assert!(StubTree::from_parts(wrong_parent, payloads()).is_none());
         let mut wrong_children = nodes.clone();
         wrong_children[1].children_len = 3;
         assert!(StubTree::from_parts(wrong_children, payloads()).is_none());
+    }
+
+    #[derive(Debug, PartialEq)]
+    enum Mark {
+        Marker(bool),
+        Named(&'static str),
+    }
+
+    impl StubPayload for Mark {
+        fn is_shareable(&self) -> bool {
+            matches!(self, Mark::Marker(_))
+        }
+    }
+
+    #[test]
+    fn equal_shareable_payloads_are_stored_once() {
+        let mut builder = StubTreeBuilder::new(ptr(0, 0, 100), Mark::Marker(false));
+        builder.start_node(ptr(1, 0, 40), Mark::Named("a"));
+        builder.leaf(ptr(2, 5, 10), Mark::Marker(true));
+        builder.leaf(ptr(2, 20, 30), Mark::Marker(false));
+        builder.finish_node();
+        builder.leaf(ptr(1, 50, 90), Mark::Named("a"));
+        builder.leaf(ptr(1, 90, 95), Mark::Marker(true));
+        let tree = builder.finish();
+        let payloads = tree.payloads::<Mark>().unwrap();
+        assert_eq!(
+            payloads.iter().collect::<Vec<_>>(),
+            [
+                &Mark::Marker(false),
+                &Mark::Named("a"),
+                &Mark::Named("a"),
+                &Mark::Marker(true),
+                &Mark::Marker(true),
+                &Mark::Marker(false),
+            ]
+        );
+        assert_eq!(payloads.store.values.len(), 4);
+        assert_eq!(tree.payload::<Mark>(StubId(4)), Some(&Mark::Marker(true)));
+        assert_eq!(tree.payload::<Mark>(StubId(6)), None);
     }
 
     #[test]

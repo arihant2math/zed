@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/util/PerNsHashMap.kt
 
+use crate::crate_::CratePersistentId;
 use crate::resolve::Namespace;
+use crate::resolve2::crate_def_map::ModPathSegments;
 use crate::resolve2::{ModData, ModPath, PerNs, VisItem, Visibility};
 
 use super::t_hash_map_base::{THashMapBase, THashMapValues};
@@ -9,8 +11,10 @@ use std::sync::{Arc, Weak};
 /// A memory-optimized `HashMap<K, PerNs>`.
 ///
 /// In real projects only a few percent of [`PerNs`] values have more than one [`VisItem`], so
-/// a [`PerNs`] with exactly one [`VisItem`] is stored inline: its [`VisItem::path`] in the items
-/// array and all other fields encoded in a byte of the masks array.
+/// a [`PerNs`] with exactly one [`VisItem`] is stored inline: the segments of its
+/// [`VisItem::path`] in the items array, the crate of the path in the crates array and all other
+/// fields encoded in a byte of the masks array. Other [`PerNs`] values are boxed, so that a slot
+/// of the items array takes two words.
 ///
 /// Deletion is not supported.
 pub type PerNsHashMap<K> = THashMapBase<K, PerNsValues>;
@@ -18,10 +22,11 @@ pub type PerNsHashMap<K> = THashMapBase<K, PerNsValues>;
 /// A [`PerNs`] stored in a slot of a [`PerNsHashMap`].
 #[derive(Clone)]
 enum PerNsItem {
-    /// The path of the single [`VisItem`]; its other fields are encoded in the mask of the slot.
-    Single(ModPath),
+    /// The path segments of the single [`VisItem`]; the crate of the path is in the crates
+    /// array, its other fields are encoded in the mask of the slot.
+    Single(ModPathSegments),
     /// A [`PerNs`] with more than one [`VisItem`], or one whose visibility can't be encoded.
-    PerNs(PerNs),
+    PerNs(Box<PerNs>),
 }
 
 /// The value storage of a [`PerNsHashMap`].
@@ -30,6 +35,8 @@ pub struct PerNsValues {
     containing_mod: Weak<ModData>,
     root_mod: Weak<ModData>,
     items: Box<[Option<PerNsItem>]>,
+    /// The crate of the path of the single [`VisItem`] of each [`PerNsItem::Single`] slot.
+    crates: Box<[CratePersistentId]>,
     /// The encoded data of the single [`VisItem`] of each [`PerNsItem::Single`] slot:
     /// - the first three bits encode the namespace and [`VisItem::is_mod_or_enum`] /
     ///   [`VisItem::is_trait`],
@@ -44,13 +51,16 @@ impl THashMapValues for PerNsValues {
     type ValueRef<'a> = PerNs;
 
     fn get_value_at_index(&self, index: usize) -> Option<PerNs> {
-        let path = match self.items[index].as_ref()? {
-            PerNsItem::PerNs(per_ns) => return Some(per_ns.clone()),
-            PerNsItem::Single(path) => path,
+        let segments = match self.items[index].as_ref()? {
+            PerNsItem::PerNs(per_ns) => return Some(PerNs::clone(per_ns)),
+            PerNsItem::Single(segments) => segments,
         };
         let mask = self.masks[index];
         let vis_item = VisItem {
-            path: path.clone(),
+            path: ModPath {
+                crate_: self.crates[index],
+                segments: segments.clone(),
+            },
             visibility: self.decode_visibility(mask),
             is_mod_or_enum: decode_is_mod_or_enum(mask),
             is_trait: decode_is_trait(mask),
@@ -74,25 +84,29 @@ impl THashMapValues for PerNsValues {
             });
         match encoded {
             Some((path, mask)) => {
-                self.items[index] = Some(PerNsItem::Single(path));
+                self.items[index] = Some(PerNsItem::Single(path.segments));
+                self.crates[index] = path.crate_;
                 self.masks[index] = mask;
             }
-            None => self.items[index] = Some(PerNsItem::PerNs(value)),
+            None => self.items[index] = Some(PerNsItem::PerNs(Box::new(value))),
         }
         old
     }
 
     fn create_new_arrays(&mut self, capacity: usize) {
         self.items = std::iter::repeat_with(|| None).take(capacity).collect();
+        self.crates = vec![CratePersistentId(0); capacity].into_boxed_slice();
         self.masks = vec![0; capacity].into_boxed_slice();
     }
 
     fn rehash(&mut self, new_capacity: usize, moves: &[(usize, usize)]) {
         let mut old_items = std::mem::take(&mut self.items);
+        let old_crates = std::mem::take(&mut self.crates);
         let old_masks = std::mem::take(&mut self.masks);
         self.create_new_arrays(new_capacity);
         for &(new_index, old_index) in moves {
             self.items[new_index] = old_items[old_index].take();
+            self.crates[new_index] = old_crates[old_index];
             self.masks[new_index] = old_masks[old_index];
         }
     }
@@ -196,6 +210,7 @@ impl<K> THashMapBase<K, PerNsValues> {
             containing_mod,
             root_mod,
             items: Box::default(),
+            crates: Box::default(),
             masks: Box::default(),
         })
     }
@@ -222,5 +237,16 @@ impl PerNsHashMapExt for PerNs {
             return Some((item, Namespace::Macros));
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slots_are_two_words() {
+        assert_eq!(size_of::<ModPath>(), 16);
+        assert_eq!(size_of::<Option<PerNsItem>>(), 16);
     }
 }
