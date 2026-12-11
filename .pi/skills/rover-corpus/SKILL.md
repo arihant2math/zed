@@ -1,6 +1,6 @@
 ---
 name: rover-corpus
-description: "Commands, JSONL report format and acceptance semantics of the ported intellij-rust test suite (corpus.sh, testcheck.py, noregress.py, wave baselines), a report-diff script, and the known dead ends of test-fix tasks. Use when asked to make a Kotlin test class pass, when testcheck or noregress fails, a pass count drops, tests time out or hit the memory limit, or a change needs a regression check."
+description: "Commands, JSONL report format and acceptance semantics of the ported intellij-rust test suite (corpus.sh, testcheck.py, noregress.py, wave baselines), a report-diff script, and the known dead ends of test-fix tasks. Use when asked to make a Kotlin test class pass, when testcheck or noregress fails, a pass count drops, tests time out or hit the memory limit, or a change needs a regression check. For `unsupported` tests (missing driver), test-harness-drivers has the details."
 ---
 
 # Running and fixing the ported test suite

@@ -13,11 +13,11 @@ view before coding. Follow the surrounding Zed code style; ignore Zed's AGENTS.m
 
 | Code | Run cargo from | Typical check (measured, warm sccache) |
 |---|---|---|
-| `crates/rover_ui` | worktree root | `cargo test -p rover_ui --lib` (~80 s, 138 tests) |
+| `crates/rover_ui` | worktree root | `cargo test -p rover_ui --lib` (~80 s) |
 | `crates/languages/src/rover.rs` | worktree root | `cargo test -p languages rover` (~55 s) |
 | `crates/project/src/lsp_store/rover_ext.rs` | worktree root | `cargo test -p project rover_ext` (~125 s) |
 | `crates/editor` (`rust_analyzer_ext.rs`, `code_lens.rs`, `runnables.rs`) | worktree root | `cargo test -p editor rust_analyzer_ext` (~90 s) |
-| `rover/crates/rover-lsp` (server side) | `rover/` | `cd rover && cargo test -p rover-lsp` (~150 s, 79 tests) |
+| `rover/crates/rover-lsp` (server side) | `rover/` | `cd rover && cargo test -p rover-lsp` (~150 s) |
 
 Zed talks to `rover-lsp` out of process; no Zed crate depends on a `rover/` crate. Never build the whole
 Zed workspace or `-p zed` unless the task wires `crates/zed` (Z16 did `cargo check -p rover_ui -p zed`).

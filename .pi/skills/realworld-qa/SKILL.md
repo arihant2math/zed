@@ -1,6 +1,6 @@
 ---
 name: realworld-qa
-description: "The rover/tools/qa harness that runs rover-lsp and rust-analyzer on ripgrep, serde, tokio, clap and rustlings (qa.py, repro.py, diagnostics.py, panics.py, repro crates), and how to turn a finding into a tested engine fix. Use for false-positive diagnostics on code that cargo check accepts, completion or goto misses vs rust-analyzer, server panics, or tasks citing QA_REALWORLD.md."
+description: "Commands of rover/tools/qa (qa.py, repro.py, diagnostics.py, panics.py, repro crates) that run rover-lsp and rust-analyzer on ripgrep, serde, tokio, clap and rustlings, plus the regression-test template for fixes. Use for false-positive diagnostics on code that cargo check accepts, completion or goto misses vs rust-analyzer, server panics, or tasks citing QA_REALWORLD.md. For speed or memory work, use lsp-profiling instead."
 ---
 
 # Real-world QA against rust-analyzer

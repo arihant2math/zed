@@ -1,6 +1,6 @@
 ---
 name: lsp-profiling
-description: "Verified recipes for profiling and measuring rover-lsp: frame-pointer release builds, sudo perf attach, heaptrack via a wrapper, eu-stack thread dumps, RSS and latency from qa.py, latency.py and edit_loop.py, and noise control on the shared host. Use when something is slow, hangs or uses too much memory, or an optimization task needs before/after evidence."
+description: "Recipes for profiling and measuring rover-lsp and the engine: frame-pointer release builds, sudo perf attach, heaptrack via a wrapper, eu-stack thread dumps, RSS and latency from qa.py, latency.py and edit_loop.py, baselines, and noise control on the shared host. Use when something is slow, hangs, deadlocks or uses too much memory (OOM, RSS growth), or an optimization task needs before/after evidence."
 ---
 
 # Profiling and measuring rover-lsp

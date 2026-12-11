@@ -1,6 +1,6 @@
 ---
 name: test-harness-drivers
-description: "Internals of rover-test-harness and rover-tests: the json_runner driver registry, DriverContext and RsTestBase fixtures, TestEngineHooks, and the IntelliJ-platform glue in rover-tests/src/engine. Use when tests are reported unsupported (no driver, not fully literal, unwired hook), when applying harness REQUESTS, or when a failure traces into harness code rather than the engine."
+description: "Internals of rover-test-harness and rover-tests: the json_runner driver registry, DriverContext and RsTestBase fixtures, TestEngineHooks, and the IntelliJ-platform glue in rover-tests/src/engine. Use when tests are reported unsupported (no driver, not fully literal, unwired hook), when applying harness REQUESTS, or when a failure traces into harness code rather than the engine. Engine bugs behind a failing assertion belong to rover-corpus."
 ---
 
 # Adding drivers and fixing the harness

@@ -12,7 +12,10 @@ for new code. This skill covers what actually broke in ~500 test-fix and QA repo
 
 1. Find the Kotlin original: the `//! Ported from intellij-rust: <path>` header of the Rust file, then
    `~/src/intellij-rust/<path>`. Find the reverse direction with
-   `grep -rln 'Ported from intellij-rust: .*/RsFoo.kt' rover/crates`.
+   `grep -rln 'Ported from intellij-rust: .*/RsFoo.kt' rover/crates`. If nothing matches, check whether the
+   file was dropped or deferred by design:
+   `jq -c '.[] | select(.kotlin|endswith("/RsFoo.kt")) | {action,reason}' ~/port/plan/units.json`
+   (its `rust` paths are planned locations; ~30% don't exist, so trust the headers).
 2. Diff the logic branch by branch. Then ask what the *platform* did around the call (reformat,
    whitespace, registration, caching) that the Kotlin never spells out. That is where most bugs were.
 3. Fix it in the shared helper or the ported code, not in a test-specific path.
@@ -23,7 +26,7 @@ for new code. This skill covers what actually broke in ~500 test-fix and QA repo
 `CodeEditUtil` reformat inserted or replaced PSI and fix whitespace around deletions. Rover's
 `SyntaxEditor` + `PsiTransaction` do neither. Symptoms: `let  x` (double space), `let var:i32`,
 unindented inserted `use`, a leftover blank line, `/*c*/in foo`. Use the existing helpers in `rover-ide`
-instead of writing a new one:
+instead of writing a new one (the first two are `pub(crate)`; import them from their fix modules):
 - `apply_and_reformat(ctx, editor)`: commit and reformat what was inserted
   (`rover/crates/rover-ide/src/fixes/add_remaining_arms_fix.rs`, with `reformat_ranges`, `reformat_edit` and `changed_ranges`);
 - `commit_and_reformat_junctions(ctx, editor)`: also reformats where text was deleted
