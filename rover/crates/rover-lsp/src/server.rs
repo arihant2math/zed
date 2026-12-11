@@ -15,13 +15,14 @@ use std::ops::ControlFlow;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use crossbeam_channel::{Receiver, Sender, select, unbounded};
+use crossbeam_channel::{Receiver, Sender, TryRecvError, select, select_biased, unbounded};
 use lsp_types as lsp;
 use lsp_types::notification::{self as notif, Notification as _};
 use lsp_types::request::{self as req, Request as _};
+use parking_lot::{Condvar, Mutex};
 use rover_base::cancel::{CancellationSource, Cancelled};
 use rover_base::ids::FileId;
 use rover_base::mod_tracker::Revision;
@@ -362,23 +363,50 @@ type Job = Box<dyn FnOnce() + Send>;
 /// Analysis recurses deeply on some code.
 const WORKER_STACK_SIZE: usize = 32 * 1024 * 1024;
 
+/// The number of workers that never run background jobs, so that requests are answered while
+/// the diagnostics of many documents are computed.
+const INTERACTIVE_WORKERS: usize = 2;
+
+/// How long background jobs wait for the requests that usually follow a change, such as a
+/// completion while typing, so as not to compete with them.
+const BACKGROUND_GRACE: Duration = Duration::from_millis(10);
+
+/// How long a background job waits at most for the requests in flight to be answered.
+const MAX_BACKGROUND_WAIT: Duration = Duration::from_millis(200);
+
 /// The threads running requests. Plain threads rather than a work-stealing pool: a worker
 /// holding a database snapshot must never pick up another request while the engine waits for
 /// its own parallel work.
+///
+/// Jobs come in two lanes: requests the client waits for, and background work (diagnostics,
+/// banners). Workers always take a waiting request first, some of them never run background
+/// jobs, and background jobs give way to requests in flight for a while before they start.
 struct WorkerPool {
-    sender: Sender<Job>,
+    interactive: Sender<Job>,
+    background: Sender<BackgroundJob>,
+    requests: Arc<RequestsInFlight>,
+}
+
+struct BackgroundJob {
+    queued_at: Instant,
+    job: Job,
 }
 
 impl WorkerPool {
     fn new(threads: usize) -> anyhow::Result<WorkerPool> {
-        let (sender, receiver) = unbounded::<Job>();
+        let (interactive_sender, interactive) = unbounded::<Job>();
+        let (background_sender, background) = unbounded::<BackgroundJob>();
+        let requests = Arc::new(RequestsInFlight::default());
+        let background_threads = threads.saturating_sub(INTERACTIVE_WORKERS).max(1);
         for index in 0..threads {
-            let receiver = receiver.clone();
+            let interactive = interactive.clone();
+            let background = (index < background_threads).then(|| background.clone());
+            let requests = requests.clone();
             std::thread::Builder::new()
                 .name(format!("rover-lsp-worker-{index}"))
                 .stack_size(WORKER_STACK_SIZE)
                 .spawn(move || {
-                    for job in receiver {
+                    while let Some(job) = next_job(&interactive, background.as_ref(), &requests) {
                         if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(job)) {
                             tracing::error!("a worker job panicked: {}", panic_message(&*payload));
                         }
@@ -386,12 +414,103 @@ impl WorkerPool {
                 })
                 .context("failed to start the worker pool")?;
         }
-        Ok(WorkerPool { sender })
+        Ok(WorkerPool {
+            interactive: interactive_sender,
+            background: background_sender,
+            requests,
+        })
     }
 
+    /// Runs a job the client waits for.
     fn spawn(&self, job: impl FnOnce() + Send + 'static) {
-        if self.sender.send(Box::new(job)).is_err() {
+        let in_flight = RequestInFlight::new(self.requests.clone());
+        let job = move || {
+            let _in_flight = in_flight;
+            job();
+        };
+        if self.interactive.send(Box::new(job)).is_err() {
             tracing::error!("the worker pool is gone");
+        }
+    }
+
+    /// Runs a job in the background, once requests are answered.
+    fn spawn_background(&self, job: impl FnOnce() + Send + 'static) {
+        let job = BackgroundJob {
+            queued_at: Instant::now(),
+            job: Box::new(job),
+        };
+        if self.background.send(job).is_err() {
+            tracing::error!("the worker pool is gone");
+        }
+    }
+}
+
+/// The next job of a worker: a waiting request if there is one, otherwise whatever comes first.
+/// `None` once the pool is gone.
+fn next_job(
+    interactive: &Receiver<Job>,
+    background: Option<&Receiver<BackgroundJob>>,
+    requests: &RequestsInFlight,
+) -> Option<Job> {
+    match interactive.try_recv() {
+        Ok(job) => return Some(job),
+        Err(TryRecvError::Disconnected) => return None,
+        Err(TryRecvError::Empty) => {}
+    }
+    let Some(background) = background else {
+        return interactive.recv().ok();
+    };
+    select_biased! {
+        recv(interactive) -> job => job.ok(),
+        recv(background) -> job => {
+            let BackgroundJob { queued_at, job } = job.ok()?;
+            requests.wait(queued_at);
+            Some(job)
+        }
+    }
+}
+
+/// The number of requests queued or running on the worker pool.
+#[derive(Default)]
+struct RequestsInFlight {
+    count: Mutex<usize>,
+    answered: Condvar,
+}
+
+impl RequestsInFlight {
+    /// Waits for the grace period of a background job queued at `queued_at`, then for the
+    /// requests in flight to be answered, up to [`MAX_BACKGROUND_WAIT`].
+    fn wait(&self, queued_at: Instant) {
+        let grace_end = queued_at + BACKGROUND_GRACE;
+        let deadline = Instant::now() + MAX_BACKGROUND_WAIT;
+        let mut count = self.count.lock();
+        loop {
+            let now = Instant::now();
+            if now >= deadline || (now >= grace_end && *count == 0) {
+                return;
+            }
+            let until = if *count == 0 { grace_end } else { deadline };
+            self.answered.wait_until(&mut count, until);
+        }
+    }
+}
+
+/// Counts a request in [`RequestsInFlight`] until dropped.
+struct RequestInFlight(Arc<RequestsInFlight>);
+
+impl RequestInFlight {
+    fn new(requests: Arc<RequestsInFlight>) -> RequestInFlight {
+        *requests.count.lock() += 1;
+        RequestInFlight(requests)
+    }
+}
+
+impl Drop for RequestInFlight {
+    fn drop(&mut self) {
+        let mut count = self.0.count.lock();
+        *count -= 1;
+        if *count == 0 {
+            self.0.answered.notify_all();
         }
     }
 }
@@ -423,6 +542,21 @@ struct OpenDocument {
     file_id: FileId,
     path: VfsPath,
     version: i32,
+    /// The computation of diagnostics not published yet.
+    diagnostics: Option<PendingDiagnostics>,
+}
+
+struct PendingDiagnostics {
+    generation: u64,
+    /// Set once a newer computation replaces this one, which is then skipped if it has not
+    /// started yet.
+    superseded: Arc<AtomicBool>,
+}
+
+impl Drop for PendingDiagnostics {
+    fn drop(&mut self) {
+        self.superseded.store(true, Ordering::Release);
+    }
 }
 
 /// What a handler produced for a request.
@@ -782,26 +916,7 @@ impl Server {
                 uri,
                 version,
                 diagnostics,
-            } => {
-                let is_current = generation == self.diagnostics_generation
-                    && self
-                        .documents
-                        .get(&uri)
-                        .is_some_and(|document| document.version == version);
-                if is_current {
-                    let mut diagnostics = diagnostics;
-                    if let Some(flycheck) = self.flycheck_diagnostics.get(&uri) {
-                        let flycheck: Vec<lsp::Diagnostic> =
-                            deduplicated(&diagnostics, flycheck).cloned().collect();
-                        diagnostics.extend(flycheck);
-                    }
-                    self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-                        uri,
-                        diagnostics,
-                        version: Some(version),
-                    });
-                }
-            }
+            } => self.publish_diagnostics(generation, uri, version, diagnostics),
             Task::Status(status) => {
                 if self.client.server_status_notification {
                     self.notify::<ServerStatusNotification>(status);
@@ -1010,7 +1125,7 @@ impl Server {
         let client = self.client.clone();
         let shared = self.shared.clone();
         let sender = self.task_sender.clone();
-        self.pool.spawn(move || {
+        self.pool.spawn_background(move || {
             let banners = execute(&db, &*hooks, &client, &shared, revision, "banners", |cx| {
                 Ok(cx.hooks.banners(cx.db, &files))
             });
@@ -1199,9 +1314,14 @@ impl Server {
         }
     }
 
-    fn apply_change(&mut self, change: Change) {
-        if let Err(error) = self.db.apply_change(change) {
-            tracing::error!("failed to apply a change: {error}");
+    /// Applies `change`, returning whether it may have changed the Rust structure.
+    fn apply_change(&mut self, change: Change) -> bool {
+        match self.db.apply_change(change) {
+            Ok(applied) => applied.rust_structure_changed,
+            Err(error) => {
+                tracing::error!("failed to apply a change: {error}");
+                true
+            }
         }
     }
 
@@ -1216,17 +1336,18 @@ impl Server {
         }
         let mut change = Change::new();
         change.set_file_text(path.clone(), document.text);
-        self.apply_change(change);
+        let structure_changed = self.apply_change(change);
         let file_id = self.db.vfs().intern(&path);
         self.documents.insert(
-            document.uri,
+            document.uri.clone(),
             OpenDocument {
                 file_id,
                 path,
                 version: document.version,
+                diagnostics: None,
             },
         );
-        self.update_diagnostics();
+        self.update_document_diagnostics(&document.uri, structure_changed);
         self.update_banners();
     }
 
@@ -1241,13 +1362,18 @@ impl Server {
         };
         let file_id = document.file_id;
         let old_text = self.db.file_text(file_id).unwrap_or_else(|| Arc::from(""));
-        let mut text = old_text.to_string();
+        // The text once the changes so far are applied, if they changed it, and its line index
+        let mut text: Option<String> = None;
+        let mut line_index = self.db.line_index(file_id);
         let mut change = Change::new();
         for content_change in params.content_changes {
             match content_change.range {
                 Some(range) => {
-                    let line_index = LineIndex::new(&text);
-                    let range = match convert::text_range(&line_index, range) {
+                    let current = text.as_deref().unwrap_or(&old_text);
+                    let index = line_index
+                        .take()
+                        .unwrap_or_else(|| Arc::new(LineIndex::new(current)));
+                    let range = match convert::text_range(&index, range) {
                         Ok(range) => range,
                         Err(error) => {
                             tracing::error!("invalid change of {uri}: {error}");
@@ -1255,20 +1381,21 @@ impl Server {
                         }
                     };
                     let edit = TextEdit::replace(range, content_change.text);
-                    text = edit.apply(&text);
+                    text = Some(edit.apply(current));
                     change.edit_file(file_id, edit);
                 }
                 None => {
-                    text = content_change.text;
-                    change.set_file_text(document.path.clone(), text.as_str());
+                    line_index = None;
+                    change.set_file_text(document.path.clone(), content_change.text.as_str());
+                    text = Some(content_change.text);
                 }
             }
         }
         if let Some(document) = self.documents.get_mut(&uri) {
             document.version = params.text_document.version;
         }
-        self.apply_change(change);
-        self.update_diagnostics();
+        let structure_changed = self.apply_change(change);
+        self.update_document_diagnostics(&uri, structure_changed);
         self.suggest_refactoring(uri, file_id, old_text);
     }
 
@@ -1286,11 +1413,11 @@ impl Server {
                 cleared: true,
             });
         }
-        if document.path.is_local() {
+        let structure_changed = document.path.is_local() && {
             let mut change = Change::new();
             change.remove_overlay(document.path);
-            self.apply_change(change);
-        }
+            self.apply_change(change)
+        };
         let diagnostics = self
             .flycheck_diagnostics
             .get(&uri)
@@ -1301,7 +1428,11 @@ impl Server {
             diagnostics,
             version: None,
         });
-        self.update_diagnostics();
+        if structure_changed {
+            self.update_diagnostics();
+        } else {
+            self.schedule_diagnostics(Vec::new());
+        }
         self.update_banners();
     }
 
@@ -1362,46 +1493,123 @@ impl Server {
 
     /// Recomputes the diagnostics of all open documents.
     fn update_diagnostics(&mut self) {
+        let uris = self.documents.keys().cloned().collect();
+        self.schedule_diagnostics(uris);
+    }
+
+    /// Recomputes the diagnostics of `uri` after a change of the document. The other documents
+    /// follow if the change may affect them, i.e. if it changed the Rust structure.
+    fn update_document_diagnostics(&mut self, uri: &lsp::Url, structure_changed: bool) {
+        let mut uris = vec![uri.clone()];
+        if structure_changed {
+            uris.extend(self.documents.keys().filter(|other| *other != uri).cloned());
+        }
+        self.schedule_diagnostics(uris);
+    }
+
+    /// Recomputes the diagnostics of `uris` in this order, then those of the other documents
+    /// whose diagnostics are not published yet: the change that led here cancels them.
+    fn schedule_diagnostics(&mut self, mut uris: Vec<lsp::Url>) {
+        let scheduled: FxHashSet<lsp::Url> = uris.iter().cloned().collect();
+        uris.extend(
+            self.documents
+                .iter()
+                .filter(|(uri, document)| {
+                    document.diagnostics.is_some() && !scheduled.contains(*uri)
+                })
+                .map(|(uri, _)| uri.clone()),
+        );
+        for uri in uris {
+            self.spawn_diagnostics(uri);
+        }
+    }
+
+    /// Computes the diagnostics of `uri` in the background, superseding the computation in
+    /// progress.
+    fn spawn_diagnostics(&mut self, uri: lsp::Url) {
+        let Some(document) = self.documents.get_mut(&uri) else {
+            return;
+        };
         self.diagnostics_generation += 1;
         let generation = self.diagnostics_generation;
+        let superseded = Arc::new(AtomicBool::new(false));
+        document.diagnostics = Some(PendingDiagnostics {
+            generation,
+            superseded: superseded.clone(),
+        });
+        let file_id = document.file_id;
+        let version = document.version;
         let revision = self.db.revisions().global_rev();
-        for (uri, document) in &self.documents {
-            let uri = uri.clone();
-            let file_id = document.file_id;
-            let version = document.version;
-            let db = self.db.clone();
-            let hooks = self.hooks.clone();
-            let client = self.client.clone();
-            let shared = self.shared.clone();
-            let sender = self.task_sender.clone();
-            self.pool.spawn(move || {
-                let diagnostics = execute(&db, &*hooks, &client, &shared, revision, "diagnostics", |cx| {
-                    let line_index = cx.line_index(file_id)?;
-                    Ok(cx
-                        .hooks
-                        .diagnostics(cx.db, file_id)
-                        .iter()
-                        .filter_map(|annotation| convert::diagnostic(&line_index, annotation))
-                        .collect())
-                });
-                match diagnostics {
-                    Ok(diagnostics) => {
-                        let _ = sender.send(Task::Diagnostics {
-                            generation,
-                            uri,
-                            version,
-                            diagnostics,
-                        });
-                    }
-                    Err(error) if error.code == error_code::REQUEST_CANCELLED => {
-                        tracing::debug!("the diagnostics of {uri} were cancelled")
-                    }
-                    Err(error) => {
-                        tracing::error!("failed to compute diagnostics of {uri}: {}", error.message)
-                    }
-                }
+        let db = self.db.clone();
+        let hooks = self.hooks.clone();
+        let client = self.client.clone();
+        let shared = self.shared.clone();
+        let sender = self.task_sender.clone();
+        self.pool.spawn_background(move || {
+            if superseded.load(Ordering::Acquire) {
+                return;
+            }
+            let diagnostics = execute(&db, &*hooks, &client, &shared, revision, "diagnostics", |cx| {
+                let line_index = cx.line_index(file_id)?;
+                Ok(cx
+                    .hooks
+                    .diagnostics(cx.db, file_id)
+                    .iter()
+                    .filter_map(|annotation| convert::diagnostic(&line_index, annotation))
+                    .collect())
             });
+            match diagnostics {
+                Ok(diagnostics) => {
+                    let _ = sender.send(Task::Diagnostics {
+                        generation,
+                        uri,
+                        version,
+                        diagnostics,
+                    });
+                }
+                Err(error) if error.code == error_code::REQUEST_CANCELLED => {
+                    tracing::debug!("the diagnostics of {uri} were cancelled")
+                }
+                Err(error) => {
+                    tracing::error!("failed to compute diagnostics of {uri}: {}", error.message)
+                }
+            }
+        });
+    }
+
+    /// Publishes the diagnostics computed by [`Server::spawn_diagnostics`] unless a newer
+    /// computation superseded them.
+    fn publish_diagnostics(
+        &mut self,
+        generation: u64,
+        uri: lsp::Url,
+        version: i32,
+        mut diagnostics: Vec<lsp::Diagnostic>,
+    ) {
+        let Some(document) = self.documents.get_mut(&uri) else {
+            return;
+        };
+        if document
+            .diagnostics
+            .as_ref()
+            .is_none_or(|pending| pending.generation != generation)
+        {
+            return;
         }
+        document.diagnostics = None;
+        if document.version != version {
+            return;
+        }
+        if let Some(flycheck) = self.flycheck_diagnostics.get(&uri) {
+            let flycheck: Vec<lsp::Diagnostic> =
+                deduplicated(&diagnostics, flycheck).cloned().collect();
+            diagnostics.extend(flycheck);
+        }
+        self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+            uri,
+            diagnostics,
+            version: Some(version),
+        });
     }
 
     fn spawn_request(
@@ -1826,4 +2034,55 @@ fn deduplicated<'a>(
                 .iter()
                 .any(|it| it.range == diagnostic.range && it.code == diagnostic.code)
     })
+}
+
+#[cfg(test)]
+mod worker_pool_tests {
+    use std::time::Duration;
+
+    use crossbeam_channel::{bounded, unbounded};
+
+    use super::WorkerPool;
+
+    const TIMEOUT: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn requests_are_answered_while_background_jobs_occupy_their_workers() {
+        let pool = WorkerPool::new(3).unwrap();
+        let (release, blocked) = bounded::<()>(0);
+        for _ in 0..4 {
+            let blocked = blocked.clone();
+            pool.spawn_background(move || {
+                let _ = blocked.recv();
+            });
+        }
+        let (sender, answered) = unbounded();
+        for request in 0..4 {
+            let sender = sender.clone();
+            pool.spawn(move || sender.send(request).unwrap());
+        }
+        let mut requests: Vec<i32> = (0..4)
+            .map(|_| answered.recv_timeout(TIMEOUT).unwrap())
+            .collect();
+        requests.sort();
+        assert_eq!(requests, [0, 1, 2, 3]);
+        drop(release);
+    }
+
+    #[test]
+    fn background_jobs_wait_for_requests_in_flight() {
+        let pool = WorkerPool::new(4).unwrap();
+        let (release, blocked) = bounded::<()>(0);
+        let (started, request_started) = bounded(1);
+        pool.spawn(move || {
+            started.send(()).unwrap();
+            let _ = blocked.recv();
+        });
+        request_started.recv_timeout(TIMEOUT).unwrap();
+        let (sender, ran) = unbounded();
+        pool.spawn_background(move || sender.send(()).unwrap());
+        assert!(ran.recv_timeout(Duration::from_millis(50)).is_err());
+        drop(release);
+        ran.recv_timeout(TIMEOUT).unwrap();
+    }
 }

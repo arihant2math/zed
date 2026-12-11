@@ -1,9 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionManager.kt
 
 use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hash, Hasher};
+use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher};
 use std::io::{self, Read, Write};
 use std::marker::PhantomData;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
@@ -32,9 +33,11 @@ use rover_db::files::FileKind;
 use rover_db::macro_overlay::MacroExpansionOverlay;
 use rover_db::{CacheKey, CacheNs, Deps, Rebind, Relocate, RoverDb, TreeRelocation};
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsMacroCall, RsMetaItem};
 use rover_syntax::parser::MacroExpansionContext;
 use rover_syntax::ptr::SyntaxNodePtr;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rustc_hash::{FxHashMap, FxHasher};
 use serde::{Deserialize, Serialize};
 
@@ -688,6 +691,8 @@ struct MacroExpansionServiceImplInner {
     /// The scope of macros expanded in unit tests.
     macro_expansion_mode: RwLock<MacroExpansionScope>,
     enabled_in_unit_tests: AtomicBool,
+    /// The [`macros_fingerprint`] of each edited file as of its last change.
+    macros_fingerprints: Mutex<FxHashMap<FileId, u64>>,
     subscriptions: Mutex<Vec<SubscriptionId>>,
     settings_subscription: Mutex<Option<(Arc<RustProjectSettingsService>, SettingsListenerId)>>,
 }
@@ -703,6 +708,7 @@ impl MacroExpansionServiceImplInner {
             last_updated_macros_at: Arc::default(),
             macro_expansion_mode: RwLock::new(MacroExpansionScope::None),
             enabled_in_unit_tests: AtomicBool::new(true),
+            macros_fingerprints: Mutex::new(FxHashMap::default()),
             subscriptions: Mutex::new(Vec::new()),
             settings_subscription: Mutex::new(None),
         }
@@ -910,7 +916,8 @@ impl MacroExpansionServiceImplInner {
     }
 
     /// A Rust file changed. Changes of macro calls are not Rust structure modifications, so
-    /// any change of a file outside the expansion directory may require expanding macros.
+    /// any change of a file outside the expansion directory may require expanding macros;
+    /// outside of unit tests, only the changes [`Self::may_change_macros`] do.
     fn rust_psi_changed(&self, db: &RoverDb, event: &RustPsiChanged) {
         if !self.is_expansion_mode_new(db) {
             return;
@@ -933,7 +940,23 @@ impl MacroExpansionServiceImplInner {
         if !def_map_service.has_built_def_maps() {
             return;
         }
+        if !is_unit_test_mode() && !self.may_change_macros(db, event) {
+            return;
+        }
         self.process_changed_macros(db);
+    }
+
+    /// Whether a change may affect the expansion of macros, `ChangedMacroUpdater.rustPsiChanged`:
+    /// a Rust structure modification, or a change of a macro call (or definition) whose own
+    /// modification tracker hides it from the Rust structure.
+    fn may_change_macros(&self, db: &RoverDb, event: &RustPsiChanged) -> bool {
+        let fingerprint = macros_fingerprint(db, event.file);
+        let mut fingerprints = self.macros_fingerprints.lock();
+        let previous = match fingerprint {
+            Some(fingerprint) => fingerprints.insert(event.file, fingerprint),
+            None => fingerprints.remove(&event.file),
+        };
+        event.is_structure_modification || fingerprint.is_none() || previous != fingerprint
     }
 
     fn reexpand(self: &Arc<Self>, db: &RoverDb) {
@@ -1516,6 +1539,53 @@ fn crate_and_expansion_name(path: &str) -> Option<(CratePersistentId, String)> {
     let crate_dir = segments[segments.len().checked_sub(4)?];
     let crate_id = crate_dir.parse::<u32>().ok()?;
     Some((CratePersistentId(crate_id), expansion_name.to_owned()))
+}
+
+/// A hash of the parts of `file` whose changes are not Rust structure modifications but may
+/// change macro expansions: the texts of item-level macro calls and macro definitions, and of
+/// the items that may be procedural macro calls. Function bodies are skipped otherwise.
+///
+/// `None` if the file is not parsed: it is not worth parsing just for this.
+fn macros_fingerprint(db: &RoverDb, file: FileId) -> Option<u64> {
+    fn visit(
+        db: &RoverDb,
+        node: &SyntaxNode,
+        text: &str,
+        proc_macros: bool,
+        hasher: &mut DefaultHasher,
+    ) -> Option<()> {
+        for child in node.children() {
+            let kind = SyntaxKind::from_raw(child.kind());
+            let hash_whole = match kind {
+                Some(SyntaxKind::MACRO_CALL | SyntaxKind::MACRO | SyntaxKind::MACRO_2) => true,
+                _ => {
+                    proc_macros
+                        && AnyRsAttrProcMacroOwner::can_cast(child.kind())
+                        && RsProcMacroPsiUtil::can_be_in_proc_macro_call_body(
+                            db,
+                            &SyntaxElement::Node(child.clone()),
+                        )
+                }
+            };
+            if hash_whole {
+                child.kind().hash(hasher);
+                text.get(Range::from(child.text_range()))?.hash(hasher);
+            } else if kind != Some(SyntaxKind::FUNCTION) {
+                visit(db, &child, text, proc_macros, hasher)?;
+            }
+        }
+        Some(())
+    }
+
+    if !db.is_ast_loaded(file) {
+        return None;
+    }
+    let root = db.rust_syntax(file)?;
+    let text = db.file_text(file)?;
+    let mut hasher = DefaultHasher::new();
+    let proc_macros = ProcMacroApplicationService::is_any_enabled();
+    visit(db, &root, &text, proc_macros, &mut hasher)?;
+    Some(hasher.finish())
 }
 
 fn parent_macro_index(index: &MacroIndex) -> Option<MacroIndex> {
@@ -2488,5 +2558,44 @@ mod tests {
         assert_eq!(single(vec![1]), Some(1));
         assert_eq!(single(Vec::<i32>::new()), None);
         assert_eq!(single(vec![1, 2]), None);
+    }
+
+    #[test]
+    fn macros_fingerprint_ignores_function_bodies() {
+        use rover_base::text::{TextRange, TextSize};
+        use rover_db::Change;
+        use rover_syntax::text_edit::TextEdit;
+
+        use crate::psi::element::test_utils::{add_file, db_with_stubs};
+
+        let db = Arc::new(db_with_stubs());
+        RsPsiManager::install(&db);
+        let file = add_file(
+            &db,
+            "/main.rs",
+            "fn foo() { let x = 1; bar!(x); }\nmacro_rules! m { () => {} }\nm!();\nmod a { m!(); }\n",
+        );
+        assert_eq!(macros_fingerprint(&db, file), None);
+        db.rust_syntax(file).unwrap();
+        let edit = |from: &str, to: &str| {
+            let text = db.file_text(file).unwrap();
+            let start = text.find(from).unwrap() as u32;
+            let range = TextRange::at(TextSize::new(start), TextSize::of(from));
+            db.apply_change(
+                Change::new()
+                    .edit_file(file, TextEdit::replace(range, to))
+                    .clone(),
+            )
+            .unwrap();
+            macros_fingerprint(&db, file).unwrap()
+        };
+        let initial = macros_fingerprint(&db, file).unwrap();
+        assert_eq!(edit("x = 1", "x = 12"), initial);
+        assert_eq!(edit("bar!(x)", "bar!(x, x)"), initial);
+        let call_changed = edit("m!();\n", "m!(1);\n");
+        assert_ne!(call_changed, initial);
+        let nested_call_changed = edit("{ m!(); }", "{ m!(2); }");
+        assert_ne!(nested_call_changed, call_changed);
+        assert_ne!(edit("() => {}", "() => { 1 }"), nested_call_changed);
     }
 }

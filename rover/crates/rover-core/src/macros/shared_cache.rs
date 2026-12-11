@@ -595,6 +595,13 @@ impl MacroExpansionFlushPlan {
         db: &RoverDb,
         last_updated_macros_at: &mut FxHashMap<CratePersistentId, i64>,
     ) -> Result<AppliedChange, ChangeError> {
+        if self.is_empty() {
+            self.record_flushed(last_updated_macros_at);
+            return Ok(AppliedChange {
+                revision: db.revisions().global_rev(),
+                ..AppliedChange::default()
+            });
+        }
         let fs = MacroExpansionFileSystem::get_instance(db);
         let mut batch = MacroExpansionVfsBatch::new(&fs, self.content_root.clone());
         for dir in &self.stale_crate_dirs {
@@ -619,10 +626,13 @@ impl MacroExpansionFlushPlan {
             }
         }
         let applied = batch.apply_to_db(db)?;
+        self.record_flushed(last_updated_macros_at);
+        Ok(applied)
+    }
 
+    fn record_flushed(self, last_updated_macros_at: &mut FxHashMap<CratePersistentId, i64>) {
         last_updated_macros_at.retain(|crate_id, _| self.live_crates.contains(crate_id));
         last_updated_macros_at.extend(self.crate_timestamps);
-        Ok(applied)
     }
 
     /// An optimization for a small number of changed macros (e.g. typing in a macro call):

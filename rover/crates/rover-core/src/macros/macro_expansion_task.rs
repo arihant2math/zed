@@ -1,14 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionTask.kt
 
 use std::sync::{Arc, Weak};
-use std::time::Instant;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
 use rover_base::bundle::RsBundle;
 use rover_base::cancel::{CancellationToken, check_canceled};
 use rover_base::ids::CratePersistentId;
 use rover_base::mod_tracker::AtomicModificationCounter;
-use rover_base::openapiext::Testmark;
+use rover_base::openapiext::{Testmark, is_unit_test_mode};
 use rover_base::stdext::HashCode;
 use rover_base::task_queue::{RsTask, TaskType};
 use rover_db::RoverDb;
@@ -25,6 +26,10 @@ use crate::macros::shared_cache::{
 use crate::persistent_caches::PersistentCaches;
 use crate::resolve2::CrateDefMap;
 use crate::resolve2::def_map_service::DefMapServiceExt;
+
+/// How long the macros changed by an edit wait for further edits before they are processed:
+/// each edit submits a new task, which cancels the waiting one.
+const CHANGED_MACROS_DEBOUNCE: Duration = Duration::from_millis(150);
 
 impl ExpansionErrorCachePolicy for MacroExpansionError {
     fn can_cache_error(&self) -> bool {
@@ -173,6 +178,9 @@ impl RsTask for MacroExpansionTask {
 
     fn run(&mut self, indicator: &CancellationToken) {
         check_canceled(indicator);
+        if self.task_type == TaskType::MacrosFull && !is_unit_test_mode() {
+            debounce(indicator);
+        }
         if let Some(db) = self.db.upgrade() {
             self.expand_macros(&db);
         }
@@ -182,5 +190,19 @@ impl RsTask for MacroExpansionTask {
         if let Some(db) = self.db.upgrade() {
             MacroExpansionTaskFinished::emit(&db);
         }
+    }
+}
+
+/// Waits for [`CHANGED_MACROS_DEBOUNCE`] unless `indicator` is cancelled first.
+fn debounce(indicator: &CancellationToken) {
+    const POLL_INTERVAL: Duration = Duration::from_millis(10);
+    let deadline = Instant::now() + CHANGED_MACROS_DEBOUNCE;
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return;
+        }
+        thread::sleep(left.min(POLL_INTERVAL));
+        check_canceled(indicator);
     }
 }
