@@ -1,0 +1,12 @@
+# python3 rover/tools/bench/open_scaling.py --server rover|ra --binary ... --plan /tmp/qa/bench-quick/ripgrep.plan.json --counts 1,8,15 --edits 5
+# hover = latency of a hover sent right after a one-character edit; diag = edit to diagnostics of the edited version (ms)
+ripgrep/rover: edit site crates/core/flags/defs.rs:2747
+open  hover p50  hover max   diag p50   diag max  RSS MiB
+   1         38         52       3247       3258     2626
+   8        455        479       3543       3589     2693
+  15       1699       1724       4050       4076     2771
+ripgrep/ra: edit site crates/core/flags/defs.rs:2747
+open  hover p50  hover max   diag p50   diag max  RSS MiB
+   1         22         49        107        143     1347
+   8         22         45        108        170     1418
+  15         23         47        109        172     1454

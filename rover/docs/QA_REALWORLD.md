@@ -1056,3 +1056,171 @@ cd rover/tools/qa/repro/q3 && RUST_BACKTRACE=1 python3 ../../repro.py --binary r
 New reproduction crate: `repro/q3` (`src/{cfg_unix,features,gated,doctest,destructuring_assign,mir_deref,mir_index}.rs`; the crate
 has the features `extra` and `unstable`, and compiles with `cargo check --all-targets [--all-features]` and
 `cargo test --doc`). `cfg_unix.rs` is a control: `cfg(unix)` is enabled in ordinary code and only wrong inside doc tests.
+
+# Scoreboard v1 (2026-12-11)
+
+A reproducible head-to-head benchmark of `rover-lsp` and rust-analyzer, meant to be rerun after every performance or
+quality change. Entry point: `rover/tools/bench/scoreboard.sh [--quick]`. Results of this run:
+`rover/tools/bench/results/2026-12-11.{json,md}` (full) and `2026-12-11-quick.{json,md}`; the markdown file has the
+complete per-project table with a winner per metric.
+
+Setup: release `rover-lsp` of worktree HEAD `36ba54b695` (no engine change since `da05db305e`)
+against rust-analyzer 1.100.1, both with default settings (rust-analyzer `checkOnSave: false`, rover without its
+external linter), glibc malloc defaults. Projects and commits as in §2: ripgrep, serde, tokio, clap, rustlings-sol.
+The host was idle (load average 0.5–4 during the run, 96 CPUs). Full run: 45 min; `--quick` (ripgrep + serde, fewer
+samples): 9.5 min including the one-time `cargo check` and planning, less when the plans are cached.
+
+## SB1.1 Method
+
+`scoreboard.sh` clones the projects into `/tmp/qa` if missing (at the §2 commits), runs `cargo check` once per project,
+builds `rover-lsp --release`, then per project runs `bench.py prepare` (a cached plan in
+`/tmp/qa/bench-{full,quick}/NAME.plan.json`; `--replan` recomputes it) and `bench.py run` for rover and then
+rust-analyzer, never concurrently. `report.py` turns the raw runs into the JSON/markdown scoreboard.
+
+- **Plan** (seeded, identical for both servers): the `qa.py sample` positions (17 per category in full, 5 in quick) with
+  grep truth; 15 reference targets (definitions with a unique name of ≥4 characters, grep count ≤300); 10 type names for
+  workspace symbol search; the precision file set (up to 150 files that `cargo check` compiled, from its dep-info);
+  a string literal in the largest source file as edit site; seeded errors (below).
+- **Client**: Zed-like capabilities. Diagnostics are obtained the way Zed gets them: pulled
+  (`textDocument/diagnostic`) from servers that advertise it (rust-analyzer), pushed otherwise (rover). Latency of a push
+  is the time from the change to the first `publishDiagnostics` carrying that document version.
+- **Startup**: first diagnostics of the crate root; ready = first `experimental/serverStatus` with `quiescent: true`
+  (rover: after `Loaded N Cargo project(s)`); diagnostics of the loaded project = first root-file diagnostics after ready;
+  CPU = user+system of the server's process tree (incl. reaped children, e.g. `cargo metadata`, build scripts,
+  proc-macro server) until ready.
+- **Memory**: RSS of the process tree (the server plus long-lived helpers such as rust-analyzer's proc-macro server)
+  sampled every 0.25 s; steady state after opening every file of the plan (each one waits for its diagnostics); growth
+  over 200 one-character insert/delete edits inside a string literal of the largest file.
+- **Latency**: after the steady-state measurement, at most 8 documents stay open (LRU, like editor tabs).
+  Document symbols, semantic tokens (full) and inlay hints (whole file) on the first 40 plan files; hover,
+  go-to-definition and signature help (method calls) at the sample positions; find references at the reference targets;
+  workspace symbol per type name; completion as in Q1 (identifier deleted, then its first character typed);
+  edit-to-diagnostics sampled every 10th of the 200 edits and after each seeded error.
+- **Quality**: completion recall (expected item offered with an empty prefix), ranking with one character typed (items
+  filtered by the prefix and ordered by `sortText` as a client does: top-1, top-5, MRR); go-to-definition present,
+  accuracy vs grep truth, agreement; hover with a code block and no `{unknown}`; signature help present; references:
+  count vs grep count of the word in the workspace (recall, exact) and agreement between servers; workspace symbol
+  finds the definition; false errors per 1k lines and files with a false error on the precision set; seeded errors:
+  five statements inserted after a `fn ... {` line of a lib/bin source file, each validated by `cargo check` to produce
+  the expected code at that line (`let _seed: u32 = "seed";` E0308, `let _seed = seed_undefined_value;` E0425,
+  `core::mem::drop(1u8, 2u8);` E0061, `Range::<u32> { start: 0 }` E0063, `let r = &v; v.fill(1); r.len()` E0502;
+  2 sites per kind and project). "Right range" = an error-severity diagnostic overlapping the inserted statement;
+  "rustc span" = overlapping rustc's primary span. Panics are counted from the server's stderr.
+- **Winner** per metric: lower/higher is better as appropriate; tie within 5% or an absolute tolerance (50 ms for
+  startup, 2 ms for latencies, 20 MiB, 1 point for rates). Aggregates: geometric mean over projects for startup and memory,
+  pooled samples for latencies and rates. With 15 samples per project, p95 of references and workspace symbols equals the max.
+
+## SB1.2 Results (aggregate over the five projects)
+
+Wins: rover 16, rust-analyzer 28, ties 14.
+
+| Metric | rover | rust-analyzer | rover / RA |
+|---|---:|---:|---:|
+| time to first diagnostics | 0.06 s | 0.03 s | tie (both < 0.15 s) |
+| time to ready | 3.79 s | 3.27 s | 1.16× |
+| time to diagnostics of the loaded project | 8.82 s | 3.63 s | 2.43× |
+| CPU time until ready | 9.11 s | 6.40 s | 1.42× |
+| peak RSS | 4,346 MiB | 1,983 MiB | 2.19× |
+| RSS after opening all sampled files | 3,768 MiB | 1,468 MiB | 2.57× |
+| RSS growth after 200 edits | +16 MiB | +16 MiB | tie |
+| completion p50 / p95 / max | 200 / 496 / 1,372 ms | 38 / 169 / 651 ms | 5.3× / 2.9× / 2.1× |
+| hover p50 / p95 / max | 1.0 / 2.6 / 5.8 ms | 1.1 / 1.9 / 107 ms | tie / tie / **rover** |
+| go-to-definition p50 / p95 / max | 0.9 / 1.1 / 2.4 ms | 0.9 / 1.1 / 1.5 ms | tie |
+| find references p50 / p95 / max | 1.2 / 21.6 / 5,368 ms | 1.0 / 12.6 / 176 ms | tie / 1.7× / 30.5× |
+| document symbols p50 / p95 / max | 1.9 / 12.0 / 114 ms | 1.6 / 5.6 / 15.6 ms | tie / 2.1× / 7.3× |
+| workspace symbol p50 / p95 / max | 9.8 / 36.6 / 48 ms | 2.6 / 237 / 508 ms | 3.8× / **0.15×** / **0.09×** |
+| semantic tokens (full) p50 / p95 / max | 43 / 529 / 1,408 ms | 6.8 / 64 / 147 ms | 6.3× / 8.3× / 9.6× |
+| inlay hints p50 / p95 / max | 6.5 / 46 / 83 ms | 3.9 / 33 / 89 ms | 1.7× / 1.4× / **0.94×** |
+| signature help p50 / p95 / max | 0.8 / 1.0 / 1.1 ms | 0.9 / 1.1 / 1.3 ms | tie |
+| edit-to-diagnostics, 1-char edit in the largest file p50 / p95 / max | 3,092 / 3,607 / 3,685 ms | 31 / 107 / 109 ms | **99.7×** / 33.8× / 33.7× |
+| edit-to-diagnostics after a seeded error p50 / p95 / max | 667 / 3,460 / 5,596 ms | 22 / 129 / 246 ms | 30.6× / 26.7× / 22.8× |
+| request errors (completions cancelled by a background change) | 6 | 0 | |
+| completion recall (248 positions) | **93.1%** | 86.3% | +6.8 pts |
+| completion top-1 / top-5 / MRR (1 char typed) | **58.1% / 84.7% / 0.70** | 56.5% / 81.9% / 0.67 | +1.6 / +2.8 pts |
+| go-to-definition present (255) / vs grep truth (18) | **93.7% / 94.4%** | 88.6% / 88.9% | +5.1 / +5.5 pts |
+| hover shows a type | **93.3%** | 89.8% | +3.5 pts |
+| signature help present (85 calls) | 92.9% | 92.9% | tie |
+| references recall / exact count (75 symbols) | **96.9% / 94.7%** | 94.2% / 90.7% | +2.7 / +4.0 pts |
+| workspace symbol finds the definition (50) | **98.0%** | 90.0% | +8 pts |
+| false errors per 1k lines (182k lines, 583 files) | 3.58 (653 errors) | 0.00 | |
+| files with a false error | 14.6% | 0.0% | +14.6 pts |
+| seeded errors at the right range / at rustc's span (50) | **76% / 56%** | 60% / 40% | +16 pts |
+| panics logged | 277 | 0 | |
+| crashes | 0 | 0 | |
+
+Agreement: go-to-definition targets agree on 96.0% of the 225 positions both servers answer; reference counts agree
+on 92.0% of 75 symbols. Seeded errors by kind (rover / rust-analyzer, of 10): type mismatch 10/10, unresolved name 8/0
+(rust-analyzer reports nothing for it with default settings), wrong argument count 10/10 (neither overlaps rustc's
+primary span, the callee path), missing field 10/10, borrow error (E0502) **0/0**.
+
+Per project, the notable differences (rover / rust-analyzer):
+
+| | ripgrep | serde | tokio | clap | rustlings-sol |
+|---|---|---|---|---|---|
+| ready (s) | **1.7** / 3.0 | **2.4** / 2.9 | 6.4 / 4.7 | 20.3 / 3.4 | **1.5** / 2.7 |
+| diagnostics of the loaded project (s) | 5.8 / 3.7 | 6.2 / 2.9 | 12.8 / 5.8 | 25.3 / 3.7 | 4.7 / 2.7 |
+| CPU until ready (s) | **5.3** / 5.7 | **5.1** / 5.7 | 13.3 / 10.1 | 46.3 / 7.4 | **3.8** / 4.4 |
+| peak RSS (MiB) | 3,111 / 1,990 | 5,969 / 2,148 | 6,302 / 2,755 | 6,165 / 2,328 | 2,150 / 1,118 |
+| edit-to-diagnostics p50 (ms), edit-site file size | 3,092 / 106 (8,154 lines) | 3,511 / 65 (3,499) | 1,390 / 28 (2,359) | 3,265 / 31 (5,293) | 89 / 9 (169) |
+| semantic tokens p95 (ms) | 529 / 46 | 1,300 / 111 | 274 / 54 | 800 / 129 | 18 / 4 |
+| completion p50 (ms) | 172 / 38 | 229 / 66 | 269 / 47 | 269 / 35 | 53 / 17 |
+| false errors / 1k lines | 2.06 | 2.68 | 4.42 | 5.87 | 0 |
+| panics logged | 8 | 134 | 135 | 0 | 0 |
+
+The `--quick` run of the same day (rover wins 14, rust-analyzer 26, ties 18) has the same winner on 41 of 58 metrics; the
+differences are small-sample tail latencies and rates (ripgrep and serde only, 15 positions each) and time to ready, where
+rover wins on ripgrep and serde but loses on tokio and clap. Its completion p50 was 417 vs 44 ms. The previous attempt's full run on the same commit (not kept)
+differed by less than 10% on every latency median and memory number; clap's startup is the noisy exception (ready 12.1 vs
+20.3 s, CPU until ready 19 vs 46 s).
+
+## SB1.3 Where rover loses, by how much
+
+Worst first (aggregate; the complete list with per-project values is at the end of `results/2026-12-11.md`):
+
+1. **Edit-to-diagnostics: 31–100× slower.** A one-character edit in a string literal of a large file takes 3.1 s
+   (p50) until the file's diagnostics are republished, vs 31 ms; after a seeded error 0.67 s vs 22 ms (p95 3.5 s vs
+   0.13 s). The cost is per file and does not come from the harness: with only the edited file open it is still
+   3.2 s on ripgrep's `defs.rs` (`open_scaling.py`, `results/2026-12-11-open-scaling.txt`), and it grows with the
+   file size (169-line file: 89 ms vs 9 ms).
+2. **Requests right after an edit queue behind diagnostics of every open document.** `update_diagnostics`
+   (`rover-lsp/src/server.rs`) recomputes the diagnostics of *all* open documents on every change; a hover sent
+   right after an edit takes 38 ms with 1 open file, 455 ms with 8 and 1.7 s with 15 (rust-analyzer: 22 ms
+   regardless). This is why completion is 5.3× slower here (p50 200 vs 38 ms; p95 2.9×, max 2.1×) while Q3, with a
+   single open file, measured 37 ms.
+3. **Find references max 30.5×** (5.4 s vs 0.18 s on one tokio symbol; p95 1.7×).
+4. **Semantic tokens 6–10×** (p50 43 vs 6.8 ms, p95 529 vs 64 ms, max 1.4 s vs 0.15 s; serde p95 1.3 s).
+5. **Document symbols p95 2.1×, max 7.3×** (114 vs 16 ms, serde); workspace symbol p50 3.8× (9.8 vs 2.6 ms; rover's
+   p95/max are 6–10× *better*).
+6. **Panics: 277 vs 0.** 134 stale-PSI panics (`PsiNode(...) does not exist in the current file version`,
+   `psi/element.rs:295`, in inference via `ImplLookup::select_without_confirm` → `RsTraitItem::is_auto`) on serde
+   during the completion and seeded-error edits, i.e. Q1 problem 4 is back under this edit pattern; 143 MIR builder panics
+   (`mir_place.rs:73/80`, Q3 problem 5) on tokio and ripgrep. No crash; the affected results are lost.
+7. **False errors: 3.58 per 1k lines vs 0** (653 errors; 14.6% of files have one), the Q3 categories.
+8. **Memory: peak RSS 2.2×** (4.3 vs 2.0 GiB geomean; serde/tokio/clap ≈ 6 GiB), **steady state 2.6×**.
+9. **Diagnostics of the loaded project 2.4× later** (8.8 vs 3.6 s; clap 25 s vs 3.7 s), **CPU until ready 1.4×**
+   (clap 46 vs 7 s), **ready 1.16×** (clap 20.3 vs 3.4 s; rover is faster on ripgrep, serde, rustlings-sol).
+10. **Inlay hints p50 1.7×, p95 1.4×** (6.5 vs 3.9 ms, 46 vs 33 ms).
+11. **6 cancelled completions** (`the request was cancelled by a change` with no client change in flight: background
+    macro expansion, Q3 problem 12).
+
+Rover wins on every quality metric except false errors (completion recall +6.8 pts, ranking slightly better, goto
++5 pts, references, workspace symbols +8 pts, seeded errors +16 pts thanks to unresolved names), on time to ready for
+three of five projects, and on tail latency of hover, workspace symbols and inlay hints. Neither server reports the
+seeded E0502 borrow error (`let r = &v; v.fill(1); r.len()` on a local array: rover's MIR borrow checker misses it).
+
+## SB1.4 Repeating the scoreboard
+
+```
+rover/tools/bench/scoreboard.sh            # full: 5 projects, ~45 min on an idle host
+rover/tools/bench/scoreboard.sh --quick    # ripgrep + serde, fewer samples, < 10 min
+rover/tools/bench/scoreboard.sh serde      # selected projects; --replan to resample, --workdir DIR (default /tmp/qa)
+python3 rover/tools/bench/report.py --runs /tmp/qa/bench-full --meta /tmp/qa/bench-full/meta.json \
+    --json OUT.json --markdown OUT.md       # re-render from the raw runs
+python3 rover/tools/bench/open_scaling.py --server rover --binary /tmp/qa/rover-lsp-bench \
+    --plan /tmp/qa/bench-quick/ripgrep.plan.json --counts 1,8,15   # latency after an edit vs open documents
+python3 rover/tools/qa/panics.py /tmp/qa/bench-full/logs           # panic signatures of the run
+```
+
+Raw per-server runs (all positions, hover texts, definitions, reference locations, seeded-error messages, false-error
+examples, RSS timelines) stay in `/tmp/qa/bench-{full,quick}/`; server logs in `logs/`. Compare runs from the same
+session or ratios to rust-analyzer, not absolute numbers from a loaded host.
