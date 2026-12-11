@@ -3,6 +3,7 @@
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::TargetKind;
 use rover_db::{GlobalSearchScope, RoverDb};
+use rover_syntax::generated::SyntaxKind;
 
 use crate::crate_::{
     CrateGraphServiceExt, CrateRef, crates_search_scope, reverse_dependencies_search_scope,
@@ -14,8 +15,8 @@ use crate::psi::element::{
 };
 use crate::psi::ext::{
     AnyRsFieldDecl, AnyRsFieldsOwner, AnyRsGenericDeclaration, RsElementExt, RsEnumVariantExt,
-    RsItemsOwnerExt, RsMod, RsModExt, RsNamedElement, RsQualifiedNamedElement, RsTraitRefExt,
-    RsVisibility, RsVisible,
+    RsItemsOwnerExt, RsMacroExt, RsMod, RsModExt, RsNamedElement, RsQualifiedNamedElement,
+    RsTraitRefExt, RsVisibility, RsVisible,
 };
 use crate::psi::rs_file::RsFile;
 use crate::resolve2::{DefMapServiceExt, FacadeMetaInfoRsModExt};
@@ -89,6 +90,32 @@ impl RsPsiImplUtil {
             element,
             RsVisibility::Public,
         )
+    }
+
+    /// The use scope of a `macro_rules!` macro: the crates depending on its crate if it has
+    /// `#[macro_export]`, otherwise the block or the crate it is defined in. `None` if the
+    /// default scope should be used.
+    pub fn get_macro_rules_use_scope(db: &RoverDb, element: &AnyRsElement) -> Option<SearchScope> {
+        let AnyRsElement::Macro(macro_) = element else {
+            return None;
+        };
+        if macro_.has_macro_export(db) {
+            return reverse_dependencies_search_scope(db, &defining_crates(db, element))
+                .filter(has_files)
+                .map(SearchScope::Global);
+        }
+        let owner = element
+            .contexts(db)
+            .skip(1)
+            .find(|node| node.kind() == SyntaxKind::BLOCK || AnyRsMod::can_cast(node.raw_kind()))?;
+        if owner.kind() == SyntaxKind::BLOCK {
+            return Some(SearchScope::Local(
+                RsPsiImplUtil::local_or_macro_search_scope(db, &owner),
+            ));
+        }
+        crates_search_scope(db, &defining_crates(db, element))
+            .filter(has_files)
+            .map(SearchScope::Global)
     }
 
     fn get_declaration_use_scope_with_restricted_vis(
@@ -273,6 +300,12 @@ fn crate_files_in_directory(
                 .is_some_and(|path| path.starts_with(directory))
         },
     )))
+}
+
+/// Whether `scope` can contain some file: the crates that aren't part of the crate graph,
+/// like doctests, have no files.
+fn has_files(scope: &GlobalSearchScope) -> bool {
+    !matches!(scope, GlobalSearchScope::Files(files) if files.is_empty())
 }
 
 /// The visibility of an element implementing `RsVisible`.

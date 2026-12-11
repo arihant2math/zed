@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsElement.kt
 
+use std::borrow::Cow;
 use std::iter;
+use std::ops::Range;
 use std::slice;
 use std::sync::Arc;
 
@@ -537,7 +539,9 @@ fn use_scope(db: &RoverDb, element: &AnyRsElement) -> SearchScope {
         | SyntaxKind::STRUCT_ITEM
         | SyntaxKind::ENUM_ITEM
         | SyntaxKind::ENUM_VARIANT
-        | SyntaxKind::MOD_ITEM => RsPsiImplUtil::get_declaration_use_scope(db, element),
+        | SyntaxKind::MOD_ITEM
+        | SyntaxKind::MACRO_2 => RsPsiImplUtil::get_declaration_use_scope(db, element),
+        SyntaxKind::MACRO => RsPsiImplUtil::get_macro_rules_use_scope(db, element),
         SyntaxKind::MACRO_BINDING => {
             element
                 .context_strict::<AnyRsMacroDefinitionBase>(db)
@@ -571,11 +575,13 @@ fn use_scope(db: &RoverDb, element: &AnyRsElement) -> SearchScope {
 }
 
 /// The roots of the trees whose tokens `scope` contains, among the files accepted by
-/// `file_filter`. Files are parsed only if they pass the filter.
+/// `file_filter`. The files of a global scope must also contain `word`. Files are parsed only
+/// if they pass the filters.
 fn scope_roots(
     db: &RoverDb,
     scope: &SearchScope,
     file_filter: &dyn Fn(FileId) -> bool,
+    word: &str,
 ) -> Vec<SyntaxNode> {
     match scope {
         SearchScope::Local(local) => local
@@ -586,43 +592,62 @@ fn scope_roots(
             .collect(),
         SearchScope::Union(scopes) => scopes
             .iter()
-            .flat_map(|it| scope_roots(db, it, file_filter))
+            .flat_map(|it| scope_roots(db, it, file_filter, word))
             .collect(),
         SearchScope::Global(GlobalSearchScope::Files(files)) => files
             .iter()
             .copied()
-            .filter(|&file_id| file_filter(file_id) && file_in_scope(db, scope, file_id))
+            .filter(|&file_id| {
+                file_filter(file_id)
+                    && file_in_scope(db, scope, file_id)
+                    && may_contain_word(db, file_id, word)
+            })
             .filter_map(|file_id| db.rust_syntax(file_id))
             .collect(),
         SearchScope::Global(_) | SearchScope::Directory { .. } => db
             .files()
             .file_ids()
             .into_iter()
-            .filter(|&file_id| file_in_scope(db, scope, file_id) && file_filter(file_id))
+            .filter(|&file_id| {
+                file_in_scope(db, scope, file_id)
+                    && file_filter(file_id)
+                    && may_contain_word(db, file_id, word)
+            })
             .filter_map(|file_id| db.rust_syntax(file_id))
             .collect(),
     }
 }
 
-/// The roots of the trees whose tokens both `scope` and `restriction` may contain. The roots
-/// come from the narrower of the two scopes, so that a local `restriction` (like the body of
-/// a function) is searched without parsing any other file, and a crate-restricted one without
-/// parsing the files of unrelated crates.
+/// Whether the text of `file_id` contains `word`, checked before parsing the file.
+fn may_contain_word(db: &RoverDb, file_id: FileId, word: &str) -> bool {
+    db.file_text(file_id)
+        .is_some_and(|text| text.contains(word))
+}
+
+/// The roots of the trees whose tokens both `scope` and `restriction` may contain, among the
+/// files containing `word`. The roots come from the narrower of the two scopes, so that a
+/// local `restriction` (like the body of a function) is searched without parsing any other
+/// file, and a crate-restricted one without parsing the files of unrelated crates.
 fn search_roots(
     db: &RoverDb,
     scope: &SearchScope,
     restriction: Option<&SearchScope>,
+    word: &str,
 ) -> Vec<SyntaxNode> {
     match restriction {
-        None => scope_roots(db, scope, &|_| true),
-        Some(restriction) if breadth(restriction) < breadth(scope) => {
-            scope_roots(db, restriction, &|file_id| {
-                may_contain_file(db, scope, file_id)
-            })
-        }
-        Some(restriction) => scope_roots(db, scope, &|file_id| {
-            may_contain_file(db, restriction, file_id)
-        }),
+        None => scope_roots(db, scope, &|_| true, word),
+        Some(restriction) if breadth(restriction) < breadth(scope) => scope_roots(
+            db,
+            restriction,
+            &|file_id| may_contain_file(db, scope, file_id),
+            word,
+        ),
+        Some(restriction) => scope_roots(
+            db,
+            scope,
+            &|file_id| may_contain_file(db, restriction, file_id),
+            word,
+        ),
     }
 }
 
@@ -772,7 +797,7 @@ fn references_search_all(
         references: Vec::new(),
     };
     for (word, group) in &by_word {
-        let roots = outermost_roots(group.iter().flat_map(|target| target.roots(db)));
+        let roots = outermost_roots(group.iter().flat_map(|target| target.roots(db, word)));
         search.search_word(word, group, &roots);
     }
     for target in &targets {
@@ -785,7 +810,7 @@ fn references_search_all(
         {
             let request_scope = SearchScope::Global(request.scope.clone());
             let roots: Vec<SyntaxNode> =
-                search_roots(db, &request_scope, target.secondary.as_ref())
+                search_roots(db, &request_scope, target.secondary.as_ref(), &request.word)
                     .into_iter()
                     .filter(|root| {
                         root.file_id()
@@ -840,8 +865,8 @@ impl SearchTarget {
                 .is_none_or(|it| scope_contains_token(db, it, token))
     }
 
-    fn roots(&self, db: &RoverDb) -> Vec<SyntaxNode> {
-        search_roots(db, &self.primary, self.secondary.as_ref())
+    fn roots(&self, db: &RoverDb, word: &str) -> Vec<SyntaxNode> {
+        search_roots(db, &self.primary, self.secondary.as_ref(), word)
     }
 }
 
@@ -884,7 +909,11 @@ impl ReferencesSearch<'_> {
         let db = self.db;
         let mut candidates: Vec<&SearchTarget> = Vec::with_capacity(targets.len());
         for root in roots {
-            let text = root.text();
+            let file_text = loaded_file_text(db, root);
+            let text = file_text
+                .as_deref()
+                .and_then(|it| it.get(Range::from(root.text_range())))
+                .map_or_else(|| Cow::Owned(root.text()), Cow::Borrowed);
             let root_start = root.text_range().start();
             for (index, _) in text.match_indices(word) {
                 let offset = root_start + TextSize::new(index as u32);
@@ -971,6 +1000,21 @@ impl ReferencesSearch<'_> {
             }
         }
     }
+}
+
+/// The text of the file `node` is in if `node` belongs to the loaded syntax tree of that file,
+/// so that the ranges of the tree are the ranges of the text. `None` for the nodes of macro
+/// expansions, code fragments and trees of other versions of the file.
+fn loaded_file_text(db: &RoverDb, node: &SyntaxNode) -> Option<Arc<str>> {
+    let TreeOrigin::Physical(file_id) = *node.origin() else {
+        return None;
+    };
+    let text = db.file_text(file_id)?;
+    let loaded = db.loaded_rust_syntax(file_id)?;
+    loaded
+        .green()
+        .ptr_eq(node.tree_root().green())
+        .then_some(text)
 }
 
 fn is_string_literal(token: &SyntaxToken) -> bool {
