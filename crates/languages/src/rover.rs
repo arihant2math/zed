@@ -23,10 +23,7 @@ use util::command::{Stdio, new_command};
 use util::merge_json_value_into;
 use util::paths::PathStyle;
 
-use crate::rust::{
-    process_rust_diagnostics, run_single_task_template, rust_diagnostic_message_to_markdown,
-    rust_label_for_completion, rust_label_for_symbol,
-};
+use crate::rust::RustLspAdapter;
 
 pub const ROVER_SERVER_NAME: LanguageServerName = LanguageServerName::new_static("rover");
 
@@ -203,12 +200,16 @@ impl LspAdapter for RoverLspAdapter {
         Some("rust-analyzer/flycheck".into())
     }
 
-    fn process_diagnostics(&self, params: &mut lsp::PublishDiagnosticsParams, _: LanguageServerId) {
-        process_rust_diagnostics(params);
+    fn process_diagnostics(
+        &self,
+        params: &mut lsp::PublishDiagnosticsParams,
+        server_id: LanguageServerId,
+    ) {
+        RustLspAdapter.process_diagnostics(params, server_id);
     }
 
     fn diagnostic_message_to_markdown(&self, message: &str) -> Option<String> {
-        rust_diagnostic_message_to_markdown(message)
+        RustLspAdapter.diagnostic_message_to_markdown(message)
     }
 
     async fn label_for_completion(
@@ -219,7 +220,9 @@ impl LspAdapter for RoverLspAdapter {
         if language.name().as_ref() != "Rust" {
             return None;
         }
-        rust_label_for_completion(completion, language)
+        RustLspAdapter
+            .label_for_completion(completion, language)
+            .await
     }
 
     async fn label_for_symbol(
@@ -230,7 +233,7 @@ impl LspAdapter for RoverLspAdapter {
         if language.name().as_ref() != "Rust" {
             return None;
         }
-        rust_label_for_symbol(symbol, language)
+        RustLspAdapter.label_for_symbol(symbol, language).await
     }
 
     async fn initialization_options_schema(
@@ -338,12 +341,11 @@ impl LspAdapter for RoverLspAdapter {
         &self,
         command_name: &str,
         arguments: &[Value],
-        _path_style: PathStyle,
+        path_style: PathStyle,
     ) -> Option<ClientCommand> {
         match command_name {
-            "rust-analyzer.showReferences" => Some(ClientCommand::ShowLocations),
-            "rust-analyzer.runSingle" => {
-                run_single_task_template(arguments).map(ClientCommand::ScheduleTask)
+            "rust-analyzer.showReferences" | "rust-analyzer.runSingle" => {
+                RustLspAdapter.client_command(command_name, arguments, path_style)
             }
             "rover.openExternalDoc" => url_argument(arguments).map(ClientCommand::OpenUrl),
             "rover.configureCargoFeatures" | "rover.triggerRefactoring" => {
