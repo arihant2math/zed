@@ -36,6 +36,9 @@ const MACRO_DOLLAR_CRATE_IDENTIFIER: &str = "IntellijRustDollarCrate";
 /// without dumb mode.
 const MIN_FILES_TO_START_DUMB_MODE: usize = 20;
 
+/// The stub built for a macro expansion; `None` if the expansion has no stub.
+pub type ExpansionStub = Option<Arc<StubTree>>;
+
 /// A successful macro expansion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpansionResultOk {
@@ -252,7 +255,7 @@ where
     }
 
     /// The stub of the expansion with `hash` from the persistent cache.
-    fn load_persistent_stub(&self, hash: HashCode) -> Option<Option<Arc<StubTree>>> {
+    fn load_persistent_stub(&self, hash: HashCode) -> Option<ExpansionStub> {
         let persistent = self.persistent.read().clone()?;
         let start = Instant::now();
         let stub = persistent.get(HashCode::mix(hash, *EXPANSION_STUB_KEY), |bytes| {
@@ -355,7 +358,7 @@ where
     pub fn get_expansion_and_stub_if_cached(
         &self,
         hash: HashCode,
-    ) -> Option<(Arc<ExpansionResultOk>, Option<Option<Arc<StubTree>>>)> {
+    ) -> Option<(Arc<ExpansionResultOk>, Option<ExpansionStub>)> {
         let expansion = self.get_expansion_if_cached(hash)?.ok()?;
         let stub = self.stubs.get(&hash).map(|it| it.use_in(self.generation()));
         Some((expansion, stub))
@@ -367,7 +370,7 @@ where
         &self,
         hash: HashCode,
         expansion: Arc<ExpansionResultOk>,
-        stub: Option<Option<Arc<StubTree>>>,
+        stub: Option<ExpansionStub>,
     ) {
         let generation = self.generation();
         self.expansions

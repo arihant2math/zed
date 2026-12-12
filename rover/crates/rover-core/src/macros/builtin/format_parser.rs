@@ -290,11 +290,7 @@ fn token_tree_format_string(argument: &SyntaxNode) -> Option<(RsLitExpr, Vec<Smo
                 && window[1].kind() == SyntaxKind::MACRO_BODY_IDENT.raw()
                 && window[2].kind() == SyntaxKind::EQ.raw()
         })
-        .filter_map(|window| {
-            window[1]
-                .as_node()
-                .map(|ident| SmolStr::new(ident.text().to_string()))
-        })
+        .filter_map(|window| window[1].as_node().map(|ident| SmolStr::new(ident.text())))
         .collect();
     Some((literal, named_arguments))
 }

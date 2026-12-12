@@ -105,7 +105,7 @@ impl RsPatBindingExt for PsiNode<RsPatBinding> {
             .is_some_and(|resolved| resolved.is_constant_like(db))
     }
 
-    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+    fn icon(&self, db: &RoverDb, _flags: u32) -> RsIcon {
         let is_mut = self.mutability(db).is_mut();
         match (self.is_arg(db), is_mut) {
             (true, true) => RsIcons::MUT_ARGUMENT,

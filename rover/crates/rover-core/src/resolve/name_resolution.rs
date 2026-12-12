@@ -2646,6 +2646,7 @@ fn process_associated_items_with_self_subst(
 }
 
 /// Processes the declarations of `scope` visible from its child `came_from`.
+#[allow(clippy::too_many_arguments)]
 fn process_lexical_declarations(
     db: &RoverDb,
     scope: &AnyRsElement,
@@ -3083,28 +3084,14 @@ fn process_let_exprs(
         }
         if let Some(binary_expr) = expr.cast::<nodes::RsBinaryExpr>() {
             if let Some(right) = binary_expr.right(db)
-                && process(
-                    db,
-                    &right,
-                    came_from,
-                    ns,
-                    hygiene_filter,
-                    processor,
-                )
+                && process(db, &right, came_from, ns, hygiene_filter, processor)
             {
                 return true;
             }
             let Some(left) = binary_expr.left(db) else {
                 return false;
             };
-            return process(
-                db,
-                &left,
-                came_from,
-                ns,
-                hygiene_filter,
-                processor,
-            );
+            return process(db, &left, came_from, ns, hygiene_filter, processor);
         }
         false
     }
@@ -3163,11 +3150,8 @@ pub fn process_nested_scopes_upwards_with_ctx(
         true,
         |came_from, scope| {
             let Some(scope_mod) = scope.cast::<AnyRsMod>() else {
-                let stop = process_with_shadowing_and_update_scope(
-                    &mut prev_scope,
-                    ns,
-                    processor,
-                    |it| {
+                let stop =
+                    process_with_shadowing_and_update_scope(&mut prev_scope, ns, processor, |it| {
                         process_lexical_declarations(
                             db,
                             scope,
@@ -3178,8 +3162,7 @@ pub fn process_nested_scopes_upwards_with_ctx(
                             locals_hidden,
                             it,
                         )
-                    },
-                );
+                    });
                 locals_hidden |= is_type_declaration_header(scope, came_from);
                 return stop;
             };

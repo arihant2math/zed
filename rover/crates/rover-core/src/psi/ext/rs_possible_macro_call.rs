@@ -1084,7 +1084,7 @@ mod tests {
             .syntax(&db)
             .first_child()
             .map(|node| PsiNode::new(RsNode::from(node)))
-            .and_then(|node| AnyRsAttrProcMacroOwner::from_psi_node(node))
+            .and_then(AnyRsAttrProcMacroOwner::from_psi_node)
             .unwrap();
         assert_eq!(function.end_of_attrs_offset(&db), end_of_attrs());
         assert_eq!(function.stubbed_text(&db).as_deref(), Some(TEXT));

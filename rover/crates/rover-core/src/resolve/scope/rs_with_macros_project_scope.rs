@@ -2,9 +2,9 @@
 
 use std::ops::Deref;
 
-use rover_db::index::{GlobalSearchScope, SourceRootKind};
 use rover_base::ids::FileId;
 use rover_db::RoverDb;
+use rover_db::index::{GlobalSearchScope, SourceRootKind};
 
 /// A search scope that additionally contains the macro expansion files of the current project.
 #[derive(Debug, Clone, PartialEq, Eq)]

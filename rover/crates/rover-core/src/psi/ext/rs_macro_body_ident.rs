@@ -26,7 +26,7 @@ impl RsReferenceElement for PsiNode<RsMacroBodyIdent> {
     type Reference = dyn RsReference;
 
     /// A reference that delegates to the references of the macro expansion.
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
         Some(Box::new(RsMacroBodyReferenceDelegateImpl::new(
             self.upcast(),
         )))

@@ -11,7 +11,6 @@ use rover_syntax::red::SyntaxToken;
 
 use crate::psi::element::{AnyRsElement, AnyRsMod, PsiElement, PsiNode};
 use crate::psi::ext::{RsPathExt, RsReferenceElement, RsReferenceElementBase};
-use crate::resolve::ref_::RsPathReference;
 use crate::resolve::rs_path_resolve_result::RsPathResolveResult;
 use crate::types::ty::ty::{Ty, TyFloat, TyInteger, TyKind};
 

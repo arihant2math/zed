@@ -42,6 +42,7 @@ macro_rules! any_rs_enum {
     ) => {
         $(#[$meta])*
         #[derive(Debug, Clone)]
+        #[allow(clippy::enum_variant_names)]
         pub enum $name {
             $($variant($crate::psi::element::PsiNode<$node>),)+
         }
@@ -150,7 +151,6 @@ pub use self::psi_element::*;
 pub mod rs_abstractable;
 pub use self::rs_abstractable::*;
 pub mod rs_alias;
-pub use self::rs_alias::*;
 pub mod rs_array_expr;
 pub use self::rs_array_expr::*;
 pub mod rs_array_type;
@@ -168,13 +168,10 @@ pub use self::rs_block::*;
 pub mod rs_block_expr;
 pub use self::rs_block_expr::*;
 pub mod rs_break_expr;
-pub use self::rs_break_expr::*;
 pub mod rs_constant;
 pub use self::rs_constant::*;
 pub mod rs_cont_expr;
-pub use self::rs_cont_expr::*;
 pub mod rs_conts_parameter;
-pub use self::rs_conts_parameter::*;
 pub mod rs_doc_and_attribute_owner;
 pub use self::rs_doc_and_attribute_owner::*;
 pub mod rs_element;
@@ -218,7 +215,6 @@ pub use self::rs_item_element::*;
 pub mod rs_items_owner;
 pub use self::rs_items_owner::*;
 pub mod rs_label;
-pub use self::rs_label::*;
 pub mod rs_label_decl;
 pub use self::rs_label_decl::*;
 pub mod rs_label_reference_owner;
@@ -244,15 +240,12 @@ pub use self::rs_macro2::*;
 pub mod rs_macro_binding;
 pub use self::rs_macro_binding::*;
 pub mod rs_macro_body_ident;
-pub use self::rs_macro_body_ident::*;
 pub mod rs_macro_body_quote_ident;
-pub use self::rs_macro_body_quote_ident::*;
 pub mod rs_macro_call;
 pub use self::rs_macro_call::*;
 pub mod rs_macro_definition_base;
 pub use self::rs_macro_definition_base::*;
 pub mod rs_macro_reference;
-pub use self::rs_macro_reference::*;
 pub mod rs_match_arm;
 pub use self::rs_match_arm::*;
 pub mod rs_match_arm_guard;

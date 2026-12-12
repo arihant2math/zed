@@ -314,10 +314,8 @@ impl<'db> TyLowering<'db> {
                     }
                 }
                 if type_.is_impl(db) {
-                    if !has_sized_unbound {
-                        if let Some(sized) = type_.known_items(db).sized(db) {
-                            trait_bounds.push(BoundElement::new(sized));
-                        }
+                    if !has_sized_unbound && let Some(sized) = type_.known_items(db).sized(db) {
+                        trait_bounds.push(BoundElement::new(sized));
                     }
                     return Ty::from(TyAnon::new(db, Some(type_), trait_bounds));
                 }

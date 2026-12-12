@@ -43,10 +43,3 @@ impl VfsInternals {
         })
     }
 }
-
-#[derive(Debug)]
-pub enum ContentHashResult {
-    Disabled,
-    Ok(HashCode),
-    Err(VfsError),
-}

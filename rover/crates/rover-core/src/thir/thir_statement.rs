@@ -17,7 +17,7 @@ pub enum ThirStatementKind {
         init_scope: Scope,
         pattern: ThirPat,
         initializer: Option<ThirExpr>,
-        else_block: Option<ThirBlock>,
+        else_block: Option<Box<ThirBlock>>,
     },
     Expr {
         scope: Scope,
@@ -27,6 +27,9 @@ pub enum ThirStatementKind {
 
 impl ThirStatement {
     pub fn new(destruction_scope: Option<Scope>, kind: ThirStatementKind) -> ThirStatement {
-        ThirStatement { destruction_scope, kind }
+        ThirStatement {
+            destruction_scope,
+            kind,
+        }
     }
 }

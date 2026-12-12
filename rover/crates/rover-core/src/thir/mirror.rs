@@ -1410,7 +1410,9 @@ impl<'db> MirrorContext<'db> {
                         crate::psi::ext::RsFieldsOwner::tuple_fields(owner, db).is_some()
                     });
                 let Some(owner) = owner else {
-                    return Ok(ThirAssignee::Place(self.mirror_expr(expr, expr.as_span())?));
+                    return Ok(ThirAssignee::Place(Box::new(
+                        self.mirror_expr(expr, expr.as_span())?,
+                    )));
                 };
                 if !matches!(owner, AnyRsFieldsOwner::StructItem(_)) {
                     return Err(unsupported("destructuring assignment of an enum variant"));
@@ -1472,7 +1474,7 @@ impl<'db> MirrorContext<'db> {
                             }
                             None => {
                                 let place = self.mirror_rs_struct_literal_field(&field)?;
-                                (place.ty.clone(), ThirAssignee::Place(place))
+                                (place.ty.clone(), ThirAssignee::Place(Box::new(place)))
                             }
                         };
                         Ok(ThirAssigneePart {
@@ -1523,7 +1525,9 @@ impl<'db> MirrorContext<'db> {
                     .collect::<Result<_, ThirError>>()?;
                 Ok(ThirAssignee::Destructure(parts))
             }
-            _ => Ok(ThirAssignee::Place(self.mirror_expr(expr, expr.as_span())?)),
+            _ => Ok(ThirAssignee::Place(Box::new(
+                self.mirror_expr(expr, expr.as_span())?,
+            ))),
         }
     }
 

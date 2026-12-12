@@ -47,10 +47,10 @@ impl KnownItemsCargoProjectExt for CargoProject {
         let slot = self
             .user_data()
             .get_or_insert_with(&KNOWN_ITEMS_KEY, || Mutex::new(None));
-        if let Some((cached_revision, items)) = &*slot.lock() {
-            if *cached_revision == revision {
-                return Clone::clone(items);
-            }
+        if let Some((cached_revision, items)) = &*slot.lock()
+            && *cached_revision == revision
+        {
+            return Clone::clone(items);
         }
         let items = match self.workspace() {
             Some(workspace) => {
@@ -207,6 +207,7 @@ impl KnownItems {
         self.std_item(db, "core::iter::Iterator")
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn into_iterator(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
         self.std_item(db, "core::iter::IntoIterator")
     }
@@ -227,6 +228,7 @@ impl KnownItems {
         self.std_item(db, "core::convert::TryFrom")
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn from_str(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
         self.std_item(db, "core::str::FromStr")
     }
@@ -276,6 +278,7 @@ impl KnownItems {
         self.std_item(db, "core::future::future::Future")
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn into_future(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
         self.std_item(db, "core::future::into_future::IntoFuture")
     }

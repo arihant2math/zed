@@ -22,7 +22,7 @@ impl RsMacroCallDataWithHash {
     pub fn hash_with_env(&self) -> Option<HashCode> {
         let body_hash = self.body_hash?;
         let mut entries: Vec<(&String, &String)> = self.data.env.iter().collect();
-        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+        entries.sort_by_key(|(a, _)| *a);
         let env = entries
             .iter()
             .map(|(key, value)| format!("{key}={value}"))

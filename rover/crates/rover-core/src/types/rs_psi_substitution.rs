@@ -44,6 +44,7 @@ impl RsPsiSubstitution {
 /// The value of a generic parameter: `P` if it is given explicitly, `D` if the parameter's
 /// default is used.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum Value<P, D> {
     RequiredAbsent,
     OptionalAbsent,

@@ -25,6 +25,7 @@ use crate::resolve2::util::PathUtilExt;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub};
 use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload, RsVisStubKind};
 use crate::stubs::stub_indexing::impl_fingerprints;
+use crate::utils::io_util;
 
 /// This is used:
 /// - when collecting explicit items: filling `ModData` + calculating the hash
@@ -618,20 +619,6 @@ fn offset_to_i32(offset: TextSize) -> i32 {
     i32::try_from(u32::from(offset)).unwrap_or(i32::MAX)
 }
 
-/// `IOUtil.writeUTF`: a length-prefixed UTF-8 string.
-fn write_utf(data: &mut dyn Write, value: &str) -> io::Result<()> {
-    const LONG_STRING_MARKER: u8 = 0xFF;
-    if value.len() < usize::from(LONG_STRING_MARKER) {
-        data.write_all(&[value.len() as u8])?;
-    } else {
-        let len = i32::try_from(value.len())
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        data.write_all(&[LONG_STRING_MARKER])?;
-        data.write_var_int(len)?;
-    }
-    data.write_all(value.as_bytes())
-}
-
 pub trait ModVisitor {
     fn collect_simple_item(&mut self, item: &SimpleItemLight);
     fn collect_mod_or_enum_item(&mut self, item: &ModOrEnumItemLight, stub: RsStubNode<'_>);
@@ -801,7 +788,7 @@ impl ItemLight for SimpleItemLight {
 
 impl Writeable for SimpleItemLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        write_utf(data, &self.name)?;
+        io_util::write_utf(data, &self.name)?;
         self.visibility.write_to(data)?;
 
         let mut flags = 0;
@@ -863,7 +850,7 @@ impl ItemLight for ModOrEnumItemLight {
 
 impl Writeable for ModOrEnumItemLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        write_utf(data, &self.name)?;
+        io_util::write_utf(data, &self.name)?;
         self.visibility.write_to(data)?;
         data.write_var_int(self.macro_index_in_parent)?;
 
@@ -886,7 +873,7 @@ impl Writeable for ModOrEnumItemLight {
         data.write_all(&[flags])?;
 
         if let Some(path_attribute) = &self.path_attribute {
-            write_utf(data, path_attribute)?;
+            io_util::write_utf(data, path_attribute)?;
         }
         Ok(())
     }
@@ -917,7 +904,7 @@ impl ImportLight {
 impl Writeable for ImportLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
         write_path(data, &self.use_path)?;
-        write_utf(data, &self.name_in_scope)?;
+        io_util::write_utf(data, &self.name_in_scope)?;
         self.visibility.write_to(data)?;
 
         let mut flags = 0;
@@ -996,7 +983,7 @@ impl Writeable for ProcMacroCallLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
         match &self.body_hash {
             Some(body_hash) => data.write_hash_code_nullable(Some(body_hash))?,
-            None => write_utf(data, &self.body)?,
+            None => io_util::write_utf(data, &self.body)?,
         }
         data.write_var_int(self.macro_index_in_parent)
     }
@@ -1036,7 +1023,7 @@ impl MacroDefLight {
 
 impl Writeable for MacroDefLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        write_utf(data, &self.name)?;
+        io_util::write_utf(data, &self.name)?;
         data.write_hash_code_nullable(self.body_hash.as_ref())?;
         data.write_var_int(self.macro_index_in_parent)?;
 
@@ -1065,7 +1052,7 @@ pub struct Macro2DefLight {
 
 impl Writeable for Macro2DefLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        write_utf(data, &self.name)?;
+        io_util::write_utf(data, &self.name)?;
         self.visibility.write_to(data)?;
         data.write_hash_code(&self.body_hash)?;
         data.write_all(&[u8::from(self.has_rustc_builtin_macro)])
@@ -1085,7 +1072,7 @@ impl Writeable for ImplLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
         data.write_all(&[self.fingerprints.len() as u8])?;
         for fingerprint in &self.fingerprints {
-            write_utf(data, fingerprint)?;
+            io_util::write_utf(data, fingerprint)?;
         }
         data.write_all(&[u8::from(self.is_deeply_enabled_by_cfg)])
     }
@@ -1093,7 +1080,7 @@ impl Writeable for ImplLight {
 
 fn write_path(data: &mut dyn Write, path: &[SmolStr]) -> io::Result<()> {
     for segment in path {
-        write_utf(data, segment)?;
+        io_util::write_utf(data, segment)?;
         // `DataOutput.writeChar(':')`
         data.write_all(&[0, b':'])?;
     }

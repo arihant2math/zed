@@ -27,8 +27,10 @@ impl RsReferenceElementBase for PsiNode<RsStructLiteralField> {
 impl RsReferenceElement for PsiNode<RsStructLiteralField> {
     type Reference = dyn RsReference;
 
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
-        Some(Box::new(RsStructLiteralFieldReferenceImpl::new(self.clone())))
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
+        Some(Box::new(RsStructLiteralFieldReferenceImpl::new(
+            self.clone(),
+        )))
     }
 }
 

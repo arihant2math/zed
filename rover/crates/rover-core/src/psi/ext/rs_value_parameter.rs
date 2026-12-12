@@ -31,7 +31,8 @@ fn presentable_text(db: &RoverDb, pat: &PsiNode<RsPat>) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let path_text = |path: Option<RsPath>| path.map(|path| path.syntax().text()).unwrap_or_default();
+    let path_text =
+        |path: Option<RsPath>| path.map(|path| path.syntax().text()).unwrap_or_default();
     match pat.syntax_node(db) {
         RsPat::PatTup(pat) => format!("({})", pats(pat.pat_list())),
         RsPat::PatSlice(pat) => format!("[{}]", pats(pat.pat_list())),

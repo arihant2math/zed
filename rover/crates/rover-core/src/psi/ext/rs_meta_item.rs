@@ -23,7 +23,7 @@ pub trait RsMetaItemRsMetaItemPsiOrStubExt: RsMetaItemPsiOrStub {
     fn name(&self, db: &RoverDb) -> Option<SmolStr>;
 }
 
-impl<T: RsMetaItemPsiOrStub + ?Sized> RsMetaItemRsMetaItemPsiOrStubExt for T {
+impl<T: RsMetaItemPsiOrStub> RsMetaItemRsMetaItemPsiOrStubExt for T {
     fn name(&self, db: &RoverDb) -> Option<SmolStr> {
         let path = RsMetaItemPsiOrStub::path(self, db)?;
         if path.has_colon_colon(db) {
@@ -108,7 +108,7 @@ impl RsMetaItemExt for PsiNode<RsMetaItem> {
         self.ancestor_strict::<AnyRsAttr>(db)?.owner(db)
     }
 
-    fn is_root_meta_item(&self, db: &RoverDb, mut context: Option<&mut ProcessingContext>) -> bool {
+    fn is_root_meta_item(&self, db: &RoverDb, context: Option<&mut ProcessingContext>) -> bool {
         if let Some(parent) = self.parent(db)
             && AnyRsAttr::can_cast(parent.raw_kind())
         {
@@ -118,7 +118,7 @@ impl RsMetaItemExt for PsiNode<RsMetaItem> {
             return true;
         }
 
-        is_cfg_attr_body(db, self, context.as_deref_mut())
+        is_cfg_attr_body(db, self, context)
     }
 
     fn template_type(&self, db: &RoverDb) -> AttributeTemplateType {

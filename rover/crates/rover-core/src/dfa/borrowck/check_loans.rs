@@ -92,21 +92,21 @@ impl<'a, 'db> CheckLoanContext<'a, 'db> {
 }
 
 impl Delegate for CheckLoanContext<'_, '_> {
-    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: ConsumeMode) {
+    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, _mode: ConsumeMode) {
         self.consume_common(element, cmt);
     }
 
-    fn matched_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: MatchMode) {}
+    fn matched_pat(&mut self, _pat: &PsiNode<RsPat>, _cmt: &Cmt, _mode: MatchMode) {}
 
-    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: ConsumeMode) {
+    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, _mode: ConsumeMode) {
         if let Some(element) = AnyRsElement::from_psi_node(pat.upcast()) {
             self.consume_common(&element, cmt);
         }
     }
 
-    fn declaration_without_init(&mut self, binding: &PsiNode<RsPatBinding>) {}
+    fn declaration_without_init(&mut self, _binding: &PsiNode<RsPatBinding>) {}
 
-    fn mutate(&mut self, assignment_element: &AnyRsElement, assignee_cmt: &Cmt, mode: MutateMode) {
+    fn mutate(&mut self, _assignment_element: &AnyRsElement, assignee_cmt: &Cmt, mode: MutateMode) {
         let Some(loan_path) = LoanPath::compute_for(assignee_cmt) else {
             return;
         };
@@ -123,5 +123,5 @@ impl Delegate for CheckLoanContext<'_, '_> {
         }
     }
 
-    fn use_element(&mut self, element: &AnyRsElement, cmt: &Cmt) {}
+    fn use_element(&mut self, _element: &AnyRsElement, _cmt: &Cmt) {}
 }

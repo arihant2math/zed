@@ -27,8 +27,8 @@ use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use rover_syntax::token_set::TokenSet;
 use rover_syntax::token_type::RS_ITEMS;
 
-use crate::macros::memory_expansion_files::MemoryExpansionFiles;
 use crate::doc::psi as doc;
+use crate::macros::memory_expansion_files::MemoryExpansionFiles;
 use crate::psi::completion_utils::original_or_self;
 use crate::psi::rs_code_fragment::RsCodeFragment;
 use crate::psi::rs_file::RsFileBase;
@@ -917,7 +917,10 @@ pub trait RsElement: PsiElement {
 /// ```
 fn vis_restriction_mod_owner(db: &RoverDb, path: &PsiNode<RsNode>) -> Option<AnyRsMod> {
     let mut root = path.clone();
-    while let Some(parent) = root.parent(db).filter(|parent| parent.kind() == SyntaxKind::PATH) {
+    while let Some(parent) = root
+        .parent(db)
+        .filter(|parent| parent.kind() == SyntaxKind::PATH)
+    {
         root = parent;
     }
     let restriction = root.parent(db)?;

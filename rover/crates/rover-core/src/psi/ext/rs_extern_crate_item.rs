@@ -35,7 +35,7 @@ impl RsReferenceElementBase for PsiNode<RsExternCrateItem> {
 impl RsReferenceElement for PsiNode<RsExternCrateItem> {
     type Reference = dyn RsReference;
 
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
         Some(Box::new(RsExternCrateReferenceImpl::new(self.clone())))
     }
 }
@@ -64,7 +64,7 @@ impl RsExternCrateItemExt for PsiNode<RsExternCrateItem> {
         EXTERN_CRATE_HAS_MACRO_USE_PROP.get_by_psi(db, self)
     }
 
-    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+    fn icon(&self, _db: &RoverDb, _flags: u32) -> RsIcon {
         RsIcons::CRATE
     }
 }

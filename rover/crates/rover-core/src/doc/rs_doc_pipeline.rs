@@ -863,12 +863,11 @@ fn parse_entity(text: &str) -> Option<(char, usize)> {
 
 /// Kotlin's `removeSurrounding(prefix, suffix)`.
 fn remove_surrounding<'a>(text: &'a str, prefix: &str, suffix: &str) -> &'a str {
-    if text.len() >= prefix.len() + suffix.len() {
-        if let Some(rest) = text.strip_prefix(prefix) {
-            if let Some(rest) = rest.strip_suffix(suffix) {
-                return rest;
-            }
-        }
+    if text.len() >= prefix.len() + suffix.len()
+        && let Some(rest) = text.strip_prefix(prefix)
+        && let Some(rest) = rest.strip_suffix(suffix)
+    {
+        return rest;
     }
     text
 }
@@ -1311,7 +1310,10 @@ mod tests {
         let provider = RsCodeFenceProvider::new(RsDocRenderMode::QuickDocPopup);
         let mut out = String::new();
         provider.process_node(&mut out, "a < b");
-        assert_eq!(out, "<pre style=\"text-indent: 20px;\"><span style=\"color: #000000;\">a &lt; b</span>\n</pre>\n");
+        assert_eq!(
+            out,
+            "<pre style=\"text-indent: 20px;\"><span style=\"color: #000000;\">a &lt; b</span>\n</pre>\n"
+        );
     }
 
     #[test]

@@ -17,32 +17,32 @@ impl MirCategory {
             ThirExprKind::Deref { .. }
             | ThirExprKind::Field { .. }
             | ThirExprKind::Index { .. }
-            | ThirExprKind::UpvarRef { .. }
+            | ThirExprKind::UpvarRef
             | ThirExprKind::VarRef { .. }
-            | ThirExprKind::PlaceTypeAscription { .. }
-            | ThirExprKind::ValueTypeAscription { .. } => Some(MirCategory::Place),
+            | ThirExprKind::PlaceTypeAscription
+            | ThirExprKind::ValueTypeAscription => Some(MirCategory::Place),
 
             ThirExprKind::ConstBlock { .. }
             | ThirExprKind::Literal { .. }
-            | ThirExprKind::NonHirLiteral { .. }
-            | ThirExprKind::ZstLiteral { .. }
-            | ThirExprKind::ConstParam { .. }
-            | ThirExprKind::StaticRef { .. }
+            | ThirExprKind::NonHirLiteral
+            | ThirExprKind::ZstLiteral
+            | ThirExprKind::ConstParam
+            | ThirExprKind::StaticRef
             | ThirExprKind::NamedConst { .. } => Some(MirCategory::Constant),
 
             ThirExprKind::Array { .. }
             | ThirExprKind::Tuple { .. }
-            | ThirExprKind::Closure { .. }
+            | ThirExprKind::Closure
             | ThirExprKind::Unary { .. }
             | ThirExprKind::Binary { .. }
-            | ThirExprKind::Box { .. }
+            | ThirExprKind::Box
             | ThirExprKind::Cast { .. }
-            | ThirExprKind::Pointer { .. }
+            | ThirExprKind::Pointer
             | ThirExprKind::Repeat { .. }
             | ThirExprKind::Assign { .. }
             | ThirExprKind::AssignOp { .. }
-            | ThirExprKind::ThreadLocalRef { .. }
-            | ThirExprKind::OffsetOf { .. } => Some(MirCategory::Rvalue(MirRvalueFunc::AsRvalue)),
+            | ThirExprKind::ThreadLocalRef
+            | ThirExprKind::OffsetOf => Some(MirCategory::Rvalue(MirRvalueFunc::AsRvalue)),
 
             ThirExprKind::Logical { .. }
             | ThirExprKind::Match { .. }
@@ -52,10 +52,10 @@ impl MirCategory {
             | ThirExprKind::Use { .. }
             | ThirExprKind::Adt { .. }
             | ThirExprKind::Borrow { .. }
-            | ThirExprKind::AddressOf { .. }
-            | ThirExprKind::Yield { .. }
+            | ThirExprKind::AddressOf
+            | ThirExprKind::Yield
             | ThirExprKind::Call { .. }
-            | ThirExprKind::InlineAsm { .. }
+            | ThirExprKind::InlineAsm
             | ThirExprKind::Loop { .. }
             | ThirExprKind::Block { .. }
             | ThirExprKind::Break { .. }

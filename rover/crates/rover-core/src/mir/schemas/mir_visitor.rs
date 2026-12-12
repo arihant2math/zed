@@ -317,6 +317,7 @@ pub trait MirVisitor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum MirPlaceContext {
     NonMutatingUse(NonMutatingUse),
     MutatingUse(MutatingUse),

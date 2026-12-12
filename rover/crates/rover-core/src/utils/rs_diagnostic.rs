@@ -254,14 +254,12 @@ impl RsDiagnostic {
                 });
                 PreparedAnnotation {
                     description,
-                    ..error_annotation(
-                        Some(E0308),
-                        message!("inspection.message.mismatched.types"),
-                    )
+                    ..error_annotation(Some(E0308), message!("inspection.message.mismatched.types"))
                 }
             }
             K::DerefError { ty } => {
-                let use_qualified_name = conflicting_names_at(db, element, std::slice::from_ref(ty));
+                let use_qualified_name =
+                    conflicting_names_at(db, element, std::slice::from_ref(ty));
                 error_annotation(
                     Some(E0614),
                     message!(
@@ -336,7 +334,10 @@ impl RsDiagnostic {
             ),
             K::UnsafeTraitImplError { trait_name } => error_annotation(
                 Some(E0199),
-                message!("inspection.message.implementing.trait.not.unsafe", trait_name),
+                message!(
+                    "inspection.message.implementing.trait.not.unsafe",
+                    trait_name
+                ),
             ),
             K::TraitMissingUnsafeImplError { trait_name } => error_annotation(
                 Some(E0200),
@@ -582,7 +583,10 @@ impl RsDiagnostic {
             ),
             K::DuplicateAssociatedItemError { field_name } => error_annotation(
                 Some(E0201),
-                message!("inspection.message.duplicate.definitions.with.name", field_name),
+                message!(
+                    "inspection.message.duplicate.definitions.with.name",
+                    field_name
+                ),
             ),
             K::DuplicateDefinitionError {
                 item_type,
@@ -720,7 +724,9 @@ impl RsDiagnostic {
                 }
                 error_annotation(
                     Some(E0433),
-                    message!("inspection.message.crate.in.paths.can.only.be.used.in.start.position"),
+                    message!(
+                        "inspection.message.crate.in.paths.can.only.be.used.in.start.position"
+                    ),
                 )
             }
             K::MissingLifetimeSpecifier => error_annotation(
@@ -835,7 +841,10 @@ impl RsDiagnostic {
             ),
             K::NonStructuralMatchTypeAsConstGenericParameter { type_name } => error_annotation(
                 Some(E0741),
-                message!("inspection.message.doesn.t.derive.both.partialeq.eq", type_name),
+                message!(
+                    "inspection.message.doesn.t.derive.both.partialeq.eq",
+                    type_name
+                ),
             ),
             K::ImplTraitNotAllowedHere { fixes, .. } => with_fixes(
                 error_annotation(
@@ -914,7 +923,10 @@ impl RsDiagnostic {
             ),
             K::RepeatedFieldInStructPattern { name, .. } => error_annotation(
                 Some(E0025),
-                message!("inspection.message.field.bound.multiple.times.in.pattern", name),
+                message!(
+                    "inspection.message.field.bound.multiple.times.in.pattern",
+                    name
+                ),
             ),
             K::ExtraFieldInTupleStructPattern {
                 extra_fields_amount,
@@ -938,7 +950,10 @@ impl RsDiagnostic {
             ),
             K::MainFunctionNotFound { crate_name, .. } => error_annotation(
                 Some(E0601),
-                message!("inspection.message.main.function.not.found.in.crate", crate_name),
+                message!(
+                    "inspection.message.main.function.not.found.in.crate",
+                    crate_name
+                ),
             ),
             K::AsyncMainFunction {
                 entry_point_name,
@@ -1015,7 +1030,10 @@ impl RsDiagnostic {
                 ),
             ),
             K::CfgNotPatternIsMalformed { fixes } => with_fixes(
-                error_annotation(Some(E0536), message!("inspection.message.expected.cfg.pattern")),
+                error_annotation(
+                    Some(E0536),
+                    message!("inspection.message.expected.cfg.pattern"),
+                ),
                 to_quick_fix_info(fixes),
             ),
             K::UnknownCfgPredicate { name, fixes } => with_fixes(
@@ -1113,10 +1131,15 @@ impl RsDiagnostic {
             ),
             K::UnknownAssocTypeBinding { name, trait_, .. } => error_annotation(
                 Some(E0220),
-                message!("inspection.message.associated.type.not.found.for", name, trait_),
+                message!(
+                    "inspection.message.associated.type.not.found.for",
+                    name,
+                    trait_
+                ),
             ),
             K::MissingAssocTypeBindings { missing_types, .. } => {
-                let type_text = pluralize(&message!("inspection.message.type"), missing_types.len());
+                let type_text =
+                    pluralize(&message!("inspection.message.type"), missing_types.len());
                 let missing = missing_types
                     .iter()
                     .map(|it| message!("inspection.message.from.trait", it.name, it.trait_))
@@ -1133,7 +1156,10 @@ impl RsDiagnostic {
             }
             K::ConstOrTypeParamsInExternError { kinds } => error_annotation(
                 Some(E0044),
-                message!("inspection.message.foreign.items.may.not.have.parameters", kinds),
+                message!(
+                    "inspection.message.foreign.items.may.not.have.parameters",
+                    kinds
+                ),
             ),
             K::PatternArgumentInForeignFunctionError => error_annotation(
                 Some(E0130),
@@ -1178,7 +1204,10 @@ impl RsDiagnostic {
             K::BreakContinueInWhileConditionWithoutLoopError { kind, fixes, .. } => with_fixes(
                 error_annotation(
                     Some(E0590),
-                    message!("inspection.message.with.no.label.in.condition.while.loop", kind),
+                    message!(
+                        "inspection.message.with.no.label.in.condition.while.loop",
+                        kind
+                    ),
                 ),
                 to_quick_fix_info(fixes),
             ),
@@ -1257,7 +1286,10 @@ impl RsDiagnostic {
             K::WrongMetaDelimiters { fix } => PreparedAnnotation {
                 description: message!("tooltip.delimiters.should.be"),
                 fixes: list_of_fixes([Some(fix.clone())]),
-                ..error_annotation(None, message!("inspection.message.wrong.meta.list.delimiters"))
+                ..error_annotation(
+                    None,
+                    message!("inspection.message.wrong.meta.list.delimiters"),
+                )
             },
             K::MalformedAttributeInput { name, suggestions } => PreparedAnnotation {
                 description: suggestions.clone(),
@@ -1292,7 +1324,10 @@ impl RsDiagnostic {
                 ..error_annotation(None, message!("inspection.message.unused.attribute"))
             },
             K::MultipleAttributes { name, fix } => with_fixes(
-                error_annotation(None, message!("inspection.message.multiple.attributes", name)),
+                error_annotation(
+                    None,
+                    message!("inspection.message.multiple.attributes", name),
+                ),
                 list_of_fixes([Some(fix.clone())]),
             ),
             K::UnsafeAttributeWithoutUnsafe { fix } => with_fixes(
@@ -1344,8 +1379,8 @@ impl RsDiagnostic {
                 message!("inspection.message.value.was.moved.out.while.it.was.still.borrowed"),
             ),
             K::TraitObjectWithNoDyn { fix } => {
-                let is_at_least_edition_2021 = key_node(db, element)
-                    .is_some_and(|it| it.is_at_least_edition_2021(db));
+                let is_at_least_edition_2021 =
+                    key_node(db, element).is_some_and(|it| it.is_at_least_edition_2021(db));
                 PreparedAnnotation {
                     severity: if is_at_least_edition_2021 {
                         Severity::Error
@@ -1355,7 +1390,9 @@ impl RsDiagnostic {
                     description: if is_at_least_edition_2021 {
                         String::new()
                     } else {
-                        message!("tooltip.this.accepted.in.current.edition.rust.but.hard.error.in.rust")
+                        message!(
+                            "tooltip.this.accepted.in.current.edition.rust.but.hard.error.in.rust"
+                        )
                     },
                     fixes: list_of_fixes([Some(fix.clone())]),
                     ..error_annotation(
@@ -1563,22 +1600,21 @@ impl TypeError {
 
         let actual_coercion_seq: Vec<Ty> =
             lookup.coercion_sequence(self.actual_ty.clone()).collect();
-        let (derefs, ref_seq_end) =
-            actual_coercion_seq
-                .iter()
-                .enumerate()
-                .find_map(|(index, ty)| {
-                    ty_to_expected_ref_seq.get(ty).map(|&end| (index, end))
-                })?;
+        let (derefs, ref_seq_end) = actual_coercion_seq
+            .iter()
+            .enumerate()
+            .find_map(|(index, ty)| ty_to_expected_ref_seq.get(ty).map(|&end| (index, end)))?;
         let refs = expected_ref_seq[..ref_seq_end].to_vec();
 
         let is_suitable_mutability = refs.last().is_none_or(|it| !it.is_mut())
             || element.psi().cast::<RsExpr>().is_some_and(|expr| {
                 expr.is_mutable(db)
-                    && actual_coercion_seq[..=derefs].iter().all(|it| match it.kind() {
-                        TyKind::Reference(reference) => reference.mutability.is_mut(),
-                        _ => true,
-                    })
+                    && actual_coercion_seq[..=derefs]
+                        .iter()
+                        .all(|it| match it.kind() {
+                            TyKind::Reference(reference) => reference.mutability.is_mut(),
+                            _ => true,
+                        })
             });
         is_suitable_mutability.then_some((derefs, refs))
     }
@@ -2505,9 +2541,7 @@ fn resolve_key(db: &RoverDb, key: NodeKey) -> Option<SyntaxElement> {
 }
 
 fn key_text(db: &RoverDb, key: NodeKey) -> String {
-    resolve_key(db, key)
-        .map(|it| it.text())
-        .unwrap_or_default()
+    resolve_key(db, key).map(|it| it.text()).unwrap_or_default()
 }
 
 /// The node `key` identifies, or the parent of the token it identifies.

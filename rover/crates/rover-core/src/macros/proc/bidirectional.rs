@@ -9,6 +9,8 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use rover_base::stdext::io::invalid_data;
+
 use super::request::{ExpnGlobals, Request, ServerConfig, SpanMode};
 use super::response::{ExpandMacroExtended, PanicMessage, Response};
 use crate::macros::expansion_dependencies::ProcMacroCallSite;
@@ -500,10 +502,6 @@ fn decode_sub_request(d: &mut Decoder<'_>) -> io::Result<SubRequest> {
         }
         other => return Err(invalid_data(format!("unknown sub-request {other}"))),
     })
-}
-
-fn invalid_data(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
 
 /// The postcard serialization: unsigned integers are LEB128 varints, enum variants are

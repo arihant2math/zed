@@ -26,7 +26,7 @@ impl RsReferenceElementBase for PsiNode<RsFieldLookup> {
 impl RsReferenceElement for PsiNode<RsFieldLookup> {
     type Reference = dyn RsReference;
 
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
         Some(Box::new(RsFieldLookupReferenceImpl::new(self.clone())))
     }
 }

@@ -3,10 +3,11 @@
 use std::fmt;
 use std::io::{self, Read, Write};
 
-use rover_base::stdext::{IoDataInputExt, IoDataOutputExt};
+use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt, invalid_data};
 
 use crate::macros::decl::fragment_kind::FragmentKind;
 pub use crate::macros::proc::ProcMacroExpansionError;
+use crate::utils::io_util;
 
 /// An error type for `MacroExpander`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -257,7 +258,7 @@ pub trait MacroExpansionErrorDataOutputExt: Write {
                 }
             }
             MacroExpansionError::Proc(ProcMacroExpansionError::ServerSideError(message)) => {
-                write_utf(self, message)?;
+                io_util::write_utf(self, message)?;
             }
             MacroExpansionError::Proc(ProcMacroExpansionError::ProcessAborted(exit_code)) => {
                 self.write_all(&exit_code.to_be_bytes())?;
@@ -280,7 +281,7 @@ impl<W: Write + ?Sized> MacroExpansionErrorDataOutputExt for W {}
 
 pub trait MacroExpansionErrorDataInputExt: Read {
     fn read_macro_expansion_error(&mut self) -> io::Result<MacroExpansionError> {
-        let ordinal = read_u8(self)?;
+        let ordinal = self.read_u8()?;
         Ok(match ordinal {
             0 => {
                 let size = self.read_var_int()?;
@@ -290,25 +291,24 @@ pub trait MacroExpansionErrorDataInputExt: Read {
                 DeclMacroExpansionError::Matching(errors).into()
             }
             1 => DeclMacroExpansionError::DefSyntax.into(),
-            2 => ProcMacroExpansionError::ServerSideError(read_utf(self)?).into(),
-            3 => ProcMacroExpansionError::ProcessAborted(read_i32(self)?).into(),
+            2 => ProcMacroExpansionError::ServerSideError(io_util::read_utf(self)?).into(),
+            3 => ProcMacroExpansionError::ProcessAborted(self.read_i32()?).into(),
             4 => ProcMacroExpansionError::IoExceptionThrown.into(),
             5 => {
                 let mut bytes = [0; 8];
                 self.read_exact(&mut bytes)?;
                 ProcMacroExpansionError::Timeout(u64::from_be_bytes(bytes)).into()
             }
-            6 => ProcMacroExpansionError::UnsupportedExpanderVersion(read_i32(self)?).into(),
+            6 => ProcMacroExpansionError::UnsupportedExpanderVersion(self.read_i32()?).into(),
             7 => ProcMacroExpansionError::CantRunExpander.into(),
             8 => ProcMacroExpansionError::ExecutableNotFound.into(),
             9 => ProcMacroExpansionError::ProcMacroExpansionIsDisabled.into(),
             10 => MacroExpansionError::Builtin,
             11 => DeclMacroExpansionError::TooLargeExpansion.into(),
             _ => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("Unknown expansion error code {ordinal}"),
-                ));
+                return Err(invalid_data(format!(
+                    "Unknown expansion error code {ordinal}"
+                )));
             }
         })
     }
@@ -340,26 +340,28 @@ fn save_matching_error<W: Write + ?Sized>(
             actual_token_type,
             actual_token_text,
         } => {
-            write_utf(out, expected_token_type)?;
-            write_utf(out, expected_token_text)?;
-            write_utf(out, actual_token_type)?;
-            write_utf(out, actual_token_text)?;
+            io_util::write_utf(out, expected_token_type)?;
+            io_util::write_utf(out, expected_token_text)?;
+            io_util::write_utf(out, actual_token_type)?;
+            io_util::write_utf(out, actual_token_text)?;
         }
         MacroMatchingErrorKind::FragmentIsNotParsed {
             variable_name,
             kind,
         } => {
-            write_utf(out, variable_name)?;
+            io_util::write_utf(out, variable_name)?;
             out.write_enum(*kind)?;
         }
-        MacroMatchingErrorKind::Nesting { variable_name } => write_utf(out, variable_name)?,
+        MacroMatchingErrorKind::Nesting { variable_name } => {
+            io_util::write_utf(out, variable_name)?
+        }
         _ => {}
     }
     Ok(())
 }
 
 fn read_matching_error<R: Read + ?Sized>(input: &mut R) -> io::Result<MacroMatchingError> {
-    let ordinal = read_u8(input)?;
+    let ordinal = input.read_u8()?;
     let offset_in_call_body = input.read_var_int()?;
 
     let kind = match ordinal {
@@ -367,73 +369,28 @@ fn read_matching_error<R: Read + ?Sized>(input: &mut R) -> io::Result<MacroMatch
         1 => MacroMatchingErrorKind::ExtraInput,
         2 => MacroMatchingErrorKind::EndOfInput,
         3 => MacroMatchingErrorKind::UnmatchedToken {
-            expected_token_type: read_utf(input)?,
-            expected_token_text: read_utf(input)?,
-            actual_token_type: read_utf(input)?,
-            actual_token_text: read_utf(input)?,
+            expected_token_type: io_util::read_utf(input)?,
+            expected_token_text: io_util::read_utf(input)?,
+            actual_token_type: io_util::read_utf(input)?,
+            actual_token_text: io_util::read_utf(input)?,
         },
         4 => MacroMatchingErrorKind::FragmentIsNotParsed {
-            variable_name: read_utf(input)?,
+            variable_name: io_util::read_utf(input)?,
             kind: input.read_enum()?,
         },
         5 => MacroMatchingErrorKind::EmptyGroup,
         6 => MacroMatchingErrorKind::TooFewGroupElements,
         7 => MacroMatchingErrorKind::Nesting {
-            variable_name: read_utf(input)?,
+            variable_name: io_util::read_utf(input)?,
         },
         _ => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("Unknown matching error code {ordinal}"),
-            ));
+            return Err(invalid_data(format!(
+                "Unknown matching error code {ordinal}"
+            )));
         }
     };
     Ok(MacroMatchingError {
         offset_in_call_body,
         kind,
     })
-}
-
-/// Strings shorter than this are written as a length byte followed by the bytes themselves.
-const SHORT_STRING_THRESHOLD: usize = 255;
-const LONG_STRING_MARKER: u8 = 0xFF;
-
-fn write_utf<W: Write + ?Sized>(out: &mut W, value: &str) -> io::Result<()> {
-    if value.len() < SHORT_STRING_THRESHOLD {
-        out.write_all(&[value.len() as u8])?;
-    } else {
-        let len = i32::try_from(value.len())
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        out.write_all(&[LONG_STRING_MARKER])?;
-        out.write_var_int(len)?;
-    }
-    out.write_all(value.as_bytes())
-}
-
-fn read_utf<R: Read + ?Sized>(input: &mut R) -> io::Result<String> {
-    let first = read_u8(input)?;
-    let len = if first == LONG_STRING_MARKER {
-        usize::try_from(input.read_var_int()?)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
-    } else {
-        usize::from(first)
-    };
-    let mut bytes = Vec::new();
-    input.take(len as u64).read_to_end(&mut bytes)?;
-    if bytes.len() != len {
-        return Err(io::ErrorKind::UnexpectedEof.into());
-    }
-    String::from_utf8(bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
-}
-
-fn read_u8<R: Read + ?Sized>(input: &mut R) -> io::Result<u8> {
-    let mut byte = [0];
-    input.read_exact(&mut byte)?;
-    Ok(byte[0])
-}
-
-fn read_i32<R: Read + ?Sized>(input: &mut R) -> io::Result<i32> {
-    let mut bytes = [0; 4];
-    input.read_exact(&mut bytes)?;
-    Ok(i32::from_be_bytes(bytes))
 }

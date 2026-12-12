@@ -5,9 +5,8 @@ use std::ops::RangeInclusive;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsExpr, RsPathType};
 
-use crate::psi::element::{AnyRsElement, PsiElement, PsiNode, RsElement};
+use crate::psi::element::{AnyRsElement, PsiNode, RsElement};
 use crate::psi::ext::{RsConstantExt, RsReferenceElement};
-use crate::resolve::ref_::RsReference;
 use crate::types::consts::const_::{
     ArithmeticOp, BinaryOperator, BoolOp, Const, ConstExpr, ConstExprValue, ConstKind,
     CtConstParameter, LogicOp, UnaryOperator,
@@ -328,10 +327,7 @@ fn simplify_to_integer(expr: ConstExpr) -> ConstExpr {
         _ => return expr,
     };
     match value.and_then(|value| valid_value_or_none(value, integer_ty)) {
-        Some(value) => ConstExpr::Value(ConstExprValue::Integer {
-            value,
-            expected_ty,
-        }),
+        Some(value) => ConstExpr::Value(ConstExprValue::Integer { value, expected_ty }),
         None => ConstExpr::Error,
     }
 }

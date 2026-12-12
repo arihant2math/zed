@@ -10,8 +10,8 @@ use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{
-    PsiElementPsiNodeExt, RsArrayTypeExt, RsNamedElement, RsRefLikeTypeExt, RsReferenceElementBase,
-    RsTraitTypeExt, RsTypeReferenceExt,
+    RsArrayTypeExt, RsNamedElement, RsRefLikeTypeExt, RsReferenceElementBase, RsTraitTypeExt,
+    RsTypeReferenceExt,
 };
 use crate::types::ty::ty::{Ty, TyFloat, TyInfer, TyInteger, TyKind};
 

@@ -53,6 +53,7 @@ pub trait Analysis<Domain> {
     ) {
     }
 
+    #[allow(clippy::wrong_self_convention)]
     fn into_engine<'a>(&'a self, body: &'a MirBodyImpl) -> Engine<'a, Domain>
     where
         Self: Sized,

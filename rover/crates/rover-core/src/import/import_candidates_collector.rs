@@ -30,8 +30,8 @@ use crate::psi::element::{
 };
 use crate::psi::ext::{
     AnyRsAbstractable, AnyRsOuterAttributeOwner, AnyRsQualifiedNamedElement, RsAbstractableExt,
-    RsDocAndAttributeOwnerExt, RsElementExt, RsAbstractableOwner,
-    RsFunctionExt, RsMod, RsNamedElement, RsReferenceElement, filter_in_scope,
+    RsAbstractableOwner, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt, RsMod,
+    RsNamedElement, RsReferenceElement, filter_in_scope,
 };
 use crate::psi::rs_code_fragment_factory::RsCodeFragmentFactory;
 use crate::psi::rs_file::Attributes;
@@ -582,6 +582,7 @@ fn get_mod_paths(
 }
 
 /// Breadth-first search using the visible items of mods as edges.
+#[allow(clippy::mutable_key_type)]
 fn visit_visible_modules(
     context: &ImportContext,
     root_path: ModUsePath,

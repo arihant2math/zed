@@ -269,6 +269,7 @@ impl<'a> DefCollector<'a> {
         }
     }
 
+    #[allow(clippy::mutable_key_type)]
     fn record_resolved_glob_import(&mut self, import: &Import, def: &PerNs) -> bool {
         let mut mods_or_enums = def.types.iter().filter(|it| it.is_mod_or_enum);
         let (Some(types), None) = (mods_or_enums.next(), mods_or_enums.next()) else {
@@ -908,6 +909,7 @@ impl<'a> DefCollector<'a> {
         })
     }
 
+    #[allow(clippy::mutable_key_type)]
     fn get_mod_collector_context_for_expanded_elements(
         &mut self,
         call: &MacroCallInfo,
@@ -927,6 +929,7 @@ impl<'a> DefCollector<'a> {
     }
 }
 
+#[allow(clippy::mutable_key_type)]
 fn on_add_item(
     glob_imports: &GlobImports,
     mod_data: &Arc<ModData>,
@@ -943,6 +946,7 @@ fn on_add_item(
     )
 }
 
+#[allow(clippy::mutable_key_type)]
 fn update(
     glob_imports: &GlobImports,
     mod_data: &Arc<ModData>,
@@ -962,6 +966,7 @@ fn update(
 
 /// All resolutions are imported with `visibility`, the visibilities in the `PerNs` values are
 /// ignored and overwritten.
+#[allow(clippy::mutable_key_type)]
 fn update_recursive(
     glob_imports: &GlobImports,
     mod_data: &Arc<ModData>,
@@ -1383,6 +1388,7 @@ impl ProcMacroCallInfo {
         }
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn into_macro_call_info(
         &self,
         db: &RoverDb,
@@ -1500,6 +1506,7 @@ pub struct MacroCallLightInfo {
 /// `def_map.root` using [`ModData::child_modules`]. It could happen if there is a cfg-disabled
 /// module, which we collect first (with its imports), and then a cfg-enabled module overrides
 /// the previously created [`ModData`].
+#[allow(clippy::mutable_key_type)]
 fn remove_invalid_imports_and_macro_calls(def_map: &CrateDefMap, context: &mut CollectorContext) {
     if context.is_hanging_mode() {
         return;
@@ -1514,6 +1521,7 @@ fn remove_invalid_imports_and_macro_calls(def_map: &CrateDefMap, context: &mut C
         .retain(|it| all_mods.contains(it.containing_mod()));
 }
 
+#[allow(clippy::mutable_key_type)]
 fn collect_child_mods(mod_: &Arc<ModData>, all_mods: &mut FxHashSet<Arc<ModData>>) {
     all_mods.insert(mod_.clone());
     let children: Vec<Arc<ModData>> = mod_.child_modules.read().values().cloned().collect();

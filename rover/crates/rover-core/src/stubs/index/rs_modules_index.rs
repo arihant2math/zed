@@ -1,6 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/stubs/index/RsModulesIndex.kt
 
-use rover_base::constants::MOD_RS_FILE;
 use rover_base::stdext::CollectionsVecExt;
 use rover_db::RoverDb;
 use rover_db::index::GlobalSearchScope;

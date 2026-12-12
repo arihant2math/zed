@@ -4,18 +4,18 @@ use std::fmt;
 use std::sync::Arc;
 
 use rover_db::RoverDb;
-use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsMacroCall, RsMetaItem, RsPatBinding, RsPath, RsPathExpr, RsStructLiteral, RsTraitRef,
     RsTypeReference,
 };
-use rover_syntax::red::SyntaxElement;
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
+use rover_syntax::red::SyntaxElement;
 use smol_str::SmolStr;
 
 use crate::lang_core::rs_psi_pattern::RsPsiPattern;
-use crate::psi::element::{AnyRsMod, AnyRsNamedElement, PsiElement, PsiNode, RsElement};
+use crate::psi::element::{AnyRsMod, AnyRsNamedElement, PsiNode, RsElement};
 use crate::psi::ext::{
     AnyRsQualifiedNamedElement, RsFieldsOwner, RsFunctionExt, RsMetaItemExt, RsPathExt,
     RsReferenceElementBase,
@@ -76,6 +76,9 @@ pub enum Type {
     Other,
 }
 
+/// Decides whether a candidate fits the namespaces the path being imported can refer to.
+pub type NamespaceFilter = Arc<dyn Fn(&RoverDb, &AnyRsQualifiedNamedElement) -> bool + Send + Sync>;
+
 /// Information about the path being imported, used to filter and check candidates.
 #[derive(Clone)]
 pub struct PathInfo {
@@ -83,7 +86,7 @@ pub struct PathInfo {
     pub root_path_parsing_mode: Option<PathParsingMode>,
     pub root_path_allowed_namespaces: Option<Namespaces>,
     pub next_segments: Option<Vec<SmolStr>>,
-    pub namespace_filter: Arc<dyn Fn(&RoverDb, &AnyRsQualifiedNamedElement) -> bool + Send + Sync>,
+    pub namespace_filter: NamespaceFilter,
     pub parent_is_meta_item: bool,
 }
 
@@ -132,18 +135,17 @@ fn get_next_segments(db: &RoverDb, path: &PsiNode<RsPath>) -> Option<Vec<SmolStr
     let mut current = path.parent(db)?.cast::<RsPath>()?;
     loop {
         segments.push(RsReferenceElementBase::reference_name(&current, db)?);
-        match current.parent(db).and_then(|parent| parent.cast::<RsPath>()) {
+        match current
+            .parent(db)
+            .and_then(|parent| parent.cast::<RsPath>())
+        {
             Some(parent) => current = parent,
             None => return Some(segments),
         }
     }
 }
 
-fn namespace_filter(
-    db: &RoverDb,
-    path: &PsiNode<RsPath>,
-    is_completion: bool,
-) -> Arc<dyn Fn(&RoverDb, &AnyRsQualifiedNamedElement) -> bool + Send + Sync> {
+fn namespace_filter(db: &RoverDb, path: &PsiNode<RsPath>, is_completion: bool) -> NamespaceFilter {
     use AnyRsQualifiedNamedElement as E;
 
     let Some(context) = path.context(db) else {

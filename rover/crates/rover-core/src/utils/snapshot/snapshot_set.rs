@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashSet;
 
-use super::snapshot::{Snapshotable, Undoable, UndoLog};
+use super::snapshot::{Snapshotable, UndoLog, Undoable};
 
 pub struct SnapshotSet<E> {
     undo_log: UndoLog,
@@ -74,7 +74,12 @@ impl<E: Eq + Hash> SnapshotSet<E> {
     where
         E: Clone,
     {
-        self.inner.borrow().iter().cloned().collect::<Vec<_>>().into_iter()
+        self.inner
+            .borrow()
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 }
 

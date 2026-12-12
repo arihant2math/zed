@@ -21,7 +21,7 @@ use smol_str::SmolStr;
 
 use crate::injected::rs_string_literal_escaper::escaper_for_literal;
 use crate::lang_core::rs_psi_pattern::RsPsiPattern;
-use crate::psi::element::{AnyRsElement, PsiElement, PsiNode, RsElement};
+use crate::psi::element::{PsiElement, PsiNode, RsElement};
 use crate::psi::ext::{
     AnyRsMod, RsAbstractableExt, RsAbstractableOwner, RsElementExt, RsFunctionExt, RsMetaItemExt,
     RsMetaItemRsMetaItemPsiOrStubExt, RsMod, RsNamedElement, RsReferenceElement,
@@ -741,11 +741,6 @@ fn get_function_and_arguments(
 }
 
 trait RsLiteralWebReferenceProviderBase {
-    /// Web references do not point to any real element.
-    fn accepts_target(&self, _target: &AnyRsElement) -> bool {
-        false
-    }
-
     fn get_references_by_element(
         &self,
         db: &RoverDb,

@@ -259,7 +259,7 @@ impl Delegate for GatherLivenessContext<'_, '_> {
         self.liveness_data.add_usage(self.ctx.db, element, cmt);
     }
 
-    fn matched_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: MatchMode) {}
+    fn matched_pat(&mut self, _pat: &PsiNode<RsPat>, _cmt: &Cmt, _mode: MatchMode) {}
 
     fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, _mode: ConsumeMode) {
         let db = self.ctx.db;

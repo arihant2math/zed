@@ -134,7 +134,7 @@ impl RsImplItemExt for PsiNode<RsImplItem> {
         })
     }
 
-    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+    fn icon(&self, _db: &RoverDb, _flags: u32) -> RsIcon {
         RsIcons::IMPL
     }
 }
@@ -177,13 +177,12 @@ pub fn check_orphan_rules(
             // `impl ForeignTrait<LocalStruct> for ForeignStruct`
             TyKind::Adt(adt) if is_same_crate(&to_element(&adt.item)) => return true,
             // `impl ForeignTrait for Box<dyn LocalTrait>`
-            TyKind::TraitObject(object) => {
+            TyKind::TraitObject(object)
                 if object
                     .base_trait(db)
-                    .is_none_or(|it| is_same_crate(&to_element(&it)))
-                {
-                    return true;
-                }
+                    .is_none_or(|it| is_same_crate(&to_element(&it))) =>
+            {
+                return true;
             }
             _ => {}
         }

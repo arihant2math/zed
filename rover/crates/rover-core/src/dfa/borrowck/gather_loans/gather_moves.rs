@@ -27,7 +27,11 @@ pub struct GatherMoveInfo {
 
 impl<'a, 'db> GatherMoveContext<'a, 'db> {
     pub fn new(db: &'db RoverDb, bccx: &'a BorrowCheckContext<'db>, move_data: MoveData) -> Self {
-        Self { db, bccx, move_data }
+        Self {
+            db,
+            bccx,
+            move_data,
+        }
     }
 
     pub fn into_move_data(self) -> MoveData {
@@ -47,7 +51,12 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
             .add_move(self.db, &loan_path, &declaration, MoveKind::Declared);
     }
 
-    pub fn gather_move_from_expr(&mut self, element: &AnyRsElement, cmt: &Cmt, move_reason: MoveReason) {
+    pub fn gather_move_from_expr(
+        &mut self,
+        element: &AnyRsElement,
+        cmt: &Cmt,
+        move_reason: MoveReason,
+    ) {
         let kind = match move_reason {
             MoveReason::DirectRefMove | MoveReason::PatBindingMove => MoveKind::MoveExpr,
             MoveReason::CaptureMove => MoveKind::Captured,
@@ -63,11 +72,9 @@ impl<'a, 'db> GatherMoveContext<'a, 'db> {
 
     pub fn gather_move_from_pat(&mut self, move_pat: &PsiNode<RsPat>, cmt: &Cmt) {
         let pat_move_place = match move_pat.syntax_node(self.db) {
-            RsPat::PatIdent(pat_ident) => pat_ident
-                .pat_binding()
-                .map(|binding| MovePlace {
-                    name: PsiNode::new(binding).into(),
-                }),
+            RsPat::PatIdent(pat_ident) => pat_ident.pat_binding().map(|binding| MovePlace {
+                name: PsiNode::new(binding).into(),
+            }),
             _ => None,
         };
         let move_info = GatherMoveInfo {

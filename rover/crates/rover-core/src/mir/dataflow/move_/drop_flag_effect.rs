@@ -3,8 +3,8 @@
 use rover_db::RoverDb;
 
 use crate::dfa::borrowck::gather_loans::gather_moves::GatherMovesRsStructOrEnumItemElementExt;
-use crate::mir::schemas::impls::MirBodyImpl;
 use crate::mir::dataflow::move_::move_paths::{InitKind, LookupResult, MoveData, MovePath};
+use crate::mir::schemas::impls::MirBodyImpl;
 use crate::mir::schemas::{MirBody, MirLocation, MirPlace};
 use crate::psi::ext::{AnyRsStructOrEnumItemElement, RsStructItemExt, RsStructKind};
 use crate::types::ty::TyKind;

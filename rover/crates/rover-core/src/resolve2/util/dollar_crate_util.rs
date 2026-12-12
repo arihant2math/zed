@@ -89,7 +89,10 @@ impl DollarCrateHelper {
             .chain(path.iter().cloned())
             .collect()
         };
-        if path.first().is_some_and(|it| it == MACRO_DOLLAR_CRATE_IDENTIFIER) {
+        if path
+            .first()
+            .is_some_and(|it| it == MACRO_DOLLAR_CRATE_IDENTIFIER)
+        {
             match self.ranges_in_expansion.get(&offset_in_expansion) {
                 Some(&crate_id) => with_crate_id(crate_id, &path[1..]),
                 None => {

@@ -159,7 +159,10 @@ impl InjectedFile {
             .filter_map(|(injected, _)| injected.intersect(range))
             .collect();
         if intersections.iter().any(|it| !it.is_empty()) {
-            intersections.into_iter().filter(|it| !it.is_empty()).collect()
+            intersections
+                .into_iter()
+                .filter(|it| !it.is_empty())
+                .collect()
         } else {
             intersections.last().copied().into_iter().collect()
         }

@@ -12,8 +12,8 @@ use crate::psi::RsStability;
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
 use crate::psi::ext::{
     AnyRsGenericParameter, AnyRsQualifiedNamedElement, RsDocAndAttributeOwnerExt, RsElementExt,
-    RsGenericDeclaration, RsGenericDeclarationExt, RsNamedElement, RsQualifiedNamedElementExt, RsTraitItemExt,
-    RsTraitOrImpl, RsUnsafetyOwner,
+    RsGenericDeclaration, RsGenericDeclarationExt, RsNamedElement, RsQualifiedNamedElementExt,
+    RsTraitItemExt, RsTraitOrImpl, RsUnsafetyOwner,
 };
 use crate::types::bound_element::BoundElement;
 use crate::types::consts::const_::{Const, ConstKind};

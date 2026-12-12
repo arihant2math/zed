@@ -40,9 +40,9 @@ impl CrateDefMap {
         // one-segment: `use crate as foo;` and `use func as func2;`.
         let first_segment_per_ns = match path_kind {
             PathKind::DollarCrate(crate_id) => {
-                let def_map = self.get_def_map(crate_id).unwrap_or_else(|| {
-                    panic!("Can't find DefMap for path {}", path.join("::"))
-                });
+                let def_map = self
+                    .get_def_map(crate_id)
+                    .unwrap_or_else(|| panic!("Can't find DefMap for path {}", path.join("::")));
                 def_map.root_as_per_ns.clone()
             }
             PathKind::Crate => self.root_as_per_ns.clone(),
@@ -194,7 +194,9 @@ impl CrateDefMap {
         with_legacy_macros: bool,
     ) -> PerNs {
         let from_legacy_macro = if with_legacy_macros {
-            mod_data.get_first_legacy_macro(name).unwrap_or(PerNs::EMPTY)
+            mod_data
+                .get_first_legacy_macro(name)
+                .unwrap_or(PerNs::EMPTY)
         } else {
             PerNs::EMPTY
         };
@@ -361,25 +363,23 @@ fn get_path_kind(path: &[SmolStr]) -> PathInfo {
         .first()
         .expect("invariant: a path has at least one segment");
     match first.as_str() {
-        MACRO_DOLLAR_CRATE_IDENTIFIER => {
-            match path.get(1).and_then(|it| it.parse::<u32>().ok()) {
-                Some(crate_id) => PathInfo {
-                    kind: PathKind::DollarCrate(CratePersistentId(crate_id)),
-                    segments_to_skip: 2,
-                },
-                None => {
-                    tracing::warn!(
-                        target: RESOLVE_LOG,
-                        "Invalid path starting with dollar crate: '{:?}'",
-                        path
-                    );
-                    PathInfo {
-                        kind: PathKind::Plain,
-                        segments_to_skip: 0,
-                    }
+        MACRO_DOLLAR_CRATE_IDENTIFIER => match path.get(1).and_then(|it| it.parse::<u32>().ok()) {
+            Some(crate_id) => PathInfo {
+                kind: PathKind::DollarCrate(CratePersistentId(crate_id)),
+                segments_to_skip: 2,
+            },
+            None => {
+                tracing::warn!(
+                    target: RESOLVE_LOG,
+                    "Invalid path starting with dollar crate: '{:?}'",
+                    path
+                );
+                PathInfo {
+                    kind: PathKind::Plain,
+                    segments_to_skip: 0,
                 }
             }
-        }
+        },
         "crate" => PathInfo {
             kind: PathKind::Crate,
             segments_to_skip: 1,

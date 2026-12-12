@@ -1,7 +1,8 @@
-pub mod rs_diagnostic;
 pub mod evaluation;
-pub mod snapshot;
+pub(crate) mod io_util;
 pub mod rs_boolean_exp_utils;
+pub mod rs_diagnostic;
+pub mod snapshot;
 pub use self::rs_boolean_exp_utils::*;
 pub mod rs_demangler;
 pub use self::rs_demangler::*;

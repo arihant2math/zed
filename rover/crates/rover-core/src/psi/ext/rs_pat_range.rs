@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsPatRange.kt
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsPatConst, RsPatRange};
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsPatConst, RsPatRange};
 use rover_syntax::red::SyntaxToken;
 
 use crate::psi::element::PsiNode;

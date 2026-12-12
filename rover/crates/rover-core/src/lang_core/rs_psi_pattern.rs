@@ -85,6 +85,22 @@ impl DbPsiPattern {
     ) -> bool {
         self.pattern.accepts_in(element, context) && (self.condition)(db, element, context)
     }
+
+    /// Matches elements matched by this pattern or by `other`.
+    pub fn or(self, other: DbPsiPattern) -> DbPsiPattern {
+        DbPsiPattern::any([self, other])
+    }
+
+    /// Matches elements matched by any of `patterns`.
+    pub fn any(patterns: impl IntoIterator<Item = DbPsiPattern>) -> DbPsiPattern {
+        let patterns: Vec<DbPsiPattern> = patterns.into_iter().collect();
+        let syntactic = or(patterns.iter().map(|pattern| pattern.pattern.clone()));
+        DbPsiPattern::new(syntactic, "or", move |db, element, context| {
+            patterns
+                .iter()
+                .any(|pattern| pattern.accepts_in(db, element, context))
+        })
+    }
 }
 
 impl From<PsiPattern> for DbPsiPattern {
@@ -770,14 +786,6 @@ impl VisibilityOwnerField {
     }
 }
 
-/// Puts the matched element into the processing context under `context_name`.
-pub fn psi_element_with_context_name<I: AstNode>(context_name: &'static str) -> PsiPattern {
-    psi_element_of::<I>().with_context("putIntoContext", move |element, context| {
-        context.put(&Key::<SyntaxElement>::new(context_name), element.clone());
-        true
-    })
-}
-
 pub trait RsPsiPatternPsiPatternExt {
     /// Requires the ancestor `level` steps up to be a node of type `I`.
     fn with_super_parent_of_type<I: AstNode>(self, level: usize) -> PsiPattern;
@@ -802,5 +810,51 @@ impl RsPsiPatternPsiElementExt for SyntaxElement {
             !RS_COMMENTS.contains(kind)
                 && (kind != SyntaxKind::WHITE_SPACE.raw() || token.text().contains('\n'))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::psi::element::test_utils::{add_file, db_with_stubs};
+
+    fn named(name: &'static str) -> DbPsiPattern {
+        DbPsiPattern::new(
+            psi_element_of::<RsStructItem>(),
+            name,
+            move |_, element, _| {
+                element
+                    .as_node()
+                    .and_then(|it| RsStructItem::cast(it.clone()))
+                    .and_then(|it| it.identifier())
+                    .is_some_and(|it| it.text() == name)
+            },
+        )
+    }
+
+    #[test]
+    fn or_accepts_elements_of_either_pattern() {
+        let db = db_with_stubs();
+        let file_id = add_file(
+            &db,
+            "/main.rs",
+            "struct Foo; struct Bar; struct Baz; fn foo() {}",
+        );
+        let root = db.rust_syntax(file_id).unwrap();
+        let elements: Vec<SyntaxElement> = root
+            .descendants()
+            .filter(|it| RsStructItem::can_cast(it.kind()) || RsFunction::can_cast(it.kind()))
+            .map(SyntaxElement::Node)
+            .collect();
+
+        let pattern = named("Foo").or(named("Bar"));
+        let accepted: Vec<bool> = elements.iter().map(|it| pattern.accepts(&db, it)).collect();
+        assert_eq!(accepted, [true, true, false, false]);
+
+        let any = DbPsiPattern::any([named("Baz"), named("Foo"), named("Qux")]);
+        let accepted: Vec<bool> = elements.iter().map(|it| any.accepts(&db, it)).collect();
+        assert_eq!(accepted, [true, false, true, false]);
+
+        assert!(!DbPsiPattern::any([]).accepts(&db, &elements[0]));
     }
 }

@@ -12,7 +12,10 @@ pub struct IndexAlloc<T: WithIndex> {
 
 impl<T: WithIndex> IndexAlloc<T> {
     pub fn new() -> Self {
-        Self { counter: 0, _marker: PhantomData }
+        Self {
+            counter: 0,
+            _marker: PhantomData,
+        }
     }
 
     pub fn size(&self) -> usize {

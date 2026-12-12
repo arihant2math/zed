@@ -20,6 +20,7 @@ use crate::types::ty::{Ty, TyKind};
 
 /// The locations where borrows go out of scope, the input of the
 /// [`Borrows`](crate::mir::dataflow::impls::Borrows) analysis.
+#[allow(clippy::mutable_key_type)]
 pub fn borrows_out_of_scope_at_location(
     body: &MirBodyImpl,
     borrow_set: &BorrowSet,

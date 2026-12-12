@@ -28,6 +28,7 @@ pub enum MirStatementKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum FakeReadCause {
     ForMatchedPlace(Option<AnyRsElement>),
     ForLet(Option<AnyRsElement>),

@@ -250,7 +250,7 @@ pub(crate) fn has_shadowed_std_derive(owner: &SyntaxNode, meta_items: &[SyntaxNo
     let derived: Vec<SmolStr> = meta_items
         .iter()
         .filter(|meta| meta_item_name(meta).as_deref() == Some("derive"))
-        .flat_map(|meta| meta_item_args_list(meta))
+        .flat_map(meta_item_args_list)
         .filter_map(|derive| meta_item_name(&derive))
         .filter(|name| is_std_derivable_trait(name))
         .collect();

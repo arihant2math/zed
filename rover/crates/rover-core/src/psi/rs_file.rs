@@ -283,9 +283,7 @@ impl Attributes {
 }
 
 /// IntelliJ's `VirtualFile.isRustFile`.
-pub fn is_rust_file(path: &VfsPath) -> bool {
-    FileKind::of(path) == FileKind::Rust
-}
+pub use rover_base::constants::is_rust_file;
 
 pub fn is_not_rust_file(path: &VfsPath) -> bool {
     !is_rust_file(path)

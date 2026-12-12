@@ -7,7 +7,9 @@ use rover_syntax::red::SyntaxElement;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
-use crate::psi::ext::{PsiElementPsiNodeExt, RsNamedElement, RsReferenceElementBase, RsUseGroupExt};
+use crate::psi::ext::{
+    PsiElementPsiNodeExt, RsNamedElement, RsReferenceElementBase, RsUseGroupExt,
+};
 
 pub trait RsUseSpeckExt {
     /// Whether the speck is `path::*`.

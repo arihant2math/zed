@@ -14,17 +14,16 @@ use rover_syntax::token_set::TokenSet;
 use smol_str::SmolStr;
 
 use crate::doc::psi::RsDocPathLinkParent;
-use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
+use crate::psi::element::{PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
     PsiElementExt, PsiElementPsiNodeExt, RsPathReferenceElement, RsReferenceElement,
     RsReferenceElementBase, RsUseSpeckExt,
 };
-use crate::psi::rs_code_fragment::RsCodeFragment;
 use crate::psi::rs_code_fragment_factory::PATH_CODE_FRAGMENT_NAMESPACES;
 use crate::psi::rs_proc_macro_psi_util::{RsProcMacroPsiUtil, is_derived_trait_meta_item};
 use crate::resolve::ref_::{
     RsAttributeProcMacroReferenceImpl, RsDeriveTraitReferenceImpl, RsMacroPathReferenceImpl,
-    RsPathReference, RsPathReferenceImpl, RsReference,
+    RsPathReference, RsPathReferenceImpl,
 };
 use crate::resolve::scope_entry::Namespaces;
 use crate::stubs::common::RsPathPsiOrStub;

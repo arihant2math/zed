@@ -341,10 +341,6 @@ impl DefMapService {
         }
     }
 
-    pub fn schedule_rebuild_def_map(&self, crate_id: CratePersistentId) {
-        self.get_def_map_holder(crate_id).set_should_rebuild(true);
-    }
-
     fn schedule_recheck_all_def_maps(&self) {
         for holder in self.holders() {
             holder.set_should_recheck(true);

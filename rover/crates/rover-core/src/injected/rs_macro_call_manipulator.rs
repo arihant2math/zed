@@ -7,7 +7,7 @@ use rover_syntax::generated::nodes::RsMacroCall;
 use rover_syntax::text_edit::TextEdit;
 
 use crate::injected::ElementManipulator;
-use crate::psi::element::{PsiElement as _, PsiNode};
+use crate::psi::element::PsiNode;
 use crate::psi::ext::RsMacroCallExt as _;
 use crate::psi::rs_psi_factory::RsPsiFactory;
 

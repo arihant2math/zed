@@ -3,7 +3,7 @@
 use std::cell::{Ref, RefCell};
 use std::rc::Rc;
 
-use super::snapshot::{Snapshotable, Undoable, UndoLog};
+use super::snapshot::{Snapshotable, UndoLog, Undoable};
 
 pub struct SnapshotList<E> {
     undo_log: UndoLog,

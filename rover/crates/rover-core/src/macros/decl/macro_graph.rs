@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/decl/MacroGraph.kt
 
-use rover_base::graph::{Node, PresentableGraph, PresentableNodeData};
+use rover_base::graph::{PresentableGraph, PresentableNodeData};
 use rover_db::RoverDb;
 use rover_syntax::red::SyntaxElement;
 
@@ -34,7 +34,6 @@ impl PresentableNodeData for MGNodeData {
 /// A graph of all the token sequences a `macro_rules!` definition accepts. Node `0` is
 /// [`MGNodeData::Start`].
 pub type MacroGraph = PresentableGraph<MGNodeData, ()>;
-pub type MacroGraphNode = Node<MGNodeData>;
 
 /// Builds the [`MacroGraph`] of a macro definition. Nodes are addressed by their index in the
 /// graph.

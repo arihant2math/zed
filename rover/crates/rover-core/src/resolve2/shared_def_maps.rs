@@ -7,14 +7,14 @@ use rover_base::stdext::HashCode;
 use rover_base::vfs::InternedPaths;
 use rover_cargo::project::workspace::{PackageOrigin, TargetKind};
 use rover_db::RoverDb;
-use rover_db::stubs::StubTree;
 use rustc_hash::FxHashMap;
 
 use crate::crate_::{CratePersistentId, CrateRef};
 use crate::macros::errors::MacroExpansionError;
 use crate::macros::macro_expansion_manager::{MacroExpansionMode, macro_expansion_manager};
 use crate::macros::shared_cache::{
-    ExpansionResultOk, MacroExpansionSharedCache, extract_mix_hash_from_expansion_name,
+    ExpansionResultOk, ExpansionStub, MacroExpansionSharedCache,
+    extract_mix_hash_from_expansion_name,
 };
 use crate::resolve2::crate_def_map::CrateDefMap;
 use crate::resolve2::crate_modification_tracker::CrateMetaData;
@@ -41,11 +41,7 @@ struct SharedDefMap {
     /// The paths of the files interned when the def map was built, indexed by their ids.
     vfs_paths: InternedPaths,
     files: Vec<(FileId, Arc<str>)>,
-    expansions: Vec<(
-        HashCode,
-        Arc<ExpansionResultOk>,
-        Option<Option<Arc<StubTree>>>,
-    )>,
+    expansions: Vec<(HashCode, Arc<ExpansionResultOk>, Option<ExpansionStub>)>,
 }
 
 /// The properties of a crate a def map depends on besides [`CrateMetaData`].

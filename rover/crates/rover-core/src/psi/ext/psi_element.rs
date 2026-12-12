@@ -26,9 +26,9 @@ use rover_syntax::token_set::TokenSet;
 use rover_syntax::token_type::{RS_COMMENTS, RS_KEYWORDS};
 
 use crate::psi::element::{FILE_KINDS, RsFileNode};
+pub use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode, StubRef};
 use crate::psi::ext::rs_element::RsElementPsiElementExt;
 use crate::psi::openapiext::psi::find_descendants_with_macros_of_any_type;
-pub use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode, StubRef};
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::stubs::stub_implementations::*;
 
@@ -438,19 +438,6 @@ impl<T: PsiElement + ?Sized> PsiElementExt for T {
     }
 }
 
-/// The descendants of type `T` of `element` (`element` itself included unless `strict`), taken
-/// from the stub tree when the element has stubs.
-pub fn get_stub_descendants_of_type<T: FromPsiNode>(
-    db: &RoverDb,
-    element: Option<&impl PsiElement>,
-    strict: bool,
-) -> Vec<T> {
-    match element {
-        Some(element) => element.stub_descendants_of_type(db, strict),
-        None => Vec::new(),
-    }
-}
-
 /// The first descendant of type `T` of `element` in preorder (`element` itself included unless
 /// `strict`), taken from the stub tree when the element has stubs.
 pub fn get_stub_descendant_of_type<T: FromPsiNode>(
@@ -571,7 +558,8 @@ impl PsiElementSyntaxElementExt for SyntaxElement {
     }
 }
 
-fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
+/// Whether the element is a whitespace or a comment token.
+pub fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
     element.kind() == SyntaxKind::WHITE_SPACE.raw() || RS_COMMENTS.contains(element.kind())
 }
 

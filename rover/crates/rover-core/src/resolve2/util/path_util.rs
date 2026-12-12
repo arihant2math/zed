@@ -108,23 +108,28 @@ fn for_each_leaf_speck(
     }
 
     let number_segments = segments.len();
-    if let Some(path) = path {
-        if !add_path_segments(path, segments) {
-            return;
-        }
+    if let Some(path) = path
+        && !add_path_segments(path, segments)
+    {
+        return;
     }
 
     let new_base_path = base_path.or(path);
     match use_group {
         None => {
-            if !is_star_import && segments.len() > 1 && segments.last().is_some_and(|it| it == "self")
+            if !is_star_import
+                && segments.len() > 1
+                && segments.last().is_some_and(|it| it == "self")
             {
                 segments.pop();
             }
             let alias = if is_star_import {
                 Some(SmolStr::new_static("_"))
             } else {
-                use_speck.alias().and_then(|alias| alias.name()).map(SmolStr::new)
+                use_speck
+                    .alias()
+                    .and_then(|alias| alias.name())
+                    .map(SmolStr::new)
             };
             let offset_in_expansion = new_base_path
                 .and_then(|path| path.path_stub())

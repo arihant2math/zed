@@ -291,6 +291,9 @@ impl Cmt {
     }
 }
 
+/// Receives the categorization of every binding visited by a pattern walk.
+pub type PatBindingCallback<'a> = dyn FnMut(&Cmt, &PsiNode<RsPat>, &PsiNode<RsPatBinding>) + 'a;
+
 pub struct MemoryCategorizationContext<'a, 'db> {
     pub lookup: &'a ImplLookup<'db>,
     pub inference: &'a dyn RsInferenceData,
@@ -571,12 +574,7 @@ impl<'a, 'db> MemoryCategorizationContext<'a, 'db> {
         )
     }
 
-    pub fn walk_pat(
-        &self,
-        cmt: &Cmt,
-        pat: &PsiNode<RsPat>,
-        callback: &mut dyn FnMut(&Cmt, &PsiNode<RsPat>, &PsiNode<RsPatBinding>),
-    ) {
+    pub fn walk_pat(&self, cmt: &Cmt, pat: &PsiNode<RsPat>, callback: &mut PatBindingCallback<'_>) {
         let db = self.lookup.db();
         match pat.syntax_node(db) {
             RsPat::PatIdent(pat_ident) => {
@@ -592,10 +590,10 @@ impl<'a, 'db> MemoryCategorizationContext<'a, 'db> {
                 {
                     callback(cmt, pat, &binding);
                 }
-                if !matches!(resolved, Some(AnyRsElement::EnumVariant(_))) {
-                    if let Some(sub_pat) = pat_ident.pat() {
-                        self.walk_pat(cmt, &PsiNode::new(sub_pat), callback);
-                    }
+                if !matches!(resolved, Some(AnyRsElement::EnumVariant(_)))
+                    && let Some(sub_pat) = pat_ident.pat()
+                {
+                    self.walk_pat(cmt, &PsiNode::new(sub_pat), callback);
                 }
             }
 
@@ -666,7 +664,7 @@ impl<'a, 'db> MemoryCategorizationContext<'a, 'db> {
         cmt: &Cmt,
         pat: &PsiNode<RsPat>,
         pats: Vec<RsPat>,
-        callback: &mut dyn FnMut(&Cmt, &PsiNode<RsPat>, &PsiNode<RsPatBinding>),
+        callback: &mut PatBindingCallback<'_>,
     ) {
         let db = self.lookup.db();
         for (index, sub_pat) in pats.into_iter().enumerate() {

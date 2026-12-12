@@ -192,14 +192,6 @@ pub fn force_rebuild_def_map_for_all_crates(db: &RoverDb, multithread: bool) {
     def_map_service.do_update_def_map_for_all_crates(db, multithread, None);
 }
 
-pub fn force_rebuild_def_map_for_crate(db: &RoverDb, crate_id: CratePersistentId) {
-    let def_map_service = db.def_map_service();
-    if let Some(_lock) = def_map_service.lock_def_maps_build() {
-        def_map_service.schedule_rebuild_def_map(crate_id);
-    }
-    def_map_service.do_update_def_map_for_all_crates(db, false, Some(&[crate_id]));
-}
-
 pub fn get_all_def_maps(db: &RoverDb) -> Vec<Arc<CrateDefMap>> {
     let def_map_service = db.def_map_service();
     db.crate_graph()

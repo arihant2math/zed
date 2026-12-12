@@ -78,6 +78,7 @@ impl ConsumeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum MoveReason {
     DirectRefMove,
     PatBindingMove,
@@ -85,6 +86,7 @@ pub enum MoveReason {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum MatchMode {
     NonBindingMatch,
     BorrowingMatch,

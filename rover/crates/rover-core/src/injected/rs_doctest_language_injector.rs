@@ -183,7 +183,7 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
 
             let suffix = (is_last_iteration && !already_has_main).then_some("\n}");
 
-            injection.add_place(prefix.as_deref(), suffix, host.clone(), *range);
+            injection.add_place(prefix.as_deref(), suffix, host, *range);
         }
         injection.done_injecting();
     }

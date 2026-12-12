@@ -14,7 +14,7 @@ use rover_syntax::literal::MacroBraces;
 use rover_syntax::ptr::NodeKey;
 use rustc_hash::FxHashMap;
 
-use crate::psi::element::{PsiElement, PsiNode, RsNode};
+use crate::psi::element::{PsiNode, RsNode};
 use crate::psi::ext::rs_macro::{has_rustc_builtin_macro_psi, has_rustc_builtin_macro_stub};
 use crate::psi::ext::{
     PsiElementPsiNodeExt, RsMacroDefinitionBase, RsMacroDefinitionBaseRsDocAndAttributeOwnerExt,

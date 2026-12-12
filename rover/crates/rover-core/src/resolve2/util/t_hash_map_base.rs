@@ -69,10 +69,6 @@ impl<K, S> THashMapBase<K, S> {
         }
     }
 
-    pub(crate) fn values_storage(&self) -> &S {
-        &self.values
-    }
-
     pub(crate) fn values_storage_mut(&mut self) -> &mut S {
         &mut self.values
     }
@@ -324,11 +320,11 @@ fn step_back(index: usize, probe: usize, length: usize) -> usize {
 /// are well defined).
 fn next_prime(n: usize) -> usize {
     let is_prime = |candidate: usize| {
-        candidate % 2 != 0
+        !candidate.is_multiple_of(2)
             && (3..)
                 .step_by(2)
                 .take_while(|d| d * d <= candidate)
-                .all(|d| candidate % d != 0)
+                .all(|d| !candidate.is_multiple_of(d))
     };
     (n.max(5)..)
         .find(|&candidate| is_prime(candidate))

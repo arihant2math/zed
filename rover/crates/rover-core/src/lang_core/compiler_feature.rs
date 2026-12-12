@@ -207,8 +207,7 @@ impl CompilerFeature {
 
         let is_since_reached = self.since.as_ref().is_none_or(|since| {
             let current = &version.semver;
-            (current.major, current.minor, current.patch)
-                >= (since.major, since.minor, since.patch)
+            (current.major, current.minor, current.patch) >= (since.major, since.minor, since.patch)
         });
         if is_since_reached {
             match self.state {

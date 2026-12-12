@@ -169,7 +169,9 @@ pub fn sort_candidate(
     let pattern = candidate.match_pairs[match_pair_index].pattern.clone();
     match (&test.kind, &pattern.kind) {
         (
-            MirTestKind::Switch { item: test_item, .. },
+            MirTestKind::Switch {
+                item: test_item, ..
+            },
             ThirPatKind::Variant {
                 item,
                 variant_index,

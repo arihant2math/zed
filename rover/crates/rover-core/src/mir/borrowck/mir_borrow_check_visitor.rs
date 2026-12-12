@@ -310,6 +310,7 @@ impl<'a> MirBorrowCheckVisitor<'a> {
         }
     }
 
+    #[allow(clippy::mutable_key_type)]
     fn get_moved_indexes(&self, location: &MirLocation, move_path: &MovePath) -> Vec<&'a MoveOut> {
         let predecessors = self.body.get_basic_blocks_predecessors();
         let predecessor_locations = |location: &MirLocation| -> Vec<MirLocation> {

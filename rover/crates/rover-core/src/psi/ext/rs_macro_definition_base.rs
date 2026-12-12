@@ -15,7 +15,7 @@ use smol_str::SmolStr;
 
 use crate::doc::RsDocPipelineRsDocAndAttributeOwnerExt;
 use crate::macros::decl::{MacroGraph, MacroGraphBuilder};
-use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
+use crate::psi::element::{FromPsiNode, PsiNode, RsNode};
 use crate::psi::ext::{
     AnyRsNamedElement, RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsModificationTrackerOwner,
     RsNameIdentifierOwner, RsNamedElement, RsOuterAttributeOwner, RsQualifiedNamedElement,

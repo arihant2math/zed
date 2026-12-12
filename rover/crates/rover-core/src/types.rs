@@ -1,9 +1,9 @@
-pub mod ty;
+pub mod bound_element;
 pub mod consts;
+pub mod infer;
 pub mod regions;
 pub mod substitution;
-pub mod bound_element;
-pub mod infer;
+pub mod ty;
 pub use self::bound_element::*;
 pub mod extensions;
 pub use self::extensions::*;

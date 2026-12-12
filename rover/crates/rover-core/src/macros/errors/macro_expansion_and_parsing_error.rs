@@ -3,6 +3,7 @@
 use rover_syntax::parser::MacroExpansionContext;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum MacroExpansionAndParsingError<E> {
     ExpansionError(E),
     ParsingError {

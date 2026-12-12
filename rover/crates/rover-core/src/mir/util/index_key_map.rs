@@ -12,11 +12,17 @@ pub struct IndexKeyMap<K: WithIndex, V> {
 
 impl<K: WithIndex, V> IndexKeyMap<K, V> {
     pub fn new() -> Self {
-        Self { inner: Vec::new(), _marker: PhantomData }
+        Self {
+            inner: Vec::new(),
+            _marker: PhantomData,
+        }
     }
 
     pub fn from_list_unchecked(list: Vec<V>) -> Self {
-        Self { inner: list.into_iter().map(Some).collect(), _marker: PhantomData }
+        Self {
+            inner: list.into_iter().map(Some).collect(),
+            _marker: PhantomData,
+        }
     }
 
     pub fn len(&self) -> usize {

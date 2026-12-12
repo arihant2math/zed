@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 
-use super::snapshot::{Snapshotable, Undoable, UndoLog};
+use super::snapshot::{Snapshotable, UndoLog, Undoable};
 
 pub struct SnapshotMap<K, V> {
     undo_log: UndoLog,

@@ -823,6 +823,7 @@ impl<'db> ImplLookup<'db> {
             .as_ref()
     }
 
+    #[allow(clippy::wrong_self_convention)]
     fn into_iterator_trait_and_output(
         &self,
     ) -> Option<&(PsiNode<RsTraitItem>, PsiNode<RsTypeAlias>)> {
@@ -3058,6 +3059,7 @@ impl Selection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::enum_variant_names)]
 pub enum SelectionCandidate {
     BuiltinCandidate {
         /// `false` if there are no *further* obligations.

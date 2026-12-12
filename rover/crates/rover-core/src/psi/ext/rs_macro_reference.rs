@@ -29,7 +29,7 @@ impl RsReferenceElementBase for PsiNode<RsMacroReference> {
 impl RsReferenceElement for PsiNode<RsMacroReference> {
     type Reference = dyn RsReference;
 
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
         Some(Box::new(RsMacroReferenceImpl::new(self.clone())))
     }
 }

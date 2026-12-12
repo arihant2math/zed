@@ -15,9 +15,7 @@ use crate::thir::{
     LocalVar, MirFieldIndex, MirVariantIndex, MirrorRsEnumItemExt, MirrorRsFieldsOwnerExt,
     ThirBindingMode, ThirError,
 };
-use crate::types::extensions::{
-    ExtensionsRsPatBindingExt, ExtensionsRsPatExt, ExtensionsRsPatFieldExt,
-};
+use crate::types::extensions::{ExtensionsRsPatExt, ExtensionsRsPatFieldExt};
 use crate::types::infer::TypeInferenceWalkerRsSelfParameterExt;
 use crate::types::ty::{AnyRsStructOrEnumItemElement, Mutability, Ty, TyKind};
 

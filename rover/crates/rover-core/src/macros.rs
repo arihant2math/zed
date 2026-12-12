@@ -1,6 +1,6 @@
-pub mod tt;
 pub mod proc;
 pub mod range_map;
+pub mod tt;
 pub use self::range_map::*;
 pub mod macro_expansion_file_system;
 pub use self::macro_expansion_file_system::*;
@@ -8,8 +8,8 @@ pub mod shared_cache;
 pub use self::shared_cache::*;
 pub mod builtin;
 pub mod decl;
-pub mod errors;
 pub mod docs_lowering;
+pub mod errors;
 pub use self::docs_lowering::*;
 pub mod expansion_dependencies;
 pub use self::expansion_dependencies::*;

@@ -42,7 +42,7 @@ impl RsTraitOrImpl for PsiNode<RsTraitItem> {
     }
 
     /// The trait itself with no generic arguments.
-    fn implemented_trait(&self, db: &RoverDb) -> Option<BoundElement<PsiNode<RsTraitItem>>> {
+    fn implemented_trait(&self, _db: &RoverDb) -> Option<BoundElement<PsiNode<RsTraitItem>>> {
         Some(BoundElement::new(self.clone()))
     }
 

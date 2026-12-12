@@ -649,10 +649,10 @@ impl<'db> RegionResolutionVisitor<'db> {
 
                 // `Let` expressions (in a let-chain) shouldn't be terminating, as their
                 // temporaries should live beyond the immediate expression
-                if let Some(rhs) = binary.right() {
-                    if !matches!(rhs, RsExpr::LetExpr(_)) {
-                        self.terminating_scopes.insert(ast_element(rhs));
-                    }
+                if let Some(rhs) = binary.right()
+                    && !matches!(rhs, RsExpr::LetExpr(_))
+                {
+                    self.terminating_scopes.insert(ast_element(rhs));
                 }
             }
 
@@ -1077,14 +1077,14 @@ impl<'db> RegionResolutionVisitor<'db> {
         match ast {
             RsExpr::UnaryExpr(unary) => {
                 let op = PsiNode::new(unary.clone()).operator_type(db);
-                if let Some(subexpr) = unary.expr().map(PsiNode::new) {
-                    if matches!(op, UnaryOperator::Ref | UnaryOperator::RefMut) {
-                        self.record_rvalue_scope_if_borrow_expr(&subexpr, lifetime);
-                        self.scope_tree.record_rvalue_candidate(
-                            subexpr.clone(),
-                            RvalueCandidateType::borrow(subexpr, lifetime.cloned()),
-                        );
-                    }
+                if let Some(subexpr) = unary.expr().map(PsiNode::new)
+                    && matches!(op, UnaryOperator::Ref | UnaryOperator::RefMut)
+                {
+                    self.record_rvalue_scope_if_borrow_expr(&subexpr, lifetime);
+                    self.scope_tree.record_rvalue_candidate(
+                        subexpr.clone(),
+                        RvalueCandidateType::borrow(subexpr, lifetime.cloned()),
+                    );
                 }
             }
             RsExpr::StructLiteral(literal) => {

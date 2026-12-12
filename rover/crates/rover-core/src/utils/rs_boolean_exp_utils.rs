@@ -19,7 +19,10 @@ pub trait RsBooleanExpUtilsRsBinaryExprExt {
 impl RsBooleanExpUtilsRsBinaryExprExt for PsiNode<RsBinaryExpr> {
     fn negate_to_string(&self, db: &RoverDb) -> String {
         let lhs = self.left(db).map(|left| left.text(db)).unwrap_or_default();
-        let rhs = self.right(db).map(|right| right.text(db)).unwrap_or_default();
+        let rhs = self
+            .right(db)
+            .map(|right| right.text(db))
+            .unwrap_or_default();
         let op = match self.operator_type(db) {
             BinaryOperator::Bool(BoolOp::Equality(EqualityOp::Eq)) => Some("!="),
             BinaryOperator::Bool(BoolOp::Equality(EqualityOp::Excleq)) => Some("=="),

@@ -12,8 +12,8 @@ use crate::types::substitution::Substitution;
 use crate::types::ty::{
     HAS_CT_INFER_MASK, HAS_CT_PARAMETER_MASK, HAS_CT_UNEVALUATED_MASK, HAS_RE_EARLY_BOUND_MASK,
     HAS_TY_INFER_MASK, HAS_TY_OPAQUE_MASK, HAS_TY_PLACEHOLDER_MASK, HAS_TY_PROJECTION_MASK,
-    HAS_TY_TYPE_PARAMETER_MASK, Kind, Ty, TyInfer, TyKind, TyProjection, TyTypeParameter,
-    TypeFlags, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
+    HAS_TY_TYPE_PARAMETER_MASK, Ty, TyInfer, TyKind, TyProjection, TyTypeParameter, TypeFlags,
+    TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
 };
 use crate::utils::evaluation::ConstExprEvaluatorTypeFoldableExt;
 

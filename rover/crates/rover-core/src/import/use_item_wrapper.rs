@@ -8,7 +8,6 @@ use rover_syntax::generated::nodes::{RsUseItem, RsUseSpeck};
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{RsElementExt, RsPathExt, RsReferenceElement};
-use crate::resolve::ref_::RsReference;
 
 /// A `use` item ordered by its group, then by its path:
 /// 1. standard library;

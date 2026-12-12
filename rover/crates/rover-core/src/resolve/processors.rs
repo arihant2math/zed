@@ -30,9 +30,6 @@ use crate::types::infer::FoldExt;
 use crate::types::substitution::Substitution;
 use crate::types::ty::{Ty, TyInfer, TyKind, TypeFoldable, TypeFolder};
 
-/// A callback over `T` values; returns `true` to stop the processing.
-pub type RsProcessor<'a, T> = dyn FnMut(T) -> bool + 'a;
-
 /// Consumes the [`ScopeEntry`]s visible at some location, see `name_resolution`.
 pub trait RsResolveProcessorBase<T: ScopeEntry> {
     /// Returns `true` to stop further processing, `false` to continue the search.

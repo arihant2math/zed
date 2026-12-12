@@ -17,7 +17,9 @@ use crate::resolve::rs_cached_impl_item::RsCachedImplItem;
 use crate::resolve2::crate_impls::ImplsDefMap;
 use crate::types::ty_fingerprint::TyFingerprint;
 
-type FingerprintMap<T> = Arc<DashMap<TyFingerprint, T, FxBuildHasher>>;
+type SharedMap<K, T> = Arc<DashMap<K, T, FxBuildHasher>>;
+
+type FingerprintMap<T> = SharedMap<TyFingerprint, T>;
 
 /// Impls by the timestamp of the [`CrateDefMap`](crate::resolve2::CrateDefMap) they are
 /// looked up in and the fingerprint of their self types.
@@ -205,8 +207,6 @@ fn get_or_compute<K: Eq + Hash + Clone, T: Clone>(
     map.entry(key.clone()).or_insert(value).clone()
 }
 
-fn get_or_create_map<K: Eq + Hash, T>(
-    cell: &Mutex<Option<Arc<DashMap<K, T, FxBuildHasher>>>>,
-) -> Arc<DashMap<K, T, FxBuildHasher>> {
+fn get_or_create_map<K: Eq + Hash, T>(cell: &Mutex<Option<SharedMap<K, T>>>) -> SharedMap<K, T> {
     Arc::clone(cell.lock().get_or_insert_with(Default::default))
 }

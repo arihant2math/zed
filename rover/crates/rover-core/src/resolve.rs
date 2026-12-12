@@ -1,9 +1,9 @@
 pub mod scope_entry;
 pub use self::scope_entry::*;
+pub mod impl_lookup;
 pub mod indexes;
 pub mod ref_;
 pub mod scope;
-pub mod impl_lookup;
 pub use self::impl_lookup::*;
 pub mod known_items;
 pub use self::known_items::*;

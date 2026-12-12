@@ -8,9 +8,8 @@ use rover_syntax::generated::nodes::RsPathExpr;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
 use crate::psi::ext::RsReferenceElement;
-use crate::resolve::ref_::rs_reference::RsReference;
-use crate::types::infer::type_inference::RsInferenceData;
 use crate::types::infer::RsInferenceContext;
+use crate::types::infer::type_inference::RsInferenceData;
 
 type ResolverFn<'a> = dyn Fn(&RoverDb, &PsiNode<RsPathExpr>) -> Option<AnyRsElement> + 'a;
 

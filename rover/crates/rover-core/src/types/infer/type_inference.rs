@@ -1126,7 +1126,9 @@ impl<'db> RsInferenceContext<'db> {
             {
                 return self.combine_types(&ref1.referenced, &ref2.referenced);
             }
-            (TyKind::Pointer(ptr1), TyKind::Pointer(ptr2)) if ptr1.mutability == ptr2.mutability => {
+            (TyKind::Pointer(ptr1), TyKind::Pointer(ptr2))
+                if ptr1.mutability == ptr2.mutability =>
+            {
                 return self.combine_types(&ptr1.referenced, &ptr2.referenced);
             }
             (TyKind::Array(array1), TyKind::Array(array2))

@@ -585,7 +585,10 @@ impl Ty {
     ) -> Option<(Ty, Mutability)> {
         match self.kind() {
             TyKind::Adt(it) if is_box_item(db, &it.item, items) => Some((
-                it.type_arguments.first().cloned().unwrap_or_else(Ty::unknown),
+                it.type_arguments
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(Ty::unknown),
                 Mutability::Immutable,
             )),
             TyKind::Reference(it) => Some((it.referenced.clone(), it.mutability)),

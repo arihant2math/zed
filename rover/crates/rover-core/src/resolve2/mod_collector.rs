@@ -407,6 +407,7 @@ impl<'a, 'c> ModCollector<'a, 'c> {
         Some(child_mod_data)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn collect_child_module(
         &mut self,
         child_mod: &ChildMod<'_>,

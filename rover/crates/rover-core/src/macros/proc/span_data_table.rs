@@ -44,7 +44,9 @@ impl SpanData {
     /// The spans of a serialized span data table. A trailing incomplete span is ignored.
     pub fn deserialize_all(table: &[u32]) -> Vec<SpanData> {
         table
-            .chunks_exact(SpanData::LEN)
+            .as_chunks::<{ SpanData::LEN }>()
+            .0
+            .iter()
             .map(|it| SpanData {
                 file_id: it[0],
                 ast_id: it[1],
@@ -64,11 +66,14 @@ impl SpanData {
 /// pointing into the macro input; the spans of the expansion are mapped back to token ids by
 /// their ranges. Tokens without a known source position (unmapped tokens, tokens of macro
 /// definitions and the call site) get distinct empty spans past the end of the input.
+/// The source range of a token and, for a subtree, of its close delimiter.
+type TokenSourceRanges = ((u32, u32), Option<(u32, u32)>);
+
 #[derive(Debug, Clone, Default)]
 pub struct SpanDataTable {
     spans: IndexSet<SpanData>,
     /// The source ranges of tokens (the open delimiter for subtrees) and close delimiters.
-    source_ranges: FxHashMap<TokenId, ((u32, u32), Option<(u32, u32)>)>,
+    source_ranges: FxHashMap<TokenId, TokenSourceRanges>,
     /// Token ids by their span range. Close delimiters are not included: as in the token id
     /// span mode, a token spanned with a close delimiter is not mapped.
     tokens: FxHashMap<(u32, u32), TokenId>,
@@ -82,7 +87,7 @@ impl SpanDataTable {
     /// A table for trees whose token ids index `token_map`, or for trees without source
     /// positions if `token_map` is `None`.
     pub fn new(token_map: Option<&TokenMap>) -> SpanDataTable {
-        let source_ranges: FxHashMap<TokenId, ((u32, u32), Option<(u32, u32)>)> = token_map
+        let source_ranges: FxHashMap<TokenId, TokenSourceRanges> = token_map
             .into_iter()
             .flat_map(|it| it.map.iter().enumerate())
             .map(|(id, metadata)| (id as TokenId, source_ranges(metadata)))
@@ -184,7 +189,7 @@ impl SpanReader for ResponseSpans<'_> {
     }
 }
 
-fn source_ranges(metadata: &TokenMetadata) -> ((u32, u32), Option<(u32, u32)>) {
+fn source_ranges(metadata: &TokenMetadata) -> TokenSourceRanges {
     let single_char = |start: u32| (start, start + 1);
     match metadata {
         TokenMetadata::Token {

@@ -122,9 +122,7 @@ impl PartialEq for dyn Crate + '_ {
             return true;
         }
         match (self.cargo_target(), other.cargo_target()) {
-            (Some(target), Some(other_target)) => {
-                target == other_target && self.id() == other.id()
-            }
+            (Some(target), Some(other_target)) => target == other_target && self.id() == other.id(),
             _ => false,
         }
     }

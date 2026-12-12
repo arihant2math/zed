@@ -22,7 +22,6 @@ use rover_syntax::generated::nodes::{self, RsBlockExpr, RsPatBinding, RsPath};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
@@ -36,7 +35,7 @@ use crate::psi::element::{
 use crate::psi::ext::{
     AnyRsFieldsOwner, AnyRsFunctionOrLambda, AnyRsMacroDefinitionBase, PsiElementExt,
     PsiElementSyntaxElementExt, RsBlockExprExt, RsFieldsOwnerExt, RsFunctionOrLambdaExt,
-    RsNamedElement, RsReferenceElement,
+    RsNamedElement, RsReferenceElement, is_whitespace_or_comment,
 };
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::psi::rs_psi_impl_util::{LocalSearchScope, RsPsiImplUtil, SearchScope};
@@ -320,10 +319,6 @@ impl<T: RsElement + ?Sized> RsElementExt for T {
         references.extend(self_references);
         references
     }
-}
-
-fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw() || RS_COMMENTS.contains(element.kind())
 }
 
 /// Deletes the separator `kind` following `element`, or preceding it if none follows.
@@ -1118,7 +1113,7 @@ pub trait RsElementPsiElementExt: PsiElement {
     }
 
     fn is_at_least_edition(&self, db: &RoverDb, ed: Edition) -> bool {
-        self.edition(db).unwrap_or(Edition::default()) >= ed
+        self.edition(db).unwrap_or_default() >= ed
     }
 }
 

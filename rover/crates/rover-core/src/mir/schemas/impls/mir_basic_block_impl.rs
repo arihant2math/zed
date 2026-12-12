@@ -106,7 +106,11 @@ impl MirBasicBlockImpl {
         constant: MirConstant,
         source: MirSourceInfo,
     ) -> MirBasicBlockImpl {
-        self.push_assign(place, MirRvalue::Use(MirOperand::Constant(constant)), source)
+        self.push_assign(
+            place,
+            MirRvalue::Use(MirOperand::Constant(constant)),
+            source,
+        )
     }
 
     pub fn push_storage_live(&self, local: MirLocal, source: MirSourceInfo) -> MirBasicBlockImpl {
@@ -234,6 +238,7 @@ impl MirBasicBlockImpl {
         self.terminate_with(MirTerminatorKind::Resume, source);
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn terminate_with_call(
         &self,
         callee: MirOperand,

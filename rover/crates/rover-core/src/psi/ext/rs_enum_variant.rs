@@ -19,7 +19,7 @@ impl RsEnumVariantExt for PsiNode<RsEnumVariant> {
             .expect("invariant: an enum variant is inside an enum")
     }
 
-    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+    fn icon(&self, _db: &RoverDb, _flags: u32) -> RsIcon {
         RsIcons::ENUM_VARIANT
     }
 }

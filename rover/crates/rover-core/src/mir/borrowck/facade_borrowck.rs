@@ -14,10 +14,12 @@ use crate::mir::schemas::MirBody;
 use crate::mir::schemas::impls::MirBodyImpl;
 use crate::psi::element::{AnyRsElement, AnyRsItemElement, PsiElement};
 
+#[allow(clippy::mutable_key_type)]
 pub fn do_mir_borrow_check(db: &RoverDb, body: &MirBodyImpl) -> MirBorrowCheckResult {
     let move_data = Arc::new(MoveData::gather_moves(db, body));
     let locals_are_invalidated_at_exit = matches!(
-        body.source_element().ancestor_or_self::<AnyRsItemElement>(db),
+        body.source_element()
+            .ancestor_or_self::<AnyRsItemElement>(db),
         Some(AnyRsItemElement::Function(_))
     );
     let borrow_set = Arc::new(BorrowSet::build(

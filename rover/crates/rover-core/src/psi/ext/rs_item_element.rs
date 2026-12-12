@@ -1,11 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsItemElement.kt
 
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsConstant, RsEnumItem, RsExternCrateItem, RsForeignModItem, RsFunction, RsImplItem, RsMacro2,
     RsModDeclItem, RsModItem, RsStructItem, RsTraitAlias, RsTraitItem, RsTypeAlias, RsUseItem,
 };
-use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxToken;
 use rustc_hash::FxHashSet;

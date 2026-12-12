@@ -115,7 +115,10 @@ impl RsDeclMacroData {
     /// editions are left as is.
     pub fn mix_edition_hash(body_hash: HashCode, edition: Edition) -> HashCode {
         if edition >= Edition::Edition2024 {
-            HashCode::mix(body_hash, HashCode::compute(Edition::Edition2024.presentation()))
+            HashCode::mix(
+                body_hash,
+                HashCode::compute(Edition::Edition2024.presentation()),
+            )
         } else {
             body_hash
         }

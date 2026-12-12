@@ -3,7 +3,7 @@
 
 use std::io::{self, Read, Write};
 
-use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt};
+use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt, invalid_data};
 use rover_base::text::{TextRange, TextSize};
 
 /// A bidirectional mapping between offsets in a macro expansion (`dst`) and offsets in the
@@ -165,10 +165,6 @@ impl From<Vec<MappedTextRange>> for RangeMap {
 
 fn read_non_negative(data: &mut (impl Read + ?Sized)) -> io::Result<u32> {
     u32::try_from(data.read_var_int()?).map_err(|_| invalid_data("negative offset"))
-}
-
-fn invalid_data(message: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
 
 /// A non-empty range of `length` bytes at `src_offset` in a macro call body that corresponds

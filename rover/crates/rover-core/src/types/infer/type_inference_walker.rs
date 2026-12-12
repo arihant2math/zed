@@ -310,10 +310,9 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         if matches!(
             expr.kind(),
             SyntaxKind::PATH_EXPR | SyntaxKind::DOT_EXPR | SyntaxKind::CALL_EXPR
-        ) {
-            if let Some(ty) = expected.ty_as_nullable(self.ctx) {
-                self.ctx.write_expected_expr_ty(expr, ty);
-            }
+        ) && let Some(ty) = expected.ty_as_nullable(self.ctx)
+        {
+            self.ctx.write_expected_expr_ty(expr, ty);
         }
 
         let ty = match expr.kind() {
@@ -435,17 +434,15 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         if let (TyKind::Reference(expected_ref), TyKind::Reference(inferred_ref)) =
             (expected.kind(), inferred.kind())
             && !is_trait_object_mismatch
+            && (expected.contains_ty_of_class(Self::is_ignored_ty)
+                || inferred.contains_ty_of_class(Self::is_ignored_ty))
         {
-            if expected.contains_ty_of_class(Self::is_ignored_ty)
-                || inferred.contains_ty_of_class(Self::is_ignored_ty)
+            // Mismatches with unknown types are still reported when `&mut` is needed but
+            // `&` is present.
+            if !(expected_ref.mutability == Mutability::Mutable
+                && inferred_ref.mutability == Mutability::Immutable)
             {
-                // Mismatches with unknown types are still reported when `&mut` is needed but
-                // `&` is present.
-                if !(expected_ref.mutability == Mutability::Mutable
-                    && inferred_ref.mutability == Mutability::Immutable)
-                {
-                    return;
-                }
+                return;
             }
         }
         self.report_type_mismatch(element, expected, inferred);
@@ -587,39 +584,35 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                 .iter()
                 .filter_map(|it| it.element.cast::<PsiNode<RsFunction>>())
                 .collect();
-            if variants.len() > 1 && fn_variants.len() == variants.len() && path.path(db).is_some()
+            if variants.len() > 1
+                && fn_variants.len() == variants.len()
+                && path.path(db).is_some()
+                && let Some(resolved) = self.collapse_to_trait(&fn_variants)
+                && let RsAbstractableOwner::Trait(trait_) = resolved.owner(db)
             {
-                if let Some(resolved) = self.collapse_to_trait(&fn_variants) {
-                    if let RsAbstractableOwner::Trait(trait_) = resolved.owner(db) {
-                        self.ctx.write_path(
-                            expr,
-                            variants
-                                .iter()
-                                .map(ResolvedPath::from_assoc_item_scope_entry)
-                                .collect(),
-                        );
-                        let bound_variants: Vec<BoundElement<AnyRsGenericDeclaration>> = variants
-                            .iter()
-                            .filter_map(|it| {
-                                it.element
-                                    .cast::<AnyRsGenericDeclaration>()
-                                    .map(|decl| BoundElement::with_subst(decl, it.subst.clone()))
-                            })
-                            .collect();
-                        let subst = self.collapse_subst(&resolved, &bound_variants);
-                        let scope_entry = AssocItemScopeEntry {
-                            element: AnyRsAbstractable::from(resolved.clone()),
-                            subst,
-                            source: TraitImplSource::Collapsed(trait_),
-                            ..variants[0].clone()
-                        };
-                        return self.instantiate_path(
-                            &AnyRsElement::from(resolved),
-                            &scope_entry,
-                            expr,
-                        );
-                    }
-                }
+                self.ctx.write_path(
+                    expr,
+                    variants
+                        .iter()
+                        .map(ResolvedPath::from_assoc_item_scope_entry)
+                        .collect(),
+                );
+                let bound_variants: Vec<BoundElement<AnyRsGenericDeclaration>> = variants
+                    .iter()
+                    .filter_map(|it| {
+                        it.element
+                            .cast::<AnyRsGenericDeclaration>()
+                            .map(|decl| BoundElement::with_subst(decl, it.subst.clone()))
+                    })
+                    .collect();
+                let subst = self.collapse_subst(&resolved, &bound_variants);
+                let scope_entry = AssocItemScopeEntry {
+                    element: AnyRsAbstractable::from(resolved.clone()),
+                    subst,
+                    source: TraitImplSource::Collapsed(trait_),
+                    ..variants[0].clone()
+                };
+                return self.instantiate_path(&AnyRsElement::from(resolved), &scope_entry, expr);
             }
             variants.into_iter().map(AnyScopeEntry::AssocItem).collect()
         } else {
@@ -933,22 +926,21 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
 
     fn unify_subst(&self, subst1: &Substitution, subst2: &Substitution) {
         for (key, value1) in subst1.type_subst.iter() {
-            if let Some(value2) = subst2.get_ty_type_parameter(key) {
-                if *key != TyTypeParameter::self_()
-                    && !matches!(value1.kind(), TyKind::TypeParameter(_) | TyKind::Unknown)
-                {
-                    let _ = self.ctx.combine_types(value2, value1);
-                }
+            if let Some(value2) = subst2.get_ty_type_parameter(key)
+                && *key != TyTypeParameter::self_()
+                && !matches!(value1.kind(), TyKind::TypeParameter(_) | TyKind::Unknown)
+            {
+                let _ = self.ctx.combine_types(value2, value1);
             }
         }
         for (key, const1) in subst1.const_subst.iter() {
-            if let Some(const2) = subst2.get_ct_const_parameter(key) {
-                if !matches!(
+            if let Some(const2) = subst2.get_ct_const_parameter(key)
+                && !matches!(
                     const1.kind(),
                     ConstKind::ConstParameter(_) | ConstKind::Unknown
-                ) {
-                    let _ = self.ctx.combine_consts(const2, const1);
-                }
+                )
+            {
+                let _ = self.ctx.combine_consts(const2, const1);
             }
         }
         // TODO take into account the lifetimes
@@ -2085,7 +2077,10 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
     ) -> Option<Obligation> {
         let db = self.db();
         let trait_ = overloadable_operator(op)?.find_trait(db, self.items())?;
-        let trait_ref = TraitRef::new(lhs_type.clone(), trait_.with_subst(db, &[rhs_type.clone()]));
+        let trait_ref = TraitRef::new(
+            lhs_type.clone(),
+            trait_.with_subst(db, std::slice::from_ref(rhs_type)),
+        );
         Some(Obligation::from_predicate(Predicate::trait_(trait_ref)))
     }
 
@@ -2231,7 +2226,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
 
         let mut autoderef = lookup.coercion_sequence(container_type.clone());
         let mut output = None;
-        while let Some(ty) = autoderef.next() {
+        for ty in autoderef.by_ref() {
             if let Some(it) = lookup.find_index_output_type(&ty, &index_type) {
                 output = Some(it);
                 break;

@@ -10,7 +10,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
-use crate::crate_::{CrateExt, CrateGraphServiceExt};
+use crate::crate_::CrateGraphServiceExt;
 use crate::injected::RsDoctestLanguageInjectorRsElementExt;
 pub use crate::psi::element::AnyRsMod;
 use crate::psi::element::{AnyRsItemElement, FromPsiNode, PsiElement, PsiNode, RsFileNode};
@@ -333,7 +333,6 @@ pub fn common_parent_mod(db: &RoverDb, mod1: &AnyRsMod, mod2: &AnyRsMod) -> Opti
     let super_mods2 = mod2.super_mods(db).into_iter().rev();
     super_mods1
         .zip(super_mods2)
-        .filter(|(super_mod1, super_mod2)| super_mod1 == super_mod2)
-        .last()
+        .rfind(|(super_mod1, super_mod2)| super_mod1 == super_mod2)
         .map(|(super_mod, _)| super_mod)
 }

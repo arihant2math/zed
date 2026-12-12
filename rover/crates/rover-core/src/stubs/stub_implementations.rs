@@ -896,7 +896,9 @@ impl RsFunctionStub {
             name,
             abi_name: child_of_kind(node, EXTERN_ABI)
                 .or_else(|| {
-                    let parent = node.parent().filter(|it| it.kind() == FOREIGN_MOD_ITEM.raw())?;
+                    let parent = node
+                        .parent()
+                        .filter(|it| it.kind() == FOREIGN_MOD_ITEM.raw())?;
                     child_of_kind(&parent, EXTERN_ABI)
                 })
                 .and_then(|abi| abi_literal(&abi)),

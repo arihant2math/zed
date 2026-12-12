@@ -240,9 +240,13 @@ mod tests {
     fn demangles_paths() {
         let sym = RsDemangler::demangle("_ZN3foo3barE");
         assert_eq!(sym.format(false), "foo::bar");
-        let sym = RsDemangler::demangle("_ZN4core3fmt9Arguments6new_v117h0123456789abcdefE.llvm.1A@2");
+        let sym =
+            RsDemangler::demangle("_ZN4core3fmt9Arguments6new_v117h0123456789abcdefE.llvm.1A@2");
         assert_eq!(sym.format(true), "core::fmt::Arguments::new_v1");
         assert!(RsDemangler::try_demangle("main").is_none());
-        assert_eq!(RsDemangler::demangle("_ZN5a$LT$bE").format(false), "_ZN5a$LT$bE");
+        assert_eq!(
+            RsDemangler::demangle("_ZN5a$LT$bE").format(false),
+            "_ZN5a$LT$bE"
+        );
     }
 }

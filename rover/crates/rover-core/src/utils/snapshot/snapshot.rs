@@ -71,7 +71,10 @@ impl LogBasedSnapshot {
 
     fn assert_open_snapshot(&self) {
         assert!(
-            matches!(self.undo_log.borrow().get(self.position), Some(LogEntry::OpenSnapshot)),
+            matches!(
+                self.undo_log.borrow().get(self.position),
+                Some(LogEntry::OpenSnapshot)
+            ),
             "Snapshot is not open"
         );
     }

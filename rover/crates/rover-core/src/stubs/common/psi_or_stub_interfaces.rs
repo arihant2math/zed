@@ -53,4 +53,7 @@ pub trait RsAttributeOwnerPsiOrStub<T: RsMetaItemPsiOrStub> {
 
 /// [`crate::psi::ext::RsAttrProcMacroOwner`] or
 /// [`crate::stubs::RsAttrProcMacroOwnerStub`]
-pub trait RsAttrProcMacroOwnerPsiOrStub<T: RsMetaItemPsiOrStub>: RsAttributeOwnerPsiOrStub<T> {}
+pub trait RsAttrProcMacroOwnerPsiOrStub<T: RsMetaItemPsiOrStub>:
+    RsAttributeOwnerPsiOrStub<T>
+{
+}

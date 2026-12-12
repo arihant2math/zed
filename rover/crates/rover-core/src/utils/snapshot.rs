@@ -1,3 +1,4 @@
+#[allow(clippy::module_inception)]
 pub mod snapshot;
 pub use self::snapshot::*;
 pub mod snapshot_list;

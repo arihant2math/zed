@@ -28,11 +28,11 @@ impl RsMod for PsiNode<RsModItem> {
     }
 
     /// Any inline nested module owns a directory.
-    fn owns_directory(&self, db: &RoverDb) -> bool {
+    fn owns_directory(&self, _db: &RoverDb) -> bool {
         true
     }
 
-    fn is_crate_root(&self, db: &RoverDb) -> bool {
+    fn is_crate_root(&self, _db: &RoverDb) -> bool {
         false
     }
 }

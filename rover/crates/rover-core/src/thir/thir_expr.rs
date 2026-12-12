@@ -220,7 +220,7 @@ pub struct FruInfo {
 pub enum ThirAssignee {
     /// `_`: the value is not assigned anywhere.
     Wild,
-    Place(ThirExpr),
+    Place(Box<ThirExpr>),
     /// A tuple, a struct or an array, whose parts are assigned to the corresponding assignees.
     Destructure(Vec<ThirAssigneePart>),
 }

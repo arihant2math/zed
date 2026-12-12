@@ -1,3 +1,4 @@
+#[allow(clippy::module_inception)]
 pub mod crate_;
 pub use self::crate_::*;
 pub mod crate_graph_service;

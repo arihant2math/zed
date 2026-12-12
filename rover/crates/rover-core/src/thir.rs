@@ -2,6 +2,7 @@ pub mod local_var;
 pub use self::local_var::*;
 pub mod mirror;
 pub use self::mirror::*;
+#[allow(clippy::module_inception)]
 pub mod thir;
 pub use self::thir::*;
 pub mod thir_binding_mode;

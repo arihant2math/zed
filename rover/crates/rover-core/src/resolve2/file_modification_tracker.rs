@@ -23,6 +23,7 @@ use crate::resolve2::mod_collector_base::{
     ModCollectorBase, ModOrEnumItemLight, ModVisitor, ProcMacroCallLight, SimpleItemLight,
 };
 use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload};
+use crate::utils::io_util;
 
 pub trait Writeable {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()>;
@@ -416,7 +417,7 @@ impl EnumVariantLight {
 
 impl Writeable for EnumVariantLight {
     fn write_to(&self, data: &mut dyn Write) -> io::Result<()> {
-        write_utf(data, &self.name)?;
+        io_util::write_utf(data, &self.name)?;
 
         let mut flags = 0;
         if self.is_deeply_enabled_by_cfg {
@@ -452,11 +453,4 @@ fn write_elements<'e>(
         element.write_to(data)?;
     }
     Ok(())
-}
-
-fn write_utf(data: &mut dyn Write, value: &str) -> io::Result<()> {
-    let len =
-        i32::try_from(value.len()).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-    data.write_var_int(len)?;
-    data.write_all(value.as_bytes())
 }

@@ -49,7 +49,7 @@ impl RsSelfParameterExt for PsiNode<RsSelfParameter> {
             .expect("invariant: a self parameter is inside a function")
     }
 
-    fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
+    fn icon(&self, _db: &RoverDb, _flags: u32) -> RsIcon {
         RsIcons::ARGUMENT
     }
 }

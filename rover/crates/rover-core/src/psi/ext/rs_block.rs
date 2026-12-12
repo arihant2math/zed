@@ -23,13 +23,13 @@ use crate::psi::ext::{
 const EXPANDED_STMTS_AND_TAIL_EXPR: CacheNs =
     CacheNs::new("org.rust.lang.core.psi.ext.EXPANDED_STMTS_AND_TAIL_EXPR");
 
+/// The expanded statements of a block and its tail expression.
+pub type ExpandedStmtsAndTailExpr = (Vec<PsiNode<RsStmt>>, Option<PsiNode<RsExpr>>);
+
 pub trait RsBlockExt {
     /// The statements of the block, including those produced by macros and without
     /// cfg-disabled ones, and the tail expression. Cached until any PSI change.
-    fn expanded_stmts_and_tail_expr(
-        &self,
-        db: &RoverDb,
-    ) -> Arc<(Vec<PsiNode<RsStmt>>, Option<PsiNode<RsExpr>>)>;
+    fn expanded_stmts_and_tail_expr(&self, db: &RoverDb) -> Arc<ExpandedStmtsAndTailExpr>;
 
     fn expanded_tail_expr(&self, db: &RoverDb) -> Option<PsiNode<RsExpr>> {
         self.expanded_stmts_and_tail_expr(db).1.clone()
@@ -51,10 +51,7 @@ pub trait RsBlockExt {
 }
 
 impl RsBlockExt for PsiNode<RsBlock> {
-    fn expanded_stmts_and_tail_expr(
-        &self,
-        db: &RoverDb,
-    ) -> Arc<(Vec<PsiNode<RsStmt>>, Option<PsiNode<RsExpr>>)> {
+    fn expanded_stmts_and_tail_expr(&self, db: &RoverDb) -> Arc<ExpandedStmtsAndTailExpr> {
         db.cached(
             CacheKey::new(EXPANDED_STMTS_AND_TAIL_EXPR, self.node_key()),
             Deps::PSI_ANY,

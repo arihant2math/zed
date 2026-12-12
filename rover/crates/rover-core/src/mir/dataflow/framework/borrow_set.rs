@@ -13,8 +13,8 @@ use crate::mir::dataflow::framework::{BitSet, UtilsMirBodyExt};
 use crate::mir::dataflow::impls::BorrowsExt;
 use crate::mir::dataflow::move_::MoveData;
 use crate::mir::schemas::{
-    MirBody, MirBorrowKind, MirLocal, MirLocation, MirPlace, MirPlaceContext, MirRvalue, MirVisitor,
-    MutatingUse, NonUse,
+    MirBody, MirBorrowKind, MirLocal, MirLocation, MirPlace, MirPlaceContext, MirRvalue,
+    MirVisitor, MutatingUse, NonUse,
 };
 use crate::mir::util::{IndexAlloc, IndexKeyMap};
 
@@ -240,6 +240,7 @@ pub struct GatherBorrows<'a> {
 }
 
 impl<'a> GatherBorrows<'a> {
+    #[allow(clippy::mutable_key_type)]
     pub fn new(
         body: &'a MirBodyImpl,
         location_map: IndexMap<MirLocation, Arc<BorrowData>>,
@@ -296,7 +297,7 @@ impl MirVisitor for GatherBorrows<'_> {
                     index,
                     location.clone(),
                     TwoPhaseActivation::NotTwoPhase,
-                    borrow_kind.clone(),
+                    *borrow_kind,
                     borrowed_place.clone(),
                     place.clone(),
                 )

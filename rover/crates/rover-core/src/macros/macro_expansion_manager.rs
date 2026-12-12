@@ -19,6 +19,7 @@ use rover_base::ids::{CratePersistentId, FileId, TreeId};
 use rover_base::mod_tracker::AtomicModificationCounter;
 use rover_base::openapiext::{RsPathManager, Testmark, is_unit_test_mode, test_assert};
 use rover_base::stdext::HashCode;
+use rover_base::stdext::io::invalid_data;
 use rover_base::task_queue::{RsProjectTaskQueueService, RsTask, TaskType};
 use rover_base::user_data::Key;
 use rover_base::vfs::VfsPath;
@@ -634,7 +635,7 @@ fn evict_stale_storages(
         })
         .collect();
     // The most recently saved first
-    storages.sort_by(|a, b| b.1.cmp(&a.1));
+    storages.sort_by_key(|it| std::cmp::Reverse(it.1));
     let mut total_size = std::fs::metadata(current).map_or(0, |it| it.len());
     for (path, modified, size) in storages {
         let is_stale = now.duration_since(modified).is_ok_and(|age| age > max_age);
@@ -1892,10 +1893,6 @@ fn read_bytes(input: &mut impl Read, length: u32) -> io::Result<Vec<u8>> {
 fn read_string(input: &mut impl Read) -> io::Result<String> {
     let length = u32::from_be_bytes(read_array(input)?);
     String::from_utf8(read_bytes(input, length)?).map_err(invalid_data)
-}
-
-fn invalid_data(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, error)
 }
 
 /// The saved expansion directory of a project together with the root files of its crates.

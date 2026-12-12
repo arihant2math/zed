@@ -185,7 +185,12 @@ impl<K: Node, V: Clone + PartialEq + 'static> UnificationTable<K, V> {
     /// which must check the values first.
     pub fn unify_var_value(&self, key: &K, value: V) {
         let node = self.get(key);
-        if node.var_value.value.as_ref().is_some_and(|old| *old != value) {
+        if node
+            .var_value
+            .value
+            .as_ref()
+            .is_some_and(|old| *old != value)
+        {
             tracing::error!("unification error");
             return;
         }

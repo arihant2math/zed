@@ -15,8 +15,8 @@ use rover_syntax::generated::nodes::{
 };
 use rover_syntax::red::{SyntaxNode, SyntaxToken, TokenAtOffset};
 
-use crate::dfa::borrowck::BorrowCheckResult;
 use crate::dfa::borrowck::BorrowCheckContext;
+use crate::dfa::borrowck::BorrowCheckResult;
 use crate::dfa::liveness::{Liveness, LivenessContext};
 use crate::dfa::{Cmt, ControlFlowGraph, MemoryCategorizationContext};
 use crate::mir::borrowck::{MirBorrowCheckResult, do_mir_borrow_check};
@@ -27,8 +27,9 @@ use crate::psi::element::{
     RsElement, RsNode,
 };
 use crate::psi::ext::{
-    AnyRsGenericDeclaration, AnyRsItemElement, AnyRsTraitOrImpl, AnyRsTypeDeclarationElement, RsAbstractableExt,
-    RsGenericDeclarationExt, CfgUtilsExt as _, RsIndexExprExt, RsInferenceContextOwnerExt, RsNamedElement, RsReferenceElement, RsStructLiteralFieldExt,
+    AnyRsGenericDeclaration, AnyRsItemElement, AnyRsTraitOrImpl, AnyRsTypeDeclarationElement,
+    CfgUtilsExt as _, RsAbstractableExt, RsGenericDeclarationExt, RsIndexExprExt,
+    RsInferenceContextOwnerExt, RsNamedElement, RsReferenceElement, RsStructLiteralFieldExt,
     RsTraitOrImpl, RsTypeDeclarationElement, RsTypeReferenceExt,
 };
 use crate::resolve::ImplLookup;
@@ -132,12 +133,11 @@ pub fn self_inference_result(
     db: &RoverDb,
     owner: &AnyRsInferenceContextOwner,
 ) -> Arc<RsInferenceResult> {
-    if matches!(owner, AnyRsInferenceContextOwner::Path(_)) {
-        if let Some(parent) = owner.parent(db) {
-            if !is_allowed_path_parent(&parent) {
-                return Arc::new(RsInferenceResult::empty());
-            }
-        }
+    if matches!(owner, AnyRsInferenceContextOwner::Path(_))
+        && let Some(parent) = owner.parent(db)
+        && !is_allowed_path_parent(&parent)
+    {
+        return Arc::new(RsInferenceResult::empty());
     }
     let key = CacheKey::new(TYPE_INFERENCE_KEY, owner.node_key());
     let deps = owner.create_cached_result(db, ()).1;
@@ -475,10 +475,7 @@ impl ExtensionsRsExprExt for PsiNode<RsExpr> {
                 path.reference(db)?.resolve(db)
             }
             SyntaxKind::DOT_EXPR => self.cast::<RsDotExpr>()?.expr(db)?.declaration(db),
-            SyntaxKind::CALL_EXPR => self
-                .cast::<RsCallExpr>()?
-                .expr(db)?
-                .declaration(db),
+            SyntaxKind::CALL_EXPR => self.cast::<RsCallExpr>()?.expr(db)?.declaration(db),
             SyntaxKind::INDEX_EXPR => self
                 .cast::<RsIndexExpr>()?
                 .container_expr(db)
@@ -586,8 +583,7 @@ pub trait ExtensionsRsNamedElementExt {
 
 impl<T: RsNamedElement> ExtensionsRsNamedElementExt for Option<T> {
     fn as_ty(&self, db: &RoverDb) -> Ty {
-        type_declaration(self)
-            .map_or_else(Ty::unknown, |it| it.declared_type(db))
+        type_declaration(self).map_or_else(Ty::unknown, |it| it.declared_type(db))
     }
 
     fn as_ty_with_subst(&self, db: &RoverDb, subst: &[Ty]) -> Ty {
@@ -670,7 +666,11 @@ fn checked(p: S) {
     fn assert_current(db: &RoverDb, file: FileId, element: &(impl PsiElement + std::fmt::Debug)) {
         let node = element.psi().try_syntax(db).unwrap();
         let root = node.ancestors().last().unwrap();
-        assert_eq!(root.text(), *db.file_text(file).unwrap(), "{element:?} is stale");
+        assert_eq!(
+            root.text(),
+            *db.file_text(file).unwrap(),
+            "{element:?} is stale"
+        );
     }
 
     fn is_cached<T: Clone + Send + Sync + 'static>(
@@ -695,7 +695,11 @@ fn checked(p: S) {
 
         edit(&db, file, "let a = 1;", "let a = 100;");
         let checked = function(&db, file, "checked");
-        assert!(is_cached::<Option<Arc<Liveness>>>(&db, &checked, LIVENESS_KEY));
+        assert!(is_cached::<Option<Arc<Liveness>>>(
+            &db,
+            &checked,
+            LIVENESS_KEY
+        ));
         assert!(is_cached::<Option<Arc<BorrowCheckResult>>>(
             &db,
             &checked,
@@ -721,7 +725,9 @@ fn checked(p: S) {
         }
 
         let borrowck = checked.borrow_check_result(&db).unwrap();
-        let fresh = BorrowCheckContext::build_for(&db, &checked).unwrap().check();
+        let fresh = BorrowCheckContext::build_for(&db, &checked)
+            .unwrap()
+            .check();
         assert_eq!(borrowck.uses_of_moved_value, fresh.uses_of_moved_value);
         assert_eq!(
             borrowck.uses_of_uninitialized_variable,
@@ -756,7 +762,11 @@ fn checked(p: S) {
 
         edit(&db, file, "consume(p);", "consume(p);\n    let w = 2;");
         let checked = function(&db, file, "checked");
-        assert!(!is_cached::<Option<Arc<Liveness>>>(&db, &checked, LIVENESS_KEY));
+        assert!(!is_cached::<Option<Arc<Liveness>>>(
+            &db,
+            &checked,
+            LIVENESS_KEY
+        ));
         let liveness = checked.liveness(&db).unwrap();
         assert_eq!(liveness.dead_declarations.len(), 2);
         for dead in &liveness.dead_declarations {

@@ -4,12 +4,12 @@ use rover_db::RoverDb;
 use rover_db::cache::Deps;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::red::TreeOrigin;
 use rover_syntax::generated::nodes::{
     RsArrayType, RsConstParameter, RsConstant, RsDefaultParameterValue,
     RsExpressionCodeFragmentElement, RsFunction, RsPath, RsReplCodeFragmentElement,
     RsTypePathCodeFragmentElement, RsValuePathCodeFragmentElement, RsVariantDiscriminant,
 };
+use rover_syntax::red::TreeOrigin;
 
 pub use crate::psi::element::AnyRsInferenceContextOwner;
 use crate::psi::element::{AnyRsElement, FILE_KINDS, FromPsiNode, PsiElement, PsiNode, RsElement};
@@ -63,7 +63,10 @@ impl<O: RsInferenceContextOwner + ?Sized> RsInferenceContextOwnerExt for O {
             SyntaxKind::CONST_PARAMETER => any_element(psi.cast::<RsConstParameter>()?.expr(db)?),
             SyntaxKind::FUNCTION => any_element(psi.cast::<RsFunction>()?.block(db)?),
             SyntaxKind::VARIANT_DISCRIMINANT => {
-                let expr = psi.cast::<RsVariantDiscriminant>()?.syntax_node(db).expr()?;
+                let expr = psi
+                    .cast::<RsVariantDiscriminant>()?
+                    .syntax_node(db)
+                    .expr()?;
                 any_element(PsiNode::new(expr))
             }
             SyntaxKind::EXPRESSION_CODE_FRAGMENT_ELEMENT => {
@@ -100,7 +103,7 @@ fn is_injected(db: &RoverDb, element: &(impl PsiElement + ?Sized)) -> bool {
     let Some(RsFileBase::File(file)) = element.containing_file(db) else {
         return false;
     };
-    file.psi().as_ast().is_some_and(|root| {
-        matches!(root.syntax().origin(), TreeOrigin::Doctest { .. })
-    })
+    file.psi()
+        .as_ast()
+        .is_some_and(|root| matches!(root.syntax().origin(), TreeOrigin::Doctest { .. }))
 }

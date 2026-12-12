@@ -29,7 +29,9 @@ impl Scopes {
     }
 
     pub fn last(&self) -> &MirScope {
-        self.stack.last().expect("invariant: scope stack is not empty")
+        self.stack
+            .last()
+            .expect("invariant: scope stack is not empty")
     }
 
     pub fn scope_index(&self, scope: &Scope) -> Option<usize> {
@@ -38,12 +40,24 @@ impl Scopes {
 
     pub fn scopes(&self, reversed: bool) -> impl Iterator<Item = &MirScope> {
         let mut iter = self.stack.iter();
-        std::iter::from_fn(move || if reversed { iter.next_back() } else { iter.next() })
+        std::iter::from_fn(move || {
+            if reversed {
+                iter.next_back()
+            } else {
+                iter.next()
+            }
+        })
     }
 
     pub fn scopes_mut(&mut self, reversed: bool) -> impl Iterator<Item = &mut MirScope> {
         let mut iter = self.stack.iter_mut();
-        std::iter::from_fn(move || if reversed { iter.next_back() } else { iter.next() })
+        std::iter::from_fn(move || {
+            if reversed {
+                iter.next_back()
+            } else {
+                iter.next()
+            }
+        })
     }
 
     pub fn push_breakable(&mut self, scope: BreakableScope) {

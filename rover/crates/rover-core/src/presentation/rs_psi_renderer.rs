@@ -511,15 +511,15 @@ pub trait PsiRenderer {
             Some(RsStubLiteralKind::Boolean(value)) => {
                 sb.push_str(if value { "true" } else { "false" });
             }
-            Some(RsStubLiteralKind::Integer { value, .. }) => {
-                if let Some(value) = value {
-                    sb.push_str(&value.to_string());
-                }
+            Some(RsStubLiteralKind::Integer {
+                value: Some(value), ..
+            }) => {
+                sb.push_str(&value.to_string());
             }
-            Some(RsStubLiteralKind::Float { value, .. }) => {
-                if let Some(value) = value {
-                    push_jvm_double(sb, value);
-                }
+            Some(RsStubLiteralKind::Float {
+                value: Some(value), ..
+            }) => {
+                push_jvm_double(sb, value);
             }
             Some(RsStubLiteralKind::Char { value, is_byte }) => {
                 if is_byte {
@@ -543,7 +543,7 @@ pub trait PsiRenderer {
                 escape_rust_into(value.as_deref().unwrap_or_default(), sb, true);
                 sb.push('"');
             }
-            None => {}
+            Some(RsStubLiteralKind::Integer { .. } | RsStubLiteralKind::Float { .. }) | None => {}
         }
     }
 

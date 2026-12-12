@@ -5,7 +5,7 @@ use rover_syntax::generated::nodes::{RsDotExpr, RsExpr, RsIndexExpr, RsUnaryExpr
 use rustc_hash::FxHashMap;
 
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
-use crate::psi::ext::{PsiElementPsiNodeExt, RsExprRsUnaryExprExt, RsIndexExprExt, UnaryOperator};
+use crate::psi::ext::{RsExprRsUnaryExprExt, RsIndexExprExt, UnaryOperator};
 use crate::types::regions::{Scope, ScopeTree};
 
 /// A mapping from sub-expressions to their _extended_ lifetime as determined by the rules laid

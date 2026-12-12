@@ -21,6 +21,7 @@ pub struct Borrows {
 }
 
 impl Borrows {
+    #[allow(clippy::mutable_key_type)]
     pub fn new(
         borrow_set: Arc<BorrowSet>,
         borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<Arc<BorrowData>>>,
@@ -50,11 +51,9 @@ impl Borrows {
 
         // If the borrowed place is a local with no projections, all other borrows of this local must conflict.
         // This is purely an optimization, so we don't have to call `places_conflict` for every borrow.
-        if place.projections.is_empty() {
-            if !place.local.is_ref_to_static() {
-                for borrow in other_borrows_of_local {
-                    state.set_to(borrow.index, false);
-                }
+        if place.projections.is_empty() && !place.local.is_ref_to_static() {
+            for borrow in other_borrows_of_local {
+                state.set_to(borrow.index, false);
             }
         }
         // Projected places can only be checked for conflicts with `places_conflict`, which is not supported yet,
@@ -148,10 +147,10 @@ impl BorrowsExt for MirPlace {
         if let LocalsStateAtExit::SomeAreInvalidated {
             has_storage_dead_or_moved,
         } = locals_state_at_exit
+            && !has_storage_dead_or_moved.get(self.local.index)
+            && !self.local.mutability.is_mut()
         {
-            if !has_storage_dead_or_moved.get(self.local.index) && !self.local.mutability.is_mut() {
-                return true;
-            }
+            return true;
         }
 
         if let Some(MirProjectionElem::Deref) = self.projections.first() {

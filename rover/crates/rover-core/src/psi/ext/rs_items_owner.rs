@@ -68,11 +68,11 @@ pub trait RsItemsOwnerExt: RsItemsOwner {
     fn process_expanded_items_except_impls_and_uses(
         &self,
         db: &RoverDb,
-        mut processor: impl FnMut(&AnyRsItemElement) -> bool,
+        processor: impl FnMut(&AnyRsItemElement) -> bool,
     ) -> bool {
         self.expanded_items_except_impls_and_uses(db)
             .iter()
-            .any(|item| processor(item))
+            .any(processor)
     }
 
     fn expanded_items_except_impls_and_uses(&self, db: &RoverDb) -> Vec<AnyRsItemElement> {
@@ -228,10 +228,8 @@ fn process_item(
                 return true;
             }
         }
-        _ if AnyRsItemElement::can_cast(element.raw_kind()) => {
-            if processor(element) {
-                return true;
-            }
+        _ if AnyRsItemElement::can_cast(element.raw_kind()) && processor(element) => {
+            return true;
         }
         _ => {}
     }

@@ -192,14 +192,14 @@ impl PatternMatchingExt for PsiNode<RsPat> {
             RsPat::PatBox(pat) => {
                 let (expected, bm) = strip_references(&type_, def_bm);
                 fcx.write_pat_ty(self, expected.clone());
-                if let TyKind::Adt(adt) = expected.kind() {
-                    if expected.is_box(db) {
-                        let Some(boxed) = adt.type_arguments.first() else {
-                            return;
-                        };
-                        if let Some(inner) = pat.pat() {
-                            PsiNode::new(inner).extract_bindings(fcx, boxed.clone(), bm);
-                        }
+                if let TyKind::Adt(adt) = expected.kind()
+                    && expected.is_box(db)
+                {
+                    let Some(boxed) = adt.type_arguments.first() else {
+                        return;
+                    };
+                    if let Some(inner) = pat.pat() {
+                        PsiNode::new(inner).extract_bindings(fcx, boxed.clone(), bm);
                     }
                 }
             }
