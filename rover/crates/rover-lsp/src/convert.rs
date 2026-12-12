@@ -273,9 +273,11 @@ pub fn goto_response(
 
 pub fn symbol_kind(kind: IconKind) -> lsp::SymbolKind {
     match kind {
-        IconKind::Rust | IconKind::RustFile | IconKind::MainRs | IconKind::ModRs => {
-            lsp::SymbolKind::FILE
-        }
+        IconKind::Rust
+        | IconKind::Cargo
+        | IconKind::RustFile
+        | IconKind::MainRs
+        | IconKind::ModRs => lsp::SymbolKind::FILE,
         IconKind::Crate => lsp::SymbolKind::PACKAGE,
         IconKind::Module => lsp::SymbolKind::MODULE,
         IconKind::Trait => lsp::SymbolKind::INTERFACE,
