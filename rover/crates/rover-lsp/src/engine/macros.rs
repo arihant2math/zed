@@ -5,11 +5,12 @@ use rover_core::macros::{MacroExpansionRsPossibleMacroCallExt, parse_expanded_te
 use rover_core::psi::ext::{
     AnyRsPossibleMacroCall, RsPossibleMacroCall, RsPossibleMacroCallExt, RsPossibleMacroCallKind,
 };
-use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
 use rover_ide::actions::macro_expansion::{
-    MacroExpansionViewDetails, expand_macro_for_view_with_progress, get_macro_under_caret, show_macro_expansion_popup,
+    MacroExpansionViewDetails, expand_macro_for_view_with_progress, get_macro_under_caret,
+    show_macro_expansion_popup,
 };
 use rover_ide::framework::{Editor, FilePosition};
 

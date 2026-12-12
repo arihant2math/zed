@@ -21,7 +21,8 @@ use crate::engine::completion;
 use crate::protocol::ConsoleVariable;
 use crate::sandbox::Sandbox;
 
-/// The commands of a console, IntelliJ-Rust's `RsConsoleCodeFragmentContext`.
+/// The successfully executed commands of each console session, the context of its completion
+/// and analysis.
 #[derive(Debug, Default)]
 pub struct Consoles {
     contexts: Mutex<FxHashMap<String, RsConsoleCodeFragmentContext>>,
@@ -41,7 +42,7 @@ impl Consoles {
         self.contexts.lock().insert(session_id.to_owned(), context);
     }
 
-    /// `RsConsoleCommunication`: a successful command is added to the context, `:clear`
+    /// Records an executed command: a successful command is added to the context, `:clear`
     /// clears it.
     pub fn executed(&self, db: &RoverDb, session_id: &str, command: Option<&str>, success: bool) {
         let Some(command) = command.map(str::trim).filter(|it| !it.is_empty()) else {
@@ -78,7 +79,7 @@ impl Consoles {
         )
     }
 
-    /// The declarations of the commands, `RsConsoleVariablesView`.
+    /// The variables declared by the commands of the console.
     pub fn variables(&self, db: &RoverDb, session_id: &str) -> Vec<ConsoleVariable> {
         let Some(text) = self.commands_text(session_id) else {
             return Vec::new();

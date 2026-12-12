@@ -18,17 +18,17 @@ use rover_db::edit::{FileSystemEdit, WorkspaceEdit};
 use rover_ide::framework::{
     Annotation, CodeVisionEntry, FileRange, FoldingDescriptor, HighlightRange, HighlightSeverity,
     InlayHint, InlayHintKind, InlayHintPresentation, NavigationTarget, ParameterInfo,
-    ProblemDescriptor, ProblemHighlightType, ReadWriteAccess, StructureViewElement, UsageInfo,
+    ProblemHighlightType, ReadWriteAccess, StructureViewElement, UsageInfo,
 };
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 
 /// The source reported for diagnostics computed by the engine.
-pub const DIAGNOSTIC_SOURCE: &str = "rover";
+pub(crate) const DIAGNOSTIC_SOURCE: &str = "rover";
 
 // Files
 
-pub fn vfs_path(url: &lsp::Url) -> anyhow::Result<VfsPath> {
+pub(crate) fn vfs_path(url: &lsp::Url) -> anyhow::Result<VfsPath> {
     match url.scheme() {
         "file" => {
             let path = url
@@ -44,7 +44,7 @@ pub fn vfs_path(url: &lsp::Url) -> anyhow::Result<VfsPath> {
     }
 }
 
-pub fn url(path: &VfsPath) -> anyhow::Result<lsp::Url> {
+pub(crate) fn url(path: &VfsPath) -> anyhow::Result<lsp::Url> {
     match path {
         VfsPath::Local(path) => {
             lsp::Url::from_file_path(path).map_err(|()| anyhow!("cannot convert {path} to a URL"))
@@ -55,21 +55,21 @@ pub fn url(path: &VfsPath) -> anyhow::Result<lsp::Url> {
     }
 }
 
-pub fn file_url(db: &RoverDb, file_id: FileId) -> anyhow::Result<lsp::Url> {
+pub(crate) fn file_url(db: &RoverDb, file_id: FileId) -> anyhow::Result<lsp::Url> {
     let path = db
         .file_path(file_id)
         .ok_or_else(|| anyhow!("unknown file {file_id:?}"))?;
     url(&path)
 }
 
-pub fn file_id(db: &RoverDb, url: &lsp::Url) -> anyhow::Result<FileId> {
+pub(crate) fn file_id(db: &RoverDb, url: &lsp::Url) -> anyhow::Result<FileId> {
     let path = vfs_path(url)?;
     db.vfs()
         .file_id(&path)
         .ok_or_else(|| anyhow!("unknown file {url}"))
 }
 
-pub fn line_index(db: &RoverDb, file_id: FileId) -> anyhow::Result<Arc<LineIndex>> {
+pub(crate) fn line_index(db: &RoverDb, file_id: FileId) -> anyhow::Result<Arc<LineIndex>> {
     db.line_index(file_id)
         .ok_or_else(|| anyhow!("file {file_id:?} has no text"))
 }
@@ -78,7 +78,7 @@ pub fn line_index(db: &RoverDb, file_id: FileId) -> anyhow::Result<Arc<LineIndex
 
 /// The offset of `position`. Following the LSP specification, a column past the end of its
 /// line means the end of the line, and a line past the end of the text means the end of the text.
-pub fn offset(line_index: &LineIndex, position: lsp::Position) -> TextSize {
+pub(crate) fn offset(line_index: &LineIndex, position: lsp::Position) -> TextSize {
     let Some(line_range) = line_index.line_range(position.line) else {
         return line_index.len();
     };
@@ -98,27 +98,27 @@ pub fn offset(line_index: &LineIndex, position: lsp::Position) -> TextSize {
     offset.min(line_end)
 }
 
-pub fn text_range(line_index: &LineIndex, range: lsp::Range) -> anyhow::Result<TextRange> {
+pub(crate) fn text_range(line_index: &LineIndex, range: lsp::Range) -> anyhow::Result<TextRange> {
     let start = offset(line_index, range.start);
     let end = offset(line_index, range.end);
     TextRange::try_new(start, end).ok_or_else(|| anyhow!("invalid range {range:?}"))
 }
 
-pub fn position(line_index: &LineIndex, offset: TextSize) -> lsp::Position {
+pub(crate) fn position(line_index: &LineIndex, offset: TextSize) -> lsp::Position {
     let line_col = line_index
         .line_col_utf16(offset.min(line_index.len()))
         .expect("offsets up to the text length have a position");
     lsp::Position::new(line_col.line, line_col.col)
 }
 
-pub fn range(line_index: &LineIndex, range: TextRange) -> lsp::Range {
+pub(crate) fn range(line_index: &LineIndex, range: TextRange) -> lsp::Range {
     lsp::Range::new(
         position(line_index, range.start()),
         position(line_index, range.end()),
     )
 }
 
-pub fn location(db: &RoverDb, file_range: FileRange) -> anyhow::Result<lsp::Location> {
+pub(crate) fn location(db: &RoverDb, file_range: FileRange) -> anyhow::Result<lsp::Location> {
     let line_index = line_index(db, file_range.file_id)?;
     Ok(lsp::Location::new(
         file_url(db, file_range.file_id)?,
@@ -133,7 +133,7 @@ fn utf16_len(text: &str) -> u32 {
 
 // Diagnostics
 
-pub fn diagnostic_severity(severity: HighlightSeverity) -> Option<lsp::DiagnosticSeverity> {
+pub(crate) fn diagnostic_severity(severity: HighlightSeverity) -> Option<lsp::DiagnosticSeverity> {
     match severity {
         HighlightSeverity::Error => Some(lsp::DiagnosticSeverity::ERROR),
         HighlightSeverity::Warning => Some(lsp::DiagnosticSeverity::WARNING),
@@ -155,7 +155,7 @@ fn diagnostic_tags(
     }
 }
 
-pub fn diagnostic_code(code: &str) -> (lsp::NumberOrString, Option<lsp::CodeDescription>) {
+pub(crate) fn diagnostic_code(code: &str) -> (lsp::NumberOrString, Option<lsp::CodeDescription>) {
     let is_rustc_code = code.len() == 5
         && code.starts_with('E')
         && code[1..].bytes().all(|byte| byte.is_ascii_digit());
@@ -173,7 +173,10 @@ pub fn diagnostic_code(code: &str) -> (lsp::NumberOrString, Option<lsp::CodeDesc
 
 /// The diagnostic of an annotation, `None` for annotations that only highlight or only offer
 /// fixes at the caret.
-pub fn diagnostic(line_index: &LineIndex, annotation: &Annotation) -> Option<lsp::Diagnostic> {
+pub(crate) fn diagnostic(
+    line_index: &LineIndex,
+    annotation: &Annotation,
+) -> Option<lsp::Diagnostic> {
     let message = annotation.message.as_deref()?;
     if message.is_empty() || annotation.highlight_kind == Some(ProblemHighlightType::Information) {
         return None;
@@ -199,29 +202,9 @@ pub fn diagnostic(line_index: &LineIndex, annotation: &Annotation) -> Option<lsp
     })
 }
 
-/// The diagnostic of a problem found by an inspection of severity `default_severity`.
-pub fn problem_diagnostic(
-    line_index: &LineIndex,
-    problem: &ProblemDescriptor,
-    default_severity: HighlightSeverity,
-) -> Option<lsp::Diagnostic> {
-    if problem.highlight_type == ProblemHighlightType::Information {
-        return None;
-    }
-    let severity = diagnostic_severity(problem.highlight_type.severity(default_severity))?;
-    Some(lsp::Diagnostic {
-        range: range(line_index, problem.range),
-        severity: Some(severity),
-        source: Some(DIAGNOSTIC_SOURCE.to_owned()),
-        message: problem.description.clone(),
-        tags: diagnostic_tags(Some(problem.highlight_type)),
-        ..lsp::Diagnostic::default()
-    })
-}
-
 // Navigation
 
-pub fn location_link(
+pub(crate) fn location_link(
     db: &RoverDb,
     origin_selection_range: Option<lsp::Range>,
     target: &NavigationTarget,
@@ -240,7 +223,10 @@ pub fn location_link(
     })
 }
 
-pub fn target_location(db: &RoverDb, target: &NavigationTarget) -> anyhow::Result<lsp::Location> {
+pub(crate) fn target_location(
+    db: &RoverDb,
+    target: &NavigationTarget,
+) -> anyhow::Result<lsp::Location> {
     location(
         db,
         FileRange {
@@ -250,7 +236,7 @@ pub fn target_location(db: &RoverDb, target: &NavigationTarget) -> anyhow::Resul
     )
 }
 
-pub fn goto_response(
+pub(crate) fn goto_response(
     db: &RoverDb,
     origin_selection_range: Option<lsp::Range>,
     targets: &[NavigationTarget],
@@ -271,7 +257,7 @@ pub fn goto_response(
     }
 }
 
-pub fn symbol_kind(kind: IconKind) -> lsp::SymbolKind {
+pub(crate) fn symbol_kind(kind: IconKind) -> lsp::SymbolKind {
     match kind {
         IconKind::Rust
         | IconKind::Cargo
@@ -325,7 +311,7 @@ fn symbol_name(name: &str) -> String {
     }
 }
 
-pub fn document_symbol(
+pub(crate) fn document_symbol(
     line_index: &LineIndex,
     element: &StructureViewElement,
 ) -> lsp::DocumentSymbol {
@@ -356,7 +342,7 @@ pub fn document_symbol(
     }
 }
 
-pub fn workspace_symbol(
+pub(crate) fn workspace_symbol(
     db: &RoverDb,
     target: &NavigationTarget,
 ) -> anyhow::Result<lsp::WorkspaceSymbol> {
@@ -370,7 +356,7 @@ pub fn workspace_symbol(
     })
 }
 
-pub fn call_hierarchy_item(
+pub(crate) fn call_hierarchy_item(
     db: &RoverDb,
     target: &NavigationTarget,
 ) -> anyhow::Result<lsp::CallHierarchyItem> {
@@ -387,7 +373,10 @@ pub fn call_hierarchy_item(
     })
 }
 
-pub fn document_highlight(line_index: &LineIndex, usage: &UsageInfo) -> lsp::DocumentHighlight {
+pub(crate) fn document_highlight(
+    line_index: &LineIndex,
+    usage: &UsageInfo,
+) -> lsp::DocumentHighlight {
     let kind = match usage.access {
         Some(ReadWriteAccess::Write | ReadWriteAccess::ReadWrite) => {
             lsp::DocumentHighlightKind::WRITE
@@ -403,7 +392,7 @@ pub fn document_highlight(line_index: &LineIndex, usage: &UsageInfo) -> lsp::Doc
 
 // Presentation
 
-pub fn folding_range(
+pub(crate) fn folding_range(
     line_index: &LineIndex,
     descriptor: &FoldingDescriptor,
     line_folding_only: bool,
@@ -438,7 +427,7 @@ pub fn folding_range(
 }
 
 /// A selection range from `ranges`, ordered from the innermost.
-pub fn selection_range(
+pub(crate) fn selection_range(
     line_index: &LineIndex,
     ranges: &[TextRange],
 ) -> Option<lsp::SelectionRange> {
@@ -502,7 +491,7 @@ fn inlay_hint_parts(
     Ok(())
 }
 
-pub fn inlay_hint(
+pub(crate) fn inlay_hint(
     db: &RoverDb,
     line_index: &LineIndex,
     hint: &InlayHint,
@@ -545,9 +534,9 @@ pub fn inlay_hint(
 }
 
 /// The command Zed shows as a list of locations.
-pub const SHOW_REFERENCES_COMMAND: &str = "rust-analyzer.showReferences";
+pub(crate) const SHOW_REFERENCES_COMMAND: &str = "rust-analyzer.showReferences";
 
-pub fn code_lens(
+pub(crate) fn code_lens(
     db: &RoverDb,
     line_index: &LineIndex,
     uri: &lsp::Url,
@@ -579,7 +568,7 @@ pub fn code_lens(
     })
 }
 
-pub fn signature_help(info: &ParameterInfo) -> lsp::SignatureHelp {
+pub(crate) fn signature_help(info: &ParameterInfo) -> lsp::SignatureHelp {
     let signatures = info
         .items
         .iter()
@@ -616,7 +605,7 @@ pub fn signature_help(info: &ParameterInfo) -> lsp::SignatureHelp {
 
 // Edits
 
-pub fn text_edits(line_index: &LineIndex, edit: &TextEdit) -> Vec<lsp::TextEdit> {
+pub(crate) fn text_edits(line_index: &LineIndex, edit: &TextEdit) -> Vec<lsp::TextEdit> {
     edit.iter()
         .map(|indel| lsp::TextEdit::new(range(line_index, indel.delete), indel.insert.clone()))
         .collect()
@@ -630,7 +619,10 @@ fn text_document_edit(uri: lsp::Url, edits: Vec<lsp::TextEdit>) -> lsp::Document
 }
 
 /// The LSP edit performing `edit`: the text edits first, then the file system operations.
-pub fn workspace_edit(db: &RoverDb, edit: &WorkspaceEdit) -> anyhow::Result<lsp::WorkspaceEdit> {
+pub(crate) fn workspace_edit(
+    db: &RoverDb,
+    edit: &WorkspaceEdit,
+) -> anyhow::Result<lsp::WorkspaceEdit> {
     let mut operations = Vec::new();
     for (&file_id, text_edit) in &edit.text_edits {
         if text_edit.is_empty() {
@@ -699,7 +691,7 @@ pub fn workspace_edit(db: &RoverDb, edit: &WorkspaceEdit) -> anyhow::Result<lsp:
 
 /// The semantic token type and modifiers of a color, aligned with Zed's
 /// `semantic_token_rules.json` for Rust.
-pub fn semantic_token(color: RsColor) -> (&'static str, &'static [&'static str]) {
+pub(crate) fn semantic_token(color: RsColor) -> (&'static str, &'static [&'static str]) {
     match color {
         RsColor::Variable => ("variable", &[]),
         RsColor::MutBinding => ("variable", &["mutable"]),
@@ -760,7 +752,7 @@ pub fn semantic_token(color: RsColor) -> (&'static str, &'static [&'static str])
 
 /// The token types of the legend, in order: the ones of Zed's `semantic_token_rules.json` for
 /// Rust and the additive ones of Rover.
-pub const TOKEN_TYPES: &[&str] = &[
+pub(crate) const TOKEN_TYPES: &[&str] = &[
     "variable",
     "parameter",
     "selfKeyword",
@@ -804,7 +796,7 @@ pub const TOKEN_TYPES: &[&str] = &[
 ];
 
 /// The token modifiers of the legend, in order.
-pub const TOKEN_MODIFIERS: &[&str] = &[
+pub(crate) const TOKEN_MODIFIERS: &[&str] = &[
     "mutable",
     "constant",
     "declaration",
@@ -837,11 +829,9 @@ static LEGEND: LazyLock<Legend> = LazyLock::new(|| {
         .into_iter()
         .map(|color| {
             let (token_type, token_modifiers) = semantic_token(color);
-            let bitset = token_modifiers
-                .iter()
-                .fold(0u32, |bitset, modifier| {
-                    bitset | 1 << index_of(TOKEN_MODIFIERS, modifier)
-                });
+            let bitset = token_modifiers.iter().fold(0u32, |bitset, modifier| {
+                bitset | 1 << index_of(TOKEN_MODIFIERS, modifier)
+            });
             (color, (index_of(TOKEN_TYPES, token_type) as u32, bitset))
         })
         .collect();
@@ -860,7 +850,7 @@ static LEGEND: LazyLock<Legend> = LazyLock::new(|| {
     }
 });
 
-pub fn semantic_tokens_legend() -> lsp::SemanticTokensLegend {
+pub(crate) fn semantic_tokens_legend() -> lsp::SemanticTokensLegend {
     LEGEND.legend.clone()
 }
 
@@ -912,7 +902,7 @@ fn flatten_highlights(mut highlights: Vec<HighlightRange>) -> Vec<HighlightRange
 
 /// Encodes highlights as LSP semantic tokens, splitting multi-line highlights into one token
 /// per line.
-pub fn semantic_tokens(
+pub(crate) fn semantic_tokens(
     line_index: &LineIndex,
     highlights: Vec<HighlightRange>,
 ) -> lsp::SemanticTokens {

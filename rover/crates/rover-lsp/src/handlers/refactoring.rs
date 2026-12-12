@@ -17,10 +17,9 @@ use crate::protocol::{
     ChangeSignatureInput, ChooserCandidate, ExpressionChooserData, ExpressionChooserStep,
     ExtractFunctionInput, FunctionVisibility, LspLocation, LspPosition, LspRange,
     RefactoringApplyParams, RefactoringApplyResult, RefactoringApplyStatus, RefactoringKind,
-    RefactoringPrepare, RefactoringPrepareData, RefactoringPrepareParams,
-    RefactoringPrepareResult, RefactoringUserInput, RefactoringValidate,
-    RefactoringValidateParams, RefactoringValidateResult, SuggestedRefactoringApplyParams,
-    SuggestedRefactoringApplyResult,
+    RefactoringPrepare, RefactoringPrepareData, RefactoringPrepareParams, RefactoringPrepareResult,
+    RefactoringUserInput, RefactoringValidate, RefactoringValidateParams,
+    RefactoringValidateResult, SuggestedRefactoringApplyParams, SuggestedRefactoringApplyResult,
 };
 use crate::state::RefactoringSession;
 
@@ -100,8 +99,7 @@ fn visibility_prefix(visibility: &str) -> String {
     }
 }
 
-/// The signature `rover/refactoring/validate` previews for Change Signature, IntelliJ-Rust's
-/// `RsChangeFunctionSignatureConfig.signature`.
+/// The signature `rover/refactoring/validate` previews for Change Signature.
 pub fn change_signature_preview(input: &ChangeSignatureInput) -> String {
     let mut preview = visibility_prefix(&input.visibility);
     if input.is_async {
@@ -115,7 +113,11 @@ pub fn change_signature_preview(input: &ChangeSignatureInput) -> String {
         .iter()
         .map(|parameter| format!("{}: {}", parameter.pattern.trim(), parameter.ty.trim()))
         .collect();
-    preview.push_str(&format!("fn {}({})", input.name.trim(), parameters.join(", ")));
+    preview.push_str(&format!(
+        "fn {}({})",
+        input.name.trim(),
+        parameters.join(", ")
+    ));
     let return_type = input.return_type.trim();
     if !return_type.is_empty() && return_type != "()" {
         preview.push_str(&format!(" -> {return_type}"));
@@ -200,8 +202,12 @@ pub fn check_input(
             check_identifier(input.name.trim(), "struct")?;
             Ok(None)
         }
-        (RefactoringPrepareData::MemberChooser(data), RefactoringUserInput::MemberChooser(input)) => {
-            if input.selected.is_empty() && !data.allow_empty_selection && !data.members.is_empty() {
+        (
+            RefactoringPrepareData::MemberChooser(data),
+            RefactoringUserInput::MemberChooser(input),
+        ) => {
+            if input.selected.is_empty() && !data.allow_empty_selection && !data.members.is_empty()
+            {
                 return Err("Select at least one member".to_owned());
             }
             Ok(None)
@@ -312,7 +318,14 @@ pub(crate) fn prepare(
     let session_id = cx.state.next_id();
     cx.state.refactorings.lock().insert(
         session_id.clone(),
-        RefactoringSession::new(params.kind, selection, files, text, step.clone(), confirm_only),
+        RefactoringSession::new(
+            params.kind,
+            selection,
+            files,
+            text,
+            step.clone(),
+            confirm_only,
+        ),
     );
     Ok(RefactoringPrepareResult::Ready {
         session_id,

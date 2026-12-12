@@ -13,7 +13,9 @@ use rover_cargo::toolchain::{RsToolchainBase, get_toolchain, suggest};
 use rover_db::RoverDb;
 use rover_db::edit::WorkspaceEdit;
 use rover_ide::actions::RsCreateCrateAction;
-use rover_ide::framework::refactoring::{CargoNewCrateData, CargoNewCrateSettings, CargoNewCrateUi};
+use rover_ide::framework::refactoring::{
+    CargoNewCrateData, CargoNewCrateSettings, CargoNewCrateUi,
+};
 use rover_ide::refactoring::move_::get_owning_mod_at_default_location;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::text_edit::TextEdit;
@@ -57,8 +59,8 @@ pub fn templates(db: &RoverDb) -> NewProjectTemplatesResult {
 
 pub fn validate(params: &NewProjectParams) -> NewProjectValidateResult {
     let toolchain = toolchain_at(params.toolchain_path.as_deref());
-    let needs_cargo_generate = creation::template(params)
-        .is_ok_and(|template| template.as_custom().is_some());
+    let needs_cargo_generate =
+        creation::template(params).is_ok_and(|template| template.as_custom().is_some());
     let installed = needs_cargo_generate && cargo_generate_installed(toolchain.as_ref());
     let result = creation::validate_project(params, installed || !needs_cargo_generate);
     if result.valid && toolchain.is_none() {
@@ -71,8 +73,7 @@ pub fn validate(params: &NewProjectParams) -> NewProjectValidateResult {
     result
 }
 
-/// Creates the project with `cargo init` or `cargo generate`, IntelliJ-Rust's
-/// `RsDirectoryProjectGenerator`.
+/// Creates the project with `cargo init` or `cargo generate`.
 pub fn create(params: &NewProjectParams) -> Result<String, String> {
     let template = creation::template(params)?;
     let toolchain =
@@ -183,7 +184,11 @@ pub fn create_crate(db: &RoverDb, parent: &VfsPath, name: &str, binary: bool) ->
 
 /// `mod name;` in the module owning `directory`: its `mod.rs` or sibling `<directory>.rs`, or
 /// the crate root in it.
-pub fn attach_module(db: &RoverDb, directory: &VfsPath, name: &str) -> Result<WorkspaceEdit, String> {
+pub fn attach_module(
+    db: &RoverDb,
+    directory: &VfsPath,
+    name: &str,
+) -> Result<WorkspaceEdit, String> {
     let owner = get_owning_mod_at_default_location(db, directory)
         .and_then(|file| file.file_id())
         .or_else(|| {
@@ -207,7 +212,10 @@ pub fn attach_module(db: &RoverDb, directory: &VfsPath, name: &str) -> Result<Wo
         .filter(|child| SyntaxKind::from_raw(child.kind()) == Some(SyntaxKind::MOD_DECL_ITEM))
         .last();
     let edit = match last_module {
-        Some(module) => TextEdit::insert(module.text_range().end(), format!("\n{}", declaration.trim_end())),
+        Some(module) => TextEdit::insert(
+            module.text_range().end(),
+            format!("\n{}", declaration.trim_end()),
+        ),
         None => TextEdit::insert(0.into(), format!("{declaration}\n")),
     };
     let mut workspace_edit = WorkspaceEdit::new();

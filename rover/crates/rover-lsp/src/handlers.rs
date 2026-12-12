@@ -36,13 +36,14 @@ use crate::config::ExternalLinterOptions;
 use crate::convert;
 use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::protocol::{
-    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoProfileInfo, CargoRunTargetParams, CargoWorkspaceResult,
-    ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, DebugTarget, EditActionResult,
-    ExpandMacro, ExpandMacroParams, ExpandedMacro, ExpressionType, ExpressionTypeInfo,
-    ExpressionTypeParams, ExpressionTypeResult, ExternalDocs, ExternalDocsUrls, FeatureState,
-    FindUsages, GotoSuper, GotoSuperResult, InstallCargoGenerateResult, JoinLines, JoinLinesParams,
-    MacroExpansion, MoveDirection, MoveStatement, MoveStatementParams, NewParameterValue,
-    NewProjectParams, NewProjectTemplatesResult, NewProjectValidateResult, NextestDebugTargets,
+    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoAttachCandidate, CargoProfileInfo,
+    CargoRunTargetParams, CargoWorkspaceResult, ConfigureCargoFeaturesArgs, ConsoleVariable,
+    CreateCrateResult, DebugTarget, EditActionResult, ExpandMacro, ExpandMacroParams,
+    ExpandedMacro, ExpressionType, ExpressionTypeInfo, ExpressionTypeParams, ExpressionTypeResult,
+    ExternalDocs, ExternalDocsUrls, FeatureState, FindUsages, GotoSuper, GotoSuperResult,
+    InstallCargoGenerateResult, JoinLines, JoinLinesParams, MacroExpansion, MoveDirection,
+    MoveStatement, MoveStatementParams, NewParameterValue, NewProjectParams,
+    NewProjectTemplatesResult, NewProjectValidateResult, NextestDebugTargets,
     NextestDebugTargetsParams, NextestRerunFailed, NextestRerunFailedParams,
     OPEN_EXTERNAL_DOC_COMMAND, ParentModule, PasteKind, PasteMode, PasteTransform,
     PasteTransformParams, PasteTransformResult, RefactoringKind, RefactoringPrepareData,
@@ -533,7 +534,11 @@ pub trait EngineHooks: Send + Sync + 'static {
 
     /// Runs an interactive refactoring in the sandbox up to the first step the user did not
     /// answer yet.
-    fn run_refactoring(&self, sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
+    fn run_refactoring(
+        &self,
+        sandbox: &Sandbox,
+        run: &RefactoringRun<'_>,
+    ) -> RefactoringRunOutcome {
         RefactoringRunOutcome::NotApplicable("The refactoring is not available here".to_owned())
     }
 
@@ -590,7 +595,11 @@ pub trait EngineHooks: Send + Sync + 'static {
     }
 
     /// Uploads the code of `selection` to the playground, returning its URL.
-    fn share_in_playground(&self, db: &Arc<RoverDb>, selection: FileRange) -> Result<String, String> {
+    fn share_in_playground(
+        &self,
+        db: &Arc<RoverDb>,
+        selection: FileRange,
+    ) -> Result<String, String> {
         Err("Sharing code is not supported".to_owned())
     }
 
@@ -828,7 +837,7 @@ pub struct RequestContext<'a, 'db> {
     pub db: &'a DbSnapshot<'db>,
     pub hooks: &'a dyn EngineHooks,
     pub client: &'a ClientConfig,
-    pub state: &'a SharedState,
+    pub(crate) state: &'a SharedState,
 }
 
 impl RequestContext<'_, '_> {
@@ -891,7 +900,7 @@ pub struct ExclusiveContext<'a> {
     pub sandbox: &'a Sandbox,
     pub hooks: &'a dyn EngineHooks,
     pub client: &'a ClientConfig,
-    pub state: &'a SharedState,
+    pub(crate) state: &'a SharedState,
 }
 
 impl ExclusiveContext<'_> {
@@ -982,7 +991,7 @@ impl ExclusiveContext<'_> {
 pub struct SyncContext<'a> {
     pub db: &'a Arc<RoverDb>,
     pub hooks: &'a dyn EngineHooks,
-    pub state: &'a SharedState,
+    pub(crate) state: &'a SharedState,
 }
 
 /// What a handler running on a thread of its own sees: it may block, on processes or on the
@@ -991,7 +1000,7 @@ pub struct SlowContext<'a> {
     pub db: &'a Arc<RoverDb>,
     pub hooks: &'a dyn EngineHooks,
     pub client: &'a ClientConfig,
-    pub state: &'a SharedState,
+    pub(crate) state: &'a SharedState,
 }
 
 impl SlowContext<'_> {
@@ -1007,12 +1016,12 @@ impl SlowContext<'_> {
             client: self.client,
             state: self.state,
         };
-        snapshot
-            .run(|_| f(&cx))
-            .map_err(|_| anyhow!(LspError {
+        snapshot.run(|_| f(&cx)).map_err(|_| {
+            anyhow!(LspError {
                 code: error_code::CONTENT_MODIFIED,
                 message: "the document changed".to_owned(),
-            }))?
+            })
+        })?
     }
 }
 
@@ -1297,7 +1306,10 @@ fn code_action(
         let unused_imports = cx.state.unused_imports.lock();
         let reported = unused_imports
             .iter()
-            .filter(|(uri, _)| cx.file_id(uri).is_ok_and(|file_id| file_id == range.file_id))
+            .filter(|(uri, _)| {
+                cx.file_id(uri)
+                    .is_ok_and(|file_id| file_id == range.file_id)
+            })
             .flat_map(|(_, diagnostics)| diagnostics.iter().cloned());
         context.diagnostics.extend(reported);
     }
@@ -1348,8 +1360,7 @@ fn code_lens(
     Ok(Some(lenses))
 }
 
-/// The code lens of a Cargo manifest, IntelliJ-Rust's `CargoFeatureLineMarkerProvider` and
-/// `CargoCrateDocLineMarkerProvider`.
+/// The code lens of a Cargo manifest: a feature toggle, the feature settings or a docs link.
 fn cargo_lens(line_index: &LineIndex, lens: &CargoLens) -> lsp::CodeLens {
     let command = match &lens.kind {
         CargoLensKind::Feature {

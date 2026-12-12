@@ -23,7 +23,7 @@ use crate::protocol::{
 use crate::server::Notifier;
 
 /// What all handlers share, whichever thread they run on.
-pub struct SharedState {
+pub(crate) struct SharedState {
     pub notifier: Notifier,
     pub refactorings: Mutex<RefactoringSessions>,
     pub linter: Mutex<LinterTracker>,
@@ -57,7 +57,7 @@ impl SharedState {
 /// An interactive refactoring between `rover/refactoring/prepare` and the `apply` that
 /// completes it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RefactoringSession {
+pub(crate) struct RefactoringSession {
     pub kind: RefactoringKind,
     pub selection: FileRange,
     pub files: Vec<FileId>,
@@ -107,7 +107,7 @@ impl RefactoringSession {
 /// The refactoring sessions, short-lived: they expire after a while and the oldest ones are
 /// dropped when there are too many.
 #[derive(Debug, Default)]
-pub struct RefactoringSessions {
+pub(crate) struct RefactoringSessions {
     sessions: FxHashMap<String, RefactoringSession>,
 }
 
@@ -145,7 +145,12 @@ impl RefactoringSessions {
     }
 
     /// Records that the user answered the current step and is shown `step` next.
-    pub fn advance(&mut self, id: &str, answers: Vec<RefactoringUserInput>, step: RefactoringPrepareData) {
+    pub fn advance(
+        &mut self,
+        id: &str,
+        answers: Vec<RefactoringUserInput>,
+        step: RefactoringPrepareData,
+    ) {
         if let Some(session) = self.sessions.get_mut(id) {
             session.answers = answers;
             session.step = step;
@@ -159,10 +164,10 @@ impl RefactoringSessions {
     }
 }
 
-/// The state of the external linter, IntelliJ-Rust's `RsExternalLinterWidget` and
-/// `RsExternalLinterSlowRunNotifier`.
+/// The state of the external linter: whether it is running, how long its last runs took and
+/// whether they were slow enough to warn about.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LinterTracker {
+pub(crate) struct LinterTracker {
     pub options: ExternalLinterOptions,
     pub in_progress: bool,
     last_duration_ms: Option<u64>,
@@ -227,7 +232,7 @@ pub struct SuggestedRefactoring {
 
 /// The suggested refactorings by id, at most one per file.
 #[derive(Debug, Default)]
-pub struct SuggestedRefactorings {
+pub(crate) struct SuggestedRefactorings {
     by_id: FxHashMap<String, SuggestedRefactoring>,
 }
 

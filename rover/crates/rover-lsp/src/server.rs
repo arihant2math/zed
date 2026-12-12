@@ -35,22 +35,20 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::convert;
-use crate::handlers::{
-    self, Edited, EngineHooks, ExclusiveContext, LspError, RequestContext, SlowContext,
-    SyncContext,
-};
 use crate::config::{self, InitializationOptions};
+use crate::convert;
 use crate::handlers::console::FinishedExecution;
-use crate::protocol::{
-    Banner, BannerState, BannerStateParams, CancelFlycheck, ClearFlycheck,
-    FLYCHECK_PROGRESS_TOKEN, Health, LinterStatusNotification, REFRESH_CARGO_COMMAND,
-    RunFlycheck, RunFlycheckParams, ServerStatusNotification, ServerStatusParams,
-    SuggestedRefactoringNotification, SuggestedRefactoringParams, TOGGLE_CARGO_FEATURE_COMMAND,
-    UnusedImportsData,
+use crate::handlers::{
+    self, Edited, EngineHooks, ExclusiveContext, LspError, RequestContext, SlowContext, SyncContext,
 };
-use crate::state::{SharedState, SuggestedRefactoring};
+use crate::protocol::{
+    Banner, BannerState, BannerStateParams, CancelFlycheck, ClearFlycheck, FLYCHECK_PROGRESS_TOKEN,
+    Health, LinterStatusNotification, REFRESH_CARGO_COMMAND, RunFlycheck, RunFlycheckParams,
+    ServerStatusNotification, ServerStatusParams, SuggestedRefactoringNotification,
+    SuggestedRefactoringParams, TOGGLE_CARGO_FEATURE_COMMAND, UnusedImportsData,
+};
 use crate::sandbox::Sandbox;
+use crate::state::{SharedState, SuggestedRefactoring};
 use crate::transport::{
     Connection, Message, Notification, Request, RequestId, Response, ResponseError, error_code,
 };
@@ -751,8 +749,7 @@ impl Server {
             return true;
         }
         !self.documents.contains_key(&uri)
-            && convert::vfs_path(&uri)
-                .is_ok_and(|path| config::is_ignored_document(&path, None))
+            && convert::vfs_path(&uri).is_ok_and(|path| config::is_ignored_document(&path, None))
     }
 
     fn initialize(&mut self, request: Request) {
@@ -1144,15 +1141,24 @@ impl Server {
         let shared = self.shared.clone();
         let sender = self.task_sender.clone();
         self.pool.spawn(move || {
-            let suggestion = execute(&db, &*hooks, &client, &shared, revision, "suggestion", |cx| {
-                let Some(refactoring) = cx.hooks.suggested_refactoring(cx.db, file_id, &old_text)
-                else {
-                    return Ok(None);
-                };
-                let line_index = cx.line_index(refactoring.range.file_id)?;
-                let range = convert::range(&line_index, refactoring.range.range);
-                Ok(Some((refactoring, range)))
-            });
+            let suggestion = execute(
+                &db,
+                &*hooks,
+                &client,
+                &shared,
+                revision,
+                "suggestion",
+                |cx| {
+                    let Some(refactoring) =
+                        cx.hooks.suggested_refactoring(cx.db, file_id, &old_text)
+                    else {
+                        return Ok(None);
+                    };
+                    let line_index = cx.line_index(refactoring.range.file_id)?;
+                    let range = convert::range(&line_index, refactoring.range.range);
+                    Ok(Some((refactoring, range)))
+                },
+            );
             if let Ok(suggestion) = suggestion {
                 let _ = sender.send(Task::Suggested {
                     uri,
@@ -1549,15 +1555,23 @@ impl Server {
             if superseded.load(Ordering::Acquire) {
                 return;
             }
-            let diagnostics = execute(&db, &*hooks, &client, &shared, revision, "diagnostics", |cx| {
-                let line_index = cx.line_index(file_id)?;
-                Ok(cx
-                    .hooks
-                    .diagnostics(cx.db, file_id)
-                    .iter()
-                    .filter_map(|annotation| convert::diagnostic(&line_index, annotation))
-                    .collect())
-            });
+            let diagnostics = execute(
+                &db,
+                &*hooks,
+                &client,
+                &shared,
+                revision,
+                "diagnostics",
+                |cx| {
+                    let line_index = cx.line_index(file_id)?;
+                    Ok(cx
+                        .hooks
+                        .diagnostics(cx.db, file_id)
+                        .iter()
+                        .filter_map(|annotation| convert::diagnostic(&line_index, annotation))
+                        .collect())
+                },
+            );
             match diagnostics {
                 Ok(diagnostics) => {
                     let _ = sender.send(Task::Diagnostics {
@@ -1960,7 +1974,10 @@ impl RequestDispatcher<'_> {
 
     /// Handles the request on a thread of its own, for requests waiting on processes or on
     /// the network.
-    pub(crate) fn on_slow<R: lsp::request::Request>(&mut self, handler: SlowHandler<R>) -> &mut Self {
+    pub(crate) fn on_slow<R: lsp::request::Request>(
+        &mut self,
+        handler: SlowHandler<R>,
+    ) -> &mut Self {
         if let Some((id, params)) = self.parse::<R>() {
             self.server.spawn_slow(id, R::METHOD, move |cx| {
                 handler(cx, params).map(|result| Outcome::Response(to_value(result)))

@@ -27,8 +27,8 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::toml_syntax::{TomlKeySegment, TomlTableHeader};
 use rover_toml::toml::{
-    CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider,
-    CargoFeatureNavigationHandler, UtilTomlTableHeaderExt,
+    CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider, CargoFeatureNavigationHandler,
+    UtilTomlTableHeaderExt,
 };
 use rustc_hash::FxHashSet;
 
@@ -159,7 +159,7 @@ fn project_info(project: &CargoProject) -> CargoProjectInfo {
     }
 }
 
-/// The Cargo projects, sorted by name, IntelliJ-Rust's `CargoProjectTreeStructure`.
+/// The Cargo projects, sorted by name, with their status and workspace packages.
 pub fn workspace(db: &RoverDb) -> CargoWorkspaceResult {
     let Some(service) = db.cargo_projects() else {
         return CargoWorkspaceResult::default();
@@ -289,7 +289,7 @@ pub fn attach_candidates(db: &RoverDb) -> Vec<CargoAttachCandidate> {
         .collect()
 }
 
-/// IntelliJ-Rust's `ToggleFeatureAction`.
+/// Toggles a feature of a workspace package; `false` if there is no such package.
 pub fn toggle_feature(db: &RoverDb, args: &ToggleCargoFeatureArgs) -> bool {
     let Some(service) = db.cargo_projects() else {
         return false;
@@ -472,8 +472,8 @@ fn is_rust_or_manifest(path: &VfsPath) -> bool {
     path.name().ends_with(".rs") || path.name() == "Cargo.toml"
 }
 
-/// The banners of the open files, IntelliJ-Rust's `NoCargoProjectNotificationProvider` and
-/// `MissingToolchainNotificationProvider`.
+/// The banners of the open files: a missing toolchain or standard library, and files outside
+/// every Cargo project.
 pub fn banners(db: &RoverDb, open_files: &[FileId]) -> Vec<Banner> {
     let files: Vec<(FileId, VfsPath)> = open_files
         .iter()
@@ -577,7 +577,7 @@ pub fn configure_toolchain(
     Ok(())
 }
 
-/// How to start `evcxr` for the console, IntelliJ-Rust's `RsConsoleRunner.createCommandLine`.
+/// How to start `evcxr` for the console of the project with the manifest `manifest_path`.
 pub fn console_launch(
     db: &RoverDb,
     manifest_path: Option<&str>,

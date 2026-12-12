@@ -36,13 +36,12 @@ use crate::handlers::{
 use crate::protocol::{
     Banner, BannerKind, CargoProjectsChanged, CargoProjectsChangedParams, CargoRunTargetParams,
     CargoRunnableArgs, ChangeSignatureInput, ChangeSignatureParameter, ChooserCandidate,
-    ConsoleOutputParams, ConsoleStream, ConsoleVariable, CreateCrateResult,
-    ExecutionFinished, ExpressionChooserData, ExpressionChooserInput, ExpressionChooserStep,
-    FeatureState, InstallCargoGenerateResult, LinterStatusParams, MemberChooserData,
-    MemberChooserInput, NewParameterValue, NewProjectParams, PasteKind, PasteMode,
-    RefactoringKind, RefactoringPrepareData, RefactoringUserInput, Runnable, RunnableArgs,
-    SuggestedParameter, SuggestedRefactoringKind, SuggestedRefactoringParams,
-    ToggleCargoFeatureArgs,
+    ConsoleOutputParams, ConsoleStream, ConsoleVariable, CreateCrateResult, ExecutionFinished,
+    ExpressionChooserData, ExpressionChooserInput, ExpressionChooserStep, FeatureState,
+    InstallCargoGenerateResult, LinterStatusParams, MemberChooserData, MemberChooserInput,
+    NewParameterValue, NewProjectParams, PasteKind, PasteMode, RefactoringKind,
+    RefactoringPrepareData, RefactoringUserInput, Runnable, RunnableArgs, SuggestedParameter,
+    SuggestedRefactoringKind, SuggestedRefactoringParams, ToggleCargoFeatureArgs,
 };
 use crate::sandbox::Sandbox;
 use crate::server::Notifier;
@@ -300,7 +299,11 @@ impl EngineHooks for ProtocolHooks {
         if mode == PasteMode::AutoImport || !pasted_text.starts_with('{') {
             return None;
         }
-        let edit = insertion(range.file_id, u32::from(range.range.start()), "struct Root {}\n");
+        let edit = insertion(
+            range.file_id,
+            u32::from(range.range.start()),
+            "struct Root {}\n",
+        );
         Some((
             SourceChange {
                 edit,
@@ -324,7 +327,11 @@ impl EngineHooks for ProtocolHooks {
         })
     }
 
-    fn share_in_playground(&self, _db: &Arc<RoverDb>, _selection: FileRange) -> Result<String, String> {
+    fn share_in_playground(
+        &self,
+        _db: &Arc<RoverDb>,
+        _selection: FileRange,
+    ) -> Result<String, String> {
         Ok("https://play.rust-lang.org/?version=stable&edition=2021&gist=42".into())
     }
 
@@ -369,8 +376,14 @@ impl EngineHooks for ProtocolHooks {
         }
     }
 
-    fn run_refactoring(&self, sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
-        self.steps.lock().push(format!("{:?}/{}", run.kind, run.answers.len()));
+    fn run_refactoring(
+        &self,
+        sandbox: &Sandbox,
+        run: &RefactoringRun<'_>,
+    ) -> RefactoringRunOutcome {
+        self.steps
+            .lock()
+            .push(format!("{:?}/{}", run.kind, run.answers.len()));
         let file_id = run.selection.file_id;
         let done = || {
             RefactoringRunOutcome::Done(RefactoringChange {
@@ -418,7 +431,10 @@ impl EngineHooks for ProtocolHooks {
                 ]),
             },
             RefactoringKind::ImplementMembers => done(),
-            _ => RefactoringRunOutcome::NotApplicable(format!("{:?} is not available here", run.kind)),
+            _ => RefactoringRunOutcome::NotApplicable(format!(
+                "{:?} is not available here",
+                run.kind
+            )),
         }
     }
 
@@ -469,7 +485,10 @@ impl EngineHooks for ProtocolHooks {
         _db: &Arc<RoverDb>,
         _manifest_path: Option<&str>,
     ) -> Result<ConsoleLaunch, ConsoleLaunchError> {
-        self.evcxr.lock().clone().ok_or(ConsoleLaunchError::EvcxrNotInstalled)
+        self.evcxr
+            .lock()
+            .clone()
+            .ok_or(ConsoleLaunchError::EvcxrNotInstalled)
     }
 
     fn console_executed(
@@ -558,12 +577,18 @@ fn config_schema_describes_the_initialization_options() {
     assert_eq!(linter["tool"]["enum"], json!(["cargoCheck", "clippy"]));
     assert_eq!(linter["runOnTheFly"]["default"], true);
     assert_eq!(linter["maxDurationMs"]["default"], 3000);
-    assert_eq!(properties["procMacros"]["properties"]["attributes"]["default"], true);
+    assert_eq!(
+        properties["procMacros"]["properties"]["attributes"]["default"],
+        true
+    );
     assert_eq!(
         properties["codeVision"]["properties"]["referencesSlow"]["default"],
         false
     );
-    assert_eq!(properties["toolchainPath"]["type"], json!(["string", "null"]));
+    assert_eq!(
+        properties["toolchainPath"]["type"],
+        json!(["string", "null"])
+    );
     let cargo = &properties["cargo"]["properties"];
     assert_eq!(cargo["features"]["default"], "default");
     assert_eq!(cargo["autoReload"]["default"], true);
@@ -737,7 +762,11 @@ fn semantic_token_legend_follows_the_zed_rules() {
     ] {
         assert!(types.contains(&name), "missing token type {name}");
     }
-    let modifiers: Vec<&str> = legend.token_modifiers.iter().map(|it| it.as_str()).collect();
+    let modifiers: Vec<&str> = legend
+        .token_modifiers
+        .iter()
+        .map(|it| it.as_str())
+        .collect();
     assert_eq!(modifiers, convert::TOKEN_MODIFIERS);
     for (color, token_type, token_modifiers) in [
         (RsColor::Variable, "variable", &[][..]),
@@ -878,7 +907,10 @@ fn cargo_requests() {
         json!({ "attached": true })
     );
     assert_eq!(
-        client.result("rover/cargo/attach", json!({ "manifestPath": "/w/Cargo.lock" })),
+        client.result(
+            "rover/cargo/attach",
+            json!({ "manifestPath": "/w/Cargo.lock" })
+        ),
         json!({ "attached": false, "error": "not a Cargo.toml" })
     );
     assert_eq!(
@@ -1093,7 +1125,10 @@ fn expression_type_smart_enter_paste_and_playground() {
     };
     let id = client.send_request("rover/pasteTransform", paste("{\"a\": 1}", "jsonToStruct"));
     let edit = apply_edit(&mut client, true);
-    assert_eq!(edit["documentChanges"][0]["edits"][0]["newText"], "struct Root {}\n");
+    assert_eq!(
+        edit["documentChanges"][0]["edits"][0]["newText"],
+        "struct Root {}\n"
+    );
     assert_eq!(
         client.response(&id).into_result().unwrap(),
         json!({ "applied": true, "kind": "jsonToStruct" })
@@ -1225,14 +1260,17 @@ fn new_project_requests() {
     assert_eq!(templates["templates"][0]["isDefault"], true);
     assert_eq!(templates["templates"][0]["url"], Value::Null);
     assert_eq!(templates["templates"][2]["kind"], "custom");
-    assert!(templates["templates"][2]["url"].as_str().unwrap().starts_with("https://github.com/"));
+    assert!(
+        templates["templates"][2]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://github.com/")
+    );
     assert_eq!(templates["cargoGenerateInstalled"], false);
 
     let temp = std::env::temp_dir();
     let parent = temp.to_str().unwrap();
-    let params = |name: &str, template: &str| {
-        json!({ "parentDir": parent, "projectName": name, "templateId": template })
-    };
+    let params = |name: &str, template: &str| json!({ "parentDir": parent, "projectName": name, "templateId": template });
     let name = format!("rover_lsp_new_project_{}", std::process::id());
     assert_eq!(
         client.result("rover/newProject/validate", params(&name, "bin")),
@@ -1349,19 +1387,31 @@ fn refactoring_sessions_go_through_their_steps() {
         )
     };
     assert_eq!(
-        validate(&mut client, json!({ "kind": "expressionChooser", "selected": 7 })),
+        validate(
+            &mut client,
+            json!({ "kind": "expressionChooser", "selected": 7 })
+        ),
         json!({ "valid": false, "error": "Choose one of the candidates" })
     );
     assert_eq!(
-        validate(&mut client, json!({ "kind": "memberChooser", "selected": [] })),
+        validate(
+            &mut client,
+            json!({ "kind": "memberChooser", "selected": [] })
+        ),
         json!({ "valid": false, "error": "Expected the input of a `expressionChooser` step, got `memberChooser`" })
     );
     assert_eq!(
-        validate(&mut client, json!({ "kind": "expressionChooser", "selected": 0 })),
+        validate(
+            &mut client,
+            json!({ "kind": "expressionChooser", "selected": 0 })
+        ),
         json!({ "valid": false, "error": "Cannot extract this expression" })
     );
     assert_eq!(
-        validate(&mut client, json!({ "kind": "expressionChooser", "selected": 1 })),
+        validate(
+            &mut client,
+            json!({ "kind": "expressionChooser", "selected": 1 })
+        ),
         json!({ "valid": true })
     );
 
@@ -1371,14 +1421,23 @@ fn refactoring_sessions_go_through_their_steps() {
             json!({ "sessionId": session_id, "input": input }),
         )
     };
-    let id = apply(&mut client, json!({ "kind": "expressionChooser", "selected": 1 }));
+    let id = apply(
+        &mut client,
+        json!({ "kind": "expressionChooser", "selected": 1 }),
+    );
     let result = client.response(&id).into_result().unwrap();
     assert_eq!(result["status"], "needsStep");
     assert_eq!(result["nextStep"]["step"], "occurrences");
 
-    let id = apply(&mut client, json!({ "kind": "expressionChooser", "selected": 1 }));
+    let id = apply(
+        &mut client,
+        json!({ "kind": "expressionChooser", "selected": 1 }),
+    );
     let edit = apply_edit(&mut client, true);
-    assert_eq!(edit["documentChanges"][0]["edits"][0]["newText"], "let x = 1;\n");
+    assert_eq!(
+        edit["documentChanges"][0]["edits"][0]["newText"],
+        "let x = 1;\n"
+    );
     assert_eq!(
         client.response(&id).into_result().unwrap(),
         json!({
@@ -1407,7 +1466,10 @@ fn refactoring_sessions_go_through_their_steps() {
         ]
     );
 
-    let id = apply(&mut client, json!({ "kind": "expressionChooser", "selected": 1 }));
+    let id = apply(
+        &mut client,
+        json!({ "kind": "expressionChooser", "selected": 1 }),
+    );
     let result = client.response(&id).into_result().unwrap();
     assert_eq!(result["status"], "error");
     assert_eq!(
@@ -1452,7 +1514,10 @@ fn refactoring_conflicts_need_confirmation() {
     apply_edit(&mut client, false);
     let rejected = client.response(&id).into_result().unwrap();
     assert_eq!(rejected["status"], "error");
-    assert_eq!(rejected["error"], "The editor did not apply the refactoring");
+    assert_eq!(
+        rejected["error"],
+        "The editor did not apply the refactoring"
+    );
     assert!(client.shutdown());
 }
 
@@ -1519,7 +1584,9 @@ fn refactoring_inputs_are_checked_and_previewed() {
     assert_eq!(
         check_input(
             &step,
-            &RefactoringUserInput::MemberChooser(MemberChooserInput { selected: Vec::new() })
+            &RefactoringUserInput::MemberChooser(MemberChooserInput {
+                selected: Vec::new()
+            })
         ),
         Err("Select at least one member".into())
     );
@@ -1559,7 +1626,12 @@ fn refactoring_inputs_are_checked_and_previewed() {
         name: "foo".into(),
         visibility: String::new(),
         allows_visibility_change: true,
-        visibility_hints: vec!["".into(), "pub".into(), "pub(crate)".into(), "pub(super)".into()],
+        visibility_hints: vec![
+            "".into(),
+            "pub".into(),
+            "pub(crate)".into(),
+            "pub(super)".into(),
+        ],
         return_type: String::new(),
         is_async: false,
         is_unsafe: false,
@@ -1569,7 +1641,9 @@ fn refactoring_inputs_are_checked_and_previewed() {
     let step = RefactoringPrepareData::ChangeSignature(data);
     assert_eq!(
         check_input(&step, &RefactoringUserInput::ChangeSignature(input.clone())),
-        Ok(Some("pub(crate) async fn bar(a: u8, b: &str) -> i32".into()))
+        Ok(Some(
+            "pub(crate) async fn bar(a: u8, b: &str) -> i32".into()
+        ))
     );
     let mut invalid = input.clone();
     invalid.name = "1bar".into();
@@ -1580,7 +1654,10 @@ fn refactoring_inputs_are_checked_and_previewed() {
     let mut missing_default = input;
     missing_default.parameters[1].default_value.clear();
     assert_eq!(
-        check_input(&step, &RefactoringUserInput::ChangeSignature(missing_default)),
+        check_input(
+            &step,
+            &RefactoringUserInput::ChangeSignature(missing_default)
+        ),
         Err("Default value of new parameter `b` can't be empty".into())
     );
 }
@@ -1634,7 +1711,10 @@ fn suggested_refactorings_are_notified_cleared_and_applied() {
         json!({ "id": second_id, "newParameterValues": [{ "paramName": "x", "expression": "42" }] }),
     );
     let edit = apply_edit(&mut client, true);
-    assert_eq!(edit["documentChanges"][0]["edits"][0]["newText"], "// renamed(42)\n");
+    assert_eq!(
+        edit["documentChanges"][0]["edits"][0]["newText"],
+        "// renamed(42)\n"
+    );
     assert_eq!(
         client.response(&id).into_result().unwrap(),
         json!({ "applied": true })
@@ -1752,7 +1832,10 @@ fn console_runs_evcxr_and_reports_its_output() {
             json!({ "sessionId": session_id, "code": code }),
         )
     };
-    assert_eq!(eval(&mut client, "let x =\n1;"), json!({ "accepted": true }));
+    assert_eq!(
+        eval(&mut client, "let x =\n1;"),
+        json!({ "accepted": true })
+    );
     let (text, finished) = execution_output(&mut client);
     assert_eq!(text, "ok: let x =\u{2028}1;\n");
     assert_eq!(finished, Some(ExecutionFinished { success: true }));
@@ -1762,7 +1845,10 @@ fn console_runs_evcxr_and_reports_its_output() {
     assert_eq!(finished, Some(ExecutionFinished { success: false }));
 
     assert_eq!(
-        client.result("rover/console/variables", json!({ "sessionId": session_id })),
+        client.result(
+            "rover/console/variables",
+            json!({ "sessionId": session_id })
+        ),
         json!({ "items": [{ "name": "x", "kind": "variable", "detail": "x: i32", "typeText": "i32", "children": [] }] })
     );
     let completions = client.result(
@@ -1772,7 +1858,11 @@ fn console_runs_evcxr_and_reports_its_output() {
     assert_eq!(completions["items"][0]["label"], "x");
     assert_eq!(
         *hooks.completed.lock(),
-        [(session_id.clone(), "let y = x.\n".to_owned(), TextSize::new(10))]
+        [(
+            session_id.clone(),
+            "let y = x.\n".to_owned(),
+            TextSize::new(10)
+        )]
     );
     assert_eq!(
         *hooks.executed.lock(),
@@ -1787,10 +1877,7 @@ fn console_runs_evcxr_and_reports_its_output() {
     assert_ne!(new_session, session_id);
     assert_eq!(eval(&mut client, "1"), json!({ "accepted": false }));
     assert_eq!(
-        client.result(
-            "rover/console/stop",
-            json!({ "sessionId": new_session })
-        ),
+        client.result("rover/console/stop", json!({ "sessionId": new_session })),
         json!({ "stopped": true })
     );
     assert_eq!(
@@ -1906,9 +1993,19 @@ fn flycheck_messages_become_rustc_diagnostics() {
         .to_string()
     };
     let lines = vec![
-        message("warning", "unused variable: `unused`", Some("unused_variables"), json!([span(18, 24)])),
+        message(
+            "warning",
+            "unused variable: `unused`",
+            Some("unused_variables"),
+            json!([span(18, 24)]),
+        ),
         message("error", "aborting due to 1 previous error", None, json!([])),
-        message("error", "mismatched types", Some("E0308"), json!([span(18, 24)])),
+        message(
+            "error",
+            "mismatched types",
+            Some("E0308"),
+            json!([span(18, 24)]),
+        ),
         "   Compiling flycheck v0.1.0".to_owned(),
     ];
     let result = rover_ide::annotator::RsExternalLinterResult::new(&lines, 10);
@@ -1988,9 +2085,7 @@ fn flycheck_suggestions_become_atomic_code_actions() {
         })
         .to_string()
     };
-    let help = |text: &str, spans: Value| {
-        json!({ "children": [], "code": null, "level": "help", "message": text, "rendered": null, "spans": spans })
-    };
+    let help = |text: &str, spans: Value| json!({ "children": [], "code": null, "level": "help", "message": text, "rendered": null, "spans": spans });
     let struct_ = offset("struct");
     let lifetime = offset("(x");
     let param = offset("&str");
@@ -2174,10 +2269,20 @@ fn flycheck_unused_imports_keep_their_fixes_and_imports() {
     let diagnostics = &diagnostics[&uri];
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(
-        UnusedImportsData::from_diagnostic(&diagnostics[0]).unwrap().unused_imports,
+        UnusedImportsData::from_diagnostic(&diagnostics[0])
+            .unwrap()
+            .unused_imports,
         [
-            UnusedImportSpan { start: 14, end: 18, text: "Read".to_owned() },
-            UnusedImportSpan { start: 20, end: 25, text: "Write".to_owned() },
+            UnusedImportSpan {
+                start: 14,
+                end: 18,
+                text: "Read".to_owned()
+            },
+            UnusedImportSpan {
+                start: 20,
+                end: 25,
+                text: "Write".to_owned()
+            },
         ]
     );
     let context = lsp::CodeActionContext {

@@ -219,6 +219,9 @@ impl FlycheckFix {
     }
 }
 
+/// The URL, line index and text of a file the linter reported messages for.
+type FileText = (lsp::Url, Arc<LineIndex>, Arc<str>);
+
 /// The diagnostics of the messages of a linter run in `working_directory`.
 pub fn diagnostics(
     db: &RoverDb,
@@ -226,8 +229,7 @@ pub fn diagnostics(
     result: &RsExternalLinterResult,
     out: &mut FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>,
 ) {
-    let mut texts: FxHashMap<Utf8PathBuf, Option<(lsp::Url, Arc<LineIndex>, Arc<str>)>> =
-        FxHashMap::default();
+    let mut texts: FxHashMap<Utf8PathBuf, Option<FileText>> = FxHashMap::default();
     let mut text_of = |path: &Utf8Path| {
         texts
             .entry(path.to_owned())

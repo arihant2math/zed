@@ -13,9 +13,9 @@ use rover_core::injected::{
 };
 use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_ide::annotator::{
-    ALL_ANNOTATORS, AnnotatorBase, DIAGNOSTIC_ANNOTATORS, RsAttrErrorAnnotator,
-    RsDoctestAnnotator, RsErrorAnnotator, RsExpressionAnnotator, RsLiteralAnnotator,
-    RsMacroExpansionHighlightingPass, RsSyntaxErrorsAnnotator, macro_expansion_problems,
+    ALL_ANNOTATORS, AnnotatorBase, DIAGNOSTIC_ANNOTATORS, RsAttrErrorAnnotator, RsDoctestAnnotator,
+    RsErrorAnnotator, RsExpressionAnnotator, RsLiteralAnnotator, RsMacroExpansionHighlightingPass,
+    RsSyntaxErrorsAnnotator, macro_expansion_problems,
 };
 use rover_ide::framework::{
     Annotation, AnnotationSession, Annotator, FusedPass, HighlightSeverity, LocalInspection,
@@ -47,10 +47,6 @@ impl Passes {
     pub const ALL: Passes = Passes {
         annotators: true,
         inspections: true,
-    };
-    pub const HIGHLIGHTING: Passes = Passes {
-        annotators: true,
-        inspections: false,
     };
 }
 
@@ -489,7 +485,9 @@ impl FileDiagnostics {
     fn new(tool_count: usize) -> FileDiagnostics {
         FileDiagnostics {
             syntax_errors: Vec::new(),
-            tools: (0..tool_count).map(|_| ToolAnnotations::default()).collect(),
+            tools: (0..tool_count)
+                .map(|_| ToolAnnotations::default())
+                .collect(),
             expansions: Some(Vec::new()),
         }
     }
@@ -506,8 +504,11 @@ impl FileDiagnostics {
     /// Adds the diagnostics of an item.
     fn add(&mut self, item: &ItemDiagnostics) {
         let item = &*item.0;
-        self.syntax_errors
-            .extend(item.syntax_errors.iter().map(CachedAnnotation::to_annotation));
+        self.syntax_errors.extend(
+            item.syntax_errors
+                .iter()
+                .map(CachedAnnotation::to_annotation),
+        );
         for found in &item.annotations {
             let tool = &mut self.tools[found.tool];
             let annotations = if found.injected {
@@ -639,7 +640,10 @@ impl ItemDiagnostics {
             ));
         }
         ItemDiagnostics(Arc::new(ItemDiagnosticsData {
-            syntax_errors: syntax_errors.into_iter().map(CachedAnnotation::new).collect(),
+            syntax_errors: syntax_errors
+                .into_iter()
+                .map(CachedAnnotation::new)
+                .collect(),
             annotations,
             failed_tools,
             expansions: expansions.map(|found| {
@@ -861,7 +865,13 @@ fn after() {
     fn body_edits_recheck_only_the_edited_item() {
         let (db, file) = setup(TEXT);
         let before = diagnostics(&db, file);
-        let items = ["fn negations", "fn literals", "fn edited", "fn after", "struct"];
+        let items = [
+            "fn negations",
+            "fn literals",
+            "fn edited",
+            "fn after",
+            "struct",
+        ];
         for item in items {
             assert!(is_cached(&db, file, item), "{item}");
         }

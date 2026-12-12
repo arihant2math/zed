@@ -386,8 +386,16 @@ fn unused_imports_warnings_carry_every_reported_import() {
     assert_eq!(
         data.unused_imports,
         [
-            UnusedImportSpan { start: 14, end: 18, text: "Read".to_owned() },
-            UnusedImportSpan { start: 20, end: 25, text: "Write".to_owned() },
+            UnusedImportSpan {
+                start: 14,
+                end: 18,
+                text: "Read".to_owned()
+            },
+            UnusedImportSpan {
+                start: 20,
+                end: 25,
+                text: "Write".to_owned()
+            },
         ]
     );
     let diagnostic = lsp::Diagnostic {
@@ -395,7 +403,10 @@ fn unused_imports_warnings_carry_every_reported_import() {
         ..lsp::Diagnostic::default()
     };
     assert_eq!(UnusedImportsData::from_diagnostic(&diagnostic), Some(data));
-    assert_eq!(UnusedImportsData::from_diagnostic(&lsp::Diagnostic::default()), None);
+    assert_eq!(
+        UnusedImportsData::from_diagnostic(&lsp::Diagnostic::default()),
+        None
+    );
 
     let dead_code: RustcMessage = serde_json::from_value(json!({
         "message": "function `f` is never used",
@@ -404,7 +415,10 @@ fn unused_imports_warnings_carry_every_reported_import() {
         "spans": []
     }))
     .unwrap();
-    assert_eq!(flycheck::unused_imports_data(&dead_code, "src/lib.rs", text), None);
+    assert_eq!(
+        flycheck::unused_imports_data(&dead_code, "src/lib.rs", text),
+        None
+    );
 }
 
 #[test]
@@ -428,7 +442,8 @@ fn organize_imports_removes_imports_reported_by_the_external_linter() {
         ..lsp::Diagnostic::default()
     };
     let options = InitializationOptions::default();
-    let edit = actions::organize_imports(&db, file_id, &[reported.clone()], &options).unwrap();
+    let edit =
+        actions::organize_imports(&db, file_id, std::slice::from_ref(&reported), &options).unwrap();
     assert_eq!(
         apply_workspace_edit(&db, file_id, &edit),
         "use std::io::Result;\n\nuse crate::App;\n\npub struct App;\n\npub fn app() -> Result<App> {\n    Ok(App)\n}\n"

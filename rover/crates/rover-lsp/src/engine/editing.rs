@@ -3,7 +3,10 @@
 
 use rover_base::notifications::{Notification, NotificationSink};
 use rover_base::text::{LineIndex, TextRange, TextSize};
+use rover_core::presentation::type_rendering::TypeRenderingExt;
+use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
+use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
 use rover_db::edit::{WorkspaceEdit, text_diff};
 use rover_ide::actions::RsMoveLeftRightHandler;
@@ -13,21 +16,17 @@ use rover_ide::actions::mover::rs_line_mover::{LineRange, MoveInfo};
 use rover_ide::actions::share_in_playground_action::{Context, ShareInPlaygroundUi};
 use rover_ide::formatter::code_style_manager::adjust_line_indent;
 use rover_ide::framework::{
-    ActionContext, Editor, FilePosition, FileRange, SurroundDescriptor,
-    find_element_at,
+    ActionContext, Editor, FilePosition, FileRange, SurroundDescriptor, find_element_at,
 };
 use rover_ide::hints::type_::RsExpressionTypeProvider;
 use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
 use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
 use rover_ide::typing::assist::RsSmartEnterProcessor;
+use rover_ide::typing::paste::CopyPastePostProcessor;
 use rover_ide::typing::paste::{
     PotentialJsonTransferableData, RsConvertJsonToStructCopyPasteProcessor, StoredPreference,
     convert_json_to_struct_preference, set_convert_json_to_struct_preference,
 };
-use rover_ide::typing::paste::CopyPastePostProcessor;
-use rover_core::presentation::type_rendering::TypeRenderingExt;
-use rover_core::psi::element::PsiElement;
-use rover_core::types::ty::Ty;
 use rover_syntax::generated::nodes::RsPatBinding;
 use rustc_hash::FxHashSet;
 
@@ -93,34 +92,54 @@ fn edit_in_sandbox(
     })
 }
 
-pub fn join_lines(sandbox: &Sandbox, file_id: rover_base::ids::FileId, ranges: &[TextRange]) -> Option<SourceChange> {
+pub fn join_lines(
+    sandbox: &Sandbox,
+    file_id: rover_base::ids::FileId,
+    ranges: &[TextRange],
+) -> Option<SourceChange> {
     let mut ranges = ranges.to_vec();
     ranges.sort_by_key(|range| std::cmp::Reverse(range.start()));
     let first = *ranges.last()?;
-    edit_in_sandbox(sandbox, FileRange { file_id, range: first }, "JoinLines", |db, editor| {
-        for range in &ranges {
-            editor.remove_selection();
-            editor.move_caret_to_offset(range.start());
-            if !range.is_empty() {
-                editor.set_selection(range.start(), range.end());
+    edit_in_sandbox(
+        sandbox,
+        FileRange {
+            file_id,
+            range: first,
+        },
+        "JoinLines",
+        |db, editor| {
+            for range in &ranges {
+                editor.remove_selection();
+                editor.move_caret_to_offset(range.start());
+                if !range.is_empty() {
+                    editor.set_selection(range.start(), range.end());
+                }
+                join_lines::join_lines(db, editor)?;
             }
-            join_lines::join_lines(db, editor)?;
-        }
-        Ok(())
-    })
+            Ok(())
+        },
+    )
 }
 
-pub fn move_statement(sandbox: &Sandbox, selection: FileRange, direction: MoveDirection) -> Option<SourceChange> {
-    edit_in_sandbox(sandbox, selection, "MoveStatement", |db, editor| match direction {
-        MoveDirection::Up => move_statement_up_down(db, editor, false),
-        MoveDirection::Down => move_statement_up_down(db, editor, true),
-        MoveDirection::Left => move_left_right(db, editor, false),
-        MoveDirection::Right => move_left_right(db, editor, true),
-    })
+pub fn move_statement(
+    sandbox: &Sandbox,
+    selection: FileRange,
+    direction: MoveDirection,
+) -> Option<SourceChange> {
+    edit_in_sandbox(
+        sandbox,
+        selection,
+        "MoveStatement",
+        |db, editor| match direction {
+            MoveDirection::Up => move_statement_up_down(db, editor, false),
+            MoveDirection::Down => move_statement_up_down(db, editor, true),
+            MoveDirection::Left => move_left_right(db, editor, false),
+            MoveDirection::Right => move_left_right(db, editor, true),
+        },
+    )
 }
 
-/// IntelliJ's `MoveElementLeftRightActionHandler` with `RsMoveLeftRightHandler`: swaps the list
-/// element around the selection with its neighbour.
+/// Swaps the list element around the selection with its left or right neighbour.
 fn move_left_right(db: &RoverDb, editor: &mut Editor, right: bool) -> EditResult<()> {
     commit_editor(db, editor)?;
     let file = rs_file_base(db, editor)?;
@@ -141,9 +160,12 @@ fn move_left_right(db: &RoverDb, editor: &mut Editor, right: bool) -> EditResult
         else {
             continue;
         };
-        let Some(other) = (if right { index.checked_add(1) } else { index.checked_sub(1) })
-            .and_then(|other| elements.get(other))
-        else {
+        let Some(other) = (if right {
+            index.checked_add(1)
+        } else {
+            index.checked_sub(1)
+        })
+        .and_then(|other| elements.get(other)) else {
             return Ok(());
         };
         let moved = elements[index].text_range();
@@ -187,12 +209,18 @@ fn move_left_right(db: &RoverDb, editor: &mut Editor, right: bool) -> EditResult
 /// The surround descriptors in the order of their registration.
 fn surround_descriptors() -> [(&'static dyn SurroundDescriptor, SurrounderCategory); 2] {
     [
-        (&RsExpressionSurroundDescriptor, SurrounderCategory::Expression),
-        (&RsStatementsSurroundDescriptor, SurrounderCategory::Statement),
+        (
+            &RsExpressionSurroundDescriptor,
+            SurrounderCategory::Expression,
+        ),
+        (
+            &RsStatementsSurroundDescriptor,
+            SurrounderCategory::Statement,
+        ),
     ]
 }
 
-/// The surrounders applicable to the selection, IntelliJ's `SurroundWithHandler`.
+/// The surrounders applicable to the selection.
 pub fn surrounders(db: &RoverDb, selection: FileRange) -> Vec<Surrounder> {
     let Some(file) = RsFile::from_file_id(db, selection.file_id) else {
         return Vec::new();
@@ -222,21 +250,27 @@ pub fn surrounders(db: &RoverDb, selection: FileRange) -> Vec<Surrounder> {
     result
 }
 
-pub fn surround_with(sandbox: &Sandbox, selection: FileRange, surrounder_id: &str) -> Option<SourceChange> {
+pub fn surround_with(
+    sandbox: &Sandbox,
+    selection: FileRange,
+    surrounder_id: &str,
+) -> Option<SourceChange> {
     edit_in_sandbox(sandbox, selection, "SurroundWith", |db, editor| {
-        let file = RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
+        let file =
+            RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
         let (start, end) = (selection.range.start(), selection.range.end());
-        let target = surround_descriptors().into_iter().find_map(|(descriptor, _)| {
-            let elements = descriptor.get_elements_to_surround(db, &file, start, end);
-            if elements.is_empty() {
-                return None;
-            }
-            let surrounder = descriptor
-                .get_surrounders()
-                .iter()
-                .find(|it| it.class_name() == surrounder_id && it.is_applicable(db, &elements))?;
-            Some((*surrounder, elements))
-        });
+        let target = surround_descriptors()
+            .into_iter()
+            .find_map(|(descriptor, _)| {
+                let elements = descriptor.get_elements_to_surround(db, &file, start, end);
+                if elements.is_empty() {
+                    return None;
+                }
+                let surrounder = descriptor.get_surrounders().iter().find(|it| {
+                    it.class_name() == surrounder_id && it.is_applicable(db, &elements)
+                })?;
+                Some((*surrounder, elements))
+            });
         let Some((surrounder, elements)) = target else {
             return Err(failed(format!("`{surrounder_id}` has nothing to surround")));
         };
@@ -253,14 +287,15 @@ pub fn surround_with(sandbox: &Sandbox, selection: FileRange, surrounder_id: &st
     })
 }
 
-/// IntelliJ's "Complete Current Statement" with `RsSmartEnterProcessor`.
+/// Completes the statement at `position`, adding missing semicolons and braces.
 pub fn smart_enter(sandbox: &Sandbox, position: FilePosition) -> Option<SourceChange> {
     let range = FileRange {
         file_id: position.file_id,
         range: TextRange::empty(position.offset),
     };
     edit_in_sandbox(sandbox, range, "SmartEnter", |db, editor| {
-        let file = RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
+        let file =
+            RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
         RsSmartEnterProcessor::new().process(db, editor, &file);
         editor.remove_selection();
         Ok(())
@@ -278,10 +313,13 @@ pub fn paste_transform(
         return None;
     }
     sandbox.run(|db| {
-        let mut editor = editor_at(db, FileRange {
-            file_id: range.file_id,
-            range: TextRange::empty(range.range.start()),
-        })?;
+        let mut editor = editor_at(
+            db,
+            FileRange {
+                file_id: range.file_id,
+                range: TextRange::empty(range.range.start()),
+            },
+        )?;
         let original = editor.text().to_owned();
         editor.replace_string(range.range, pasted_text).ok()?;
         let pasted = TextRange::at(range.range.start(), TextSize::of(pasted_text));
@@ -373,10 +411,12 @@ fn render_ty(db: &RoverDb, ty: &Ty) -> String {
 
 /// The occurrences of the local binding at `position`.
 pub fn linked_editing_ranges(db: &RoverDb, position: FilePosition) -> Vec<TextRange> {
-    let is_local = target_elements(db, position).first().is_some_and(|element| {
-        element.psi().cast::<RsPatBinding>().is_some()
-            && element.psi().file_id() == Some(position.file_id)
-    });
+    let is_local = target_elements(db, position)
+        .first()
+        .is_some_and(|element| {
+            element.psi().cast::<RsPatBinding>().is_some()
+                && element.psi().file_id() == Some(position.file_id)
+        });
     if !is_local {
         return Vec::new();
     }
@@ -393,7 +433,8 @@ pub fn playground_code(db: &RoverDb, selection: FileRange) -> Option<PlaygroundC
     let text = db.file_text(selection.file_id)?;
     let has_selection = !selection.range.is_empty();
     let code = if has_selection {
-        text.get(std::ops::Range::<usize>::from(selection.range))?.to_owned()
+        text.get(std::ops::Range::<usize>::from(selection.range))?
+            .to_owned()
     } else {
         text.to_string()
     };
@@ -436,14 +477,15 @@ pub fn share_in_playground(db: &RoverDb, selection: FileRange) -> Result<String,
         has_selection: code.has_selection,
     };
     let failures = Failures::default();
-    ShareInPlaygroundAction::perform_action(db, &context, &mut Confirmed, &failures)
-        .ok_or_else(|| {
+    ShareInPlaygroundAction::perform_action(db, &context, &mut Confirmed, &failures).ok_or_else(
+        || {
             failures
                 .0
                 .lock()
                 .take()
                 .unwrap_or_else(|| "Cannot share the code".to_owned())
-        })
+        },
+    )
 }
 
 /// The selection, or the caret, the elements to surround are looked up in.
@@ -479,8 +521,7 @@ fn line_mover_available(editor: &Editor, info: &mut MoveInfo, down: bool) -> boo
     true
 }
 
-/// The offset of the start of `line`, or the end of the text for the line after the last,
-/// `StatementUpDownMover.getLineStartSafeOffset`.
+/// The offset of the start of `line`, or the end of the text for the line after the last.
 fn line_start_safe(text: &str, line: u32) -> usize {
     if line == 0 {
         return 0;
@@ -496,7 +537,7 @@ fn line_contains_non_spaces(text: &str, line: u32) -> bool {
         .is_some_and(|it| !it.trim().is_empty())
 }
 
-/// `MoverWrapper.indentLinesIn`: adjusts the indent of the non-blank lines of `range`.
+/// Adjusts the indent of the non-blank lines of `range`.
 fn indent_lines_in(db: &RoverDb, editor: &mut Editor, range: TextRange) -> EditResult<()> {
     let line_index = LineIndex::new(editor.text());
     let line_of = |offset: TextSize| line_index.line_col(offset).map_or(0, |it| it.line);
@@ -519,8 +560,8 @@ fn indent_lines_in(db: &RoverDb, editor: &mut Editor, range: TextRange) -> EditR
     Ok(())
 }
 
-/// `MoveStatementHandler` with `MoverWrapper.move`: the first mover available at the caret
-/// swaps the source lines with the target lines, then reindents them.
+/// Moves the statement at the caret up or down: the first mover available at the caret swaps
+/// the source lines with the target lines, then reindents them.
 fn move_statement_up_down(db: &RoverDb, editor: &mut Editor, down: bool) -> EditResult<()> {
     commit_editor(db, editor)?;
     let file = rs_file_base(db, editor)?;
@@ -640,4 +681,3 @@ fn move_statement_up_down(db: &RoverDb, editor: &mut Editor, down: bool) -> Edit
     }
     commit_editor(db, editor)
 }
-

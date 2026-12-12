@@ -6,8 +6,8 @@ use indexmap::IndexMap;
 use lsp_types::notification::Notification;
 use lsp_types::request::Request;
 use lsp_types::{
-    CompletionList, LocationLink, Position, Range, TextDocumentIdentifier, TextDocumentPositionParams,
-    Url,
+    CompletionList, LocationLink, Position, Range, TextDocumentIdentifier,
+    TextDocumentPositionParams, Url,
 };
 use serde::{Deserialize, Serialize};
 
@@ -501,7 +501,9 @@ pub enum ShareInPlaygroundResult {
         channel: String,
         edition: String,
     },
-    Shared { url: String },
+    Shared {
+        url: String,
+    },
 }
 
 // Files, crates and projects
@@ -671,8 +673,8 @@ pub use rover_ide::framework::refactoring::{
     ExtractFunctionInput, ExtractFunctionParameter, ExtractStructFieldsData,
     ExtractStructFieldsInput, ExtractTraitData, ExtractTraitInput, ExtractTraitMember,
     FunctionVisibility, InlineData, InlineInput, InlineMode, InlineSymbolKind, LspLocation,
-    LspPosition, LspRange, MemberChooserData, MemberChooserInput, MemberChooserItem,
-    MoveFileEntry, MoveFilesData, MoveFilesInput, MoveItemNode, MoveItemsData, MoveItemsInput,
+    LspPosition, LspRange, MemberChooserData, MemberChooserInput, MemberChooserItem, MoveFileEntry,
+    MoveFilesData, MoveFilesInput, MoveItemNode, MoveItemsData, MoveItemsInput,
     RefactoringApplyParams, RefactoringApplyResult, RefactoringApplyStatus, RefactoringKind,
     RefactoringPrepareData, RefactoringPrepareResult, RefactoringUserInput,
     RefactoringValidateParams, RefactoringValidateResult,
@@ -1397,9 +1399,7 @@ impl BannerKind {
     pub fn message(self) -> &'static str {
         match self {
             BannerKind::NoCargoProjects => "No Cargo projects found.",
-            BannerKind::FileNotInCargoProject => {
-                "This file does not belong to any Cargo project."
-            }
+            BannerKind::FileNotInCargoProject => "This file does not belong to any Cargo project.",
             BannerKind::NoRustToolchain => "No Rust toolchain configured.",
             BannerKind::NoAttachedStdlib => "Cannot attach standard library sources.",
         }
@@ -1443,7 +1443,10 @@ pub enum SuggestedRefactoringParams {
         new_signature: String,
         new_parameters: Vec<SuggestedParameter>,
     },
-    Cleared { uri: Url, cleared: bool },
+    Cleared {
+        uri: Url,
+        cleared: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

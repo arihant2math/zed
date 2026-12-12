@@ -28,7 +28,6 @@ use lsp_types as lsp;
 use parking_lot::RwLock;
 use rover_base::cancel::{CancellationToken, Cancelled};
 use rover_base::experiments::Experiments;
-use rustc_hash::FxHashMap;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
@@ -36,17 +35,19 @@ use rover_db::edit::WorkspaceEdit;
 use rover_db::events::FilesChanged;
 use rover_db::macro_overlay::MacroExpansionOverlay;
 use rover_db::{DbSnapshot, RoverDb};
-use rover_ide::runconfig::nextest::TestRunner;
-use rover_ide::ssr::RsPredefinedConfigurations;
 use rover_ide::framework::{
     Annotation, CodeVisionEntry, FilePosition, FileRange, FoldingDescriptor, HighlightRange,
     InlayHint, NavigationTarget, ParameterInfo, StructureViewElement, UsageInfo,
 };
+use rover_ide::runconfig::nextest::TestRunner;
+use rover_ide::ssr::RsPredefinedConfigurations;
 use rover_syntax::text_edit::TextEdit;
+use rustc_hash::FxHashMap;
 use serde_json::Value;
 
 pub use crate::config::{
-    CodeVisionOptions, ExternalLinterOptions, InitializationOptions, InlayHintsOptions, RustfmtOptions,
+    CodeVisionOptions, ExternalLinterOptions, InitializationOptions, InlayHintsOptions,
+    RustfmtOptions,
 };
 use crate::engine::diagnostics::Passes;
 use crate::engine::project::{ProjectEvent, ProjectModel};
@@ -56,10 +57,12 @@ use crate::handlers::{
     RefactoringRun, RefactoringRunOutcome, SourceChange,
 };
 use crate::protocol::{
-    Banner, CargoAttachCandidate, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
-    NewProjectTemplatesResult, NewProjectValidateResult, CargoProfileInfo, CargoProjectsChangedParams, CargoRunTargetParams,
-    CargoWorkspaceResult, DebugTarget, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
-    MacroExpansion, MoveDirection, NextestDebugTargetsParams, NextestRerunFailedParams, PasteKind, PasteMode, Runnable, Surrounder,
+    Banner, CargoAttachCandidate, CargoProfileInfo, CargoProjectsChanged,
+    CargoProjectsChangedParams, CargoRunTargetParams, CargoWorkspaceResult, ConsoleVariable,
+    CreateCrateResult, DebugTarget, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
+    InstallCargoGenerateResult, MacroExpansion, MoveDirection, NewProjectParams,
+    NewProjectTemplatesResult, NewProjectValidateResult, NextestDebugTargetsParams,
+    NextestRerunFailedParams, PasteKind, PasteMode, Runnable, SsrTemplate, Surrounder,
     ToggleCargoFeatureArgs,
 };
 use crate::sandbox::Sandbox;
@@ -390,7 +393,8 @@ impl EngineHooks for RoverEngine {
     }
 
     fn did_save(&self, db: &Arc<RoverDb>, file_id: FileId) {
-        if let (Some(model), Some(path)) = (db.try_service::<ProjectModel>(), db.file_path(file_id)) {
+        if let (Some(model), Some(path)) = (db.try_service::<ProjectModel>(), db.file_path(file_id))
+        {
             model.file_saved(&path);
         }
     }
@@ -492,7 +496,11 @@ impl EngineHooks for RoverEngine {
         editing::playground_code(db, selection)
     }
 
-    fn share_in_playground(&self, db: &Arc<RoverDb>, selection: FileRange) -> Result<String, String> {
+    fn share_in_playground(
+        &self,
+        db: &Arc<RoverDb>,
+        selection: FileRange,
+    ) -> Result<String, String> {
         let snapshot = db.snapshot();
         snapshot
             .run(|db| editing::share_in_playground(db, selection))
@@ -543,7 +551,11 @@ impl EngineHooks for RoverEngine {
         self.consoles.complete(sandbox, session_id, code, offset)
     }
 
-    fn run_refactoring(&self, sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
+    fn run_refactoring(
+        &self,
+        sandbox: &Sandbox,
+        run: &RefactoringRun<'_>,
+    ) -> RefactoringRunOutcome {
         refactoring::run(sandbox, run)
     }
 

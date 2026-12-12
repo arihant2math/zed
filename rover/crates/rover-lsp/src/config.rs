@@ -69,8 +69,7 @@ pub enum LinterChannel {
     Dev,
 }
 
-/// The default of `externalLinter.maxDurationMs`, IntelliJ-Rust's
-/// `org.rust.external.linter.max.duration` registry key.
+/// The default of `externalLinter.maxDurationMs`.
 pub const DEFAULT_LINTER_MAX_DURATION_MS: u64 = 3000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

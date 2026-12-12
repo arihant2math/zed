@@ -15,10 +15,9 @@ use crate::convert;
 use crate::handlers::{ExclusiveContext, Handled, RequestContext, SyncContext};
 use crate::protocol::{
     ConsoleComplete, ConsoleCompleteParams, ConsoleEval, ConsoleEvalParams, ConsoleEvalResult,
-    ConsoleOutput, ConsoleOutputParams, ConsoleRestart, ConsoleRestartResult,
-    ConsoleSessionParams, ConsoleStart, ConsoleStartParams, ConsoleStartResult, ConsoleStop,
-    ConsoleStopResult, ConsoleStream, ConsoleVariables, ConsoleVariablesResult,
-    ExecutionFinished,
+    ConsoleOutput, ConsoleOutputParams, ConsoleRestart, ConsoleRestartResult, ConsoleSessionParams,
+    ConsoleStart, ConsoleStartParams, ConsoleStartResult, ConsoleStop, ConsoleStopResult,
+    ConsoleStream, ConsoleVariables, ConsoleVariablesResult, ExecutionFinished,
 };
 use crate::server::Notifier;
 
@@ -28,8 +27,6 @@ pub const SUCCESS_EXECUTION_MARKER: char = '\u{0091}';
 pub const FAILED_EXECUTION_MARKER: char = '\u{0092}';
 /// The prompt of the console.
 pub const PROMPT: &str = ">> ";
-/// The prompt of continuation lines.
-pub const INDENT_PROMPT: &str = ".. ";
 
 /// How to start `evcxr` for a console.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,7 +53,7 @@ impl ConsoleLaunchError {
     }
 }
 
-/// Tracks executions in the output of `evcxr`, IntelliJ-Rust's `RsConsoleCommunication`.
+/// Tracks the commands `evcxr` executes by the markers and prompts in its output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Communication {
     is_executing: bool,
@@ -298,11 +295,6 @@ impl Consoles {
         Some(process.launch.clone())
     }
 
-    pub fn is_running(&self, session_id: &str) -> bool {
-        self.get(session_id)
-            .is_some_and(|process| *process.alive.lock())
-    }
-
     pub fn contains(&self, session_id: &str) -> bool {
         self.sessions.lock().contains_key(session_id)
     }
@@ -401,12 +393,14 @@ pub(crate) fn restart(
     };
     let started = start_console(cx, launch);
     if let Some(error) = &started.error {
-        cx.state.notifier.notify::<ConsoleOutput>(ConsoleOutputParams {
-            session_id: started.session_id.clone(),
-            stream: ConsoleStream::System,
-            text: format!("{error}\n"),
-            execution_finished: None,
-        });
+        cx.state
+            .notifier
+            .notify::<ConsoleOutput>(ConsoleOutputParams {
+                session_id: started.session_id.clone(),
+                stream: ConsoleStream::System,
+                text: format!("{error}\n"),
+                execution_finished: None,
+            });
     }
     Ok(ConsoleRestartResult {
         session_id: started.session_id,

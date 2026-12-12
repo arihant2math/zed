@@ -12,11 +12,10 @@ use rover_syntax::names_validator::RsNamesValidator;
 use crate::convert;
 use crate::handlers::{Edited, ExclusiveContext, Handled, LspError, SlowContext, SyncContext};
 use crate::protocol::{
-    CreateCrate, CreateCrateParams, CreateCrateResult, CreateFileParams,
-    CreateFileResult, EmptyParams, InstallCargoGenerate, InstallCargoGenerateParams,
-    NewProjectCreate, NewProjectCreateResult, NewProjectParams, NewProjectTemplates,
-    NewProjectTemplatesResult, NewProjectValidate, NewProjectValidateResult, ProjectTemplate,
-    ProjectTemplateKind,
+    CreateCrate, CreateCrateParams, CreateCrateResult, CreateFileParams, CreateFileResult,
+    EmptyParams, InstallCargoGenerate, InstallCargoGenerateParams, NewProjectCreate,
+    NewProjectCreateResult, NewProjectParams, NewProjectTemplates, NewProjectTemplatesResult,
+    NewProjectValidate, NewProjectValidateResult, ProjectTemplate, ProjectTemplateKind,
 };
 
 /// The id of a template given by its repository URL.
@@ -84,7 +83,7 @@ fn invalid(error: String) -> NewProjectValidateResult {
     }
 }
 
-/// Validates the settings of a new project, IntelliJ-Rust's `RsNewProjectPanel.validateSettings`.
+/// Validates the settings of a new project: its template, name, directory and toolchain.
 pub fn validate_project(
     params: &NewProjectParams,
     cargo_generate_installed: bool,
@@ -109,7 +108,9 @@ pub fn validate_project(
         .read_dir()
         .is_ok_and(|mut entries| entries.next().is_some());
     if directory.is_file() || not_empty {
-        return invalid(format!("Directory `{directory}` already exists and is not empty"));
+        return invalid(format!(
+            "Directory `{directory}` already exists and is not empty"
+        ));
     }
     if let Some(toolchain) = params
         .toolchain_path
@@ -257,7 +258,7 @@ pub(crate) fn create_file(
     })
 }
 
-/// Validates the settings of a new crate, IntelliJ-Rust's `CargoNewCrateDialog`.
+/// Validates the name of a new crate in `parent`.
 pub fn validate_crate(parent: &VfsPath, name: &str, binary: bool) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() {

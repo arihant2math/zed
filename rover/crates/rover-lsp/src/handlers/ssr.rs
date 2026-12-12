@@ -1,12 +1,12 @@
-//! Structural search and replace, IntelliJ's SSR dialog.
+//! Structural search and replace: finding the matches of a pattern and replacing them.
 
 use anyhow::anyhow;
 
 use crate::convert;
 use crate::handlers::{Edited, Handled, LspError, RequestContext, SsrFound};
 use crate::protocol::{
-    SsrMatch, SsrPredefined, SsrPredefinedParams, SsrPredefinedResult,
-    SsrReplaceParams, SsrReplaceResult, SsrScope, SsrSearch, SsrSearchParams, SsrSearchResult,
+    SsrMatch, SsrPredefined, SsrPredefinedParams, SsrPredefinedResult, SsrReplaceParams,
+    SsrReplaceResult, SsrScope, SsrSearch, SsrSearchParams, SsrSearchResult,
 };
 use crate::transport::error_code;
 

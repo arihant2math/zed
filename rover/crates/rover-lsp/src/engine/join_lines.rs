@@ -1,5 +1,5 @@
-//! The `EditorJoinLines` action, IntelliJ's `JoinLinesHandler`, driving the Rust raw and
-//! non-raw join lines handlers.
+//! Joining the lines of the selection with the Rust raw and non-raw join lines handlers, then
+//! adjusting the whitespace left at each join.
 
 use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
@@ -46,7 +46,7 @@ fn line_number(text: &str, offset: usize) -> usize {
     text[..offset].matches('\n').count()
 }
 
-/// `StringUtil.skipWhitespaceBackward`.
+/// The start of the ASCII whitespace ending at `offset`.
 fn skip_whitespace_backward(text: &str, mut offset: usize) -> usize {
     let bytes = text.as_bytes();
     while offset > 0 && bytes[offset - 1].is_ascii_whitespace() {
@@ -55,7 +55,7 @@ fn skip_whitespace_backward(text: &str, mut offset: usize) -> usize {
     offset
 }
 
-/// `StringUtil.skipWhitespaceForward`.
+/// The end of the ASCII whitespace starting at `offset`.
 fn skip_whitespace_forward(text: &str, mut offset: usize) -> usize {
     let bytes = text.as_bytes();
     while offset < bytes.len() && bytes[offset].is_ascii_whitespace() {
@@ -311,8 +311,8 @@ fn line_count_of_text(text: &str) -> usize {
     line_count(text)
 }
 
-/// `FormatterEx.getSpacingForBlockAtOffset`: the number of spaces the formatter puts before the
-/// block starting at `end` when the whitespace from `line_end` to it is joined into one line.
+/// The number of spaces the formatter puts before the block starting at `end` when the
+/// whitespace from `line_end` to it is joined into one line.
 fn spacing_before(text: &str, editor: &Editor, line_end: usize, end: usize) -> usize {
     let start = skip_whitespace_backward(text, line_end);
     let joined = format!("{} {}", &text[..start], &text[end..]);
@@ -336,7 +336,7 @@ fn spacing_before(text: &str, editor: &Editor, line_end: usize, end: usize) -> u
     }
 }
 
-/// `JoinLinesHandler.doExecute` for the caret or the selected lines.
+/// Joins the line of the caret with the next one, or the selected lines.
 pub fn join_lines(db: &RoverDb, editor: &mut Editor) -> EditResult<()> {
     commit(db, editor)?;
     let text = editor.text().to_owned();

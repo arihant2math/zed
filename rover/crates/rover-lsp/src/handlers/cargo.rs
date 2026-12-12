@@ -35,16 +35,18 @@ pub(crate) fn refresh(cx: &SyncContext<'_>, params: CargoRefreshParams) -> Handl
 }
 
 pub(crate) fn attach(cx: &SyncContext<'_>, params: ManifestParams) -> Handled<CargoAttach> {
-    Ok(match cx.hooks.attach_cargo_project(cx.db, &params.manifest_path) {
-        Ok(()) => CargoAttachResult {
-            attached: true,
-            error: None,
+    Ok(
+        match cx.hooks.attach_cargo_project(cx.db, &params.manifest_path) {
+            Ok(()) => CargoAttachResult {
+                attached: true,
+                error: None,
+            },
+            Err(error) => CargoAttachResult {
+                attached: false,
+                error: Some(error),
+            },
         },
-        Err(error) => CargoAttachResult {
-            attached: false,
-            error: Some(error),
-        },
-    })
+    )
 }
 
 pub(crate) fn detach(cx: &SyncContext<'_>, params: ManifestParams) -> Handled<CargoDetach> {

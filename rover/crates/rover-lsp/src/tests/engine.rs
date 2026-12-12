@@ -681,7 +681,11 @@ fn finds_references_and_highlights_occurrences() {
         .collect();
     usages.sort_by_key(|it| it.0);
     assert!(
-        usages.contains(&(line_of(&lib, "assert_eq!(add"), true, json!("function call"))),
+        usages.contains(&(
+            line_of(&lib, "assert_eq!(add"),
+            true,
+            json!("function call")
+        )),
         "{usages:?}"
     );
     assert!(
@@ -1296,12 +1300,7 @@ fn provides_runnables_and_code_lenses() {
     assert_eq!(test["kind"], "cargo");
     assert_eq!(
         test["args"]["cargoArgs"],
-        json!([
-            "test",
-            "--package",
-            "fixture",
-            "--lib"
-        ])
+        json!(["test", "--package", "fixture", "--lib"])
     );
     assert_eq!(
         test["args"]["executableArgs"],
@@ -1456,8 +1455,7 @@ impl Session {
         });
         match message {
             Message::Request(request) => {
-                self.client
-                    .reply(request.id, json!({ "applied": true }));
+                self.client.reply(request.id, json!({ "applied": true }));
                 let result = self.client.response(&id).into_result().unwrap();
                 (Some(request.params["edit"].clone()), result)
             }
@@ -1532,7 +1530,15 @@ fn describes_the_cargo_workspace_and_runs_its_targets() {
     );
     assert_eq!(
         runnable["args"]["cargoArgs"],
-        json!(["run", "--package", "fixture", "--bin", bin["name"], "--profile", "ci"])
+        json!([
+            "run",
+            "--package",
+            "fixture",
+            "--bin",
+            bin["name"],
+            "--profile",
+            "ci"
+        ])
     );
     assert_eq!(
         session.result(
@@ -1602,7 +1608,10 @@ fn enables_default_features_and_resets_toggled_ones() {
     assert_eq!(package_features(&mut session), defaults);
 
     session.result("rover/cargo/modifyFeatures", modify("enabled", true));
-    session.result("rover/cargo/resetFeatures", json!({ "manifestPath": manifest_path }));
+    session.result(
+        "rover/cargo/resetFeatures",
+        json!({ "manifestPath": manifest_path }),
+    );
     assert_eq!(package_features(&mut session), defaults);
 
     assert_eq!(
@@ -1616,10 +1625,7 @@ fn shows_expression_types_and_surrounds_selections() {
     let mut session = session();
     let text = "fn check() -> usize {\n    let s = String::new();\n    s.len()\n}\n";
     let (uri, _) = session.open_text(PLAYGROUND, text);
-    let types = session.result(
-        "rover/expressionType",
-        at(&uri, text, "String::new()", 9),
-    );
+    let types = session.result("rover/expressionType", at(&uri, text, "String::new()", 9));
     let call = find(&types["expressions"], "text", "String::new()");
     assert_eq!(call["ty"], "String");
 
@@ -1669,15 +1675,15 @@ fn joins_lines_and_completes_statements() {
     );
     assert_eq!(result["applied"], true, "{result}");
     let moved = edited(text, &edit.unwrap());
-    assert!(moved.find("    a\n").unwrap() < moved.find("let a").unwrap(), "{moved}");
+    assert!(
+        moved.find("    a\n").unwrap() < moved.find("let a").unwrap(),
+        "{moved}"
+    );
     session.close(&uri);
 
     let text = "fn check() {\n    let x = 1\n}\n";
     let (uri, _) = session.open_text(PLAYGROUND, text);
-    let (edit, result) = session.edit(
-        "rover/smartEnter",
-        at(&uri, text, "let x = 1", 9),
-    );
+    let (edit, result) = session.edit("rover/smartEnter", at(&uri, text, "let x = 1", 9));
     assert_eq!(result["applied"], true);
     assert!(edited(text, &edit.unwrap()).contains("let x = 1;"));
     session.close(&uri);
@@ -1714,7 +1720,10 @@ fn runs_interactive_refactorings() {
     );
     assert_eq!(result["status"], "applied", "{result}");
     let generated = edited(text, &edit.unwrap());
-    assert!(generated.contains("pub fn new(x: i32, y: i32) -> Self"), "{generated}");
+    assert!(
+        generated.contains("pub fn new(x: i32, y: i32) -> Self"),
+        "{generated}"
+    );
     session.close(&uri);
 
     let text = "fn check() -> i32 {\n    let a = 1;\n    a + 2\n}\n";
@@ -1738,6 +1747,9 @@ fn runs_interactive_refactorings() {
     );
     assert_eq!(result["status"], "applied", "{result}");
     let inlined = edited(text, &edit.unwrap());
-    assert!(inlined.contains("1 + 2") && !inlined.contains("let a"), "{inlined}");
+    assert!(
+        inlined.contains("1 + 2") && !inlined.contains("let a"),
+        "{inlined}"
+    );
     session.close(&uri);
 }

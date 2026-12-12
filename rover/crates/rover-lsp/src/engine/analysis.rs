@@ -1,6 +1,7 @@
 //! Finding the elements requests are about: the token at a position, the reference it is part
 //! of, the declaration it names, and navigation targets of elements.
 
+use rover_base::constants;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::macros::{RsExpandedElementPsiElementExt, name_identifier};
@@ -27,7 +28,7 @@ pub fn rust_root(db: &RoverDb, file_id: FileId) -> Option<SyntaxNode> {
 
 pub fn is_rust_file(db: &RoverDb, file_id: FileId) -> bool {
     db.file_path(file_id)
-        .is_some_and(|path| path.extension() == Some("rs"))
+        .is_some_and(|path| constants::is_rust_file(&path))
 }
 
 /// The token at `offset`, preferring names over punctuation and anything over whitespace

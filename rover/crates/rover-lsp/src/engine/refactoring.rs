@@ -85,8 +85,7 @@ fn invoke_handler(
 ) -> Result<(), String> {
     let not_available = || format!("{} is not available here", title(kind));
     let token = token_at_caret(ctx).ok_or_else(not_available)?;
-    if !handler.is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file)
-    {
+    if !handler.is_available_on_element_in_editor_and_file(ctx.db, &token, ctx.editor, &ctx.file) {
         return Err(not_available());
     }
     handler.invoke(ctx);
@@ -247,8 +246,7 @@ fn run_in(db: &RoverDb, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
 /// Runs the refactoring in the sandbox, whose changes are rolled back once it finishes.
 pub fn run(sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
     sandbox.run(|db| {
-        guarded(title(run.kind), || run_in(db, run)).unwrap_or_else(|| {
-            RefactoringRunOutcome::Failed(format!("{} failed", title(run.kind)))
-        })
+        guarded(title(run.kind), || run_in(db, run))
+            .unwrap_or_else(|| RefactoringRunOutcome::Failed(format!("{} failed", title(run.kind))))
     })
 }
