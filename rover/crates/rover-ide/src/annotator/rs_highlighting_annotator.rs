@@ -5,8 +5,8 @@ use rover_base::user_data::Key;
 use rover_core::macros::RsExpandedElementSyntaxTokenExt;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsAttr, CfgUtilsExt, CfgUtilsRsAttrExt, PathKind, RsAbstractableExt, RsAbstractableOwner,
-    RsConstantExt, RsConstantKind, RsElementPsiElementExt, RsFunctionExt, RsMacroCallExt, RsMod,
+    AnyRsAttr, CfgUtilsRsAttrExt, PathKind, RsAbstractableExt, RsAbstractableOwner, RsConstantExt,
+    RsConstantKind, RsElementPsiElementExt, RsFunctionExt, RsMacroCallExt, RsMod,
     RsNameIdentifierOwner, RsPatBindingExt, RsPathExt, RsReferenceElement, RsReferenceElementBase,
     RsStructItemExt, RsStructKind,
 };
@@ -161,7 +161,10 @@ fn should_highlight_element(
         return true;
     };
     let parent = psi(parent);
-    if !parent.exists_after_expansion_with_crate(db, Some(&crate_)) {
+    if !holder
+        .code_status_cache(db)
+        .exists_after_expansion(db, &parent)
+    {
         return false;
     }
     !parent.ancestors(db).any(|ancestor| {

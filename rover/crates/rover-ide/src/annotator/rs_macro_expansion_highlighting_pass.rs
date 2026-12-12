@@ -9,6 +9,7 @@ use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
 use rover_core::crate_::{CrateExt, CrateRef};
+use rover_core::macros::macro_expansion::MacroExpansionRsPossibleMacroCallExt;
 use rover_core::macros::macro_expansion_manager::{MacroExpansionMode, macro_expansion_manager};
 use rover_core::macros::macro_highlighting_util::{
     MacroCallPreparedForHighlighting, MacroHighlightingUtilExt,
@@ -378,8 +379,19 @@ impl<'a> MacroHighlighter<'a> {
                 ANNOTATORS_FOR_DECL_MACROS
             };
             let mut cfg_disabled_elements = Vec::new();
+            // The colors of an element are within its range, so the elements that are not
+            // mapped from the call body would only get colors that are dropped
+            let body_ranges = self
+                .colors_only
+                .then(|| BodyRangesInExpansion::new(db, &macro_));
 
             for element in macro_.elements_for_highlighting(db) {
+                if body_ranges
+                    .as_ref()
+                    .is_some_and(|ranges| !ranges.intersects(element.text_range()))
+                {
+                    continue;
+                }
                 if RsCfgDisabledCodeAnnotator::should_highlight_as_cfs_disabled(
                     db, &element, &holder,
                 ) {
@@ -458,6 +470,42 @@ impl<'a> MacroHighlighter<'a> {
             })
         });
         mapped_ranges
+    }
+}
+
+/// The ranges of an expansion its call body is mapped to, sorted and merged. An annotation of
+/// the expansion maps to the call body only if it intersects one of them.
+struct BodyRangesInExpansion(Vec<TextRange>);
+
+impl BodyRangesInExpansion {
+    fn new(db: &RoverDb, macro_: &MacroCallPreparedForHighlighting) -> BodyRangesInExpansion {
+        let file_offset = macro_
+            .macro_call
+            .expansion_context(db)
+            .expansion_file_start_offset();
+        let mut ranges: Vec<TextRange> = macro_
+            .expansion
+            .ranges(db)
+            .ranges()
+            .iter()
+            .map(|range| range.dst_range() + file_offset)
+            .filter(|range| !range.is_empty())
+            .collect();
+        ranges.sort_unstable_by_key(|range| range.start());
+        let mut merged: Vec<TextRange> = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            match merged.last_mut() {
+                Some(last) if range.start() <= last.end() => *last = last.cover(range),
+                _ => merged.push(range),
+            }
+        }
+        BodyRangesInExpansion(merged)
+    }
+
+    /// Whether `range` has a non-empty intersection with one of the ranges.
+    fn intersects(&self, range: TextRange) -> bool {
+        let index = self.0.partition_point(|it| it.end() <= range.start());
+        self.0.get(index).is_some_and(|it| it.start() < range.end())
     }
 }
 

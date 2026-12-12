@@ -439,10 +439,11 @@ impl SyntaxNode {
         if range.is_empty() || !range.contains_inclusive(offset) {
             return TokenAtOffset::None;
         }
-        let mut children = self.children_with_tokens().filter(|child| {
-            let child_range = child.text_range();
-            !child_range.is_empty() && child_range.contains_inclusive(offset)
-        });
+        let children = self.green().children();
+        let mut children = self
+            .child_indices_covering(TextRange::empty(offset))
+            .filter(|&index| !children[index].rel_range().is_empty())
+            .filter_map(|index| self.child_element(index));
         let Some(left) = children.next() else {
             return TokenAtOffset::None;
         };

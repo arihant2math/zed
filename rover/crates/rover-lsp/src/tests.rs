@@ -194,6 +194,46 @@ fn legend_type(color: RsColor) -> u32 {
 }
 
 #[test]
+fn semantic_token_edits_replace_the_tokens_between_common_prefix_and_suffix() {
+    let token = |delta_start| lsp::SemanticToken {
+        delta_line: 0,
+        delta_start,
+        length: 1,
+        token_type: 0,
+        token_modifiers_bitset: 0,
+    };
+    let old = [token(1), token(2), token(3), token(4)];
+    assert_eq!(convert::semantic_token_edits(&old, &old), vec![]);
+    let new = [token(1), token(5), token(6), token(4)];
+    assert_eq!(
+        convert::semantic_token_edits(&old, &new),
+        vec![lsp::SemanticTokensEdit {
+            start: 5,
+            delete_count: 10,
+            data: Some(vec![token(5), token(6)]),
+        }]
+    );
+    let shorter = [token(1), token(4)];
+    assert_eq!(
+        convert::semantic_token_edits(&old, &shorter),
+        vec![lsp::SemanticTokensEdit {
+            start: 5,
+            delete_count: 10,
+            data: Some(vec![]),
+        }]
+    );
+    let repeated = [token(1), token(1)];
+    assert_eq!(
+        convert::semantic_token_edits(&repeated[..1], &repeated),
+        vec![lsp::SemanticTokensEdit {
+            start: 5,
+            delete_count: 0,
+            data: Some(vec![token(1)]),
+        }]
+    );
+}
+
+#[test]
 fn semantic_tokens_flatten_nested_highlights_and_split_lines() {
     let text = "unsafe { foo }\n/* a\nbc */";
     let line_index = LineIndex::new(text);
@@ -1243,10 +1283,9 @@ fn requests_without_an_engine_get_empty_answers() {
         client.result("textDocument/definition", position_params(MAIN_RS, 0, 3)),
         Value::Null
     );
-    assert_eq!(
-        client.result("textDocument/semanticTokens/full", document.clone()),
-        json!({ "data": [] })
-    );
+    let tokens = client.result("textDocument/semanticTokens/full", document.clone());
+    assert_eq!(tokens["data"], json!([]));
+    assert!(tokens["resultId"].is_string(), "{tokens}");
     assert_eq!(
         client.result("textDocument/documentSymbol", document.clone()),
         json!([])

@@ -320,6 +320,33 @@ impl CacheStorage {
         value
     }
 
+    /// Like [`CacheStorage::get_or_compute`], but a cached value `is_valid` rejects is
+    /// computed again and replaced.
+    pub fn get_or_compute_validated<T>(
+        &self,
+        revisions: &DbRevisions,
+        key: CacheKey,
+        deps: Deps,
+        is_valid: impl FnOnce(&T) -> bool,
+        compute: impl FnOnce() -> T,
+    ) -> T
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        if let Some(value) = self.get(revisions, &key)
+            && is_valid(&value)
+        {
+            return value;
+        }
+        let stamp = stamp(revisions, &key, deps);
+        let stack = mark_stack();
+        let value = compute();
+        if stack.may_cache_now() {
+            self.insert(key, deps, stamp, None, Box::new(value.clone()));
+        }
+        value
+    }
+
     /// Like [`CacheStorage::get_or_compute`], but returns `None` instead of recursing into
     /// the computation of `key` while it is already running on this thread.
     pub fn get_or_compute_preventing_recursion<T>(
@@ -866,6 +893,27 @@ mod tests {
         storage.drop_tree(TreeId::from_file(FileId(1)));
         assert_eq!(storage.get_or_compute(&revisions, a, Deps::NONE, || 4), 4);
         assert_eq!(storage.get_or_compute(&revisions, b, Deps::NONE, || 5), 2);
+    }
+
+    #[test]
+    fn rejected_values_are_replaced() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let key = CacheKey::new(NS, node(1, 0));
+        let compute = |valid: i32, value: i32| {
+            storage.get_or_compute_validated(
+                &revisions,
+                key,
+                Deps::NONE,
+                |it| *it == valid,
+                || value,
+            )
+        };
+        assert_eq!(compute(1, 1), 1);
+        assert_eq!(compute(1, 2), 1);
+        assert_eq!(compute(3, 3), 3);
+        assert_eq!(compute(3, 4), 3);
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(1))), 1);
     }
 
     #[test]

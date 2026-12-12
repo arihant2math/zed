@@ -32,6 +32,9 @@ pub(crate) struct SharedState {
     /// The `unused_imports` diagnostics of the last external linter run, by document, for
     /// `source.organizeImports`.
     pub unused_imports: Mutex<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>>,
+    /// The semantic tokens last sent for each document, which `semanticTokens/full/delta`
+    /// requests refer to by their result id.
+    pub semantic_tokens: Mutex<FxHashMap<lsp::Url, lsp::SemanticTokens>>,
     next_id: AtomicU64,
 }
 
@@ -44,6 +47,7 @@ impl SharedState {
             linter: Mutex::new(LinterTracker::new(ExternalLinterOptions::default())),
             suggested: Mutex::new(SuggestedRefactorings::default()),
             unused_imports: Mutex::new(FxHashMap::default()),
+            semantic_tokens: Mutex::new(FxHashMap::default()),
             next_id: AtomicU64::new(1),
         }
     }

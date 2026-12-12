@@ -26,6 +26,11 @@ type FingerprintMap<T> = SharedMap<TyFingerprint, T>;
 type DefMapImplsMap =
     Arc<DashMap<(i64, TyFingerprint), Arc<[Arc<RsCachedImplItem>]>, FxBuildHasher>>;
 
+/// Impls by the timestamps of the [`CrateDefMap`](crate::resolve2::CrateDefMap)s they are
+/// looked up in and the fingerprint of their self types.
+type DependenciesImplsMap =
+    Arc<DashMap<(Arc<[i64]>, TyFingerprint), Arc<[Arc<RsCachedImplItem>]>, FxBuildHasher>>;
+
 /// Project-wide caches of the impls recorded in
 /// [`CrateDefMap`](crate::resolve2::CrateDefMap)s and of
 /// [`RsAliasIndex`](crate::resolve::indexes::RsAliasIndex) lookups. The caches are dropped on
@@ -39,6 +44,10 @@ pub struct RsImplIndexAndTypeAliasCache {
     /// The impls visible from the crate of a def map: those of the def map itself and of the
     /// def maps of its dependencies.
     crate_impls_cache: ImplsCaches,
+    /// The impls of the dependencies of a crate, by the timestamps of their def maps. Crates
+    /// with the same dependencies share them, like the doctests of a crate, each of which has
+    /// a def map of its own.
+    dependencies_impls_cache: Mutex<Option<DependenciesImplsMap>>,
     type_alias_shallow_index_cache: Mutex<Option<FingerprintMap<Arc<[SmolStr]>>>>,
     type_alias_transitive_index_cache: Mutex<Option<FingerprintMap<Arc<[SmolStr]>>>>,
 }
@@ -85,6 +94,8 @@ impl RsImplIndexAndTypeAliasCache {
     fn invalidate_impls(&self, in_workspace: bool) {
         self.def_map_impls_cache.invalidate(in_workspace);
         self.crate_impls_cache.invalidate(in_workspace);
+        // The dependencies of a crate may include workspace crates
+        drop_in_background(self.dependencies_impls_cache.lock().take());
     }
 
     fn type_alias_shallow_index_cache(&self) -> FingerprintMap<Arc<[SmolStr]>> {
@@ -106,22 +117,46 @@ impl RsImplIndexAndTypeAliasCache {
         def_maps: &[ImplsDefMap],
         tyf: &TyFingerprint,
     ) -> Arc<[Arc<RsCachedImplItem>]> {
-        let compute = || {
+        let Some((own, dependencies)) = def_maps.split_first() else {
+            return Arc::new([]);
+        };
+        let map = self.crate_impls_cache.map_for(own);
+        get_or_compute(&map, &(own.def_map.timestamp, tyf.clone()), || {
+            let own_impls = self.find_potential_impls_in_def_map(db, own, tyf);
+            let dependency_impls = self.find_potential_impls_in_dependencies(db, dependencies, tyf);
+            own_impls
+                .iter()
+                .chain(dependency_impls.iter())
+                .cloned()
+                .collect()
+        })
+    }
+
+    /// The impls for types with the fingerprint `tyf` in `def_maps`, in this order.
+    fn find_potential_impls_in_dependencies(
+        &self,
+        db: &RoverDb,
+        def_maps: &[ImplsDefMap],
+        tyf: &TyFingerprint,
+    ) -> Arc<[Arc<RsCachedImplItem>]> {
+        let timestamps: Arc<[i64]> = def_maps.iter().map(|it| it.def_map.timestamp).collect();
+        let map = get_or_create_map(&self.dependencies_impls_cache);
+        get_or_compute(&map, &(timestamps, tyf.clone()), || {
+            let workspace = get_or_create_map(&self.def_map_impls_cache.workspace);
+            let dependencies = get_or_create_map(&self.def_map_impls_cache.dependencies);
             def_maps
                 .iter()
                 .flat_map(|def_map| {
-                    self.find_potential_impls_in_def_map(db, def_map, tyf)
+                    let map = if is_workspace(def_map) {
+                        &workspace
+                    } else {
+                        &dependencies
+                    };
+                    self.find_potential_impls_in_def_map_of(db, map, def_map, tyf)
                         .to_vec()
                 })
                 .collect()
-        };
-        match def_maps.first() {
-            Some(own) => {
-                let map = self.crate_impls_cache.map_for(own);
-                get_or_compute(&map, &(own.def_map.timestamp, tyf.clone()), compute)
-            }
-            None => compute(),
-        }
+        })
     }
 
     fn find_potential_impls_in_def_map(
@@ -131,7 +166,19 @@ impl RsImplIndexAndTypeAliasCache {
         tyf: &TyFingerprint,
     ) -> Arc<[Arc<RsCachedImplItem>]> {
         let map = self.def_map_impls_cache.map_for(def_map);
-        get_or_compute(&map, &(def_map.def_map.timestamp, tyf.clone()), || {
+        self.find_potential_impls_in_def_map_of(db, &map, def_map, tyf)
+    }
+
+    /// [`RsImplIndexAndTypeAliasCache::find_potential_impls_in_def_map`] with `map`, the part
+    /// of the def map impls cache for the origin of `def_map`.
+    fn find_potential_impls_in_def_map_of(
+        &self,
+        db: &RoverDb,
+        map: &DefMapImplsMap,
+        def_map: &ImplsDefMap,
+        tyf: &TyFingerprint,
+    ) -> Arc<[Arc<RsCachedImplItem>]> {
+        get_or_compute(map, &(def_map.def_map.timestamp, tyf.clone()), || {
             def_map
                 .find_impls(db, tyf)
                 .iter()
@@ -178,7 +225,7 @@ struct ImplsCaches {
 
 impl ImplsCaches {
     fn map_for(&self, def_map: &ImplsDefMap) -> DefMapImplsMap {
-        if def_map.def_map.meta_data.origin == PackageOrigin::Workspace {
+        if is_workspace(def_map) {
             get_or_create_map(&self.workspace)
         } else {
             get_or_create_map(&self.dependencies)
@@ -191,6 +238,10 @@ impl ImplsCaches {
             drop_in_background(self.dependencies.lock().take());
         }
     }
+}
+
+fn is_workspace(def_map: &ImplsDefMap) -> bool {
+    def_map.def_map.meta_data.origin == PackageOrigin::Workspace
 }
 
 /// Looks `key` up in `map`, computing and storing the value if it is missing. The computation

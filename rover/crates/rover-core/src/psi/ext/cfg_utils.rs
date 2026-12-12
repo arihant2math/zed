@@ -1,10 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/CfgUtils.kt
 
+use parking_lot::Mutex;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsFunction, RsMetaItem, RsModDeclItem};
+use rover_syntax::red::SyntaxNode;
+use rustc_hash::FxHashMap;
 
 use crate::crate_::CrateRef;
-use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsFileNode, StubRef};
+use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsFileNode, RsNode, StubRef};
 use crate::psi::ext::{
     AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, AnyRsMod, LazyCfgEvaluator, PsiElementExt,
     RsAttr, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
@@ -66,42 +71,15 @@ impl<T: PsiElement + ?Sized> CfgUtilsExt for T {
     }
 
     fn get_code_status(&self, db: &RoverDb, crate_: Option<&CrateRef>) -> RsCodeStatus {
-        let mut result = RsCodeStatus::Code;
+        let mut status = CodeStatusPrefix::default();
         let ancestors: Vec<_> = self.stub_ancestors(db).collect();
         for (i, element) in ancestors.iter().enumerate().rev() {
-            let came_from = i.checked_sub(1).map(|i| &ancestors[i]);
-            if let Some(owner) = AnyRsDocAndAttributeOwner::from_psi_node(element.clone()) {
-                match owner.evaluate_cfg(db, crate_) {
-                    ThreeValuedLogic::False => return RsCodeStatus::CfgDisabled,
-                    ThreeValuedLogic::Unknown => result = RsCodeStatus::CfgUnknown,
-                    ThreeValuedLogic::True => {}
-                }
-                if let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(element.clone()) {
-                    let stub = owner.attribute_stub(db);
-                    let attribute = ProcMacroAttribute::get_proc_macro_attribute(
-                        db,
-                        &owner,
-                        stub.as_ref().and_then(attribute_owner_stub),
-                        crate_.map(|crate_| &**crate_),
-                        false,
-                        false,
-                    );
-                    if let Some(ProcMacroAttribute::Attr { attr, .. }) = attribute
-                        && came_from.is_none_or(|came_from| !came_from.is_ancestor_of(db, &attr))
-                    {
-                        return RsCodeStatus::AttrProcMacroCall;
-                    }
-                }
-            } else if let Some(meta_item) = PsiNode::<RsMetaItem>::from_psi_node(element.clone())
-                && meta_item.is_root_meta_item(db, None)
-                && RsMetaItemRsMetaItemPsiOrStubExt::name(&meta_item, db).as_deref()
-                    != Some("cfg_attr")
-                && !is_in_query_attributes(db, &meta_item, crate_)
-            {
-                return RsCodeStatus::CfgDisabled;
+            status = status.enter(db, element, crate_);
+            if let Some(came_from) = i.checked_sub(1).map(|i| &ancestors[i]) {
+                status = status.descend(db, came_from);
             }
         }
-        result
+        status.status()
     }
 
     fn is_under_cfg_test(&self, db: &RoverDb) -> bool {
@@ -161,6 +139,154 @@ trait CfgOwner {
 impl<T: RsDocAndAttributeOwner> CfgOwner for T {
     fn evaluate(&self, db: &RoverDb, evaluator: &LazyCfgEvaluator) -> ThreeValuedLogic {
         self.evaluate_cfg_lazy_cfg_evaluator(db, evaluator)
+    }
+}
+
+/// The code status of an element computed from the root of its tree down to it, see
+/// [`CfgUtilsExt::get_code_status`].
+#[derive(Debug, Clone, Default)]
+struct CodeStatusPrefix {
+    /// The status of the element if the ancestors already decide it.
+    decided: Option<RsCodeStatus>,
+    /// Whether the `#[cfg()]` attributes of an ancestor evaluate to unknown.
+    unknown: bool,
+    /// The attribute procedural macro of the last entered element.
+    proc_macro_attr: Option<PsiNode<RsMetaItem>>,
+}
+
+impl CodeStatusPrefix {
+    /// The status after the attributes of `element`, the child of the last entered element,
+    /// are evaluated.
+    fn enter(mut self, db: &RoverDb, element: &PsiNode<RsNode>, crate_: Option<&CrateRef>) -> Self {
+        self.proc_macro_attr = None;
+        if self.decided.is_some() {
+            return self;
+        }
+        if let Some(owner) = AnyRsDocAndAttributeOwner::from_psi_node(element.clone()) {
+            match owner.evaluate_cfg(db, crate_) {
+                ThreeValuedLogic::False => {
+                    self.decided = Some(RsCodeStatus::CfgDisabled);
+                    return self;
+                }
+                ThreeValuedLogic::Unknown => self.unknown = true,
+                ThreeValuedLogic::True => {}
+            }
+            if let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(element.clone()) {
+                let stub = owner.attribute_stub(db);
+                let attribute = ProcMacroAttribute::get_proc_macro_attribute(
+                    db,
+                    &owner,
+                    stub.as_ref().and_then(attribute_owner_stub),
+                    crate_.map(|crate_| &**crate_),
+                    false,
+                    false,
+                );
+                if let Some(ProcMacroAttribute::Attr { attr, .. }) = attribute {
+                    self.proc_macro_attr = Some(attr);
+                }
+            }
+        } else if let Some(meta_item) = PsiNode::<RsMetaItem>::from_psi_node(element.clone())
+            && meta_item.is_root_meta_item(db, None)
+            && RsMetaItemRsMetaItemPsiOrStubExt::name(&meta_item, db).as_deref() != Some("cfg_attr")
+            && !is_in_query_attributes(db, &meta_item, crate_)
+        {
+            self.decided = Some(RsCodeStatus::CfgDisabled);
+        }
+        self
+    }
+
+    /// The status before `child`, a child of the last entered element, is entered: code
+    /// under an attribute procedural macro is the macro call, except for the attribute.
+    fn descend(mut self, db: &RoverDb, child: &PsiNode<RsNode>) -> Self {
+        if let Some(attr) = self.proc_macro_attr.take()
+            && self.decided.is_none()
+            && !child.is_ancestor_of(db, &attr)
+        {
+            self.decided = Some(RsCodeStatus::AttrProcMacroCall);
+        }
+        self
+    }
+
+    /// The status of the last entered element.
+    fn status(&self) -> RsCodeStatus {
+        match self.decided {
+            Some(status) => status,
+            None if self.proc_macro_attr.is_some() => RsCodeStatus::AttrProcMacroCall,
+            None if self.unknown => RsCodeStatus::CfgUnknown,
+            None => RsCodeStatus::Code,
+        }
+    }
+}
+
+/// Remembers the [code status](CfgUtilsExt::get_code_status) of the nodes of syntax trees
+/// that don't change while it is alive, so that the elements of a tree share the evaluation
+/// of their common ancestors.
+pub struct CodeStatusCache {
+    crate_: Option<CrateRef>,
+    prefixes: Mutex<FxHashMap<SyntaxNode, CodeStatusPrefix>>,
+}
+
+impl CodeStatusCache {
+    /// Computes the statuses for `crate_`, see [`CfgUtilsExt::get_code_status`].
+    pub fn new(crate_: Option<CrateRef>) -> CodeStatusCache {
+        CodeStatusCache {
+            crate_,
+            prefixes: Mutex::default(),
+        }
+    }
+
+    /// [`CfgUtilsExt::get_code_status`] of `element`.
+    pub fn code_status(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> RsCodeStatus {
+        match element.as_ast() {
+            Some(node) => self.prefix(db, node.syntax()).status(),
+            None => element.get_code_status(db, self.crate_.as_ref()),
+        }
+    }
+
+    /// [`CfgUtilsExt::exists_after_expansion_with_crate`] of `element`.
+    pub fn exists_after_expansion(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+        matches!(
+            self.code_status(db, element),
+            RsCodeStatus::Code | RsCodeStatus::CfgUnknown
+        )
+    }
+
+    /// [`CfgUtilsExt::is_enabled_by_cfg_with_crate`] of `element`.
+    pub fn is_enabled_by_cfg(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+        matches!(
+            self.code_status(db, element),
+            RsCodeStatus::Code | RsCodeStatus::AttrProcMacroCall | RsCodeStatus::CfgUnknown
+        )
+    }
+
+    fn prefix(&self, db: &RoverDb, node: &SyntaxNode) -> CodeStatusPrefix {
+        let mut chain = Vec::new();
+        let mut parent_prefix = None;
+        let mut current = Some(node.clone());
+        while let Some(node) = current {
+            if let Some(prefix) = self.prefixes.lock().get(&node) {
+                parent_prefix = Some(prefix.clone());
+                break;
+            }
+            current = if node.kind() == SyntaxKind::FILE.raw() {
+                None
+            } else {
+                node.parent()
+            };
+            chain.push(node);
+        }
+        // `parent_prefix` is the prefix of the parent of the next node of the chain, or of
+        // `node` once the chain is done
+        for node in chain.into_iter().rev() {
+            let element = PsiNode::new(RsNode::from(node.clone()));
+            let prefix = parent_prefix
+                .take()
+                .map_or_else(CodeStatusPrefix::default, |it| it.descend(db, &element))
+                .enter(db, &element, self.crate_.as_ref());
+            self.prefixes.lock().insert(node, prefix.clone());
+            parent_prefix = Some(prefix);
+        }
+        parent_prefix.unwrap_or_default()
     }
 }
 

@@ -229,7 +229,7 @@ pub fn server_capabilities() -> lsp::ServerCapabilities {
                     work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
                     legend: convert::semantic_tokens_legend(),
                     range: Some(true),
-                    full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
+                    full: Some(lsp::SemanticTokensFullOptions::Delta { delta: Some(true) }),
                 },
             ),
         ),
@@ -1413,6 +1413,7 @@ impl Server {
         let Some(document) = self.documents.remove(&uri) else {
             return;
         };
+        self.shared.semantic_tokens.lock().remove(&uri);
         if self.shared.suggested.lock().clear(document.file_id) {
             self.notify::<SuggestedRefactoringNotification>(SuggestedRefactoringParams::Cleared {
                 uri: uri.clone(),

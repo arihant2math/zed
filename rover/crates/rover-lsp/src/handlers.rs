@@ -1051,6 +1051,7 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<req::SelectionRangeRequest>(selection_range)
         .on::<req::LinkedEditingRange>(linked_editing_range)
         .on::<req::SemanticTokensFullRequest>(semantic_tokens_full)
+        .on::<req::SemanticTokensFullDeltaRequest>(semantic_tokens_full_delta)
         .on::<req::SemanticTokensRangeRequest>(semantic_tokens_range)
         .on::<req::InlayHintRequest>(inlay_hint)
         .on::<req::CallHierarchyPrepare>(call_hierarchy_prepare)
@@ -1562,12 +1563,50 @@ fn semantic_tokens_full(
     cx: &RequestContext<'_, '_>,
     params: lsp::SemanticTokensParams,
 ) -> Handled<req::SemanticTokensFullRequest> {
-    let file_id = cx.file_id(&params.text_document.uri)?;
+    let tokens = document_semantic_tokens(cx, &params.text_document.uri)?;
+    Ok(Some(tokens.into()))
+}
+
+fn semantic_tokens_full_delta(
+    cx: &RequestContext<'_, '_>,
+    params: lsp::SemanticTokensDeltaParams,
+) -> Handled<req::SemanticTokensFullDeltaRequest> {
+    let uri = &params.text_document.uri;
+    let previous = cx
+        .state
+        .semantic_tokens
+        .lock()
+        .get(uri)
+        .filter(|tokens| tokens.result_id.as_ref() == Some(&params.previous_result_id))
+        .map(|tokens| tokens.data.clone());
+    let tokens = document_semantic_tokens(cx, uri)?;
+    Ok(Some(match previous {
+        Some(previous) => {
+            lsp::SemanticTokensFullDeltaResult::TokensDelta(lsp::SemanticTokensDelta {
+                edits: convert::semantic_token_edits(&previous, &tokens.data),
+                result_id: tokens.result_id,
+            })
+        }
+        None => lsp::SemanticTokensFullDeltaResult::Tokens(tokens),
+    }))
+}
+
+/// The semantic tokens of the whole document `uri`, remembered for the delta requests that
+/// follow.
+fn document_semantic_tokens(
+    cx: &RequestContext<'_, '_>,
+    uri: &lsp::Url,
+) -> anyhow::Result<lsp::SemanticTokens> {
+    let file_id = cx.file_id(uri)?;
     let line_index = cx.line_index(file_id)?;
     let highlights = cx.hooks.highlighting(cx.db, file_id, None);
-    Ok(Some(
-        convert::semantic_tokens(&line_index, highlights).into(),
-    ))
+    let mut tokens = convert::semantic_tokens(&line_index, highlights);
+    tokens.result_id = Some(cx.state.next_id());
+    cx.state
+        .semantic_tokens
+        .lock()
+        .insert(uri.clone(), tokens.clone());
+    Ok(tokens)
 }
 
 fn semantic_tokens_range(

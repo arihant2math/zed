@@ -84,15 +84,15 @@ fn doc_color(db: &RoverDb, element: &SyntaxElement) -> Option<RsColor> {
             SyntaxKind::DOC_EMPHASIS => Some(RsColor::DocEmphasis),
             SyntaxKind::DOC_STRONG => Some(RsColor::DocStrong),
             SyntaxKind::DOC_ATX_HEADING => Some(RsColor::DocHeading),
-            _ => {
-                let is_link = RsDocLink::can_cast(node.kind());
+            _ if RsDocLink::can_cast(node.kind()) => {
                 let has_gap = node.descendants_with_tokens().skip(1).any(|descendant| {
                     descendant
                         .as_token()
                         .is_some_and(|token| token.kind() == SyntaxKind::DOC_GAP.raw())
                 });
-                (is_link && !has_gap).then_some(RsColor::DocLink)
+                (!has_gap).then_some(RsColor::DocLink)
             }
+            _ => None,
         },
     }
 }

@@ -900,6 +900,36 @@ fn flatten_highlights(mut highlights: Vec<HighlightRange>) -> Vec<HighlightRange
     flat
 }
 
+/// The edit turning the semantic tokens `old` into `new`: the tokens between their common
+/// prefix and suffix are replaced. Empty if they are equal.
+pub(crate) fn semantic_token_edits(
+    old: &[lsp::SemanticToken],
+    new: &[lsp::SemanticToken],
+) -> Vec<lsp::SemanticTokensEdit> {
+    let prefix = old
+        .iter()
+        .zip(new)
+        .take_while(|(old, new)| old == new)
+        .count();
+    let suffix = old[prefix..]
+        .iter()
+        .rev()
+        .zip(new[prefix..].iter().rev())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let deleted = &old[prefix..old.len() - suffix];
+    let inserted = &new[prefix..new.len() - suffix];
+    if deleted.is_empty() && inserted.is_empty() {
+        return Vec::new();
+    }
+    // Edits count the integers of the encoded tokens, five per token
+    vec![lsp::SemanticTokensEdit {
+        start: 5 * prefix as u32,
+        delete_count: 5 * deleted.len() as u32,
+        data: Some(inserted.to_vec()),
+    }]
+}
+
 /// Encodes highlights as LSP semantic tokens, splitting multi-line highlights into one token
 /// per line.
 pub(crate) fn semantic_tokens(

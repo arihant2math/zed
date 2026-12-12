@@ -1440,6 +1440,22 @@ impl RoverDb {
             .get_or_compute(&self.revisions, key, deps, compute)
     }
 
+    /// Like [`RoverDb::cached`], but a cached value `is_valid` rejects is computed again, e.g.
+    /// one holding the nodes of a tree that was dropped and parsed again.
+    pub fn cached_validated<T>(
+        &self,
+        key: CacheKey,
+        deps: Deps,
+        is_valid: impl FnOnce(&T) -> bool,
+        compute: impl FnOnce() -> T,
+    ) -> T
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        self.caches
+            .get_or_compute_validated(&self.revisions, key, deps, is_valid, compute)
+    }
+
     /// Like [`RoverDb::cached`], but a value cached for a node outlives a change of its file
     /// that leaves the node untouched and is not a Rust structure modification: it is moved
     /// to the reparsed tree with [`Relocate`].

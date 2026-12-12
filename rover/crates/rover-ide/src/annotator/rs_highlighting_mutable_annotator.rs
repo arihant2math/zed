@@ -3,7 +3,7 @@
 use rover_base::colors::RsColor;
 use rover_base::text::TextRange;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::{CfgUtilsExt, RsPatBindingExt, RsReferenceElement, RsSelfParameterExt};
+use rover_core::psi::ext::{RsPatBindingExt, RsPathExt, RsReferenceElement, RsSelfParameterExt};
 use rover_core::types::ExtensionsRsPatBindingExt;
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
@@ -11,6 +11,7 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsPatBinding, RsPath, RsSelfParameter, RsValueParameter};
 use rover_syntax::red::SyntaxElement;
 
+use crate::annotator::annotation_session_ex::AnnotationSessionExAnnotationHolderExt;
 use crate::annotator::annotator_base::AnnotatorBase;
 use crate::framework::annotator::{AnnotationHolder, HighlightSeverity};
 
@@ -42,6 +43,10 @@ impl AnnotatorBase for RsHighlightingMutableAnnotator {
                 let Some(path) = element.cast::<RsPath>() else {
                     return;
                 };
+                // Only paths of a single segment refer to bindings and `self` parameters
+                if path.path(db).is_some() || path.has_colon_colon(db) {
+                    return;
+                }
                 let Some(resolved) = path
                     .reference(db)
                     .and_then(|reference| reference.resolve(db))
@@ -85,7 +90,10 @@ fn distinct_annotation(
     reference: &AnyRsElement,
     holder: &mut AnnotationHolder,
 ) {
-    if !element.exists_after_expansion(db) {
+    if !holder
+        .own_crate_code_status_cache()
+        .exists_after_expansion(db, element)
+    {
         return;
     }
     let Some(color) = annotation_for(db, reference) else {

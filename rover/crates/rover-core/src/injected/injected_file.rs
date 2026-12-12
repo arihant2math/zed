@@ -328,16 +328,16 @@ pub fn injected_files(db: &RoverDb, root: &SyntaxNode) -> Vec<InjectedFile> {
     let Some(host_file) = root.file_id() else {
         return Vec::new();
     };
-    let cached = db.cached(
+    // The cache belongs to the tree of the file, which is parsed again once its syntax tree
+    // was dropped to save memory; a stale tree may be passed as well
+    db.cached_validated(
         CacheKey::new(INJECTED_FILES, root.tree_id()),
         Deps::CARGO,
+        |files: &Arc<Vec<InjectedFile>>| files.iter().all(|file| file.data.host.root() == *root),
         || Arc::new(compute_injected_files(db, host_file, root)),
-    );
-    // The cache belongs to the tree of the file, but a stale tree may be passed
-    if cached.iter().all(|file| file.data.host.root() == *root) {
-        return cached.as_ref().clone();
-    }
-    compute_injected_files(db, host_file, root)
+    )
+    .as_ref()
+    .clone()
 }
 
 fn compute_injected_files(db: &RoverDb, host_file: FileId, root: &SyntaxNode) -> Vec<InjectedFile> {

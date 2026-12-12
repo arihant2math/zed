@@ -845,6 +845,53 @@ fn completes_out_of_scope_items_once_a_prefix_is_typed() {
 }
 
 #[test]
+fn semantic_tokens_delta_edits_previous_tokens() {
+    let mut session = session();
+    let (uri, version) = session.open_text("src/delta.rs", "fn first() {}\n");
+    let full = session.result("textDocument/semanticTokens/full", document(&uri));
+    let decode = |data: &Value| -> Vec<u64> {
+        data.as_array()
+            .unwrap()
+            .iter()
+            .map(|it| it.as_u64().unwrap())
+            .collect()
+    };
+    let mut data = decode(&full["data"]);
+    let unchanged = session.result(
+        "textDocument/semanticTokens/full/delta",
+        json!({ "textDocument": { "uri": uri }, "previousResultId": full["resultId"] }),
+    );
+    assert_eq!(unchanged["edits"], json!([]), "{unchanged}");
+
+    session.client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": { "uri": uri, "version": version + 1 },
+            "contentChanges": [{ "text": "fn first() {}\nfn second() { first(); }\n" }]
+        }),
+    );
+    let delta = session.result(
+        "textDocument/semanticTokens/full/delta",
+        json!({ "textDocument": { "uri": uri }, "previousResultId": unchanged["resultId"] }),
+    );
+    for edit in delta["edits"].as_array().unwrap() {
+        let start = edit["start"].as_u64().unwrap() as usize;
+        let deleted = edit["deleteCount"].as_u64().unwrap() as usize;
+        data.splice(start..start + deleted, decode(&edit["data"]));
+    }
+    let full = session.result("textDocument/semanticTokens/full", document(&uri));
+    assert_eq!(data, decode(&full["data"]));
+    assert!(data.len() > 10, "{data:?}");
+
+    let stale = session.result(
+        "textDocument/semanticTokens/full/delta",
+        json!({ "textDocument": { "uri": uri }, "previousResultId": "stale" }),
+    );
+    assert_eq!(decode(&stale["data"]), data);
+    session.close(&uri);
+}
+
+#[test]
 fn highlights_folds_and_extends_selections() {
     let mut session = session();
     let (main_uri, main) = session.open("src/main.rs");
