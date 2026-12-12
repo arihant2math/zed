@@ -127,12 +127,13 @@ fn annotation_holder_annotates_elements_of_the_file() {
         let other = functions(&db, other_id);
         rs_holder.create_error_annotation(&db, &other[0], Some("elsewhere".to_owned()), Vec::new());
     }
-    holder.set_current_element(range(3, 6));
+    holder.set_current_element(range(15, 18));
     holder
-        .new_annotation(HighlightSeverity::Warning, "named foo")
+        .new_annotation(HighlightSeverity::Warning, "named bar")
         .text_attributes(RsColor::Function)
         .error_code("E0001")
         .create();
+    holder.set_current_element(range(3, 6));
     holder
         .new_silent_annotation(HighlightSeverity::TextAttributes)
         .create();
@@ -147,11 +148,45 @@ fn annotation_holder_annotates_elements_of_the_file() {
     assert_eq!(annotations[1].range, range(12, 23));
     assert_eq!(annotations[1].severity, HighlightSeverity::WeakWarning);
     assert_eq!(annotations[1].message, None);
-    assert_eq!(annotations[2].range, range(3, 6));
+    assert_eq!(annotations[2].range, range(15, 18));
     assert_eq!(annotations[2].text_attributes, Some(RsColor::Function));
     assert_eq!(annotations[2].error_code.as_deref(), Some("E0001"));
     assert_eq!(annotations[3].range, range(3, 6));
     assert_eq!(annotations[3].tooltip(), None);
+}
+
+#[test]
+fn annotation_holder_drops_warnings_covered_by_errors() {
+    let mut holder = AnnotationHolder::new(AnnotationSession::new(FileId(0)));
+    holder.set_current_element(range(0, 11));
+    holder
+        .new_annotation(HighlightSeverity::Error, "error")
+        .create();
+    holder.set_current_element(range(3, 6));
+    holder
+        .new_annotation(HighlightSeverity::Warning, "covered")
+        .create();
+    holder
+        .new_silent_annotation(HighlightSeverity::TextAttributes)
+        .create();
+    holder.set_current_element(range(8, 14));
+    holder
+        .new_annotation(HighlightSeverity::Warning, "overlapping")
+        .create();
+
+    let annotations = holder.into_annotations();
+    let ranges: Vec<_> = annotations
+        .iter()
+        .map(|it| (it.range, it.severity))
+        .collect();
+    assert_eq!(
+        ranges,
+        vec![
+            (range(0, 11), HighlightSeverity::Error),
+            (range(3, 6), HighlightSeverity::TextAttributes),
+            (range(8, 14), HighlightSeverity::Warning),
+        ]
+    );
 }
 
 #[test]

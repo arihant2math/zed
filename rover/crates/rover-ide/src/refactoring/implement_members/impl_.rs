@@ -898,12 +898,34 @@ mod tests {
     #[test]
     fn inserts_into_empty_impl() {
         assert_eq!(
+            insert(
+                "impl T for S {}",
+                &[],
+                &[("fn f() {\n        todo!()\n    }", 0)],
+                ""
+            ),
+            "impl T for S {\n    fn f() {\n        todo!()\n    }\n}"
+        );
+        assert_eq!(
+            insert(
+                "impl T for S { }",
+                &[],
+                &[("type A = ();", 0), ("fn f() {}", 1)],
+                ""
+            ),
+            "impl T for S {\n    type A = ();\n\n    fn f() {}\n}"
+        );
+    }
+
+    #[test]
+    fn keeps_single_line_impl_on_one_line() {
+        assert_eq!(
             insert("impl T for S {}", &[], &[("fn f() {}", 0)], ""),
-            "impl T for S {\n    fn f() {}\n}"
+            "impl T for S { fn f() {} }"
         );
         assert_eq!(
             insert("impl T for S { }", &[], &[("type A = ();", 0)], ""),
-            "impl T for S {\n    type A = ();\n}"
+            "impl T for S { type A = (); }"
         );
     }
 
@@ -971,8 +993,22 @@ mod tests {
     #[test]
     fn indents_nested_impls() {
         assert_eq!(
-            insert("impl T for S {}", &[], &[("fn f() {}", 0)], "    "),
-            "impl T for S {\n        fn f() {}\n    }"
+            insert(
+                "impl T for S {}",
+                &[],
+                &[("fn f() {}", 0), ("fn g() {}", 1)],
+                "    "
+            ),
+            "impl T for S {\n        fn f() {}\n\n        fn g() {}\n    }"
+        );
+        assert_eq!(
+            insert(
+                "impl T for S {\n        fn a() {}\n    }",
+                &[0],
+                &[("fn b() {}", 1)],
+                "    "
+            ),
+            "impl T for S {\n        fn a() {}\n\n        fn b() {}\n    }"
         );
     }
 }
