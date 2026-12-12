@@ -21,8 +21,8 @@ use crate::project::model::{
 use crate::project::workspace::{CargoWorkspace, PackageOrigin, StandardLibrary};
 use crate::toolchain::impl_::RustcVersion;
 use crate::toolchain::tools::{
-    CargoCallType, CargoExt, ProjectDescriptionStatus, RustcExt, Rustup, RustupExt,
-    StdlibCargoInProject,
+    BuildScriptsOptions, CargoCallType, CargoExt, ProjectDescriptionStatus, RustcExt, Rustup,
+    RustupExt, StdlibCargoInProject,
 };
 use crate::toolchain::{ProjectToolchain, RsToolchainBase, project_toolchain};
 use crate::util::{DownloadResult, UnitTestRustcCacheService};
@@ -783,12 +783,18 @@ fn fetch_cargo_workspace(
                     }
                 }
             };
-            let description = match cargo.full_project_description(
+            let feature_activation = child_context.service.rust_settings().feature_activation();
+            let build_scripts_options = BuildScriptsOptions {
+                feature_activation,
+                rustc_version_is_current: true,
+            };
+            let description = match cargo.full_project_description_with(
                 child_context.service.as_ref(),
                 &child_context.progress,
                 project_directory,
                 build_targets.as_slice(),
                 rustc_version,
+                build_scripts_options,
                 &listener_provider,
             ) {
                 Ok(description) => description,
@@ -852,7 +858,6 @@ fn fetch_cargo_workspace(
                 }
             };
 
-            let feature_activation = child_context.service.rust_settings().feature_activation();
             TaskResult::Ok(
                 CargoWorkspace::deserialize(
                     manifest_path,
@@ -947,11 +952,18 @@ fn fetch_stdlib_with_rustup(
     cargo_config: &CargoConfig,
 ) -> TaskResult<Arc<StandardLibrary>> {
     let rustc_version = rustc_info.and_then(|it| it.version.as_ref());
-    let download = cached(
-        rustc_version,
-        || true,
-        || rustup.download_stdlib(None, None),
-    );
+    // `rust-src` is installed if its sources are in the sysroot that `rustc` reported
+    let installed = rustc_info
+        .map(|it| Utf8PathBuf::from(&it.sysroot).join("lib/rustlib/src/rust"))
+        .filter(|it| it.exists());
+    let download = match installed {
+        Some(sources) => DownloadResult::Ok(sources),
+        None => cached(
+            rustc_version,
+            || true,
+            || rustup.download_stdlib(None, None),
+        ),
+    };
     match download {
         DownloadResult::Ok(sources) => {
             let lib = StandardLibrary::from_path(

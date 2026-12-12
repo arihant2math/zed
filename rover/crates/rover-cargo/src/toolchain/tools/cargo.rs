@@ -27,8 +27,8 @@ use serde_json::Value;
 
 use crate::cargo::{CargoConfig, CargoConstants, CfgOptions, EnvValue};
 use crate::project::workspace::{
-    CargoWorkspace, CargoWorkspaceData, FeatureName, Package, PackageId, PackageOrigin,
-    StdlibCargo, Target, TargetKind,
+    CargoWorkspace, CargoWorkspaceData, FeatureActivation, FeatureName, Package, PackageId,
+    PackageOrigin, StdlibCargo, Target, TargetKind,
 };
 use crate::toolchain::command_line::emulate_terminal_default;
 use crate::toolchain::impl_::{
@@ -186,6 +186,28 @@ pub struct GeneratedFilesHolder {
     pub source_files: Vec<Utf8PathBuf>,
 }
 
+/// How [`Cargo::full_project_description_with`] evaluates build scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BuildScriptsOptions {
+    /// With [`FeatureActivation::All`], the optional dependencies of the workspace members are
+    /// turned on, so that their proc macros and build scripts are available too. Otherwise
+    /// Cargo builds the features it enables by default, sharing the build cache with plain
+    /// `cargo check`.
+    pub feature_activation: FeatureActivation,
+    /// Whether the given `rustc_version` was queried from the toolchain in the project
+    /// directory, so there is no need to ask the toolchain again which compiler it runs there.
+    pub rustc_version_is_current: bool,
+}
+
+impl Default for BuildScriptsOptions {
+    fn default() -> BuildScriptsOptions {
+        BuildScriptsOptions {
+            feature_activation: FeatureActivation::All,
+            rustc_version_is_current: false,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CargoProjectDescriptionError {
     #[error(transparent)]
@@ -293,6 +315,29 @@ impl Cargo {
         rustc_version: Option<&RustcVersion>,
         listener_provider: &dyn Fn(CargoCallType) -> Option<Box<dyn ProcessListener>>,
     ) -> Result<ProjectDescription, CargoProjectDescriptionError> {
+        self.full_project_description_with(
+            context,
+            owner,
+            project_directory,
+            build_targets,
+            rustc_version,
+            BuildScriptsOptions::default(),
+            listener_provider,
+        )
+    }
+
+    /// [`Cargo::full_project_description`] evaluating build scripts according to `options`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn full_project_description_with(
+        &self,
+        context: &dyn CargoProjectContext,
+        owner: &CancellationToken,
+        project_directory: &Utf8Path,
+        build_targets: &[String],
+        rustc_version: Option<&RustcVersion>,
+        options: BuildScriptsOptions,
+        listener_provider: &dyn Fn(CargoCallType) -> Option<Box<dyn ProcessListener>>,
+    ) -> Result<ProjectDescription, CargoProjectDescriptionError> {
         let metadata_listener = listener_provider(CargoCallType::Metadata);
         let raw_data = self.fetch_metadata(
             context,
@@ -306,12 +351,17 @@ impl Cargo {
 
         let build_scripts_info = if is_feature_enabled(RsExperiments::EVALUATE_BUILD_SCRIPTS) {
             let listener = listener_provider(CargoCallType::BuildScriptCheck);
+            let features = match options.feature_activation {
+                FeatureActivation::All => raw_data.optional_dependency_features(),
+                FeatureActivation::CargoDefault => Vec::new(),
+            };
             self.fetch_build_scripts_info(
                 context,
                 owner,
                 project_directory,
                 rustc_version,
-                &raw_data.optional_dependency_features(),
+                options.rustc_version_is_current,
+                &features,
                 listener.as_deref(),
             )
         } else {
@@ -459,19 +509,16 @@ impl Cargo {
         parse_cargo_config(&output, project_directory)
     }
 
-    /// The stable toolchain to compile the project with when `cargo` in `project_directory` would
-    /// pick a different one than the toolchain the project was analysed with. Proc macros have to
-    /// be built by the same compiler version as the one the expander is loaded from.
+    /// The stable toolchain to compile the project with when `cargo` in the project directory,
+    /// running `actual`, would pick a different one than the toolchain the project was analysed
+    /// with (`expected`). Proc macros have to be built by the same compiler version as the one
+    /// the expander is loaded from.
     fn pinned_toolchain(
-        &self,
-        project_directory: &Utf8Path,
-        rustc_version: Option<&RustcVersion>,
+        expected: Option<&RustcVersion>,
+        actual: Option<&RustcVersion>,
     ) -> Option<String> {
-        let expected = rustc_version.filter(|it| it.channel == RustChannel::Stable)?;
-        let actual = self
-            .toolchain
-            .rustc()
-            .query_version(Some(project_directory))?;
+        let expected = expected.filter(|it| it.channel == RustChannel::Stable)?;
+        let actual = actual?;
         (actual.semver != expected.semver || actual.channel != expected.channel)
             .then(|| expected.semver.to_string())
     }
@@ -479,12 +526,14 @@ impl Cargo {
     /// Compiles build scripts and proc macros of the workspace. `features` (`member/feature`)
     /// turn on the optional dependencies of workspace members, so that their proc macros and
     /// build scripts are available for analysis too.
+    #[allow(clippy::too_many_arguments)]
     fn fetch_build_scripts_info(
         &self,
         context: &dyn CargoProjectContext,
         owner: &CancellationToken,
         project_directory: &Utf8Path,
         rustc_version: Option<&RustcVersion>,
+        rustc_version_is_current: bool,
         features: &[String],
         listener: Option<&dyn ProcessListener>,
     ) -> BuildMessages {
@@ -516,8 +565,16 @@ impl Cargo {
                 );
             }
         }
+        let current_version = match rustc_version {
+            Some(version) if rustc_version_is_current => Some(version.clone()),
+            Some(_) => self
+                .toolchain
+                .rustc()
+                .query_version(Some(project_directory)),
+            None => None,
+        };
         if let Some(rustup_toolchain) =
-            self.rustup_toolchain_to_match(project_directory, rustc_version)
+            Cargo::rustup_toolchain_to_match(rustc_version, current_version.as_ref())
         {
             env_map.insert(RUSTUP_TOOLCHAIN.to_owned(), rustup_toolchain);
         }
@@ -529,7 +586,7 @@ impl Cargo {
 
         let mut command_line = CargoCommandLine {
             environment_variables: EnvironmentVariablesData::create(env_map, true),
-            toolchain: self.pinned_toolchain(project_directory, rustc_version),
+            toolchain: Cargo::pinned_toolchain(rustc_version, current_version.as_ref()),
             ..CargoCommandLine::with_arguments("check", project_directory, additional_args)
         };
 
@@ -627,19 +684,16 @@ impl Cargo {
         BuildMessages::new(messages, process_output.exit_code == 0).with_failures(failures)
     }
 
-    /// The rustup toolchain that makes the proxies run in `project_directory` use the compiler
-    /// described by `rustc_version`, if rustup would pick another one there. The artifacts of
-    /// proc macros must be built by the compiler whose sysroot provides the expander.
+    /// The rustup toolchain that makes the proxies in the project directory, which run `actual`,
+    /// use the compiler described by `expected`, if rustup would pick another one there. The
+    /// artifacts of proc macros must be built by the compiler whose sysroot provides the
+    /// expander.
     fn rustup_toolchain_to_match(
-        &self,
-        project_directory: &Utf8Path,
-        rustc_version: Option<&RustcVersion>,
+        expected: Option<&RustcVersion>,
+        actual: Option<&RustcVersion>,
     ) -> Option<String> {
-        let expected = rustc_version?;
-        let actual = self
-            .toolchain
-            .rustc()
-            .query_version(Some(project_directory))?;
+        let expected = expected?;
+        let actual = actual?;
         if actual.semver == expected.semver && actual.commit_hash == expected.commit_hash {
             return None;
         }
@@ -2004,6 +2058,7 @@ mod tests {
                 ..CargoConfig::default()
             },
         )
+        .with_feature_activation(FeatureActivation::All)
         .with_disabled_features(&FxHashMap::default())
     }
 
@@ -2264,6 +2319,24 @@ mod process_tests {
         // The fake `rustc` is 1.70, so the toolchain of the analysed version is requested
         assert!(args.starts_with(" +1.74.0 check "), "{args}");
         assert!(args.contains("--keep-going") && !args.contains("unstable-options"));
+
+        // A version known to be the one of the toolchain is not checked again
+        cargo
+            .full_project_description_with(
+                &NoCargoProjectContext,
+                &owner,
+                dir,
+                &[],
+                Some(&version("1.74.0")),
+                BuildScriptsOptions {
+                    feature_activation: FeatureActivation::CargoDefault,
+                    rustc_version_is_current: true,
+                },
+                &|_| None,
+            )
+            .unwrap();
+        let args = check_args();
+        assert!(args.starts_with(" check "), "{args}");
 
         evaluate(Some(&version("1.70.0")));
         let args = check_args();

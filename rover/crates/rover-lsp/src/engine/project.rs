@@ -5,6 +5,7 @@ use std::sync::{Arc, Weak};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::RwLock;
+use rover_base::ids::FileId;
 use rover_base::notifications::{Notification, NotificationSink};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_base::settings::{RsCodeInsightSettings, RsProjectCodeInsightSettings};
@@ -20,11 +21,12 @@ use rover_cargo::project::settings::{
 };
 use rover_cargo::project::workspace::{FeatureActivation, PackageOrigin};
 use rover_cargo::toolchain::suggest;
-use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
+use rover_core::crate_::{CrateGraphService, CrateGraphServiceExt, CratePersistentId, CrateRef};
 use rover_core::macros::{MacroExpansionManagerWaker, build_script_rerun_if_changed};
 use rover_core::persistent_caches::{PersistentCacheKey, PersistentCaches};
 use rover_core::psi::rs_psi_manager::RsPsiManager;
+use rover_core::resolve2::DefMapServiceExt;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
 use rover_db::index::SourceRootKind;
 
@@ -35,6 +37,7 @@ use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
 use rover_toml::crates::local::{
     CratesLocalIndexService, CratesLocalIndexServiceImpl, CratesLocalIndexUpdater,
 };
+use rustc_hash::FxHashSet;
 
 /// Something the project model wants the client to know.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -312,6 +315,9 @@ impl CargoEventListener for PackageIndexer {
         };
         let mut workspace_roots = Vec::new();
         let mut library_roots = Vec::new();
+        // The stdlib crates include modules from outside of their packages, e.g. `core::arch`
+        // from `library/stdarch`, so the whole stdlib source directory holds library files.
+        let mut stdlib_source_dirs: FxHashSet<Utf8PathBuf> = FxHashSet::default();
         for package in projects
             .iter()
             .filter_map(|project| project.workspace())
@@ -321,10 +327,16 @@ impl CargoEventListener for PackageIndexer {
             if !root.is_local() {
                 continue;
             }
-            if package.origin() == PackageOrigin::Workspace {
-                workspace_roots.push(root);
-            } else {
-                library_roots.push(root);
+            match package.origin() {
+                PackageOrigin::Workspace => workspace_roots.push(root),
+                origin => {
+                    if origin == PackageOrigin::Stdlib
+                        && let Some(source_dir) = root.as_local().and_then(Utf8Path::parent)
+                    {
+                        stdlib_source_dirs.insert(source_dir.to_owned());
+                    }
+                    library_roots.push(root);
+                }
             }
         }
         workspace_roots.sort();
@@ -332,14 +344,23 @@ impl CargoEventListener for PackageIndexer {
         library_roots.sort();
         library_roots.dedup();
 
-        let classifier_roots = library_roots.clone();
-        let workspace_for_classifier = workspace_roots.clone();
-        db.set_source_root_classifier(move |_, path| {
-            let in_library = classifier_roots.iter().any(|root| path.starts_with(root));
-            let in_workspace = workspace_for_classifier
+        let local_roots = |roots: &[VfsPath]| -> FxHashSet<Utf8PathBuf> {
+            roots
                 .iter()
-                .any(|root| path.starts_with(root));
-            if in_library && !in_workspace {
+                .filter_map(|root| root.as_local().map(Utf8Path::to_owned))
+                .collect()
+        };
+        let mut classifier_roots = local_roots(&library_roots);
+        classifier_roots.extend(stdlib_source_dirs);
+        let workspace_for_classifier = local_roots(&workspace_roots);
+        db.set_source_root_classifier(move |_, path| {
+            let Some(path) = path.as_local() else {
+                return SourceRootKind::Workspace;
+            };
+            let under = |roots: &FxHashSet<Utf8PathBuf>| {
+                path.ancestors().any(|ancestor| roots.contains(ancestor))
+            };
+            if under(&classifier_roots) && !under(&workspace_for_classifier) {
                 SourceRootKind::Library
             } else {
                 SourceRootKind::Workspace
@@ -370,6 +391,7 @@ impl CargoEventListener for PackageIndexer {
                 files,
             },
         );
+        build_open_files_def_maps(&db);
     }
 
     fn on_refresh_finished(&self, status: CargoRefreshStatus) {
@@ -381,6 +403,62 @@ impl CargoEventListener for PackageIndexer {
                 },
             );
         }
+    }
+}
+
+/// Builds the def maps of the crates of the packages with open files and of the packages they
+/// depend on. Runs before the macro expansion task builds the def maps of all crates, so the
+/// analysis of the open files, which needs the def maps of all crates of the package of every
+/// file it looks into, doesn't wait for unrelated crates.
+fn build_open_files_def_maps(db: &RoverDb) {
+    let open_files = db.vfs().overlays();
+    if open_files.is_empty() {
+        return;
+    }
+    let snapshot = db.snapshot();
+    let result = snapshot.run(|snapshot| {
+        let db = snapshot.db();
+        let Some(cargo_projects) = db.cargo_projects() else {
+            return;
+        };
+        let crate_graph = db.crate_graph();
+        let package_crates = |file_id: FileId| -> Vec<CrateRef> {
+            let Some(package) = db
+                .file_path(file_id)
+                .and_then(|path| cargo_projects.find_package_for_file(&path))
+            else {
+                return Vec::new();
+            };
+            package
+                .targets()
+                .filter_map(|target| db.vfs().file_id(&target.crate_root()))
+                .filter_map(|root| crate_graph.find_crate_by_root_mod(db, root))
+                .collect()
+        };
+        let open_crates: FxHashSet<CrateRef> = open_files
+            .iter()
+            .flat_map(|&file_id| package_crates(file_id))
+            .collect();
+        let dependency_roots: FxHashSet<FileId> = open_crates
+            .iter()
+            .flat_map(|crate_| crate_.flat_dependencies().iter())
+            .filter_map(|dependency| dependency.root_mod_file())
+            .collect();
+        let mut crate_ids: Vec<CratePersistentId> = dependency_roots
+            .into_iter()
+            .flat_map(package_crates)
+            .chain(open_crates)
+            .filter_map(|crate_| crate_.id())
+            .collect();
+        crate_ids.sort_unstable();
+        crate_ids.dedup();
+        if !crate_ids.is_empty() {
+            db.def_map_service()
+                .get_or_update_if_needed_list(db, &crate_ids);
+        }
+    });
+    if result.is_err() {
+        tracing::debug!("building the def maps of the open files was cancelled");
     }
 }
 

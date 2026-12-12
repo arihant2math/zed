@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/DefMapsBuilder.kt
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
@@ -11,6 +11,7 @@ use rover_base::cancel::{
 };
 use rover_base::experiments::FeatureOverrides;
 use rover_db::RoverDb;
+use rover_db::db::rayon_pool_threads;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::crate_::CrateRef;
@@ -20,7 +21,8 @@ use crate::resolve2::facade_build_def_map::build_def_map;
 use crate::resolve2::shared_def_maps::SharedDefMaps;
 
 /// Builds [`CrateDefMap`]s for `crates` in parallel using `pool` and with respect to the
-/// dependency graph.
+/// dependency graph. A pool with more than [`rayon_pool_threads`] threads is replaced by one
+/// with that many threads, see [`capped_pool`].
 ///
 /// The tasks running on `pool` observe the cancellation token of the thread that created the
 /// builder, so a write cancelling the reader stops all of them and releases
@@ -72,8 +74,8 @@ impl<'a> DefMapsBuilder<'a> {
             db,
             def_map_service,
             crates,
-            pool,
-            pool_for_macros,
+            pool: pool.map(capped_pool),
+            pool_for_macros: pool_for_macros.map(capped_pool),
             cancellation_token: current_cancellation_token(),
             remaining_dependencies_counts,
             built_def_maps: def_maps.into_iter().collect(),
@@ -261,6 +263,24 @@ impl<'a> DefMapsBuilder<'a> {
                 top5_crates,
             );
         }
+    }
+}
+
+/// `pool`, unless it has more than [`rayon_pool_threads`] threads: then a pool with that many
+/// threads. The idle workers of a large pool spin looking for work, which costs more than the
+/// extra threads gain.
+fn capped_pool(pool: &rayon::ThreadPool) -> &rayon::ThreadPool {
+    static CAPPED_POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(rayon_pool_threads())
+            .thread_name(|index| format!("rover-def-maps-{index}"))
+            .build()
+            .expect("failed to create the def maps thread pool")
+    });
+    if pool.current_num_threads() <= rayon_pool_threads() {
+        pool
+    } else {
+        &CAPPED_POOL
     }
 }
 

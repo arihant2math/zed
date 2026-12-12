@@ -250,6 +250,9 @@ struct VfsState {
     /// The full chunks of `paths`, shared by the snapshots [`Vfs::interned_paths`] takes.
     path_chunks: Vec<Arc<[VfsPath]>>,
     ids: FxHashMap<VfsPath, FileId>,
+    /// The interned local paths and the directories leading to them, by parent directory. Lets
+    /// [`Vfs::refresh`] find the interned paths below a directory without visiting all paths.
+    local_children: FxHashMap<VfsPath, Vec<VfsPath>>,
     entries: Vec<Entry>,
     last_stamp: u64,
 }
@@ -269,6 +272,9 @@ impl VfsState {
             let chunk = &self.paths[self.paths.len() - PATH_CHUNK..];
             self.path_chunks.push(Arc::from(chunk));
         }
+        if path.is_local() {
+            self.link_local(path);
+        }
         self.ids.insert(path.clone(), file_id);
         self.entries.push(Entry {
             node: None,
@@ -278,6 +284,40 @@ impl VfsState {
             disk_exists: None,
         });
         file_id
+    }
+
+    /// Adds a newly interned local `path` to [`VfsState::local_children`], together with the
+    /// ancestors that are neither interned nor have interned descendants yet.
+    fn link_local(&mut self, path: &VfsPath) {
+        if self.local_children.contains_key(path) {
+            return;
+        }
+        let mut child = path.clone();
+        while let Some(parent) = child.parent() {
+            let linked =
+                self.local_children.contains_key(&parent) || self.ids.contains_key(&parent);
+            self.local_children
+                .entry(parent.clone())
+                .or_default()
+                .push(child);
+            if linked {
+                break;
+            }
+            child = parent;
+        }
+    }
+
+    /// The interned local paths equal to or below `root`.
+    fn local_subtree(&self, root: &VfsPath, result: &mut Vec<FileId>) {
+        let mut stack = vec![root];
+        while let Some(path) = stack.pop() {
+            if let Some(&file_id) = self.ids.get(path) {
+                result.push(file_id);
+            }
+            if let Some(children) = self.local_children.get(path) {
+                stack.extend(children);
+            }
+        }
     }
 
     fn entry(&self, file_id: FileId) -> Option<&Entry> {
@@ -845,6 +885,18 @@ impl Vfs {
         });
     }
 
+    /// The files shadowed by unsaved buffers, sorted.
+    pub fn overlays(&self) -> Vec<FileId> {
+        self.state
+            .read()
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.overlay.is_some())
+            .map(|(index, _)| FileId(index as u32))
+            .collect()
+    }
+
     pub fn has_overlay(&self, file_id: FileId) -> bool {
         self.state
             .read()
@@ -855,19 +907,33 @@ impl Vfs {
     /// Re-examines a local path and everything below it on disk, reporting the changes made
     /// outside of the VFS. Changes hidden by overlays are recorded but not reported.
     pub fn refresh(&self, path: &VfsPath) {
-        if !path.is_local() {
-            return;
+        self.refresh_many(std::slice::from_ref(path));
+    }
+
+    /// [`Vfs::refresh`] for several paths at once, reporting all changes as one batch. Returns
+    /// the ids of the interned paths that were re-examined, sorted.
+    pub fn refresh_many(&self, paths: &[VfsPath]) -> Vec<FileId> {
+        let paths: Vec<&VfsPath> = paths.iter().filter(|it| it.is_local()).collect();
+        if paths.is_empty() {
+            return Vec::new();
         }
-        self.intern(path);
         let targets: Vec<(FileId, VfsPath)> = {
-            let state = self.state.read();
-            state
-                .ids
-                .iter()
-                .filter(|(it, _)| it.starts_with(path))
-                .map(|(it, &file_id)| (file_id, it.clone()))
+            let mut state = self.state.write();
+            for path in &paths {
+                state.intern(path);
+            }
+            let mut file_ids = Vec::new();
+            for path in &paths {
+                state.local_subtree(path, &mut file_ids);
+            }
+            file_ids.sort_unstable();
+            file_ids.dedup();
+            file_ids
+                .into_iter()
+                .map(|file_id| (file_id, state.path(file_id).clone()))
                 .collect()
         };
+        let file_ids = targets.iter().map(|(file_id, _)| *file_id).collect();
         let observed: Vec<(FileId, bool)> = targets
             .into_iter()
             .map(|(file_id, path)| {
@@ -890,6 +956,7 @@ impl Vfs {
                 }
             }
         });
+        file_ids
     }
 
     /// Registers a listener notified after every batch of changes. Listeners run on the thread
@@ -1387,6 +1454,51 @@ mod tests {
 
         fs::write(&old, "fn changed() {}").unwrap();
         assert_eq!(&*read(&old), "fn changed() {}");
+    }
+
+    #[test]
+    fn refresh_visits_the_interned_paths_below_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(dir.path()).unwrap().to_owned();
+        fs::create_dir_all(root.join("a/b/c")).unwrap();
+        fs::write(root.join("a/b/c/deep.rs"), "").unwrap();
+        fs::write(root.join("a/top.rs"), "").unwrap();
+        fs::write(root.join("ab.rs"), "").unwrap();
+        let local = |path: &str| VfsPath::new_local(root.join(path));
+
+        let vfs = Vfs::new();
+        let deep = vfs.intern(&local("a/b/c/deep.rs"));
+        let top = vfs.intern(&local("a/top.rs"));
+        let sibling = vfs.intern(&local("ab.rs"));
+        let events = record_events(&vfs);
+
+        let a = vfs.file_id(&local("a"));
+        assert_eq!(a, None, "intermediate directories are not interned");
+        let mut refreshed = vfs.refresh_many(&[local("a")]);
+        let a = vfs.file_id(&local("a")).unwrap();
+        refreshed.sort_unstable();
+        let mut expected = vec![a, deep, top];
+        expected.sort_unstable();
+        assert_eq!(refreshed, expected);
+        assert!(!refreshed.contains(&sibling));
+        assert_eq!(events.lock().len(), 3);
+
+        events.lock().clear();
+        fs::remove_file(root.join("a/b/c/deep.rs")).unwrap();
+        assert_eq!(vfs.refresh_many(&[local("a/b/c/deep.rs")]), [deep]);
+        assert_eq!(
+            *events.lock(),
+            [(format!("{root}/a/b/c/deep.rs"), VfsEventKind::Deleted)]
+        );
+
+        events.lock().clear();
+        let refreshed = vfs.refresh_many(&[local("a/b/c/deep.rs"), local("a/b")]);
+        assert_eq!(refreshed, [deep, vfs.file_id(&local("a/b")).unwrap()]);
+        assert_eq!(
+            *events.lock(),
+            [(format!("{root}/a/b"), VfsEventKind::Changed)]
+        );
+        assert!(vfs.refresh_many(&[memory("/a")]).is_empty());
     }
 
     #[test]

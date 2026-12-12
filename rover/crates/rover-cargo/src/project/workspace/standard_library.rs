@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/project/workspace/StandardLibrary.kt
 
 use std::fs;
+use std::rc::Rc;
 
 use anyhow::{Context, anyhow};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -420,6 +421,9 @@ pub struct StdlibDataFetcher<'a> {
     visited_packages: FxHashSet<PackageId>,
     all_packages: Vec<CargoMetadataPackage>,
     all_nodes: Vec<CargoMetadataResolveNode>,
+    /// The `cargo metadata` output of the stdlib workspaces fetched so far. Any member of a
+    /// workspace reports the same metadata, so it is fetched once per workspace.
+    fetched_workspaces: Vec<Rc<CargoMetadataProject>>,
 }
 
 impl<'a> StdlibDataFetcher<'a> {
@@ -475,6 +479,7 @@ impl<'a> StdlibDataFetcher<'a> {
             visited_packages: FxHashSet::default(),
             all_packages: Vec::new(),
             all_nodes: Vec::new(),
+            fetched_workspaces: Vec::new(),
         }))
     }
 
@@ -643,20 +648,32 @@ impl<'a> StdlibDataFetcher<'a> {
         }
 
         let cargo_dir = self.sources.cargo_path(package_dir);
-        let metadata_project = self
-            .cargo
-            .fetch_metadata(
-                &cargo_dir,
-                self.build_targets,
-                self.active_toolchain,
-                &self.environment,
-                self.sources.has_vendored_dependencies,
-            )
-            .context("Failed to fetch stdlib package info")?;
+        let manifest_path = cargo_dir.join(CargoConstants::MANIFEST_FILE);
+        let fetched = self
+            .fetched_workspaces
+            .iter()
+            .position(|it| workspace_member(it, &manifest_path).is_some());
+        let metadata_project = match fetched {
+            Some(index) => self.fetched_workspaces[index].clone(),
+            None => {
+                let metadata_project = self
+                    .cargo
+                    .fetch_metadata(
+                        &cargo_dir,
+                        self.build_targets,
+                        self.active_toolchain,
+                        &self.environment,
+                        self.sources.has_vendored_dependencies,
+                    )
+                    .context("Failed to fetch stdlib package info")?;
+                let metadata_project = Rc::new(metadata_project);
+                self.fetched_workspaces.push(metadata_project.clone());
+                metadata_project
+            }
+        };
 
         // Since the stdlib has its own workspace, `cargo metadata` reports all of its members
         // regardless of the package it runs in
-        let manifest_path = cargo_dir.join(CargoConstants::MANIFEST_FILE);
         let root_package_id = metadata_project
             .packages
             .iter()
@@ -678,6 +695,19 @@ impl<'a> StdlibDataFetcher<'a> {
             .join(format!("{}-{stdlib_hash}", version.semver));
         Utf8PathBuf::from_path_buf(dir).ok()
     }
+}
+
+/// The id of the workspace member of `project` with the manifest `manifest_path`.
+fn workspace_member<'p>(
+    project: &'p CargoMetadataProject,
+    manifest_path: &Utf8Path,
+) -> Option<&'p PackageId> {
+    project
+        .packages
+        .iter()
+        .find(|it| Utf8Path::new(&it.manifest_path) == manifest_path)
+        .map(|it| &it.id)
+        .filter(|id| project.workspace_members.contains(id))
 }
 
 fn find_stdlib_dependency_directory(
@@ -933,6 +963,8 @@ mod tests {
     struct FakeCargo {
         fetched: RefCell<Vec<String>>,
         vendored: RefCell<Vec<(Utf8PathBuf, Vec<String>)>>,
+        /// Whether `test` and `proc_macro` are members of one workspace.
+        workspace: bool,
     }
 
     impl FakeCargo {
@@ -1013,6 +1045,25 @@ mod tests {
                 })
             };
             let json = match name {
+                "test" if self.workspace => json!({
+                    "packages": [
+                        FakeCargo::package(src_dir, "test", json!([raw_dependency("std", None), raw_dependency("dev", Some("dev"))])),
+                        FakeCargo::package(src_dir, "std", json!([raw_dependency("core", None)])),
+                        FakeCargo::package(src_dir, "core", json!([])),
+                        FakeCargo::package(src_dir, "dev", json!([])),
+                        FakeCargo::package(src_dir, "proc_macro", json!([raw_dependency("std", None)])),
+                    ],
+                    "resolve": {"nodes": [
+                        FakeCargo::node("test", &[("std", None), ("dev", Some("dev"))]),
+                        FakeCargo::node("std", &[("core", None)]),
+                        FakeCargo::node("core", &[]),
+                        FakeCargo::node("dev", &[]),
+                        FakeCargo::node("proc_macro", &[("std", None)]),
+                    ]},
+                    "version": 1,
+                    "workspace_members": ["test 0.0.0", "proc_macro 0.0.0"],
+                    "workspace_root": src_dir,
+                }),
                 "test" => json!({
                     "packages": [
                         FakeCargo::package(src_dir, "test", json!([raw_dependency("std", None), raw_dependency("dev", Some("dev"))])),
@@ -1071,16 +1122,21 @@ mod tests {
 
     #[test]
     fn actual_stdlib() {
-        check_actual_stdlib(false);
+        check_actual_stdlib(false, false);
+    }
+
+    #[test]
+    fn actual_stdlib_workspace_metadata_is_fetched_once() {
+        check_actual_stdlib(false, true);
     }
 
     #[cfg(unix)]
     #[test]
     fn actual_stdlib_from_read_only_sources() {
-        check_actual_stdlib(true);
+        check_actual_stdlib(true, false);
     }
 
-    fn check_actual_stdlib(read_only: bool) {
+    fn check_actual_stdlib(read_only: bool, workspace: bool) {
         if RsPathManager::stdlib_dependencies_dir().is_none() {
             return;
         }
@@ -1112,6 +1168,7 @@ mod tests {
         let cargo = FakeCargo {
             fetched: RefCell::default(),
             vendored: RefCell::default(),
+            workspace,
         };
         let version = RustcVersion::new(
             Version::parse("1.72.0").unwrap(),
@@ -1135,7 +1192,12 @@ mod tests {
         }
 
         assert!(!stdlib.is_hardcoded);
-        assert_eq!(*cargo.fetched.borrow(), ["test", "proc_macro"]);
+        let fetched: &[&str] = if workspace {
+            &["test"]
+        } else {
+            &["test", "proc_macro"]
+        };
+        assert_eq!(*cargo.fetched.borrow(), fetched);
         if let Some((directory, environment)) = cargo.vendored.borrow().first() {
             assert_eq!(directory.starts_with(&src_dir), !read_only);
             assert!(directory.ends_with("test"));
@@ -1193,6 +1255,7 @@ mod tests {
             cargo: &FakeCargo {
                 fetched: RefCell::default(),
                 vendored: RefCell::default(),
+                workspace: false,
             },
             sources: StdlibSources::prepare(Utf8Path::new("/"), Utf8Path::new("/"), None, false)
                 .unwrap(),
@@ -1205,6 +1268,7 @@ mod tests {
             visited_packages: FxHashSet::default(),
             all_packages: Vec::new(),
             all_nodes: Vec::new(),
+            fetched_workspaces: Vec::new(),
         };
         assert_eq!(
             fetcher

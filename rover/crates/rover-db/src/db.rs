@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::fmt;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Weak};
+use std::sync::{Arc, LazyLock, Once, Weak};
 
 use parking_lot::{Mutex, RwLock, RwLockReadGuard};
 use rayon::prelude::*;
@@ -304,8 +304,29 @@ impl Drop for FreshSourceGuard<'_> {
     }
 }
 
+/// The number of threads of the Rayon pools of the engine. Idle Rayon workers spin looking for
+/// work before they sleep, which costs more than the extra threads gain on hosts with many CPUs.
+pub fn rayon_pool_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |it| it.get().min(8))
+}
+
+/// Limits the global Rayon pool, used for work spawned outside of the engine's own pools, to
+/// [`rayon_pool_threads`] threads. Has no effect if the global pool already runs.
+fn init_global_rayon_pool() {
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let result = rayon::ThreadPoolBuilder::new()
+            .num_threads(rayon_pool_threads())
+            .thread_name(|index| format!("rover-rayon-{index}"))
+            .build_global();
+        if let Err(error) = result {
+            tracing::debug!("the global Rayon pool is already initialized: {error}");
+        }
+    });
+}
+
 static INDEXING_POOL: LazyLock<Option<rayon::ThreadPool>> = LazyLock::new(|| {
-    let threads = std::thread::available_parallelism().map_or(1, |it| it.get().min(8));
+    let threads = rayon_pool_threads();
     rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .thread_name(|index| format!("rover-indexing-{index}"))
@@ -375,6 +396,7 @@ impl RoverDb {
     }
 
     pub fn with_vfs(vfs: Arc<Vfs>) -> RoverDb {
+        init_global_rayon_pool();
         let vfs_changes: Arc<Mutex<Vec<FileId>>> = Arc::default();
         let vfs_listener = vfs.subscribe_immediate({
             let vfs_changes = vfs_changes.clone();
@@ -581,7 +603,11 @@ impl RoverDb {
 
     fn commit(&self, plan: Plan, change: &Change) -> (AppliedChange, PendingEvents) {
         let mut candidates: Vec<FileId> = Vec::new();
+        let mut reloads: Vec<VfsPath> = Vec::new();
         for op in plan.ops {
+            if !matches!(op, PlannedOp::Reload { .. }) {
+                self.reload(std::mem::take(&mut reloads), &mut candidates);
+            }
             match op {
                 PlannedOp::Write { path, text } => {
                     if path.is_local() {
@@ -601,18 +627,10 @@ impl RoverDb {
                     }
                 }
                 PlannedOp::RemoveOverlay { path } => self.vfs.remove_overlay(&path),
-                PlannedOp::Reload { path } => {
-                    self.vfs.refresh(&path);
-                    let file_id = self.vfs.intern(&path);
-                    self.collect_files(file_id, &mut candidates);
-                    candidates.extend(
-                        self.files.file_ids().into_iter().filter(|it| {
-                            self.vfs.path(*it).is_some_and(|it| it.starts_with(&path))
-                        }),
-                    );
-                }
+                PlannedOp::Reload { path } => reloads.push(path),
             }
         }
+        self.reload(reloads, &mut candidates);
         candidates.append(&mut self.vfs_changes.lock());
         candidates.sort_unstable();
         candidates.dedup();
@@ -767,6 +785,28 @@ impl RoverDb {
             deleted: applied.deleted_files.clone(),
         };
         (applied, events)
+    }
+
+    /// Re-examines `paths` on disk and adds the files below them, on disk or already loaded,
+    /// to `candidates`.
+    fn reload(&self, paths: Vec<VfsPath>, candidates: &mut Vec<FileId>) {
+        if paths.is_empty() {
+            return;
+        }
+        let refreshed = self.vfs.refresh_many(&paths);
+        candidates.extend(refreshed.into_iter().filter(|it| self.files.contains(*it)));
+        let virtual_paths: Vec<&VfsPath> = paths.iter().filter(|it| !it.is_local()).collect();
+        if !virtual_paths.is_empty() {
+            candidates.extend(self.files.file_ids().into_iter().filter(|it| {
+                self.vfs
+                    .path(*it)
+                    .is_some_and(|it| virtual_paths.iter().any(|path| it.starts_with(path)))
+            }));
+        }
+        for path in &paths {
+            let file_id = self.vfs.intern(path);
+            self.collect_files(file_id, candidates);
+        }
     }
 
     /// `file_id` if it is a file, otherwise all files below it.
@@ -2340,6 +2380,47 @@ mod tests {
         db.apply_change(Change::new().remove_overlay(path).clone())
             .unwrap();
         assert_eq!(named(&db, "OnDisk", &GlobalSearchScope::All).len(), 1);
+    }
+
+    #[test]
+    fn reloading_many_local_files_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = camino::Utf8Path::from_path(dir.path()).unwrap();
+        std::fs::create_dir(root.join("src")).unwrap();
+        for index in 0..20 {
+            std::fs::write(
+                root.join(format!("src/f{index}.rs")),
+                format!("pub struct S{index};\n"),
+            )
+            .unwrap();
+        }
+        let db = indexed_db();
+        let reload_all = || {
+            let mut change = Change::new();
+            for index in 0..20 {
+                change.reload_file(VfsPath::new_local(root.join(format!("src/f{index}.rs"))));
+            }
+            db.apply_change(change).unwrap();
+        };
+        reload_all();
+        for index in 0..20 {
+            let name = format!("S{index}");
+            assert_eq!(named(&db, &name, &GlobalSearchScope::All).len(), 1);
+        }
+
+        std::fs::remove_file(root.join("src/f3.rs")).unwrap();
+        std::fs::write(root.join("src/f4.rs"), "pub struct Changed;\n").unwrap();
+        reload_all();
+        assert!(named(&db, "S3", &GlobalSearchScope::All).is_empty());
+        assert!(named(&db, "S4", &GlobalSearchScope::All).is_empty());
+        assert_eq!(named(&db, "Changed", &GlobalSearchScope::All).len(), 1);
+        assert_eq!(named(&db, "S5", &GlobalSearchScope::All).len(), 1);
+
+        std::fs::remove_file(root.join("src/f5.rs")).unwrap();
+        db.apply_change(Change::new().reload_file(VfsPath::new_local(root)).clone())
+            .unwrap();
+        assert!(named(&db, "S5", &GlobalSearchScope::All).is_empty());
+        assert_eq!(named(&db, "S6", &GlobalSearchScope::All).len(), 1);
     }
 
     #[test]
