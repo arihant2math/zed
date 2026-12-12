@@ -1009,6 +1009,9 @@ impl PsiRenderer for TypeSubstitutingPsiRenderer {
         sb: &mut String,
         type_: &PsiNode<RsTypeReference>,
     ) {
+        if self.subst.is_empty() {
+            return base_append_type_reference(self, db, sb, type_);
+        }
         let ty = type_.raw_type(db);
         if let TyKind::TypeParameter(parameter) = ty.kind()
             && self.subst.get_ty_type_parameter(parameter).is_some()
@@ -1029,9 +1032,12 @@ impl PsiRenderer for TypeSubstitutingPsiRenderer {
     }
 
     fn append_lifetime(&self, db: &RoverDb, sb: &mut String, lifetime: &PsiNode<RsLifetime>) {
-        let substituted = match lifetime.resolve(db) {
-            Region::ReEarlyBound(resolved) => self.subst.get_re_early_bound(&resolved),
-            _ => None,
+        let substituted = if self.subst.is_empty() {
+            None
+        } else if let Region::ReEarlyBound(resolved) = lifetime.resolve(db) {
+            self.subst.get_re_early_bound(&resolved)
+        } else {
+            None
         };
         match substituted {
             Some(Region::ReEarlyBound(substituted)) => {

@@ -35,7 +35,7 @@ use rover_ide::runconfig::command::{
     CargoRunConfigurationProducer, CompositeCargoRunConfigurationProducer, ConfigurationContext,
     ContextElement, Location,
 };
-use rover_ide::structure::RsPsiStructureViewFactory;
+use rover_ide::structure::RsStructureViewModel;
 use rover_ide::word_selection::ALL_WORD_SELECTION_HANDLERS;
 use rover_syntax::lexer::Lexer;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
@@ -50,9 +50,7 @@ pub fn structure(db: &RoverDb, file_id: FileId) -> Vec<StructureViewElement> {
     let Some(file) = RsFileBase::from_file_id(db, file_id) else {
         return Vec::new();
     };
-    let model = RsPsiStructureViewFactory
-        .get_structure_view_builder(file)
-        .create_structure_view_model(None);
+    let model = RsStructureViewModel::new(None, file, false);
     let file_range = rust_root(db, file_id).map(|root| root.text_range());
     model
         .root()

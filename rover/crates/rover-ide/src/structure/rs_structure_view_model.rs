@@ -4,10 +4,14 @@ use std::cmp::Ordering;
 
 use indexmap::IndexMap;
 use rover_base::icons::RsIcon;
+use rover_base::ids::FileId;
 use rover_base::openapiext::is_unit_test_mode;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::macros::RsExpandedElementPsiElementExt;
-use rover_core::presentation::{PresentationData, get_presentation_for_structure};
+use rover_core::presentation::{
+    PresentationData, get_presentation_for_structure,
+    get_presentation_for_structure_without_text_attributes,
+};
 use rover_core::psi::element::{
     AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FILE_KINDS, FromPsiNode,
     PsiElement, PsiNode, RsNode,
@@ -266,31 +270,45 @@ impl RsStructureViewElement {
 
     /// Where activating the node leads.
     pub fn navigate(&self, db: &RoverDb) -> Option<NavigationTarget> {
+        let (file_id, full_range, focus_range) = self.navigation_ranges(db, true)?;
         let psi = self.psi.psi();
-        let (file_id, full_range, focus_range) =
-            match psi.find_navigation_target_if_macro_expansion(db) {
-                Some(SyntaxElement::Node(node)) => (node.file_id()?, node.text_range(), None),
-                Some(SyntaxElement::Token(token)) => (
-                    token.file_id()?,
-                    token.text_range(),
-                    Some(token.text_range()),
-                ),
-                None => (
-                    psi.file_id()?,
-                    psi.text_range(),
-                    support::token(&psi.syntax(db), SyntaxKind::IDENTIFIER.raw())
-                        .map(|identifier| identifier.text_range()),
-                ),
-            };
-        let presentation = self.presentation(db);
         let name = AnyRsNamedElement::from_psi_node(psi.clone())
             .and_then(|named| named.name(db))
             .unwrap_or_default();
         let mut target = NavigationTarget::new(file_id, full_range, name);
         target.focus_range = focus_range;
-        target.kind = presentation.icon.map(|icon| icon.kind);
+        target.kind = self.presentation(db).icon.map(|icon| icon.kind);
         target.element = Some(psi.node_key());
         Some(target)
+    }
+
+    /// The file, the full range and the focus range of [`Self::navigate`]. The macro call the
+    /// element is expanded from is only looked up if `maybe_expanded`.
+    fn navigation_ranges(
+        &self,
+        db: &RoverDb,
+        maybe_expanded: bool,
+    ) -> Option<(FileId, TextRange, Option<TextRange>)> {
+        let psi = self.psi.psi();
+        let macro_target = if maybe_expanded {
+            psi.find_navigation_target_if_macro_expansion(db)
+        } else {
+            None
+        };
+        Some(match macro_target {
+            Some(SyntaxElement::Node(node)) => (node.file_id()?, node.text_range(), None),
+            Some(SyntaxElement::Token(token)) => (
+                token.file_id()?,
+                token.text_range(),
+                Some(token.text_range()),
+            ),
+            None => (
+                psi.file_id()?,
+                psi.text_range(),
+                support::token(&psi.syntax(db), SyntaxKind::IDENTIFIER.raw())
+                    .map(|identifier| identifier.text_range()),
+            ),
+        })
     }
 
     pub fn can_navigate(&self, db: &RoverDb) -> bool {
@@ -322,11 +340,26 @@ impl RsStructureViewElement {
 
     /// The node and, recursively, its children as a framework structure view node.
     pub fn to_structure_view_element(&self, db: &RoverDb) -> StructureViewElement {
-        let presentation = self.presentation(db);
+        self.to_structure_view_element_in(db, true)
+    }
+
+    /// Without macro expansion, the children of an element that is not expanded from a macro
+    /// are not expanded from a macro either, so the lookup is skipped for them.
+    fn to_structure_view_element_in(
+        &self,
+        db: &RoverDb,
+        maybe_expanded: bool,
+    ) -> StructureViewElement {
+        let is_expanded = maybe_expanded && self.psi.is_expanded_from_macro(db);
+        let presentation =
+            get_presentation_for_structure_without_text_attributes(db, &self.shown_psi(db));
         let range = self.psi.text_range();
         let navigation_offset = self
-            .navigate(db)
-            .map_or(range.start(), |target| target.navigation_offset());
+            .navigation_ranges(db, is_expanded)
+            .map_or(range.start(), |(_, full_range, focus_range)| {
+                focus_range.unwrap_or(full_range).start()
+            });
+        let children_maybe_expanded = is_expanded || self.expand_macros;
         StructureViewElement {
             presentable_text: presentation.presentable_text.unwrap_or_default(),
             location_string: presentation.location_string,
@@ -340,7 +373,7 @@ impl RsStructureViewElement {
             children: self
                 .children(db)
                 .iter()
-                .map(|child| child.to_structure_view_element(db))
+                .map(|child| child.to_structure_view_element_in(db, children_maybe_expanded))
                 .collect(),
         }
     }

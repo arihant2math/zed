@@ -13,9 +13,7 @@ use rover_syntax::generated::nodes::{
 
 use crate::macros::RsExpandedElementPsiElementExt;
 use crate::presentation::{RsPsiRendererRsTypeReferenceExt, TypeRenderingExt};
-use crate::psi::element::{
-    AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
-};
+use crate::psi::element::{AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiNode, RsElement, RsNode};
 use crate::psi::ext::*;
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::types::extensions::ExtensionsPsiElementExt;
@@ -76,6 +74,17 @@ pub fn get_presentation(db: &RoverDb, psi: &(impl RsElement + ?Sized)) -> Presen
 
 /// The presentation of an element in the structure view: its name followed by its signature.
 pub fn get_presentation_for_structure(
+    db: &RoverDb,
+    psi: &(impl RsElement + ?Sized),
+) -> PresentationData {
+    let mut presentation = get_presentation_for_structure_without_text_attributes(db, psi);
+    presentation.text_attributes = structure_text_attributes(db, psi);
+    presentation
+}
+
+/// [`get_presentation_for_structure`] without the text attributes, which take a cfg evaluation
+/// and a macro expansion lookup to compute.
+pub fn get_presentation_for_structure_without_text_attributes(
     db: &RoverDb,
     psi: &(impl RsElement + ?Sized),
 ) -> PresentationData {
@@ -147,7 +156,11 @@ pub fn get_presentation_for_structure(
     }
 
     let icon = element_icon(db, &node, ICON_FLAG_VISIBILITY);
-    let text_attributes = if AnyRsDocAndAttributeOwner::from_psi_node(node.clone())
+    PresentationData::new(Some(presentation), None, icon, None)
+}
+
+fn structure_text_attributes(db: &RoverDb, psi: &(impl RsElement + ?Sized)) -> Option<RsColor> {
+    if AnyRsDocAndAttributeOwner::from_psi_node(psi.psi())
         .is_some_and(|owner| !owner.is_enabled_by_cfg_self_or_in_attr_proc_macro_body(db))
     {
         Some(RsColor::CfgDisabledCode)
@@ -155,9 +168,7 @@ pub fn get_presentation_for_structure(
         Some(RsColor::GeneratedItem)
     } else {
         None
-    };
-
-    PresentationData::new(Some(presentation), None, icon, text_attributes)
+    }
 }
 
 fn presentable_name(db: &RoverDb, psi: &(impl RsElement + ?Sized)) -> Option<String> {
