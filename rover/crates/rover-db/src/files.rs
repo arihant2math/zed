@@ -1,8 +1,8 @@
 use std::fmt;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use rover_base::constants::is_rust_file;
 use rover_base::ids::FileId;
 use rover_base::text::LineIndex;
@@ -10,7 +10,9 @@ use rover_base::vfs::VfsPath;
 use rover_syntax::parser::{Parse, RsFile, parse_file};
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
+use rustc_hash::FxHashSet;
 
+use crate::cache::drop_in_background;
 use crate::index::SourceRootKind;
 use crate::stubs::{
     PersistentStubCache, PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree,
@@ -46,9 +48,13 @@ pub struct FileData {
     indexed: bool,
     ephemeral: bool,
     line_index: OnceLock<Arc<LineIndex>>,
-    rust: OnceLock<Parse<RsFile>>,
+    /// Dropped by [`FileStore`] when the file was not used for a while, see
+    /// [`FileStore::set_max_loaded_asts`].
+    rust: RwLock<Option<Parse<RsFile>>>,
     toml: OnceLock<TomlFile>,
     stub: OnceLock<Option<Arc<StubTree>>>,
+    /// The [`FileStore`] clock when the syntax tree was last accessed.
+    last_access: AtomicU64,
 }
 
 impl FileData {
@@ -67,9 +73,10 @@ impl FileData {
             indexed: false,
             ephemeral: false,
             line_index: OnceLock::new(),
-            rust: OnceLock::new(),
+            rust: RwLock::new(None),
             toml: OnceLock::new(),
             stub: OnceLock::new(),
+            last_access: AtomicU64::new(0),
         }
     }
 
@@ -134,17 +141,39 @@ impl FileData {
     }
 
     pub fn is_ast_loaded(&self) -> bool {
-        self.rust.get().is_some() || self.toml.get().is_some()
+        self.rust.read().is_some() || self.toml.get().is_some()
     }
 
-    pub(crate) fn rust_parse(&self) -> Option<&Parse<RsFile>> {
+    /// The parsed Rust file, and whether it was parsed by this call.
+    fn rust_parse(&self) -> Option<(Parse<RsFile>, bool)> {
         if self.kind != FileKind::Rust {
             return None;
         }
-        Some(
-            self.rust
-                .get_or_init(|| parse_file(&self.text, self.file_id)),
-        )
+        if let Some(parse) = &*self.rust.read() {
+            return Some((parse.clone(), false));
+        }
+        let mut rust = self.rust.write();
+        if let Some(parse) = &*rust {
+            return Some((parse.clone(), false));
+        }
+        let parse = parse_file(&self.text, self.file_id);
+        *rust = Some(parse.clone());
+        Some((parse, true))
+    }
+
+    /// Whether [`FileStore`] may drop the syntax tree to save memory: the trees of macro
+    /// expansions and of files that exist only in the database carry state that cannot be
+    /// restored by parsing them again.
+    fn is_ast_evictable(&self) -> bool {
+        self.kind == FileKind::Rust
+            && !self.ephemeral
+            && self.source_root != SourceRootKind::MacroExpansion
+    }
+
+    fn touch(&self, now: u64) {
+        if self.last_access.load(Ordering::Relaxed) != now {
+            self.last_access.store(now, Ordering::Relaxed);
+        }
     }
 
     pub(crate) fn toml_file(&self) -> Option<&TomlFile> {
@@ -158,11 +187,11 @@ impl FileData {
     }
 
     pub(crate) fn loaded_rust_tree(&self) -> Option<SyntaxNode> {
-        self.rust.get().map(Parse::syntax_node)
+        self.rust.read().as_ref().map(Parse::syntax_node)
     }
 
     pub(crate) fn set_rust_parse(&self, parse: Parse<RsFile>) {
-        let _ = self.rust.set(parse);
+        self.rust.write().get_or_insert(parse);
     }
 
     pub(crate) fn set_stub(&self, stub: Option<Arc<StubTree>>) {
@@ -232,9 +261,10 @@ impl FileData {
             indexed: self.indexed,
             ephemeral: self.ephemeral,
             line_index: self.line_index.clone(),
-            rust: OnceLock::new(),
+            rust: RwLock::new(None),
             toml: OnceLock::new(),
             stub: self.stub.clone(),
+            last_access: AtomicU64::new(0),
         }
     }
 }
@@ -343,17 +373,96 @@ impl<T: Default> DenseSlots<T> {
 
 type FileSlot = RwLock<Option<Arc<FileData>>>;
 
+/// The default of [`FileStore::set_max_loaded_asts`].
+pub const DEFAULT_MAX_LOADED_ASTS: usize = 32;
+
 /// All files known to the database, in a slot per [`FileId`].
-#[derive(Default)]
 pub struct FileStore {
     files: DenseSlots<FileSlot>,
     len: AtomicUsize,
     ast_load_guard: AstLoadGuard,
+    /// The files whose evictable syntax trees may be loaded.
+    loaded_asts: Mutex<FxHashSet<FileId>>,
+    max_loaded_asts: AtomicUsize,
+    /// Advanced whenever a syntax tree is loaded, orders the accesses of the trees.
+    ast_clock: AtomicU64,
+}
+
+impl Default for FileStore {
+    fn default() -> FileStore {
+        FileStore {
+            files: DenseSlots::default(),
+            len: AtomicUsize::new(0),
+            ast_load_guard: AstLoadGuard::default(),
+            loaded_asts: Mutex::new(FxHashSet::default()),
+            max_loaded_asts: AtomicUsize::new(DEFAULT_MAX_LOADED_ASTS),
+            ast_clock: AtomicU64::new(0),
+        }
+    }
 }
 
 impl FileStore {
     pub fn new() -> FileStore {
         FileStore::default()
+    }
+
+    /// Bounds the number of loaded Rust syntax trees: once it is exceeded, the trees of the
+    /// least recently used quarter of the files are dropped. They are parsed again when
+    /// needed, which gives nodes with the same identity, see `NodeKey`. The trees of macro
+    /// expansions and of files that exist only in the database are never dropped.
+    pub fn set_max_loaded_asts(&self, max: usize) {
+        self.max_loaded_asts.store(max.max(1), Ordering::Relaxed);
+        self.evict_asts_if_needed();
+    }
+
+    /// Accounts for the syntax tree of `data` that was just loaded.
+    fn ast_loaded(&self, data: &FileData) {
+        if !data.is_ast_evictable() {
+            return;
+        }
+        data.touch(self.ast_clock.fetch_add(1, Ordering::Relaxed) + 1);
+        let is_new = self.loaded_asts.lock().insert(data.file_id);
+        if is_new {
+            self.evict_asts_if_needed();
+        }
+    }
+
+    fn evict_asts_if_needed(&self) {
+        let max = self.max_loaded_asts.load(Ordering::Relaxed);
+        let mut loaded = self.loaded_asts.lock();
+        if loaded.len() <= max {
+            return;
+        }
+        let mut accesses: Vec<(u64, FileId)> = Vec::with_capacity(loaded.len());
+        loaded.retain(|&file_id| {
+            let access = self.with(file_id, |data| {
+                data.rust
+                    .read()
+                    .is_some()
+                    .then(|| data.last_access.load(Ordering::Relaxed))
+            });
+            match access.flatten() {
+                Some(access) => {
+                    accesses.push((access, file_id));
+                    true
+                }
+                None => false,
+            }
+        });
+        let excess = accesses.len().saturating_sub(max - max / 4);
+        if accesses.len() <= max || excess == 0 {
+            return;
+        }
+        accesses.select_nth_unstable_by_key(excess - 1, |(access, _)| *access);
+        let mut evicted = Vec::with_capacity(excess);
+        for &(_, file_id) in &accesses[..excess] {
+            loaded.remove(&file_id);
+            if let Some(Some(parse)) = self.with(file_id, |data| data.rust.write().take()) {
+                evicted.push(parse);
+            }
+        }
+        drop(loaded);
+        drop_in_background(evicted);
     }
 
     fn slot(&self, file_id: FileId) -> Option<&FileSlot> {
@@ -394,6 +503,8 @@ impl FileStore {
     }
 
     pub(crate) fn insert(&self, data: Arc<FileData>) -> Option<Arc<FileData>> {
+        let has_ast = data.rust.read().is_some();
+        let tracked = data.clone();
         let old = self
             .files
             .get_or_alloc(data.file_id.0)
@@ -401,6 +512,9 @@ impl FileStore {
             .replace(data);
         if old.is_none() {
             self.len.fetch_add(1, Ordering::Relaxed);
+        }
+        if has_ast {
+            self.ast_loaded(&tracked);
         }
         old
     }
@@ -434,7 +548,13 @@ impl FileStore {
             return None;
         }
         self.ast_load_guard.check(file_id, data.path());
-        data.rust_parse().cloned()
+        let (parse, parsed_now) = data.rust_parse()?;
+        if parsed_now {
+            self.ast_loaded(&data);
+        } else {
+            data.touch(self.ast_clock.load(Ordering::Relaxed));
+        }
+        Some(parse)
     }
 
     /// The parsed TOML file, subject to the [`AstLoadGuard`].
@@ -508,6 +628,43 @@ mod tests {
         let (store, file) = store_with("/Cargo.toml", "[package]\nname = \"a\"\n");
         assert!(store.parse_rust(file).is_none());
         assert_eq!(store.parse_toml(file).unwrap().tables().count(), 1);
+    }
+
+    #[test]
+    fn least_recently_used_trees_are_dropped() {
+        let store = FileStore::new();
+        let file = |id: u32, source_root| {
+            FileData::new(
+                FileId(id),
+                VfsPath::new_memory(&format!("/{id}.rs")),
+                source_root,
+                format!("struct S{id};").into(),
+            )
+        };
+        for id in 0..8 {
+            store.insert(Arc::new(file(id, SourceRootKind::Workspace)));
+        }
+        store.insert(Arc::new(file(8, SourceRootKind::MacroExpansion)));
+        store.set_max_loaded_asts(4);
+
+        let hot = store.parse_rust(FileId(0)).unwrap();
+        store.parse_rust(FileId(8)).unwrap();
+        for id in 1..8 {
+            store.parse_rust(FileId(id)).unwrap();
+            store.parse_rust(FileId(0)).unwrap();
+        }
+        let loaded: Vec<u32> = (0..9)
+            .filter(|&id| store.is_ast_loaded(FileId(id)))
+            .collect();
+        assert_eq!(loaded, [0, 5, 6, 7, 8]);
+        assert!(store.loaded_asts.lock().len() <= 4);
+
+        let reparsed = store.parse_rust(FileId(1)).unwrap();
+        assert_eq!(reparsed.syntax_node().text(), "struct S1;");
+        assert_eq!(
+            store.parse_rust(FileId(0)).unwrap().syntax_node(),
+            hot.syntax_node()
+        );
     }
 
     fn data(file_id: FileId) -> FileData {

@@ -2,6 +2,7 @@
 
 use std::any::Any;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dashmap::DashMap;
 use parking_lot::Mutex;
@@ -23,7 +24,45 @@ use crate::psi::ext::{RsModificationTrackerOwner, RsModificationTrackerOwnerExt}
 
 type CachedValue = Arc<dyn Any + Send + Sync>;
 
-type ResolveMap = DashMap<NodeKey, CachedValue, FxBuildHasher>;
+struct ResolveMap {
+    values: DashMap<NodeKey, CachedValue, FxBuildHasher>,
+    /// The number of values, kept apart because [`DashMap::len`] locks every shard.
+    len: AtomicUsize,
+    /// The map is dropped once it holds more values.
+    max_len: usize,
+}
+
+impl ResolveMap {
+    fn new(values: DashMap<NodeKey, CachedValue, FxBuildHasher>, max_len: usize) -> ResolveMap {
+        ResolveMap {
+            values,
+            len: AtomicUsize::new(0),
+            max_len,
+        }
+    }
+
+    fn get(&self, key: &NodeKey) -> Option<CachedValue> {
+        self.values.get(key).map(|it| it.clone())
+    }
+
+    /// Inserts `value`, returning whether the map is full.
+    fn insert(&self, key: NodeKey, value: CachedValue) -> bool {
+        if self.values.insert(key, value).is_none() {
+            return self.len.fetch_add(1, Ordering::Relaxed) >= self.max_len;
+        }
+        false
+    }
+
+    fn retain(&self, f: impl FnMut(&NodeKey, &mut CachedValue) -> bool) {
+        self.values.retain(f);
+        self.len.store(self.values.len(), Ordering::Relaxed);
+    }
+}
+
+/// The bound of the number of values of each of the maps of [`RsResolveCache`] that are not
+/// local to a [`RsModificationTrackerOwner`]: a full map is dropped, as if its dependency
+/// changed.
+const MAX_SHARED_MAP_LEN: usize = 200_000;
 
 /// Memoized resolve results, inspired by the IntelliJ platform's `ResolveCache`. Unlike the
 /// platform cache, which is invalidated on any PSI change, values are invalidated according to
@@ -170,12 +209,27 @@ impl RsResolveCache {
         }
     }
 
-    fn cache(&self, map: &ResolveMap, element: NodeKey, result: CachedValue) {
+    fn cache(&self, map: &Arc<ResolveMap>, element: NodeKey, result: CachedValue) {
         let is_cached = map
             .get(&element)
             .is_some_and(|cached| Arc::ptr_eq(&cached, &result));
-        if !is_cached {
-            map.insert(element, result);
+        if !is_cached && map.insert(element, result) {
+            self.drop_full_map(map);
+        }
+    }
+
+    fn drop_full_map(&self, map: &Arc<ResolveMap>) {
+        for slot in [
+            &self.rust_structure_dependent_cache,
+            &self.deps_structure_dependent_cache,
+            &self.any_psi_change_dependent_cache,
+        ] {
+            let mut slot = slot.lock();
+            if slot.as_ref().is_some_and(|it| Arc::ptr_eq(it, map)) {
+                tracing::debug!("dropping a full resolve cache of {} values", map.max_len);
+                drop_in_background(slot.take());
+                return;
+            }
         }
     }
 
@@ -276,7 +330,10 @@ fn get_or_create_map(slot: &Mutex<Option<Arc<ResolveMap>>>) -> Arc<ResolveMap> {
 }
 
 fn create_map() -> Arc<ResolveMap> {
-    Arc::new(DashMap::with_hasher(FxBuildHasher))
+    Arc::new(ResolveMap::new(
+        DashMap::with_hasher(FxBuildHasher),
+        MAX_SHARED_MAP_LEN,
+    ))
 }
 
 /// The shards of a map of the references of a single [`RsModificationTrackerOwner`].
@@ -287,10 +344,9 @@ fn create_map() -> Arc<ResolveMap> {
 const LOCAL_MAP_SHARDS: usize = 4;
 
 fn create_local_map() -> Arc<ResolveMap> {
-    Arc::new(DashMap::with_capacity_and_hasher_and_shard_amount(
-        0,
-        FxBuildHasher,
-        LOCAL_MAP_SHARDS,
+    Arc::new(ResolveMap::new(
+        DashMap::with_capacity_and_hasher_and_shard_amount(0, FxBuildHasher, LOCAL_MAP_SHARDS),
+        usize::MAX,
     ))
 }
 
@@ -330,6 +386,37 @@ mod tests {
 
     #[test]
     fn local_maps_allocate_nothing_up_front() {
-        assert_eq!(create_local_map().capacity(), 0);
+        assert_eq!(create_local_map().values.capacity(), 0);
+    }
+
+    #[test]
+    fn full_maps_are_dropped() {
+        let cache = RsResolveCache {
+            rust_structure_dependent_cache: Mutex::new(None),
+            deps_structure_dependent_cache: Mutex::new(None),
+            any_psi_change_dependent_cache: Mutex::new(None),
+        };
+        let map = Arc::new(ResolveMap::new(DashMap::with_hasher(FxBuildHasher), 2));
+        *cache.deps_structure_dependent_cache.lock() = Some(map.clone());
+        let key = |start: u32| {
+            NodeKey::new(
+                TreeId::from_file(rover_base::ids::FileId(1)),
+                rover_syntax::ptr::SyntaxNodePtr {
+                    raw_kind: SyntaxKind::PATH.raw(),
+                    range: rover_base::text::TextRange::empty(start.into()),
+                },
+            )
+        };
+        let value = || -> CachedValue { Arc::new(1) };
+        cache.cache(&map, key(0), value());
+        cache.cache(&map, key(1), value());
+        cache.cache(&map, key(1), value());
+        assert!(cache.deps_structure_dependent_cache.lock().is_some());
+        map.retain(|key, _| key.ptr.range.start() != 0.into());
+        assert_eq!(map.len.load(Ordering::Relaxed), 1);
+        cache.cache(&map, key(2), value());
+        assert!(cache.deps_structure_dependent_cache.lock().is_some());
+        cache.cache(&map, key(3), value());
+        assert!(cache.deps_structure_dependent_cache.lock().is_none());
     }
 }

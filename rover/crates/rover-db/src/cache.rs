@@ -179,6 +179,9 @@ impl BitOr for Deps {
 pub struct CacheConfig {
     pub max_global_entries: usize,
     pub max_entries_per_tree: usize,
+    /// Bounds the values of all trees together: once it is exceeded, the least recently used
+    /// trees are dropped until a quarter of the values is.
+    pub max_total_tree_entries: usize,
     /// Ephemeral trees (copies of files made for completion, code fragments, trees of the PSI
     /// factory and of macro expansions) are never changed, so nothing drops their values when
     /// they are not used anymore unless their owner does it with [`CacheStorage::drop_tree`].
@@ -190,6 +193,7 @@ impl Default for CacheConfig {
         CacheConfig {
             max_global_entries: 100_000,
             max_entries_per_tree: 50_000,
+            max_total_tree_entries: 150_000,
             max_ephemeral_trees: 8192,
         }
     }
@@ -231,6 +235,8 @@ pub struct CacheStorage {
     global: DashMap<CacheKey, CacheEntry, FxBuildHasher>,
     /// The number of partitions of ephemeral trees, see [`CacheConfig::max_ephemeral_trees`].
     ephemeral_trees: AtomicUsize,
+    /// The number of values of all trees, see [`CacheConfig::max_total_tree_entries`].
+    tree_entries: AtomicUsize,
     clock: AtomicU64,
     config: RwLock<CacheConfig>,
     preserved: PreservedCache,
@@ -383,16 +389,21 @@ impl CacheStorage {
                     caches
                         .last_access
                         .store(entry.last_access.load(Ordering::Relaxed), Ordering::Relaxed);
+                    let len = caches.entries.len();
                     caches.entries.insert(key, entry);
                     if caches.entries.len() > config.max_entries_per_tree {
                         evict_least_recently_used(&mut caches.entries, config.max_entries_per_tree);
                     }
+                    self.add_tree_entries(len, caches.entries.len());
                 }
                 if is_new_ephemeral_tree
                     && self.ephemeral_trees.fetch_add(1, Ordering::Relaxed)
                         >= config.max_ephemeral_trees
                 {
                     self.evict_ephemeral_trees(config.max_ephemeral_trees);
+                }
+                if self.tree_entries.load(Ordering::Relaxed) > config.max_total_tree_entries {
+                    self.evict_trees(config.max_total_tree_entries);
                 }
             }
             None => {
@@ -420,6 +431,72 @@ impl CacheStorage {
         }
     }
 
+    /// Accounts for a change of the number of values of a tree from `old` to `new`.
+    fn add_tree_entries(&self, old: usize, new: usize) {
+        if new >= old {
+            self.tree_entries.fetch_add(new - old, Ordering::Relaxed);
+        } else {
+            self.remove_tree_entries(old - new);
+        }
+    }
+
+    fn remove_tree_entries(&self, count: usize) {
+        let _ = self
+            .tree_entries
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |entries| {
+                Some(entries.saturating_sub(count))
+            });
+    }
+
+    /// Drops the least recently used trees until at most a quarter less than `max_entries`
+    /// values are left.
+    fn evict_trees(&self, max_entries: usize) {
+        let mut accesses: Vec<(u64, TreeId, usize)> = self
+            .trees
+            .iter()
+            .map(|caches| {
+                (
+                    caches.last_access.load(Ordering::Relaxed),
+                    *caches.key(),
+                    caches.entries.len(),
+                )
+            })
+            .collect();
+        let total: usize = accesses.iter().map(|(_, _, len)| len).sum();
+        let target = eviction_target(max_entries);
+        if total <= target {
+            self.tree_entries.store(total, Ordering::Relaxed);
+            return;
+        }
+        accesses.sort_unstable_by_key(|(access, _, _)| *access);
+        let mut excess = total - target;
+        let mut evicted = Vec::new();
+        // The most recently used tree is kept even if it alone exceeds the bound.
+        for (_, tree_id, _) in &accesses[..accesses.len() - 1] {
+            if excess == 0 {
+                break;
+            }
+            let Some((_, caches)) = self.trees.remove(tree_id) else {
+                continue;
+            };
+            excess = excess.saturating_sub(caches.entries.len());
+            self.remove_tree_entries(caches.entries.len());
+            if !tree_id.is_physical() {
+                self.remove_ephemeral_tree();
+            }
+            evicted.push(caches);
+        }
+        drop_in_background(evicted);
+    }
+
+    fn remove_ephemeral_tree(&self) {
+        let _ = self
+            .ephemeral_trees
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                Some(count.saturating_sub(1))
+            });
+    }
+
     fn evict_ephemeral_trees(&self, max_trees: usize) {
         let mut accesses: Vec<(u64, TreeId)> = self
             .trees
@@ -431,7 +508,9 @@ impl CacheStorage {
         if excess > 0 {
             accesses.select_nth_unstable_by_key(excess - 1, |(access, _)| *access);
             for (_, tree_id) in &accesses[..excess] {
-                self.trees.remove(tree_id);
+                if let Some((_, caches)) = self.trees.remove(tree_id) {
+                    self.remove_tree_entries(caches.entries.len());
+                }
             }
         }
         self.ephemeral_trees
@@ -447,12 +526,9 @@ impl CacheStorage {
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
             return;
         };
+        self.remove_tree_entries(caches.entries.len());
         if !tree_id.is_physical() {
-            let _ =
-                self.ephemeral_trees
-                    .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
-                        Some(count.saturating_sub(1))
-                    });
+            self.remove_ephemeral_tree();
         }
         drop_in_background(caches);
     }
@@ -472,6 +548,7 @@ impl CacheStorage {
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
             return;
         };
+        self.remove_tree_entries(caches.entries.len());
         let relocate_entry = |(key, entry): (CacheKey, CacheEntry)| {
             let new_entry = entry.relocate.and_then(|relocate| {
                 let CacheOwner::Node(node) = key.owner else {
@@ -513,6 +590,8 @@ impl CacheStorage {
         }
         drop_in_background(stale);
         if !relocated.entries.is_empty() {
+            self.tree_entries
+                .fetch_add(relocated.entries.len(), Ordering::Relaxed);
             self.trees.insert(tree_id, relocated);
         }
     }
@@ -522,6 +601,7 @@ impl CacheStorage {
         self.global.clear();
         self.preserved.clear();
         self.ephemeral_trees.store(0, Ordering::Relaxed);
+        self.tree_entries.store(0, Ordering::Relaxed);
     }
 
     pub fn tree_entry_count(&self, tree_id: TreeId) -> usize {
@@ -837,6 +917,46 @@ mod tests {
             );
         }
         assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(1))), 3);
+    }
+
+    #[test]
+    fn total_tree_entries_are_bounded() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        storage.set_config(CacheConfig {
+            max_total_tree_entries: 8,
+            ..CacheConfig::default()
+        });
+        let compute = |file: u32, start: u32| {
+            storage.get_or_compute(
+                &revisions,
+                CacheKey::new(NS, node(file, start)),
+                Deps::NONE,
+                || start,
+            )
+        };
+        for start in 0..3 {
+            compute(1, start);
+        }
+        for file in 2..=4 {
+            compute(file, 0);
+            compute(file, 1);
+            // File 1 stays the most recently used one
+            assert_eq!(
+                storage.get::<u32>(&revisions, &CacheKey::new(NS, node(1, 2))),
+                Some(2)
+            );
+        }
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(1))), 3);
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(2))), 0);
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(3))), 0);
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(4))), 2);
+        assert_eq!(storage.tree_entries.load(Ordering::Relaxed), 5);
+
+        storage.drop_tree(TreeId::from_file(FileId(1)));
+        assert_eq!(storage.tree_entries.load(Ordering::Relaxed), 2);
+        storage.clear();
+        assert_eq!(storage.tree_entries.load(Ordering::Relaxed), 0);
     }
 
     #[test]

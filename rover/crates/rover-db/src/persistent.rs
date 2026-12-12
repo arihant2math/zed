@@ -8,13 +8,14 @@
 //! the hash of `Cargo.lock`), so a changed toolchain or dependency set starts a fresh cache and
 //! the files of other fingerprints are deleted.
 
-use std::fs;
-use std::io::{self, Write};
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
+use parking_lot::{Mutex, RwLock};
 use rover_base::stdext::HashCode;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
@@ -25,13 +26,32 @@ const FORMAT_VERSION: u32 = 1;
 
 const HEADER_LEN: usize = MAGIC.len() + 4 + HashCode::ARRAY_LEN + 4;
 
-/// A blob loaded from the cache file.
-struct LoadedEntry {
-    start: usize,
-    end: usize,
+/// A blob in the cache file.
+struct StoredEntry {
+    offset: u64,
+    len: u32,
     /// Whether the entry was read or written in this session; unused entries are dropped by the
     /// next [`PersistentCache::save`].
     used: AtomicBool,
+}
+
+/// The blobs in the cache file, which are read on demand.
+#[derive(Default)]
+struct Stored {
+    file: Option<File>,
+    entries: FxHashMap<HashCode, StoredEntry>,
+}
+
+impl Stored {
+    fn read(&self, entry: &StoredEntry) -> io::Result<Vec<u8>> {
+        let file = self
+            .file
+            .as_ref()
+            .ok_or_else(|| io::Error::other("the cache file is not open"))?;
+        let mut blob = vec![0; entry.len as usize];
+        read_exact_at(file, &mut blob, entry.offset)?;
+        Ok(blob)
+    }
 }
 
 /// Counters of a [`PersistentCache`] since it was opened.
@@ -45,8 +65,9 @@ pub struct PersistentCacheStats {
     pub misses: u64,
 }
 
-/// A file-backed map from content hashes to byte blobs, loaded into memory when opened and
-/// written back by [`PersistentCache::save`].
+/// A file-backed map from content hashes to byte blobs. Only the positions of the blobs in the
+/// file are kept in memory; blobs are read on demand, and those added in this session are kept
+/// in memory until [`PersistentCache::save`] writes them to the file.
 ///
 /// Entries are never invalidated: a key must identify its value, given the fingerprint of the
 /// cache. Entries that are not used during a session are dropped when the cache is saved, so
@@ -54,9 +75,12 @@ pub struct PersistentCacheStats {
 pub struct PersistentCache {
     path: PathBuf,
     fingerprint: HashCode,
-    data: Box<[u8]>,
-    loaded: FxHashMap<HashCode, LoadedEntry>,
+    stored: RwLock<Stored>,
     added: DashMap<HashCode, Box<[u8]>, FxBuildHasher>,
+    loaded_count: usize,
+    added_count: AtomicUsize,
+    /// Serializes the saves.
+    saving: Mutex<()>,
     dirty: AtomicBool,
     pruned: AtomicBool,
     hits: AtomicU64,
@@ -69,28 +93,35 @@ impl PersistentCache {
     pub fn open(dir: &Path, name: &str, fingerprint: HashCode) -> PersistentCache {
         let path = dir.join(format!("{name}-{fingerprint}.bin"));
         delete_stale_files(dir, name, &path);
-        let (data, loaded) = match fs::read(&path) {
-            Ok(data) => match parse(&data, fingerprint) {
-                Some(loaded) => (data.into_boxed_slice(), loaded),
-                None => {
+        let stored = match File::open(&path) {
+            Ok(file) => match read_entries(&file, fingerprint) {
+                Ok(Some(entries)) => Stored {
+                    file: Some(file),
+                    entries,
+                },
+                Ok(None) => {
                     tracing::warn!("ignoring the corrupted cache {}", path.display());
-                    (Box::default(), FxHashMap::default())
+                    Stored::default()
+                }
+                Err(error) => {
+                    tracing::warn!("failed to read the cache {}: {error}", path.display());
+                    Stored::default()
                 }
             },
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                (Box::default(), FxHashMap::default())
-            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Stored::default(),
             Err(error) => {
                 tracing::warn!("failed to read the cache {}: {error}", path.display());
-                (Box::default(), FxHashMap::default())
+                Stored::default()
             }
         };
         PersistentCache {
             path,
             fingerprint,
-            data,
-            loaded,
+            loaded_count: stored.entries.len(),
+            stored: RwLock::new(stored),
             added: DashMap::default(),
+            added_count: AtomicUsize::new(0),
+            saving: Mutex::new(()),
             dirty: AtomicBool::new(false),
             pruned: AtomicBool::new(false),
             hits: AtomicU64::new(0),
@@ -109,12 +140,10 @@ impl PersistentCache {
     /// Decodes the blob of `key`. A blob that `decode` rejects counts as a miss and is dropped
     /// by the next save.
     pub fn get<T>(&self, key: HashCode, decode: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
-        let value = if let Some(entry) = self.loaded.get(&key) {
-            decode(&self.data[entry.start..entry.end]).inspect(|_| {
-                entry.used.store(true, Ordering::Relaxed);
-            })
-        } else {
-            self.added.get(&key).and_then(|blob| decode(&blob))
+        // Added blobs move to the stored ones when they are saved, so they are looked up first.
+        let value = match self.added.get(&key) {
+            Some(blob) => decode(&blob),
+            None => self.get_stored(key, decode),
         };
         let counter = if value.is_some() {
             &self.hits
@@ -125,25 +154,52 @@ impl PersistentCache {
         value
     }
 
+    fn get_stored<T>(&self, key: HashCode, decode: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+        let blob = {
+            let stored = self.stored.read();
+            let entry = stored.entries.get(&key)?;
+            match stored.read(entry) {
+                Ok(blob) => blob,
+                Err(error) => {
+                    tracing::warn!("failed to read the cache {}: {error}", self.path.display());
+                    return None;
+                }
+            }
+        };
+        let value = decode(&blob)?;
+        if let Some(entry) = self.stored.read().entries.get(&key) {
+            entry.used.store(true, Ordering::Relaxed);
+        }
+        Some(value)
+    }
+
     pub fn contains(&self, key: HashCode) -> bool {
-        self.loaded.contains_key(&key) || self.added.contains_key(&key)
+        self.added.contains_key(&key) || self.stored.read().entries.contains_key(&key)
     }
 
     /// Stores `value` under `key` unless the key is already present.
     pub fn insert(&self, key: HashCode, value: impl Into<Box<[u8]>>) {
-        if let Some(entry) = self.loaded.get(&key) {
+        if let Some(entry) = self.stored.read().entries.get(&key) {
             entry.used.store(true, Ordering::Relaxed);
             return;
         }
         if self.added.contains_key(&key) {
             return;
         }
-        self.added.insert(key, value.into());
+        if self.added.insert(key, value.into()).is_none() {
+            self.added_count.fetch_add(1, Ordering::Relaxed);
+        }
         self.dirty.store(true, Ordering::Release);
     }
 
     pub fn len(&self) -> usize {
-        self.loaded.len() + self.added.len()
+        let stored = self.stored.read();
+        stored.entries.len()
+            + self
+                .added
+                .iter()
+                .filter(|entry| !stored.entries.contains_key(entry.key()))
+                .count()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -152,19 +208,23 @@ impl PersistentCache {
 
     pub fn stats(&self) -> PersistentCacheStats {
         PersistentCacheStats {
-            loaded: self.loaded.len(),
-            added: self.added.len(),
+            loaded: self.loaded_count,
+            added: self.added_count.load(Ordering::Relaxed),
             hits: self.hits.load(Ordering::Relaxed),
             misses: self.misses.load(Ordering::Relaxed),
         }
     }
 
     /// Writes the entries used or added in this session to disk, atomically replacing the
-    /// cache file. Returns `false` if the file is already up to date.
+    /// cache file, and releases the memory of the added entries. Returns `false` if the file
+    /// is already up to date.
     pub fn save(&self) -> io::Result<bool> {
+        let _saving = self.saving.lock();
         let has_unused = !self.pruned.load(Ordering::Acquire)
             && self
-                .loaded
+                .stored
+                .read()
+                .entries
                 .values()
                 .any(|entry| !entry.used.load(Ordering::Relaxed));
         if !self.dirty.swap(false, Ordering::AcqRel) && !has_unused {
@@ -181,44 +241,103 @@ impl PersistentCache {
     fn write_file(&self) -> io::Result<()> {
         let dir = self.path.parent().unwrap_or(Path::new("."));
         fs::create_dir_all(dir)?;
-        let mut entries: Vec<(HashCode, &[u8])> = self
-            .loaded
-            .iter()
-            .filter(|(_, entry)| entry.used.load(Ordering::Relaxed))
-            .map(|(key, entry)| (*key, &self.data[entry.start..entry.end]))
-            .collect();
-        let added: Vec<_> = self.added.iter().collect();
-        entries.extend(added.iter().map(|entry| (*entry.key(), &**entry.value())));
-        entries.sort_unstable_by_key(|(key, _)| *key);
-
-        let len = HEADER_LEN
-            + entries
-                .iter()
-                .map(|(_, blob)| HashCode::ARRAY_LEN + 4 + blob.len())
-                .sum::<usize>();
-        let mut out = Vec::with_capacity(len);
-        out.extend_from_slice(MAGIC);
-        out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-        out.extend_from_slice(self.fingerprint.as_bytes());
-        out.extend_from_slice(&u32_len(entries.len())?.to_le_bytes());
-        for (key, blob) in &entries {
-            out.extend_from_slice(key.as_bytes());
-            out.extend_from_slice(&u32_len(blob.len())?.to_le_bytes());
-            out.extend_from_slice(blob);
-        }
-
         let temp_path = self
             .path
             .with_extension(format!("{}.tmp", std::process::id()));
-        let written = fs::File::create(&temp_path).and_then(|mut file| {
-            file.write_all(&out)?;
-            file.sync_data()
+        let written = self.write_entries(&temp_path).and_then(|(added, entries)| {
+            fs::rename(&temp_path, &self.path)?;
+            let file = File::open(&self.path)?;
+            Ok((added, entries, file))
         });
-        let result = written.and_then(|()| fs::rename(&temp_path, &self.path));
-        if result.is_err() {
-            let _ = fs::remove_file(&temp_path);
+        let (added, entries, file) = match written {
+            Ok(written) => written,
+            Err(error) => {
+                let _ = fs::remove_file(&temp_path);
+                return Err(error);
+            }
+        };
+        *self.stored.write() = Stored {
+            file: Some(file),
+            entries,
+        };
+        for key in added {
+            self.added.remove(&key);
         }
-        result
+        Ok(())
+    }
+
+    /// Writes the used and the added entries to `path`, returning the keys of the added
+    /// entries and the entries of the written file.
+    fn write_entries(
+        &self,
+        path: &Path,
+    ) -> io::Result<(Vec<HashCode>, FxHashMap<HashCode, StoredEntry>)> {
+        enum Source {
+            Stored(u64, u32),
+            Added,
+        }
+        let stored = self.stored.read();
+        let mut sources: Vec<(HashCode, Source)> = stored
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.used.load(Ordering::Relaxed))
+            .map(|(key, entry)| (*key, Source::Stored(entry.offset, entry.len)))
+            .collect();
+        let added: Vec<HashCode> = self
+            .added
+            .iter()
+            .map(|entry| *entry.key())
+            .filter(|key| !stored.entries.contains_key(key))
+            .collect();
+        sources.extend(added.iter().map(|key| (*key, Source::Added)));
+        sources.sort_unstable_by_key(|(key, _)| *key);
+
+        let mut out = BufWriter::with_capacity(1 << 20, File::create(path)?);
+        out.write_all(MAGIC)?;
+        out.write_all(&FORMAT_VERSION.to_le_bytes())?;
+        out.write_all(self.fingerprint.as_bytes())?;
+        out.write_all(&u32_len(sources.len())?.to_le_bytes())?;
+        let mut offset = HEADER_LEN as u64;
+        let mut entries = FxHashMap::with_capacity_and_hasher(sources.len(), FxBuildHasher);
+        let mut buf = Vec::new();
+        for (key, source) in sources {
+            let added_blob;
+            let blob: &[u8] = match source {
+                Source::Stored(offset, len) => {
+                    let file = stored
+                        .file
+                        .as_ref()
+                        .ok_or_else(|| io::Error::other("the cache file is not open"))?;
+                    buf.resize(len as usize, 0);
+                    read_exact_at(file, &mut buf, offset)?;
+                    &buf
+                }
+                Source::Added => {
+                    added_blob = self.added.get(&key).ok_or_else(|| {
+                        io::Error::other("an added entry disappeared while saving")
+                    })?;
+                    &added_blob
+                }
+            };
+            let len = u32_len(blob.len())?;
+            out.write_all(key.as_bytes())?;
+            out.write_all(&len.to_le_bytes())?;
+            out.write_all(blob)?;
+            offset += (HashCode::ARRAY_LEN + 4) as u64;
+            entries.insert(
+                key,
+                StoredEntry {
+                    offset,
+                    len,
+                    used: AtomicBool::new(true),
+                },
+            );
+            offset += u64::from(len);
+        }
+        out.into_inner()
+            .map_err(io::IntoInnerError::into_error)?
+            .sync_data()?;
+        Ok((added, entries))
     }
 }
 
@@ -235,31 +354,92 @@ fn u32_len(len: usize) -> io::Result<u32> {
     u32::try_from(len).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "cache too large"))
 }
 
-fn parse(data: &[u8], fingerprint: HashCode) -> Option<FxHashMap<HashCode, LoadedEntry>> {
-    let mut reader = ByteReader::new(data);
-    if reader.read_bytes(MAGIC.len())? != MAGIC
-        || u32::from_le_bytes(reader.read_array()?) != FORMAT_VERSION
-        || HashCode::from_byte_array(reader.read_bytes(HashCode::ARRAY_LEN)?)? != fingerprint
+/// Reads the exact number of bytes required to fill `buf` from `offset` of `file`, without
+/// moving its cursor, so the file may be read by several threads at once.
+pub fn read_exact_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<()> {
+    #[cfg(unix)]
     {
-        return None;
+        std::os::unix::fs::FileExt::read_exact_at(file, buf, offset)
     }
-    let count = u32::from_le_bytes(reader.read_array()?) as usize;
-    let mut entries = FxHashMap::with_capacity_and_hasher(count, FxBuildHasher);
+    #[cfg(windows)]
+    {
+        let mut buf = buf;
+        let mut offset = offset;
+        while !buf.is_empty() {
+            match std::os::windows::fs::FileExt::seek_read(file, buf, offset) {
+                Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+                Ok(read) => {
+                    buf = &mut buf[read..];
+                    offset += read as u64;
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The positions of the blobs in a cache file, `None` if the file is not a cache of
+/// `fingerprint` or is corrupted.
+fn read_entries(
+    file: &File,
+    fingerprint: HashCode,
+) -> io::Result<Option<FxHashMap<HashCode, StoredEntry>>> {
+    let file_len = file.metadata()?.len();
+    let mut reader = BufReader::with_capacity(1 << 16, file);
+    let mut header = [0; HEADER_LEN];
+    if !read_or_eof(&mut reader, &mut header)? {
+        return Ok(None);
+    }
+    let (magic, rest) = header.split_at(MAGIC.len());
+    let (version, rest) = rest.split_at(4);
+    let (file_fingerprint, count) = rest.split_at(HashCode::ARRAY_LEN);
+    if magic != MAGIC
+        || version != FORMAT_VERSION.to_le_bytes()
+        || HashCode::from_byte_array(file_fingerprint) != Some(fingerprint)
+    {
+        return Ok(None);
+    }
+    let count = u32::from_le_bytes(count.try_into().unwrap_or_default()) as usize;
+    let mut entries =
+        FxHashMap::with_capacity_and_hasher(count.min(file_len as usize / 36), FxBuildHasher);
+    let mut offset = HEADER_LEN as u64;
+    let mut entry_header = [0; HashCode::ARRAY_LEN + 4];
     for _ in 0..count {
-        let key = HashCode::from_byte_array(reader.read_bytes(HashCode::ARRAY_LEN)?)?;
-        let len = u32::from_le_bytes(reader.read_array()?) as usize;
-        let start = data.len() - reader.remaining();
-        reader.read_bytes(len)?;
+        if !read_or_eof(&mut reader, &mut entry_header)? {
+            return Ok(None);
+        }
+        let (key, len) = entry_header.split_at(HashCode::ARRAY_LEN);
+        let Some(key) = HashCode::from_byte_array(key) else {
+            return Ok(None);
+        };
+        let len = u32::from_le_bytes(len.try_into().unwrap_or_default());
+        offset += entry_header.len() as u64;
+        if offset + u64::from(len) > file_len {
+            return Ok(None);
+        }
+        reader.seek_relative(i64::from(len))?;
         entries.insert(
             key,
-            LoadedEntry {
-                start,
-                end: start + len,
+            StoredEntry {
+                offset,
+                len,
                 used: AtomicBool::new(false),
             },
         );
+        offset += u64::from(len);
     }
-    reader.is_empty().then_some(entries)
+    Ok((offset == file_len).then_some(entries))
+}
+
+/// Fills `buf`, `false` if the reader ends before.
+fn read_or_eof(reader: &mut impl Read, buf: &mut [u8]) -> io::Result<bool> {
+    match reader.read_exact(buf) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 fn delete_stale_files(dir: &Path, name: &str, current: &Path) {
@@ -630,6 +810,30 @@ mod tests {
         );
         // Everything was used, nothing was added
         assert!(!reopened.save().unwrap());
+    }
+
+    #[test]
+    fn saved_entries_are_read_from_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let fingerprint = key("rustc 1.0");
+        let cache = PersistentCache::open(dir.path(), "macros", fingerprint);
+        cache.insert(key("a"), b"first".to_vec());
+        assert!(cache.save().unwrap());
+        assert!(cache.added.is_empty());
+        assert_eq!(cache.len(), 1);
+        assert_eq!(read(&cache, "a").as_deref(), Some(&b"first"[..]));
+
+        cache.insert(key("b"), b"second".to_vec());
+        cache.insert(key("a"), b"ignored".to_vec());
+        assert_eq!(cache.len(), 2);
+        assert!(cache.save().unwrap());
+        assert!(!cache.save().unwrap());
+        assert_eq!(read(&cache, "a").as_deref(), Some(&b"first"[..]));
+        assert_eq!(read(&cache, "b").as_deref(), Some(&b"second"[..]));
+
+        let reopened = PersistentCache::open(dir.path(), "macros", fingerprint);
+        assert_eq!(reopened.stats().loaded, 2);
+        assert_eq!(read(&reopened, "b").as_deref(), Some(&b"second"[..]));
     }
 
     #[test]

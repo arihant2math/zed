@@ -21,7 +21,8 @@ use rover_base::stdext::PathExt;
 use rover_base::task_queue::{RsBackgroundTaskQueue, RsTask};
 use rover_base::vfs::{VfsEvent, VfsPath, VirtualFile};
 use rover_db::RoverDb;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rover_db::persistent::read_exact_at;
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -54,6 +55,8 @@ pub struct CratesLocalIndexServiceImpl {
 
 #[derive(Clone)]
 enum InnerState {
+    /// Nothing asked for the index yet.
+    Unloaded,
     Loading,
     Loaded(Arc<CratesLocalIndexServiceImplInner>),
     Err(InternalError),
@@ -63,7 +66,8 @@ enum InnerState {
 impl PartialEq for InnerState {
     fn eq(&self, other: &InnerState) -> bool {
         match (self, other) {
-            (InnerState::Loading, InnerState::Loading)
+            (InnerState::Unloaded, InnerState::Unloaded)
+            | (InnerState::Loading, InnerState::Loading)
             | (InnerState::Disposed, InnerState::Disposed) => true,
             (InnerState::Loaded(a), InnerState::Loaded(b)) => Arc::ptr_eq(a, b),
             (InnerState::Err(a), InnerState::Err(b)) => a == b,
@@ -75,6 +79,7 @@ impl PartialEq for InnerState {
 impl fmt::Debug for InnerState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            InnerState::Unloaded => f.write_str("InnerState.Unloaded"),
             InnerState::Loading => f.write_str("InnerState.Loading"),
             InnerState::Loaded(inner) => write!(f, "Loaded(inner={inner:?})"),
             InnerState::Err(err) => write!(f, "Err(err={err})"),
@@ -84,17 +89,26 @@ impl fmt::Debug for InnerState {
 }
 
 impl CratesLocalIndexServiceImpl {
-    /// Creates the service and starts loading the index in the background.
+    /// Creates the service. The index is loaded in the background on the first query.
     pub fn new(db: &Arc<RoverDb>) -> Arc<CratesLocalIndexServiceImpl> {
-        let service = Arc::new_cyclic(|this| CratesLocalIndexServiceImpl {
+        Arc::new_cyclic(|this| CratesLocalIndexServiceImpl {
             this: this.clone(),
             db: Arc::downgrade(db),
             queue: RsBackgroundTaskQueue::default(),
-            inner_state: RwLock::new(InnerState::Loading),
+            inner_state: RwLock::new(InnerState::Unloaded),
             update_task_count: AtomicI32::new(0),
+        })
+    }
+
+    /// Starts loading the index unless it is already loading or loaded.
+    fn ensure_loading(&self) {
+        let new_state = self.state_transition(|old_state| match old_state {
+            InnerState::Unloaded => InnerState::Loading,
+            _ => old_state.clone(),
         });
-        service.load_async();
-        service
+        if new_state.is_some() {
+            self.load_async();
+        }
     }
 
     fn is_updating(&self) -> bool {
@@ -153,7 +167,7 @@ impl CratesLocalIndexServiceImpl {
 
         let mut loaded = None;
         self.state_transition(|old_state| match old_state {
-            InnerState::Loading => match &inner {
+            InnerState::Unloaded | InnerState::Loading => match &inner {
                 Ok(inner) => {
                     self.update_task_count.fetch_add(1, Ordering::SeqCst);
                     loaded = Some(inner.clone());
@@ -219,6 +233,10 @@ impl CratesLocalIndexServiceImpl {
         }
         let inner_state = self.inner_state.read().clone();
         match inner_state {
+            InnerState::Unloaded => {
+                self.ensure_loading();
+                Err(Error::NotYetLoaded)
+            }
             InnerState::Loading => Err(Error::NotYetLoaded),
             InnerState::Loaded(inner) => {
                 action(&inner).map_err(|e| self.on_persistent_hash_map_error(&inner, e).into())
@@ -330,6 +348,7 @@ impl CratesLocalIndexServiceImpl {
 
     /// Blocks until the index is loaded and no update is running. For tests only.
     pub fn await_loaded_and_updated(&self) {
+        self.ensure_loading();
         while matches!(*self.inner_state.read(), InnerState::Loading) || self.is_updating() {
             thread::sleep(Duration::from_millis(10));
         }
@@ -448,7 +467,7 @@ impl CratesLocalIndexServiceImplInner {
         }
 
         for (name, crate_) in &update.updated_crates {
-            self.crates.put(name.clone(), crate_.clone())?;
+            self.crates.put(name, crate_)?;
         }
 
         self.crates.force()?;
@@ -574,15 +593,65 @@ impl CratesLocalIndexServiceImplInner {
 /// Identifies the files of [`PersistentCratesMap`].
 const PERSISTENT_CRATES_MAP_MAGIC: u32 = 0x5243_4C49;
 
+/// Where the serialized crate of a name is in the file of a [`PersistentCratesMap`].
+#[derive(Debug, Clone, Copy)]
+struct StoredCrate {
+    offset: u64,
+    len: u32,
+}
+
+#[derive(Default)]
+struct CratesMapContents {
+    /// The file the stored crates are read from.
+    file: Option<File>,
+    stored: FxHashMap<Box<str>, StoredCrate>,
+    /// The crates put since the last [`PersistentCratesMap::force`], serialized by
+    /// [`CrateExternalizer`].
+    pending: FxHashMap<Box<str>, Box<[u8]>>,
+}
+
+impl CratesMapContents {
+    fn len(&self) -> usize {
+        self.stored.len()
+            + self
+                .pending
+                .keys()
+                .filter(|name| !self.stored.contains_key(*name))
+                .count()
+    }
+
+    fn read_stored(&self, stored: StoredCrate, buf: &mut Vec<u8>) -> io::Result<()> {
+        let file = self
+            .file
+            .as_ref()
+            .ok_or_else(|| io::Error::other("the crates file is not open"))?;
+        buf.resize(stored.len as usize, 0);
+        read_exact_at(file, buf, stored.offset)
+    }
+
+    fn get(&self, name: &str) -> io::Result<Option<CargoRegistryCrate>> {
+        if let Some(bytes) = self.pending.get(name) {
+            return CrateExternalizer::read(&mut &bytes[..]).map(Some);
+        }
+        let Some(&stored) = self.stored.get(name) else {
+            return Ok(None);
+        };
+        let mut bytes = Vec::new();
+        self.read_stored(stored, &mut bytes)?;
+        CrateExternalizer::read(&mut bytes.as_slice()).map(Some)
+    }
+}
+
 /// An on-disk map from crate names to crates, the equivalent of IntelliJ's `PersistentHashMap`
 /// with [`CrateExternalizer`] values.
 ///
-/// The whole map is kept in memory; [`PersistentCratesMap::force`] atomically replaces the file
-/// with the current contents.
+/// Only the names and the positions of the crates in the file are kept in memory; crates are
+/// read from the file on demand. Crates put since the last [`PersistentCratesMap::force`] are
+/// kept serialized in memory until it atomically replaces the file with the current contents.
 struct PersistentCratesMap {
     path: PathBuf,
     version: i32,
-    crates: RwLock<FxHashMap<String, CargoRegistryCrate>>,
+    contents: RwLock<CratesMapContents>,
     is_dirty: Mutex<bool>,
     is_closed: Mutex<bool>,
 }
@@ -592,7 +661,7 @@ impl fmt::Debug for PersistentCratesMap {
         f.debug_struct("PersistentCratesMap")
             .field("path", &self.path)
             .field("version", &self.version)
-            .field("len", &self.crates.read().len())
+            .field("len", &self.contents.read().len())
             .finish()
     }
 }
@@ -605,15 +674,19 @@ impl PersistentCratesMap {
         let map = PersistentCratesMap {
             path: path.to_owned(),
             version,
-            crates: RwLock::new(FxHashMap::default()),
+            contents: RwLock::new(CratesMapContents::default()),
             is_dirty: Mutex::new(false),
             is_closed: Mutex::new(false),
         };
-        match fs::read(path) {
-            Ok(content) => {
-                let crates = Self::read_crates(&mut content.as_slice(), version)
-                    .map_err(|e| corrupted(path, e))?;
-                *map.crates.write() = crates;
+        match File::open(path) {
+            Ok(file) => {
+                let stored =
+                    Self::read_positions(&file, version).map_err(|e| corrupted(path, e))?;
+                *map.contents.write() = CratesMapContents {
+                    file: Some(file),
+                    stored,
+                    pending: FxHashMap::default(),
+                };
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 *map.is_dirty.lock() = true;
@@ -640,20 +713,31 @@ impl PersistentCratesMap {
 
     fn get(&self, name: &str) -> io::Result<Option<CargoRegistryCrate>> {
         self.check_not_closed()?;
-        Ok(self.crates.read().get(name).cloned())
+        self.contents.read().get(name)
     }
 
     fn process_keys(&self, mut processor: impl FnMut(&str)) -> io::Result<()> {
         self.check_not_closed()?;
-        for name in self.crates.read().keys() {
+        let contents = self.contents.read();
+        for name in contents.stored.keys() {
             processor(name);
+        }
+        for name in contents.pending.keys() {
+            if !contents.stored.contains_key(name) {
+                processor(name);
+            }
         }
         Ok(())
     }
 
-    fn put(&self, name: String, crate_: CargoRegistryCrate) -> io::Result<()> {
+    fn put(&self, name: &str, crate_: &CargoRegistryCrate) -> io::Result<()> {
         self.check_not_closed()?;
-        self.crates.write().insert(name, crate_);
+        let mut bytes = Vec::new();
+        CrateExternalizer::save(&mut bytes, crate_)?;
+        self.contents
+            .write()
+            .pending
+            .insert(name.into(), bytes.into_boxed_slice());
         *self.is_dirty.lock() = true;
         Ok(())
     }
@@ -673,17 +757,29 @@ impl PersistentCratesMap {
             TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
         let temp_path = self.path.with_file_name(temp_name);
+        let mut contents = self.contents.write();
         let written = (|| {
-            let mut out = BufWriter::new(File::create(&temp_path)?);
-            Self::write_crates(&mut out, self.version, &self.crates.read())?;
-            out.into_inner()
+            let mut out = PositionWriter::new(BufWriter::new(File::create(&temp_path)?));
+            let stored = Self::write_crates(&mut out, self.version, &contents)?;
+            out.inner
+                .into_inner()
                 .map_err(io::IntoInnerError::into_error)?
                 .sync_all()?;
-            fs::rename(&temp_path, &self.path)
+            fs::rename(&temp_path, &self.path)?;
+            Ok((File::open(&self.path)?, stored))
         })();
-        if let Err(e) = written {
-            let _ = fs::remove_file(&temp_path);
-            return Err(e);
+        match written {
+            Ok((file, stored)) => {
+                *contents = CratesMapContents {
+                    file: Some(file),
+                    stored,
+                    pending: FxHashMap::default(),
+                };
+            }
+            Err(e) => {
+                let _ = fs::remove_file(&temp_path);
+                return Err(e);
+            }
         }
         *is_dirty = false;
         Ok(())
@@ -695,6 +791,7 @@ impl PersistentCratesMap {
         }
         let result = self.force();
         *self.is_closed.lock() = true;
+        *self.contents.write() = CratesMapContents::default();
         result
     }
 
@@ -708,10 +805,9 @@ impl PersistentCratesMap {
         Ok(())
     }
 
-    fn read_crates(
-        inp: &mut dyn Read,
-        version: i32,
-    ) -> io::Result<FxHashMap<String, CargoRegistryCrate>> {
+    /// Reads the names of the crates in `file` and where their serialized crates are.
+    fn read_positions(file: &File, version: i32) -> io::Result<FxHashMap<Box<str>, StoredCrate>> {
+        let inp = &mut PositionReader::new(BufReader::with_capacity(1 << 20, file));
         let magic = read_i32(inp)? as u32;
         if magic != PERSISTENT_CRATES_MAP_MAGIC {
             return Err(invalid_data("unknown file format"));
@@ -723,11 +819,15 @@ impl PersistentCratesMap {
             )));
         }
         let len = read_i32(inp)?;
-        let mut crates = FxHashMap::default();
+        let mut crates =
+            FxHashMap::with_capacity_and_hasher(usize::try_from(len).unwrap_or(0), FxBuildHasher);
         for _ in 0..len {
             let name = read_utf(inp)?;
-            let crate_ = CrateExternalizer::read(inp)?;
-            crates.insert(name, crate_);
+            let offset = inp.position;
+            CrateExternalizer::skip(inp)?;
+            let len = u32::try_from(inp.position - offset)
+                .map_err(|_| invalid_data(format!("crate {name} is too large")))?;
+            crates.insert(name.into_boxed_str(), StoredCrate { offset, len });
         }
         if inp.read(&mut [0])? != 0 {
             return Err(invalid_data("unexpected trailing data"));
@@ -735,19 +835,90 @@ impl PersistentCratesMap {
         Ok(crates)
     }
 
-    fn write_crates(
-        out: &mut dyn Write,
+    /// Writes the crates of `contents`, returning where they are in the written file.
+    fn write_crates<W: Write>(
+        out: &mut PositionWriter<W>,
         version: i32,
-        crates: &FxHashMap<String, CargoRegistryCrate>,
-    ) -> io::Result<()> {
+        contents: &CratesMapContents,
+    ) -> io::Result<FxHashMap<Box<str>, StoredCrate>> {
+        let mut kept: Vec<(&str, StoredCrate)> = contents
+            .stored
+            .iter()
+            .filter(|(name, _)| !contents.pending.contains_key(*name))
+            .map(|(name, stored)| (&**name, *stored))
+            .collect();
+        // Reads the old file sequentially.
+        kept.sort_unstable_by_key(|(_, stored)| stored.offset);
+
         write_i32(out, PERSISTENT_CRATES_MAP_MAGIC as i32)?;
         write_i32(out, version)?;
-        write_len(out, crates.len())?;
-        for (name, crate_) in crates {
+        write_len(out, kept.len() + contents.pending.len())?;
+        let mut written = FxHashMap::with_capacity_and_hasher(
+            kept.len() + contents.pending.len(),
+            FxBuildHasher,
+        );
+        let mut write_crate = |out: &mut PositionWriter<W>, name: &str, bytes: &[u8]| {
             write_utf(out, name)?;
-            CrateExternalizer::save(out, crate_)?;
+            let offset = out.position;
+            out.write_all(bytes)?;
+            let len = u32::try_from(bytes.len())
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "crate is too large"))?;
+            written.insert(name.into(), StoredCrate { offset, len });
+            io::Result::Ok(())
+        };
+        let mut buf = Vec::new();
+        for (name, stored) in kept {
+            contents.read_stored(stored, &mut buf)?;
+            write_crate(out, name, &buf)?;
         }
-        Ok(())
+        for (name, bytes) in &contents.pending {
+            write_crate(out, name, bytes)?;
+        }
+        Ok(written)
+    }
+}
+
+/// Counts the bytes read through it.
+struct PositionReader<R> {
+    inner: R,
+    position: u64,
+}
+
+impl<R> PositionReader<R> {
+    fn new(inner: R) -> PositionReader<R> {
+        PositionReader { inner, position: 0 }
+    }
+}
+
+impl<R: Read> Read for PositionReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.position += read as u64;
+        Ok(read)
+    }
+}
+
+/// Counts the bytes written through it.
+struct PositionWriter<W> {
+    inner: W,
+    position: u64,
+}
+
+impl<W> PositionWriter<W> {
+    fn new(inner: W) -> PositionWriter<W> {
+        PositionWriter { inner, position: 0 }
+    }
+}
+
+impl<W: Write> Write for PositionWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let written = self.inner.write(buf)?;
+        self.position += written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
     }
 }
 
@@ -1222,6 +1393,18 @@ impl CrateExternalizer {
         }
         Ok(CargoRegistryCrate { versions })
     }
+
+    /// Reads past a crate written by [`CrateExternalizer::save`].
+    fn skip(inp: &mut dyn Read) -> io::Result<()> {
+        for _ in 0..read_i32(inp)? {
+            skip_utf(inp)?;
+            read_u8(inp)?;
+            for _ in 0..read_i32(inp)? {
+                skip_utf(inp)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn invalid_data(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {
@@ -1276,6 +1459,17 @@ fn write_utf(out: &mut dyn Write, value: &str) -> io::Result<()> {
     })?;
     out.write_all(&len.to_be_bytes())?;
     out.write_all(&bytes)
+}
+
+/// Reads past a string written by [`write_utf`].
+fn skip_utf(inp: &mut dyn Read) -> io::Result<()> {
+    let mut len = [0; 2];
+    inp.read_exact(&mut len)?;
+    let len = u64::from(u16::from_be_bytes(len));
+    if io::copy(&mut inp.take(len), &mut io::sink())? != len {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    Ok(())
 }
 
 /// Reads a string written by [`write_utf`], like `DataInput.readUTF`.
@@ -1394,7 +1588,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("index/crates");
         let map = PersistentCratesMap::open(&path, 1).unwrap();
-        map.put("serde".to_owned(), CargoRegistryCrate::of(&["1.0.0"]))
+        map.put("serde", &CargoRegistryCrate::of(&["1.0.0"]))
             .unwrap();
         map.close().unwrap();
         assert!(map.get("serde").is_err());
@@ -1416,6 +1610,54 @@ mod tests {
         .unwrap();
         assert!(cleaned);
         assert_eq!(map.get("serde").unwrap(), None);
+    }
+
+    #[test]
+    fn persistent_crates_map_reads_crates_on_demand() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("crates");
+        let serde = CargoRegistryCrate {
+            versions: vec![version("1.0.0", false, &["std", "dérive"])],
+        };
+        let map = PersistentCratesMap::open(&path, 1).unwrap();
+        map.put("serde", &serde).unwrap();
+        map.put("rand", &CargoRegistryCrate::of(&["0.8.0"]))
+            .unwrap();
+        map.force().unwrap();
+        assert!(map.contents.read().pending.is_empty());
+        assert_eq!(map.get("serde").unwrap(), Some(serde.clone()));
+
+        map.put("rand", &CargoRegistryCrate::of(&["0.9.0"]))
+            .unwrap();
+        map.put("tokio", &CargoRegistryCrate::of(&["1.0.0"]))
+            .unwrap();
+        assert_eq!(
+            map.get("rand").unwrap(),
+            Some(CargoRegistryCrate::of(&["0.9.0"]))
+        );
+        let mut names = Vec::new();
+        map.process_keys(|name| names.push(name.to_owned())).unwrap();
+        names.sort();
+        assert_eq!(names, ["rand", "serde", "tokio"]);
+        map.close().unwrap();
+
+        let map = PersistentCratesMap::open(&path, 1).unwrap();
+        assert_eq!(map.contents.read().stored.len(), 3);
+        assert_eq!(map.get("serde").unwrap(), Some(serde));
+        assert_eq!(
+            map.get("rand").unwrap(),
+            Some(CargoRegistryCrate::of(&["0.9.0"]))
+        );
+        assert_eq!(
+            map.get("tokio").unwrap(),
+            Some(CargoRegistryCrate::of(&["1.0.0"]))
+        );
+        map.close().unwrap();
+
+        let mut truncated = fs::read(&path).unwrap();
+        truncated.pop();
+        fs::write(&path, &truncated).unwrap();
+        assert!(PersistentCratesMap::open(&path, 1).is_err());
     }
 
     #[test]
