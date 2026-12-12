@@ -16,10 +16,10 @@ use crate::inspections::toml_local_inspection_tool_base::{
 };
 
 /// The editions `cargo` accepts in `edition` keys.
-pub const CARGO_EDITIONS: &[&str] = &["2015", "2018", "2021", "2024"];
+const CARGO_EDITIONS: &[&str] = &["2015", "2018", "2021", "2024"];
 
 /// The dependency resolver versions `cargo` accepts in `resolver` keys.
-pub const CARGO_RESOLVERS: &[&str] = &["1", "2", "3"];
+const CARGO_RESOLVERS: &[&str] = &["1", "2", "3"];
 
 /// A key of `Cargo.toml` with a closed set of string values.
 struct KnownValuesKey {

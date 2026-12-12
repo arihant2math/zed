@@ -94,7 +94,7 @@ impl TomlVisitor for Visitor<'_, '_> {
 
 /// Removes a key-value together with the separator and the line it leaves empty.
 #[derive(Debug, Clone)]
-pub struct RemoveTomlKeyValueFix {
+pub(crate) struct RemoveTomlKeyValueFix {
     key_value: TomlKeyValue,
 }
 

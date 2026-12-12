@@ -2,7 +2,9 @@
 
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
 use rover_syntax::toml_syntax::{TomlFile, TomlKeyValue};
@@ -32,7 +34,10 @@ impl CompletionProvider for CargoTomlFeatureDependencyCompletionProvider {
         result: &mut CompletionResultSet,
     ) {
         let element = &parameters.position;
-        let Some(toml_file) = element.parent().and_then(|parent| TomlFile::cast(parent.root())) else {
+        let Some(toml_file) = element
+            .parent()
+            .and_then(|parent| TomlFile::cast(parent.root()))
+        else {
             return;
         };
 
@@ -68,9 +73,13 @@ impl CompletionProvider for CargoTomlFeatureDependencyCompletionProvider {
             };
             for feature in dep_toml.all_features(false) {
                 result.add_element(
-                    LookupElement::create(format!("{}/{}", dep_pkg.name(), feature.syntax().text()))
-                        .with_psi_element(feature.syntax().node_key())
-                        .with_insert_handler(StringLiteralInsertionHandler),
+                    LookupElement::create(format!(
+                        "{}/{}",
+                        dep_pkg.name(),
+                        feature.syntax().text()
+                    ))
+                    .with_psi_element(feature.syntax().node_key())
+                    .with_insert_handler(StringLiteralInsertionHandler),
                 );
             }
         }

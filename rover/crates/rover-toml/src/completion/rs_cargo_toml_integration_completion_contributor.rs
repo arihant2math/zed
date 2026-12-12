@@ -5,7 +5,8 @@ use std::sync::Arc;
 use rover_db::RoverDb;
 use rover_ide::completion::rs_completion_provider::RsCompletionProvider;
 use rover_ide::framework::completion::{
-    CompletionContributor, CompletionParameters, CompletionProviders, CompletionResultSet, CompletionType,
+    CompletionContributor, CompletionParameters, CompletionProviders, CompletionResultSet,
+    CompletionType,
 };
 
 use crate::completion::cargo_toml_completion_contributor::extend_with_db_pattern;
@@ -24,12 +25,19 @@ impl RsCargoTomlIntegrationCompletionContributor {
             providers: CompletionProviders::new(),
         };
         if toml_plugin_is_abi_compatible() {
-            contributor.extend(Some(CompletionType::Basic), Arc::new(RsCfgFeatureCompletionProvider));
+            contributor.extend(
+                Some(CompletionType::Basic),
+                Arc::new(RsCfgFeatureCompletionProvider),
+            );
         }
         contributor
     }
 
-    fn extend(&mut self, completion_type: Option<CompletionType>, provider: Arc<dyn RsCompletionProvider>) {
+    fn extend(
+        &mut self,
+        completion_type: Option<CompletionType>,
+        provider: Arc<dyn RsCompletionProvider>,
+    ) {
         let pattern = provider.element_pattern();
         extend_with_db_pattern(&mut self.providers, completion_type, pattern, provider);
     }
@@ -48,6 +56,7 @@ impl CompletionContributor for RsCargoTomlIntegrationCompletionContributor {
         parameters: &CompletionParameters,
         result: &mut CompletionResultSet,
     ) {
-        self.providers.fill_completion_variants(db, parameters, result);
+        self.providers
+            .fill_completion_variants(db, parameters, result);
     }
 }

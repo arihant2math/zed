@@ -22,7 +22,8 @@ fn single_key_segment(key_value: &TomlKeyValue) -> Option<TomlKeySegment> {
 }
 
 fn version_element(version: String, key_value: &TomlKeyValue) -> LookupElement {
-    LookupElement::create(version).with_insert_handler(StringValueInsertionHandler::new(key_value.clone()))
+    LookupElement::create(version)
+        .with_insert_handler(StringValueInsertionHandler::new(key_value.clone()))
 }
 
 /// Completes dependencies with their latest crates.io versions, see
@@ -42,7 +43,11 @@ impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlDependencyCompletio
             return;
         };
         let variants = search_crate(db, &key);
-        result.add_all_elements(variants.iter().map(|it| LookupElement::create(it.dependency_line())));
+        result.add_all_elements(
+            variants
+                .iter()
+                .map(|it| LookupElement::create(it.dependency_line())),
+        );
     }
 
     fn complete_value(
@@ -92,7 +97,11 @@ impl CompletionProvider for CratesIoCargoTomlSpecificDependencyHeaderCompletionP
         };
         let variants = search_crate(db, &key);
 
-        result.add_all_elements(variants.into_iter().map(|variant| header_element(&key, variant)));
+        result.add_all_elements(
+            variants
+                .into_iter()
+                .map(|variant| header_element(&key, variant)),
+        );
     }
 }
 
@@ -100,18 +109,20 @@ fn header_element(key: &TomlKeySegment, variant: CrateDescription) -> LookupElem
     let key = key.clone();
     LookupElement::create(variant.name.as_str())
         .with_presentable_text(variant.dependency_line())
-        .with_insert_handler(move |context: &mut InsertionContext<'_>, _: &LookupElement| {
-            let Some(table) = key.syntax().ancestors().skip(1).find_map(TomlTable::cast) else {
-                return;
-            };
-            if table.entries().next().is_none() {
-                let offset = context.selection_end_offset() + TextSize::new(1);
-                let text = format!("\nversion = \"{}\"", variant.max_version);
-                if let Err(error) = context.editor.insert_string(offset, &text) {
-                    tracing::error!("failed to insert the version of a dependency: {error:?}");
+        .with_insert_handler(
+            move |context: &mut InsertionContext<'_>, _: &LookupElement| {
+                let Some(table) = key.syntax().ancestors().skip(1).find_map(TomlTable::cast) else {
+                    return;
+                };
+                if table.entries().next().is_none() {
+                    let offset = context.selection_end_offset() + TextSize::new(1);
+                    let text = format!("\nversion = \"{}\"", variant.max_version);
+                    if let Err(error) = context.editor.insert_string(offset, &text) {
+                        tracing::error!("failed to insert the version of a dependency: {error:?}");
+                    }
                 }
-            }
-        })
+            },
+        )
 }
 
 /// Completes the version of a specific dependency, see
@@ -119,7 +130,9 @@ fn header_element(key: &TomlKeySegment, variant: CrateDescription) -> LookupElem
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CratesIoCargoTomlSpecificDependencyVersionCompletionProvider;
 
-impl TomlKeyValueCompletionProviderBase for CratesIoCargoTomlSpecificDependencyVersionCompletionProvider {
+impl TomlKeyValueCompletionProviderBase
+    for CratesIoCargoTomlSpecificDependencyVersionCompletionProvider
+{
     fn complete_key(
         &self,
         db: &RoverDb,

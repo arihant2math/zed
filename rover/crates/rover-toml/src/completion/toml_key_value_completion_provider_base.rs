@@ -52,7 +52,8 @@ pub trait TomlKeyValueCompletionProviderBase: Send + Sync {
             };
             self.complete_key(db, parameters, &key_value, result);
         } else {
-            let Some(key_value) = get_closest_key_value_ancestor(&parameters.position_element()) else {
+            let Some(key_value) = get_closest_key_value_ancestor(&parameters.position_element())
+            else {
                 return;
             };
             self.complete_value(db, parameters, &key_value, result);

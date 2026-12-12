@@ -18,6 +18,7 @@ use parking_lot::{Mutex, RwLock};
 use rover_base::cancel::{CancellationToken, check_canceled};
 use rover_base::openapiext::RsPathManager;
 use rover_base::stdext::PathExt;
+use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt, invalid_data};
 use rover_base::task_queue::{RsBackgroundTaskQueue, RsTask};
 use rover_base::vfs::{VfsEvent, VfsPath, VirtualFile};
 use rover_db::RoverDb;
@@ -398,7 +399,7 @@ impl CratesLocalIndexServiceImpl {
         Ok(())
     }
 
-    pub fn reset_index_if_needed() -> io::Result<()> {
+    fn reset_index_if_needed() -> io::Result<()> {
         let (Some(base_dir), Some(marker)) = (
             Self::base_crates_local_index_dir(),
             Self::corruption_marker_file(),
@@ -808,21 +809,21 @@ impl PersistentCratesMap {
     /// Reads the names of the crates in `file` and where their serialized crates are.
     fn read_positions(file: &File, version: i32) -> io::Result<FxHashMap<Box<str>, StoredCrate>> {
         let inp = &mut PositionReader::new(BufReader::with_capacity(1 << 20, file));
-        let magic = read_i32(inp)? as u32;
+        let magic = inp.read_i32()? as u32;
         if magic != PERSISTENT_CRATES_MAP_MAGIC {
             return Err(invalid_data("unknown file format"));
         }
-        let stored_version = read_i32(inp)?;
+        let stored_version = inp.read_i32()?;
         if stored_version != version {
             return Err(invalid_data(format!(
                 "version mismatch: expected {version}, found {stored_version}"
             )));
         }
-        let len = read_i32(inp)?;
+        let len = inp.read_i32()?;
         let mut crates =
             FxHashMap::with_capacity_and_hasher(usize::try_from(len).unwrap_or(0), FxBuildHasher);
         for _ in 0..len {
-            let name = read_utf(inp)?;
+            let name = inp.read_utf()?;
             let offset = inp.position;
             CrateExternalizer::skip(inp)?;
             let len = u32::try_from(inp.position - offset)
@@ -850,15 +851,13 @@ impl PersistentCratesMap {
         // Reads the old file sequentially.
         kept.sort_unstable_by_key(|(_, stored)| stored.offset);
 
-        write_i32(out, PERSISTENT_CRATES_MAP_MAGIC as i32)?;
-        write_i32(out, version)?;
+        out.write_i32(PERSISTENT_CRATES_MAP_MAGIC as i32)?;
+        out.write_i32(version)?;
         write_len(out, kept.len() + contents.pending.len())?;
-        let mut written = FxHashMap::with_capacity_and_hasher(
-            kept.len() + contents.pending.len(),
-            FxBuildHasher,
-        );
+        let mut written =
+            FxHashMap::with_capacity_and_hasher(kept.len() + contents.pending.len(), FxBuildHasher);
         let mut write_crate = |out: &mut PositionWriter<W>, name: &str, bytes: &[u8]| {
-            write_utf(out, name)?;
+            out.write_utf(name)?;
             let offset = out.position;
             out.write_all(bytes)?;
             let len = u32::try_from(bytes.len())
@@ -1362,12 +1361,12 @@ impl CrateExternalizer {
     fn save(out: &mut dyn Write, value: &CargoRegistryCrate) -> io::Result<()> {
         write_len(out, value.versions.len())?;
         for version in &value.versions {
-            write_utf(out, &version.version)?;
+            out.write_utf(&version.version)?;
             out.write_all(&[u8::from(version.is_yanked)])?;
 
             write_len(out, version.features.len())?;
             for feature in &version.features {
-                write_utf(out, feature)?;
+                out.write_utf(feature)?;
             }
         }
         Ok(())
@@ -1375,15 +1374,15 @@ impl CrateExternalizer {
 
     fn read(inp: &mut dyn Read) -> io::Result<CargoRegistryCrate> {
         let mut versions = Vec::new();
-        let versions_size = read_i32(inp)?;
+        let versions_size = inp.read_i32()?;
         for _ in 0..versions_size {
-            let version = read_utf(inp)?;
-            let yanked = read_u8(inp)? != 0;
+            let version = inp.read_utf()?;
+            let yanked = inp.read_u8()? != 0;
 
             let mut features = Vec::new();
-            let features_size = read_i32(inp)?;
+            let features_size = inp.read_i32()?;
             for _ in 0..features_size {
-                features.push(read_utf(inp)?);
+                features.push(inp.read_utf()?);
             }
             versions.push(CargoRegistryCrateVersion {
                 version,
@@ -1396,10 +1395,10 @@ impl CrateExternalizer {
 
     /// Reads past a crate written by [`CrateExternalizer::save`].
     fn skip(inp: &mut dyn Read) -> io::Result<()> {
-        for _ in 0..read_i32(inp)? {
+        for _ in 0..inp.read_i32()? {
             skip_utf(inp)?;
-            read_u8(inp)?;
-            for _ in 0..read_i32(inp)? {
+            inp.read_u8()?;
+            for _ in 0..inp.read_i32()? {
                 skip_utf(inp)?;
             }
         }
@@ -1407,61 +1406,13 @@ impl CrateExternalizer {
     }
 }
 
-fn invalid_data(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, error)
-}
-
-fn read_u8(inp: &mut dyn Read) -> io::Result<u8> {
-    let mut byte = [0];
-    inp.read_exact(&mut byte)?;
-    Ok(byte[0])
-}
-
-fn read_i32(inp: &mut dyn Read) -> io::Result<i32> {
-    let mut bytes = [0; 4];
-    inp.read_exact(&mut bytes)?;
-    Ok(i32::from_be_bytes(bytes))
-}
-
-fn write_i32(out: &mut dyn Write, value: i32) -> io::Result<()> {
-    out.write_all(&value.to_be_bytes())
-}
-
 fn write_len(out: &mut dyn Write, len: usize) -> io::Result<()> {
     let len = i32::try_from(len)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "collection is too large"))?;
-    write_i32(out, len)
+    out.write_i32(len)
 }
 
-/// Writes a string like `DataOutput.writeUTF`: a big-endian `u16` byte length followed by the
-/// modified UTF-8 encoding of its UTF-16 code units.
-fn write_utf(out: &mut dyn Write, value: &str) -> io::Result<()> {
-    let mut bytes = Vec::with_capacity(value.len());
-    for unit in value.encode_utf16() {
-        match unit {
-            0x0001..=0x007F => bytes.push(unit as u8),
-            0x0000 | 0x0080..=0x07FF => {
-                bytes.push(0xC0 | (unit >> 6) as u8);
-                bytes.push(0x80 | (unit & 0x3F) as u8);
-            }
-            _ => {
-                bytes.push(0xE0 | (unit >> 12) as u8);
-                bytes.push(0x80 | ((unit >> 6) & 0x3F) as u8);
-                bytes.push(0x80 | (unit & 0x3F) as u8);
-            }
-        }
-    }
-    let len = u16::try_from(bytes.len()).map_err(|_| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("encoded string too long: {} bytes", bytes.len()),
-        )
-    })?;
-    out.write_all(&len.to_be_bytes())?;
-    out.write_all(&bytes)
-}
-
-/// Reads past a string written by [`write_utf`].
+/// Reads past a string written by [`IoDataOutputExt::write_utf`].
 fn skip_utf(inp: &mut dyn Read) -> io::Result<()> {
     let mut len = [0; 2];
     inp.read_exact(&mut len)?;
@@ -1470,48 +1421,6 @@ fn skip_utf(inp: &mut dyn Read) -> io::Result<()> {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     Ok(())
-}
-
-/// Reads a string written by [`write_utf`], like `DataInput.readUTF`.
-fn read_utf(inp: &mut dyn Read) -> io::Result<String> {
-    let mut len = [0; 2];
-    inp.read_exact(&mut len)?;
-    let mut bytes = vec![0; usize::from(u16::from_be_bytes(len))];
-    inp.read_exact(&mut bytes)?;
-    if bytes.is_ascii() {
-        return String::from_utf8(bytes).map_err(invalid_data);
-    }
-
-    let malformed = || invalid_data("malformed modified UTF-8 input");
-    let continuation = |index: usize| match bytes.get(index) {
-        Some(&byte) if byte & 0xC0 == 0x80 => Ok(u16::from(byte & 0x3F)),
-        _ => Err(malformed()),
-    };
-    let mut units = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let first = u16::from(bytes[index]);
-        match first >> 4 {
-            0..=7 => {
-                units.push(first);
-                index += 1;
-            }
-            12 | 13 => {
-                units.push(((first & 0x1F) << 6) | continuation(index + 1)?);
-                index += 2;
-            }
-            14 => {
-                units.push(
-                    ((first & 0x0F) << 12)
-                        | (continuation(index + 1)? << 6)
-                        | continuation(index + 2)?,
-                );
-                index += 3;
-            }
-            _ => return Err(malformed()),
-        }
-    }
-    String::from_utf16(&units).map_err(invalid_data)
 }
 
 /// A line of a crate file in the cargo registry index.
@@ -1551,20 +1460,20 @@ mod tests {
     #[test]
     fn utf_matches_java_encoding() {
         let mut out = Vec::new();
-        write_utf(&mut out, "a\0é😀").unwrap();
+        out.write_utf("a\0é😀").unwrap();
         assert_eq!(
             out,
             [
                 0, 11, b'a', 0xC0, 0x80, 0xC3, 0xA9, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80
             ]
         );
-        assert_eq!(read_utf(&mut out.as_slice()).unwrap(), "a\0é😀");
+        assert_eq!(out.as_slice().read_utf().unwrap(), "a\0é😀");
     }
 
     #[test]
     fn utf_rejects_malformed_input() {
-        assert!(read_utf(&mut [0, 1, 0xC3].as_slice()).is_err());
-        assert!(read_utf(&mut [0, 1, 0xFF].as_slice()).is_err());
+        assert!([0u8, 1, 0xC3].as_slice().read_utf().is_err());
+        assert!([0u8, 1, 0xFF].as_slice().read_utf().is_err());
     }
 
     #[test]
@@ -1636,7 +1545,8 @@ mod tests {
             Some(CargoRegistryCrate::of(&["0.9.0"]))
         );
         let mut names = Vec::new();
-        map.process_keys(|name| names.push(name.to_owned())).unwrap();
+        map.process_keys(|name| names.push(name.to_owned()))
+            .unwrap();
         names.sort();
         assert_eq!(names, ["rand", "serde", "tokio"]);
         map.close().unwrap();

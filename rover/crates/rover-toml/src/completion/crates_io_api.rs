@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use rover_base::bundle::RsBundle;
 use rover_base::cancel::{check_canceled_current, current_cancellation_token};
-use rover_base::notifications::{LoggingNotificationSink, Notification, NotificationSeverity, NotificationSink};
+use rover_base::notifications::{
+    LoggingNotificationSink, Notification, NotificationSeverity, NotificationSink,
+};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_db::RoverDb;
 use rover_ide::framework::completion::DUMMY_IDENTIFIER_TRIMMED;
@@ -24,7 +26,7 @@ pub struct SearchResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct CrateInfoResult {
+pub(crate) struct CrateInfoResult {
     #[serde(rename = "crate")]
     pub crate_: CrateDescription,
 }
@@ -71,7 +73,8 @@ pub fn get_crate_last_version(db: &RoverDb, key: &TomlKeySegment) -> Option<Stri
         return None;
     }
 
-    let response = request_crates_io::<CrateInfoResult>(db, &format!("crates/{}", percent_encode(&name)))?;
+    let response =
+        request_crates_io::<CrateInfoResult>(db, &format!("crates/{}", percent_encode(&name)))?;
     Some(response.crate_.max_version)
 }
 
@@ -90,7 +93,9 @@ fn percent_encode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for byte in text.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => encoded.push(char::from(byte)),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(char::from(byte))
+            }
             _ => encoded.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -119,7 +124,11 @@ fn request_crates_io<T: DeserializeOwned>(db: &RoverDb, path: &str) -> Option<T>
 }
 
 fn notify_warning(db: &RoverDb, message_key: &str) {
-    let notification = Notification::new("", RsBundle::message(message_key, &[]), NotificationSeverity::Warning);
+    let notification = Notification::new(
+        "",
+        RsBundle::message(message_key, &[]),
+        NotificationSeverity::Warning,
+    );
     match db.try_service::<dyn NotificationSink>() {
         Some(sink) => sink.notify(notification),
         None => LoggingNotificationSink.notify(notification),
@@ -134,7 +143,10 @@ fn read_url(url: &str) -> std::io::Result<String> {
     let mut child = Command::new("curl")
         .args(["--silent", "--show-error", "--fail", "--location"])
         .args(["--user-agent", USER_AGENT])
-        .args(["--connect-timeout", &CONNECTION_TIMEOUT.as_secs().to_string()])
+        .args([
+            "--connect-timeout",
+            &CONNECTION_TIMEOUT.as_secs().to_string(),
+        ])
         .args(["--max-time", &READ_TIMEOUT.as_secs().to_string()])
         .args(["--url", url])
         .stdin(Stdio::null())

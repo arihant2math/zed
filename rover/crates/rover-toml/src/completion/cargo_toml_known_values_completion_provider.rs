@@ -1,7 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/completion/CargoTomlKnownValuesCompletionProvider.kt
 
 use rover_db::RoverDb;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 use rover_syntax::pattern::ProcessingContext;
 
 use crate::toml::util::{StringValueInsertionHandler, get_closest_key_value_ancestor};

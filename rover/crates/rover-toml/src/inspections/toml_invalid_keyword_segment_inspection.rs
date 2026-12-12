@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/inspections/TomlInvalidKeywordSegmentInspection.kt
 
 use rover_base::bundle::RsBundle;
-use rover_db::RoverDb;
 use rover_base::bundle::RsTomlBundle;
+use rover_db::RoverDb;
 use rover_ide::framework::annotator::{
     HighlightSeverity, LocalInspection, ProblemDescriptor, ProblemHighlightType, RsProblemsHolder,
 };
@@ -10,7 +10,9 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::toml_syntax::{TomlKeyValue, TomlLiteralKind, TomlValue};
 
-use crate::inspections::toml_local_inspection_tool_base::{TomlLocalInspectionToolBase, TomlVisitor};
+use crate::inspections::toml_local_inspection_tool_base::{
+    TomlLocalInspectionToolBase, TomlVisitor,
+};
 
 /// Checks the `keywords` of a package: at most 5 keywords, each valid for crates.io.
 #[derive(Debug, Clone, Copy, Default)]
@@ -78,7 +80,10 @@ impl TomlVisitor for Visitor<'_, '_> {
             let Some(TomlLiteralKind::String(string)) = literal.kind() else {
                 continue;
             };
-            if string.value().is_some_and(|value| !is_valid_keyword(&value)) {
+            if string
+                .value()
+                .is_some_and(|value| !is_valid_keyword(&value))
+            {
                 self.register(
                     literal.syntax(),
                     RsTomlBundle::message("rust.invalid.keyword", &[]),

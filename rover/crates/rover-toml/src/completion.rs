@@ -30,5 +30,3 @@ pub mod rs_toml_keys_completion_provider;
 pub use self::rs_toml_keys_completion_provider::*;
 pub mod toml_key_value_completion_provider_base;
 pub use self::toml_key_value_completion_provider_base::*;
-pub mod toml_schema;
-pub use self::toml_schema::*;

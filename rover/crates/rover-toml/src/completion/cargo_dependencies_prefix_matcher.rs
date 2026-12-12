@@ -6,18 +6,16 @@ use rover_ide::framework::prefix_matcher::{MatchingMode, MinusculeMatcher};
 #[derive(Debug, Clone)]
 pub struct CargoDependenciesPrefixMatcher {
     prefix: String,
-    normalized_prefix: String,
     minuscule_matcher: MinusculeMatcher,
 }
 
 impl CargoDependenciesPrefixMatcher {
     pub fn new(prefix: impl Into<String>) -> CargoDependenciesPrefixMatcher {
         let prefix = prefix.into();
-        let normalized_prefix = normalize(&prefix);
-        let minuscule_matcher = MinusculeMatcher::new(&normalized_prefix, MatchingMode::IgnoreCase, "_");
+        let minuscule_matcher =
+            MinusculeMatcher::new(&normalize(&prefix), MatchingMode::IgnoreCase, "_");
         CargoDependenciesPrefixMatcher {
             prefix,
-            normalized_prefix,
             minuscule_matcher,
         }
     }

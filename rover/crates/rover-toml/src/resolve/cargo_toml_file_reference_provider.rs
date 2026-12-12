@@ -8,7 +8,6 @@ use rover_core::lang_core::DbPsiPattern;
 use rover_core::psi::rs_file::is_rust_file;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::pattern::or;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::{
     AnyTomlHeaderOwner, TomlHeaderOwner, TomlKeyValue, TomlLiteral, TomlLiteralKind,
@@ -101,22 +100,11 @@ impl PathPatternType {
     pub fn pattern(self) -> DbPsiPattern {
         match self {
             PathPatternType::General => CargoTomlPsiPattern::path(),
-            PathPatternType::Workspace => or_db([
-                CargoTomlPsiPattern::workspace_path(),
-                CargoTomlPsiPattern::package_workspace_path(),
-            ]),
+            PathPatternType::Workspace => CargoTomlPsiPattern::workspace_path()
+                .or(CargoTomlPsiPattern::package_workspace_path()),
             PathPatternType::Build => CargoTomlPsiPattern::build_path(),
         }
     }
-}
-
-fn or_db<const N: usize>(patterns: [DbPsiPattern; N]) -> DbPsiPattern {
-    let syntactic = or(patterns.iter().map(|pattern| pattern.pattern().clone()));
-    DbPsiPattern::new(syntactic, "or", move |db, element, context| {
-        patterns
-            .iter()
-            .any(|pattern| pattern.accepts_in(db, element, context))
-    })
 }
 
 /// A reference of a segment of a path in a string literal to a file or a directory.
@@ -314,7 +302,7 @@ impl CargoTomlFileReferenceSet {
         }
     }
 
-    pub fn glob_ignoring(
+    pub(crate) fn glob_ignoring(
         element: TomlLiteral,
         complete_dirs: bool,
         complete_rust_files: bool,
@@ -327,18 +315,6 @@ impl CargoTomlFileReferenceSet {
 
     pub fn element(&self) -> &TomlLiteral {
         &self.element
-    }
-
-    pub fn complete_dirs(&self) -> bool {
-        self.complete_dirs
-    }
-
-    pub fn complete_rust_files(&self) -> bool {
-        self.complete_rust_files
-    }
-
-    pub fn ignore_globs(&self) -> bool {
-        self.ignore_globs
     }
 
     pub fn all_references(self: &Arc<Self>, _db: &RoverDb) -> Vec<CargoTomlFileReference> {
@@ -478,7 +454,7 @@ impl CargoTomlFileReferenceSet {
 
     /// Creates the reference of the path segment `text`. Once a glob pattern is found in a
     /// glob-ignoring set, no reference is created for the segment and the following ones.
-    pub fn create_file_reference(
+    fn create_file_reference(
         self: &Arc<Self>,
         range: TextRange,
         index: usize,

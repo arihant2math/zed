@@ -5,7 +5,9 @@ use rover_base::openapiext::is_feature_enabled;
 use rover_db::RoverDb;
 use rover_ide::framework::annotator::RsProblemsHolder;
 
-use crate::inspections::toml_local_inspection_tool_base::{TomlLocalInspectionToolBase, TomlVisitor};
+use crate::inspections::toml_local_inspection_tool_base::{
+    TomlLocalInspectionToolBase, TomlVisitor,
+};
 use crate::toml::util::UtilFileIdExt;
 
 /// An inspection of `Cargo.toml` files.
@@ -30,7 +32,9 @@ pub trait CargoTomlInspectionToolBase: TomlLocalInspectionToolBase {
         holder: &'a mut RsProblemsHolder<'_>,
         _is_on_the_fly: bool,
     ) -> Option<Box<dyn TomlVisitor + 'a>> {
-        if self.requires_local_crate_index() && !is_feature_enabled(RsExperiments::CRATES_LOCAL_INDEX) {
+        if self.requires_local_crate_index()
+            && !is_feature_enabled(RsExperiments::CRATES_LOCAL_INDEX)
+        {
             return None;
         }
         if !holder.file_id().is_cargo_toml(db) {

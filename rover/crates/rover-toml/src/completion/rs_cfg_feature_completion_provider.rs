@@ -6,7 +6,9 @@ use rover_core::psi::ext::RsElementExt;
 use rover_db::RoverDb;
 use rover_ide::completion::rs_completion_provider::RsCompletionProvider;
 use rover_ide::completion::utils::RustStringLiteralInsertionHandler;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
 use rover_syntax::toml_syntax::TomlKeySegment;
@@ -35,7 +37,8 @@ impl CompletionProvider for RsCfgFeatureCompletionProvider {
         let Some(parent) = parameters.position.parent() else {
             return;
         };
-        let Some(element) = PsiNode::new(RsNode::from(parent)).ancestor_or_self::<AnyRsElement>(db) else {
+        let Some(element) = PsiNode::new(RsNode::from(parent)).ancestor_or_self::<AnyRsElement>(db)
+        else {
             return;
         };
         let Some(pkg) = element.containing_cargo_package(db) else {

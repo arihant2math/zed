@@ -3,21 +3,25 @@
 use rover_base::experiments::RsExperiments;
 use rover_base::openapiext::is_feature_enabled;
 use rover_db::RoverDb;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet,
+};
 use rover_syntax::pattern::ProcessingContext;
 
 use crate::completion::crates_io_cargo_toml_dependency_completion_providers::{
-    CratesIoCargoTomlDependencyCompletionProvider, CratesIoCargoTomlSpecificDependencyHeaderCompletionProvider,
+    CratesIoCargoTomlDependencyCompletionProvider,
+    CratesIoCargoTomlSpecificDependencyHeaderCompletionProvider,
     CratesIoCargoTomlSpecificDependencyVersionCompletionProvider,
 };
 use crate::completion::local_cargo_toml_dependency_completion_providers::{
-    LocalCargoTomlDependencyCompletionProvider, LocalCargoTomlSpecificDependencyHeaderCompletionProvider,
+    LocalCargoTomlDependencyCompletionProvider,
+    LocalCargoTomlSpecificDependencyHeaderCompletionProvider,
     LocalCargoTomlSpecificDependencyVersionCompletionProvider,
 };
 
 /// Delegates to the local crates index provider if the index is enabled, otherwise to the
 /// crates.io API provider.
-pub trait CargoTomlCompletionProviderDelegate: Send + Sync {
+pub(crate) trait CargoTomlCompletionProviderDelegate: Send + Sync {
     fn local_completion_provider(&self) -> &dyn CompletionProvider;
 
     fn crates_io_completion_provider(&self) -> &dyn CompletionProvider;
@@ -37,7 +41,8 @@ pub trait CargoTomlCompletionProviderDelegate: Send + Sync {
         context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        self.delegate().add_completion_variants(db, parameters, context, result);
+        self.delegate()
+            .add_completion_variants(db, parameters, context, result);
     }
 }
 

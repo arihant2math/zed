@@ -1,7 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/completion/CargoTomlDependencyFeaturesCompletionProvider.kt
 
 use rover_db::RoverDb;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet,
+};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
 use rover_syntax::red::SyntaxNode;
@@ -33,7 +35,11 @@ impl CompletionProvider for CargoTomlDependencyFeaturesCompletionProvider {
         _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        let Some(containing_array) = parameters.position.parent_ancestors().find_map(TomlArray::cast) else {
+        let Some(containing_array) = parameters
+            .position
+            .parent_ancestors()
+            .find_map(TomlArray::cast)
+        else {
             return;
         };
         let Some(pkg_name) = TomlValue::Array(containing_array.clone())
@@ -46,7 +52,8 @@ impl CompletionProvider for CargoTomlDependencyFeaturesCompletionProvider {
         let Some(dep_toml) = find_dependency_toml_file(db, &containing_array, &pkg_name) else {
             return;
         };
-        let Some(original_array) = original_array(&parameters.original_file, &containing_array) else {
+        let Some(original_array) = original_array(&parameters.original_file, &containing_array)
+        else {
             return;
         };
         let present_features: FxHashSet<String> = original_array
@@ -56,7 +63,11 @@ impl CompletionProvider for CargoTomlDependencyFeaturesCompletionProvider {
         result.add_all_elements(
             dep_toml
                 .all_features(false)
-                .filter(|feature| feature.name().is_none_or(|name| !present_features.contains(&name)))
+                .filter(|feature| {
+                    feature
+                        .name()
+                        .is_none_or(|name| !present_features.contains(&name))
+                })
                 .map(|feature| lookup_element_for_feature(&feature)),
         );
     }

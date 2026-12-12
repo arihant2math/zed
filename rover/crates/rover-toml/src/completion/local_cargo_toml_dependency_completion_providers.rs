@@ -18,8 +18,8 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::toml_syntax::{
-    TomlHeaderOwner, TomlInlineTable, TomlKeySegment, TomlKeyValue, TomlKeyValueOwner, TomlSyntaxKind,
-    TomlTable,
+    TomlHeaderOwner, TomlInlineTable, TomlKeySegment, TomlKeyValue, TomlKeyValueOwner,
+    TomlSyntaxKind, TomlTable,
 };
 
 use crate::completion::cargo_dependencies_prefix_matcher::CargoDependenciesPrefixMatcher;

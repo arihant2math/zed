@@ -31,7 +31,11 @@ impl CrateVersionRequirement {
 
     pub fn build(text: &str) -> Option<CrateVersionRequirement> {
         let requirements: Vec<&str> = text.split(',').map(str::trim).collect();
-        if requirements.len() > 1 && requirements.iter().any(|requirement| requirement.is_empty()) {
+        if requirements.len() > 1
+            && requirements
+                .iter()
+                .any(|requirement| requirement.is_empty())
+        {
             return None;
         }
 

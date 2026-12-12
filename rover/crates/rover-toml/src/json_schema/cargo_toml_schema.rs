@@ -1,3 +1,6 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/toml/completion/TomlSchema.kt
+//! Ported from intellij-rust: src/main/kotlin/org/rust/toml/jsonSchema/CargoTomlJsonSchemaProviderFactory.kt
+//!
 //! The bundled JSON schema of `Cargo.toml` and the mapping of TOML elements to its nodes, the
 //! base of the schema-driven completion and validation of manifests.
 
@@ -14,7 +17,7 @@ use rover_syntax::toml_syntax::{
 use serde_json::Value;
 
 /// The JSON schema of `Cargo.toml`.
-pub const CARGO_TOML_SCHEMA_JSON: &str = include_str!("cargo.toml-schema.json");
+const CARGO_TOML_SCHEMA_JSON: &str = include_str!("cargo.toml-schema.json");
 
 static CARGO_TOML_SCHEMA: LazyLock<CargoTomlSchema> = LazyLock::new(|| {
     let root = serde_json::from_str(CARGO_TOML_SCHEMA_JSON)

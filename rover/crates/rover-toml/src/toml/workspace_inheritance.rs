@@ -314,7 +314,7 @@ fn push_unique(keys: &mut Vec<String>, key: &str) {
 }
 
 /// The version requirement of the dependency `name` of `[workspace.dependencies]`.
-pub fn workspace_dependency_version(root: &TomlFile, name: &str) -> Option<String> {
+pub(crate) fn workspace_dependency_version(root: &TomlFile, name: &str) -> Option<String> {
     let entry = find_manifest_entry(root, &["workspace", "dependencies", name])?;
     if let Some(value) = &entry.value
         && let Some(version) = value.string_value()
@@ -327,7 +327,7 @@ pub fn workspace_dependency_version(root: &TomlFile, name: &str) -> Option<Strin
 }
 
 /// Whether `file` is the manifest of a workspace root, i.e. has a `[workspace]` table.
-pub fn is_workspace_root(file: &TomlFile) -> bool {
+pub(crate) fn is_workspace_root(file: &TomlFile) -> bool {
     file.syntax()
         .children()
         .filter_map(AnyTomlHeaderOwner::cast)

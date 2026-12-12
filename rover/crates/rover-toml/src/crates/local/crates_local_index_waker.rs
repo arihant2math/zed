@@ -29,7 +29,7 @@ impl CratesLocalIndexWaker {
 impl CargoEventListener for CratesLocalIndexWaker {
     fn cargo_projects_updated(
         &self,
-        service: &dyn CargoProjectsService,
+        _service: &dyn CargoProjectsService,
         projects: &[Arc<CargoProject>],
     ) {
         if projects.is_empty() {
