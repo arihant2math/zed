@@ -318,6 +318,172 @@ fn publishes_diagnostics_and_updates_them_on_incremental_changes() {
 }
 
 #[test]
+fn reports_no_errors_in_cfg_disabled_code() {
+    let mut session = session();
+    let text = r#"pub fn value() -> u8 {
+    #[cfg(feature = "tls-openssl")]
+    {
+        openssl_only()
+    }
+    #[cfg(not(feature = "tls-openssl"))]
+    {
+        missing_when_enabled()
+    }
+}
+
+#[cfg(feature = "tls-openssl")]
+fn gated() -> u8 {
+    let s: i32 = "text";
+    undefined_in_gated()
+}
+
+pub struct Config {
+    #[cfg(feature = "tls-openssl")]
+    pub openssl: u8,
+    pub port: u16,
+}
+
+pub fn config() -> Config {
+    Config {
+        #[cfg(feature = "tls-openssl")]
+        openssl: 1,
+        port: 80,
+    }
+}
+
+/// ```
+/// let n: u32 = "1".parse()?;
+/// assert_eq!(n, 1);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn parses() {}
+
+/// ```
+/// let s = undefined_in_doctest_of_gated();
+/// ```
+#[cfg(feature = "tls-openssl")]
+pub fn gated_doc() {}
+
+/// ```
+/// # #[cfg(unix)] {
+/// let s = String::new();
+/// assert!(s.is_empty());
+/// # }
+/// ```
+pub fn unix_doc() {}
+
+macro_rules! cfg_openssl {
+    ($($item:item)*) => { $( #[cfg(feature = "tls-openssl")] $item )* };
+}
+
+cfg_openssl! {
+    /// ```
+    /// let s = undefined_in_doctest_of_macro_gated();
+    /// ```
+    pub fn macro_gated_doc() {}
+}
+
+macro_rules! items {
+    ($($item:item)*) => { $( $item )* };
+}
+
+items! {
+    /// ```
+    /// let s = missing_in_doctest_of_macro_item();
+    /// ```
+    pub fn macro_doc() {}
+}
+"#;
+    let (uri, version) = session.open_text(PLAYGROUND, text);
+    let errors: Vec<String> = session
+        .client
+        .diagnostics(&uri, version)
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|it| it["severity"] == 1)
+        .map(|it| it["message"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            "Unresolved reference: `missing_when_enabled`",
+            "Unresolved reference: `missing_in_doctest_of_macro_item`"
+        ],
+        "{errors:?}"
+    );
+    session.close(&uri);
+}
+
+#[test]
+fn reports_no_errors_in_files_of_cfg_disabled_modules() {
+    let mut session = session();
+    let gated_text = r#"use std::fmt;
+
+pub struct Lagged(pub u64);
+
+impl fmt::Display for Lagged {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl fmt::Debug for Lagged {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl std::error::Error for Lagged {}
+
+pub fn broken() -> u8 {
+    undefined_in_disabled_file()
+}
+"#;
+    std::fs::write(session.root.join("src/cfg_gated.rs"), gated_text).unwrap();
+    let lib =
+        session.disk_text("src/lib.rs") + "\n#[cfg(feature = \"tls-openssl\")]\nmod cfg_gated;\n";
+    let (lib_uri, _) = session.open_text("src/lib.rs", &lib);
+    let (uri, version) = session.open_text("src/cfg_gated.rs", gated_text);
+    let diagnostics = session.client.diagnostics(&uri, version);
+    let errors: Vec<&Value> = diagnostics
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|it| it["severity"] == 1)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    session.close(&uri);
+    session.close(&lib_uri);
+    std::fs::remove_file(session.root.join("src/cfg_gated.rs")).unwrap();
+}
+
+#[test]
+fn crate_visible_items_of_files_in_several_crates_are_visible_in_all_of_them() {
+    let mut session = session();
+    let shared_text = "pub(crate) fn helper() -> u8 {\n    1\n}\n";
+    std::fs::write(session.root.join("src/shared.rs"), shared_text).unwrap();
+    let lib = session.disk_text("src/lib.rs") + "\nmod shared;\n";
+    let (lib_uri, _) = session.open_text("src/lib.rs", &lib);
+    let (shared_uri, _) = session.open_text("src/shared.rs", shared_text);
+    let main = session.disk_text("src/main.rs")
+        + "\nmod shared;\n\nfn use_shared() -> u8 {\n    shared::helper()\n}\n";
+    let (uri, version) = session.open_text("src/main.rs", &main);
+    let diagnostics = session.client.diagnostics(&uri, version);
+    let errors: Vec<&Value> = diagnostics
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|it| it["severity"] == 1)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    session.close(&uri);
+    session.close(&shared_uri);
+    session.close(&lib_uri);
+    std::fs::remove_file(session.root.join("src/shared.rs")).unwrap();
+}
+
+#[test]
 fn navigates_to_definitions_declarations_types_and_implementations() {
     let mut session = session();
     let (main_uri, main) = session.open("src/main.rs");

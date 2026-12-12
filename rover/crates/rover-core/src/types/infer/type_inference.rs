@@ -2669,7 +2669,7 @@ fn to_predicates(
 ) -> Vec<PsiPredicate> {
     let mut predicates = Vec::new();
     for bound in polybounds {
-        if bound.has_q(db) {
+        if bound.relaxes_sized(db) {
             // ?Sized
             predicates.push(PsiPredicate::Unbound(self_ty.clone()));
             continue;

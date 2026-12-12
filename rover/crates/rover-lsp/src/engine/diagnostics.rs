@@ -1,6 +1,8 @@
 //! The problems and highlights of a file: syntax errors, annotators, inspections, and the
 //! annotations of macro expansions mapped back to the macro calls.
 
+use std::sync::Arc;
+
 use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
@@ -8,9 +10,10 @@ use rover_db::RoverDb;
 use rover_ide::annotator::{ALL_ANNOTATORS, RsMacroExpansionHighlightingPass};
 use rover_ide::framework::{
     Annotation, AnnotationHolder, AnnotationSession, HighlightSeverity, LocalInspection,
-    ProblemsHolder, annotate_tree, annotator_colors, inspect_tree,
+    ProblemsHolder, annotate_tree_without_macro_expansions, annotator_colors, inspect_tree,
 };
 use rover_ide::inspections::ALL_INSPECTIONS;
+use rover_ide::inspections::rs_local_inspection_tool::RsMacroExpansionMapper;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
 
@@ -116,6 +119,9 @@ fn rust_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
     let Some(root) = rust_root(db, file_id) else {
         return Vec::new();
     };
+    // One mapper for all passes, so that whether the file is enabled by cfg is computed once
+    let mapper = Arc::new(RsMacroExpansionMapper::new(file_id));
+    let session = || AnnotationSession::new(file_id).with_expansion_mapper(mapper.clone());
     let mut annotations = Vec::new();
     if passes.annotators {
         if let Some(parse) = db.parse_rust_file(file_id) {
@@ -129,8 +135,8 @@ fn rust_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
         }
         for (name, annotator) in ALL_ANNOTATORS {
             let found = guarded(name, || {
-                let mut holder = AnnotationHolder::new(AnnotationSession::new(file_id));
-                annotate_tree(db, &root, &[*annotator], &mut holder);
+                let mut holder = AnnotationHolder::new(session());
+                annotate_tree_without_macro_expansions(db, &root, &[*annotator], &mut holder);
                 holder.into_annotations()
             });
             annotations.extend(found.into_iter().flatten());
@@ -144,7 +150,7 @@ fn rust_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
     }
     if passes.inspections {
         for inspection in ALL_INSPECTIONS {
-            annotations.extend(inspect(db, file_id, &root, *inspection));
+            annotations.extend(inspect(db, &root, *inspection, session));
         }
     }
     annotations
@@ -168,7 +174,9 @@ fn toml_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
     if passes.inspections {
         let root = file.syntax().clone();
         for inspection in rover_toml::inspections::ALL_INSPECTIONS {
-            annotations.extend(inspect(db, file_id, &root, *inspection));
+            annotations.extend(inspect(db, &root, *inspection, || {
+                AnnotationSession::new(file_id)
+            }));
         }
     }
     annotations
@@ -177,15 +185,15 @@ fn toml_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
 /// The problems `inspection` reports in a file, as annotations.
 fn inspect(
     db: &RoverDb,
-    file_id: FileId,
     root: &SyntaxNode,
     inspection: &dyn LocalInspection,
+    session: impl Fn() -> AnnotationSession,
 ) -> Vec<Annotation> {
     if !inspection.is_enabled_by_default() {
         return Vec::new();
     }
     let problems = guarded(inspection.short_name(), || {
-        let mut holder = ProblemsHolder::new(AnnotationSession::new(file_id));
+        let mut holder = ProblemsHolder::new(session());
         inspect_tree(db, root, inspection, &mut holder);
         holder.into_problems()
     });

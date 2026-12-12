@@ -13,9 +13,9 @@ use crate::check_match::pattern_kind::PatternKind;
 use crate::check_match::usefulness::{Usefulness, is_useful};
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode};
 use crate::psi::ext::{
-    AnyRsFieldsOwner, RsBlockExt, RsElementExt, RsEnumVariantExt, RsFieldDecl, RsFieldsOwnerExt,
-    RsMatchArmExt, RsMatchExprExt, RsNamedElement, RsPatFieldExt, RsPatRangeExt,
-    RsReferenceElement,
+    AnyRsFieldsOwner, RsBlockExt, RsDocAndAttributeOwnerExt, RsElementExt, RsEnumVariantExt,
+    RsFieldDecl, RsFieldsOwnerExt, RsMatchArmExt, RsMatchExprExt, RsNamedElement, RsPatFieldExt,
+    RsPatRangeExt, RsReferenceElement,
 };
 use crate::types::consts::const_::{ConstExprValue, ConstKind};
 use crate::types::extensions::{
@@ -75,7 +75,9 @@ fn do_check_exhaustive(
     let arms: Vec<_> = match_
         .arms(db)
         .into_iter()
-        .filter(|arm| arm.syntax_node(db).match_arm_guard().is_none())
+        .filter(|arm| {
+            arm.syntax_node(db).match_arm_guard().is_none() && arm.exists_after_expansion_self(db)
+        })
         .collect();
     let matrix = arms.calculate_matrix(db)?;
     if !matrix.is_well_typed() {

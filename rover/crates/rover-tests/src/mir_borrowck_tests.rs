@@ -525,3 +525,36 @@ fn assignment_through_shared_reference() {
     "#,
     );
 }
+
+#[test]
+fn destructuring_assignment_of_moved_value_in_loop() {
+    check(
+        r#"
+        fn split(mut rest: Vec<u8>, keys: &[u8]) -> usize {
+            let mut total = 0;
+            for k in keys {
+                let evens;
+                (evens, rest) = rest.into_iter().partition::<Vec<u8>, _>(|&a| a == *k);
+                total += evens.len();
+            }
+            total
+        }
+    "#,
+    );
+}
+
+#[test]
+fn destructuring_assignment_initializes_declared_local() {
+    check(
+        r#"
+        fn pair() -> (String, String) { (String::new(), String::new()) }
+        fn f() -> String {
+            let a;
+            let b;
+            (a, b) = pair();
+            drop(b);
+            a
+        }
+    "#,
+    );
+}

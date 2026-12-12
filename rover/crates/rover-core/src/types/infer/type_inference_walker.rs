@@ -767,10 +767,17 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             );
         }
 
+        // `None::<u8>`: the arguments of a variant segment are those of its enum
+        let generics_owner = match element.cast::<PsiNode<RsEnumVariant>>() {
+            Some(variant) if path.syntax_node(db).type_argument_list().is_some() => {
+                AnyRsElement::from(variant.parent_enum(db))
+            }
+            _ => element.clone(),
+        };
         let subst = TyLowering::lower_path_generics(
             db,
             &path,
-            element.clone(),
+            generics_owner,
             scope_entry.subst(),
             &PathExprResolver::from_context(self.ctx),
             FxHashMap::default(),

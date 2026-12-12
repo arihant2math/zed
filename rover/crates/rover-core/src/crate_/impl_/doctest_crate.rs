@@ -14,9 +14,7 @@ use rover_cargo::project::workspace::{
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::crate_::impl_::util::{
-    EMPTY_CFG_OPTIONS, EMPTY_ENV, EMPTY_FEATURES, TEST_TARGET_KIND, UtilExt,
-};
+use crate::crate_::impl_::util::{EMPTY_ENV, TEST_TARGET_KIND, UtilExt};
 use crate::crate_::{Crate, CrateGraphServiceExt, CratePersistentId, CrateRef, Dependency};
 use crate::psi::rs_file::RsFile;
 use crate::resolve2::DefMapService;
@@ -105,16 +103,18 @@ impl Crate for DoctestCrate {
         self.parent_crate.origin()
     }
 
+    /// Rustdoc compiles doctests for the target and with the `--cfg` flags of the crate they
+    /// document, so `cfg(unix)` or `cfg(feature = "..")` evaluate as in the crate.
     fn cfg_options(&self) -> &CfgOptions {
-        &EMPTY_CFG_OPTIONS
+        self.parent_crate.cfg_options()
     }
 
     fn features(&self) -> &FxHashMap<String, FeatureState> {
-        &EMPTY_FEATURES
+        self.parent_crate.features()
     }
 
     fn evaluate_unknown_cfg_to_false(&self) -> bool {
-        true
+        self.parent_crate.evaluate_unknown_cfg_to_false()
     }
 
     fn env(&self) -> &FxHashMap<String, String> {

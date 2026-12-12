@@ -13,9 +13,9 @@ use rover_syntax::red::SyntaxToken;
 
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode};
 use crate::psi::ext::{
-    PsiElementPsiNodeExt, RsElementExt, RsMembersAbstractablesExt, RsNamedElement,
-    RsTraitItemBoundElementExt, RsTraitOrImpl, RsTraitOrImplExt, RsTraitRefExt, RsUnsafetyOwner,
-    StubbedAttributeProperty,
+    PsiElementPsiNodeExt, RsDocAndAttributeOwnerExt, RsElementExt, RsMembersAbstractablesExt,
+    RsNamedElement, RsTraitItemBoundElementExt, RsTraitOrImpl, RsTraitOrImplExt, RsTraitRefExt,
+    RsUnsafetyOwner, StubbedAttributeProperty,
 };
 use crate::psi::rs_psi_manager::rust_structure_or_any_psi_modification_tracker;
 use crate::resolve::{KnownItemsRsElementExt, RsCachedImplItem};
@@ -62,7 +62,13 @@ fn do_get_associated_types_transitively(
     db: &RoverDb,
     impl_: &PsiNode<RsImplItem>,
 ) -> Vec<PsiNode<RsTypeAlias>> {
-    let impl_aliases = impl_.expanded_members(db).types();
+    // `#[cfg(feature = "std")] type Ok = ..; #[cfg(not(feature = "std"))] type Ok = ..;`
+    let impl_aliases: Vec<_> = impl_
+        .expanded_members(db)
+        .types()
+        .into_iter()
+        .filter(|alias| alias.is_enabled_by_cfg_self(db, None))
+        .collect();
     let trait_aliases = impl_
         .implemented_trait(db)
         .map(|it| it.associated_types_transitively(db))

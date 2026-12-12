@@ -254,6 +254,21 @@ fn parse_is_lossless() {
 }
 
 #[test]
+fn inner_attributes_in_match_body() {
+    let parse = assert_no_errors(
+        "fn f(x: u8) -> u8 { match x { #![allow(unreachable_patterns)] #[cfg(unix)] 0 => 1, _ => 2 } }",
+    );
+    let body = parse
+        .syntax_node()
+        .descendants()
+        .find(|node| node.kind() == MATCH_BODY.raw())
+        .unwrap();
+    let children: Vec<_> = body.children().map(|node| kind(node.kind())).collect();
+    assert_eq!(children, [INNER_ATTR, MATCH_ARM, MATCH_ARM]);
+    assert_eq!(count_kind(&body, OUTER_ATTR), 1);
+}
+
+#[test]
 fn edition_2015_constructs() {
     let parse = assert_no_errors(
         r#"

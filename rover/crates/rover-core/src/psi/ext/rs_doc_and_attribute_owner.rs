@@ -979,9 +979,14 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
         self.get_string_attributes(db, "lang")
     }
 
-    /// `#[derive(Clone)]`, `#[derive(Copy, Clone, Debug)]`
+    /// `#[derive(Clone)]`, `#[derive(Copy, Clone, Debug)]`, and the `#[derive_const(Clone)]` the
+    /// standard library uses for const trait impls
     pub fn derive_attributes(&self, db: &RoverDb) -> Vec<T> {
-        self.attrs_by_name(db, "derive")
+        self.meta_items
+            .iter()
+            .filter(|meta| is_named(db, *meta, "derive") || is_named(db, *meta, "derive_const"))
+            .cloned()
+            .collect()
     }
 
     /// `#[repr(u16)]`, `#[repr(C, packed)]`, `#[repr(simd)]`, `#[repr(align(8))]`

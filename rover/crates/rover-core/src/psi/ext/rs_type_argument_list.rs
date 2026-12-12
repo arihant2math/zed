@@ -9,6 +9,7 @@ use rover_syntax::generated::nodes::{
 
 use crate::psi::element::{AnyRsElement, PsiElement, PsiNode};
 use crate::psi::ext::RsReferenceElement;
+use crate::types::ty::ty_primitive::TyPrimitive;
 
 pub trait RsTypeArgumentListExt {
     /// The arguments of the selected kinds, in order.
@@ -72,12 +73,13 @@ impl RsTypeArgumentListExt for PsiNode<RsTypeArgumentList> {
         self.type_reference_list(db)
             .into_iter()
             .filter(|reference| {
-                let element = reference
-                    .cast::<RsPathType>()
-                    .and_then(|ty| ty.path(db))
-                    .and_then(|path| path.reference(db))
+                let Some(path) = reference.cast::<RsPathType>().and_then(|ty| ty.path(db)) else {
+                    return true;
+                };
+                let element = path
+                    .reference(db)
                     .and_then(|reference| reference.resolve(db));
-                !element.is_some_and(|it| {
+                let is_value = element.is_some_and(|it| {
                     matches!(
                         SyntaxKind::from_raw(it.raw_kind()),
                         Some(
@@ -86,7 +88,8 @@ impl RsTypeArgumentListExt for PsiNode<RsTypeArgumentList> {
                                 | SyntaxKind::CONST_PARAMETER
                         )
                     )
-                })
+                });
+                !is_value || TyPrimitive::from_path(db, &path, true, None).is_some()
             })
             .collect()
     }

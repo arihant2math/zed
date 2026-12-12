@@ -256,7 +256,9 @@ pub(crate) fn is_derived_trait_meta_item(db: &RoverDb, meta_item: &PsiNode<RsMet
     else {
         return false;
     };
-    derive.name(db).is_some_and(|name| name == "derive")
+    derive
+        .name(db)
+        .is_some_and(|name| name == "derive" || name == "derive_const")
         && root_meta_item_attr(db, &derive)
             .and_then(|attr| attr.owner(db))
             .is_some_and(|owner| {

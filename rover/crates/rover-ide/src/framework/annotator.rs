@@ -896,9 +896,33 @@ pub fn annotate_tree(
     annotators: &[&dyn Annotator],
     holder: &mut AnnotationHolder,
 ) {
+    annotate_tree_inner(db, root, annotators, holder, true);
+}
+
+/// Like [`annotate_tree`], but without highlighting the bodies of macro calls by their
+/// expansions, for callers that run [`RsMacroExpansionHighlightingPass`] themselves.
+///
+/// [`RsMacroExpansionHighlightingPass`]: crate::annotator::RsMacroExpansionHighlightingPass
+pub fn annotate_tree_without_macro_expansions(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    annotators: &[&dyn Annotator],
+    holder: &mut AnnotationHolder,
+) {
+    annotate_tree_inner(db, root, annotators, holder, false);
+}
+
+fn annotate_tree_inner(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    annotators: &[&dyn Annotator],
+    holder: &mut AnnotationHolder,
+    highlight_macro_expansions: bool,
+) {
     holder.session.tree_id = root.tree_id();
     annotate_elements(db, root, annotators, holder);
-    if holder.session.expansion_mapper.is_some()
+    if highlight_macro_expansions
+        && holder.session.expansion_mapper.is_some()
         && let Some(file_id) = root.file_id()
         && let Some(mut pass) = RsMacroExpansionHighlightingPassFactory::default()
             .create_highlighting_pass(db, file_id, Some(root.text_range()))

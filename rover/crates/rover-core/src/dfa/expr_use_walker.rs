@@ -282,6 +282,67 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
         self.walk_expr(expr);
     }
 
+    /// Writes the places of the assignee of an assignment, which may destructure the value:
+    /// `a` and `s.f` in `(a, [_, s.f], ..) = value`.
+    fn mutate_assignee(&mut self, assignment_expr: &PsiNode<RsExpr>, assignee: &PsiNode<RsExpr>) {
+        let db = self.db();
+        match element(assignee) {
+            AnyRsElement::TupleExpr(expr) => {
+                for item in expr.expr_list(db) {
+                    self.mutate_assignee(assignment_expr, &item);
+                }
+            }
+            AnyRsElement::ArrayExpr(expr) => {
+                for item in expr.expr_list(db) {
+                    self.mutate_assignee(assignment_expr, &item);
+                }
+            }
+            AnyRsElement::CallExpr(expr) => {
+                let args = expr
+                    .syntax_node(db)
+                    .value_argument_list()
+                    .map(|it| it.expr_list().map(PsiNode::new).collect::<Vec<_>>())
+                    .unwrap_or_default();
+                for arg in &args {
+                    self.mutate_assignee(assignment_expr, arg);
+                }
+            }
+            AnyRsElement::StructLiteral(expr) => {
+                let Some(body) = expr.syntax_node(db).struct_literal_body() else {
+                    return;
+                };
+                for field in body.struct_literal_field_list().map(PsiNode::new) {
+                    let syntax = field.syntax_node(db);
+                    if let Some(value) = syntax.expr() {
+                        self.mutate_assignee(assignment_expr, &PsiNode::new(value));
+                    } else if let Some(binding) = field.resolve_to_binding(db) {
+                        let cmt = Cmt::new(
+                            field.clone().into(),
+                            Some(Categorization::Local {
+                                declaration: binding.clone().into(),
+                            }),
+                            MutabilityCategory::from_mutability(binding.mutability(db)),
+                            binding.type_(db),
+                        );
+                        self.delegate.mutate(
+                            &element(assignment_expr),
+                            &cmt,
+                            MutateMode::JustWrite,
+                        );
+                    }
+                }
+            }
+            AnyRsElement::ParenExpr(expr) => {
+                if let Some(inner) = expr.expr(db) {
+                    self.mutate_assignee(assignment_expr, &inner);
+                }
+            }
+            // `_` and the rest `..` of tuple and slice patterns
+            AnyRsElement::UnderscoreExpr(_) | AnyRsElement::RangeExpr(_) => {}
+            _ => self.mutate_expr(assignment_expr, assignee, MutateMode::JustWrite),
+        }
+    }
+
     fn select_from_expr(&mut self, expr: &PsiNode<RsExpr>) {
         self.walk_expr(expr);
         self.use_all_paths(&element(expr));
@@ -425,7 +486,7 @@ impl<'a, 'db, D: Delegate> ExprUseWalker<'a, 'db, D> {
                         self.mutate_expr(expr, &left, MutateMode::WriteAndRead)
                     }
                     Some(BinaryOperator::Assignment(AssignmentOp::Eq)) => {
-                        self.mutate_expr(expr, &left, MutateMode::JustWrite)
+                        self.mutate_assignee(expr, &left)
                     }
                     _ => self.consume_expr(&left),
                 }

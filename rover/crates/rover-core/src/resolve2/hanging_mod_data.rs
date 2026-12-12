@@ -121,11 +121,12 @@ pub fn get_hanging_mod_info_with_context_info(
 
 pub fn get_local_mod_info(db: &RoverDb, scope: &AnyRsMod) -> Option<RsModInfo> {
     let context = scope.context(db)?;
-    // local nested mods are not supported
-    let AnyRsItemsOwner::Block(block) = AnyRsItemsOwner::from_psi_node(context)? else {
-        return None;
+    let context_info = match AnyRsItemsOwner::from_psi_node(context)? {
+        block @ AnyRsItemsOwner::Block(_) => get_hanging_mod_info(db, &block)?,
+        // `fn f() { mod outer { mod inner {} } }`
+        AnyRsItemsOwner::ModItem(parent) => get_local_mod_info(db, &AnyRsMod::ModItem(parent))?,
+        _ => return None,
     };
-    let context_info = get_hanging_mod_info(db, &AnyRsItemsOwner::Block(block))?;
 
     let name = scope.name(db)?;
     let mod_data = context_info

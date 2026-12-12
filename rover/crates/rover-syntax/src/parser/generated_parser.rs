@@ -7839,7 +7839,7 @@ fn match_expr_0(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// '{' MatchArm_with_recover* '}'
+// '{' (&('#' '!') InnerAttr)* MatchArm_with_recover* '}'
 pub fn match_body(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "MatchBody") {
         return false;
@@ -7851,14 +7851,35 @@ pub fn match_body(builder: &mut PsiBuilder, level: i32) -> bool {
     let mut result = builder.consume_token(LBRACE.raw());
     let pinned = result; // pin = 1
     result = result && { let parsed = match_body_1(builder, level + 1); builder.report_error(parsed) };
+    result = pinned && { let parsed = match_body_2(builder, level + 1); builder.report_error(parsed) } && result;
     result = pinned && builder.consume_token(RBRACE.raw()) && result;
     builder.exit_section(level, Some(marker), None, result, pinned, None);
     result || pinned
 }
 
-// MatchArm_with_recover*
+// (&('#' '!') InnerAttr)*
 fn match_body_1(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "MatchBody_1") {
+        return false;
+    }
+    loop {
+        let position = builder.current_position();
+        if builder.token_type() != Some(SHA.raw())
+            || builder.look_ahead(1) != Some(EXCL.raw())
+            || !inner_attr(builder, level + 1)
+        {
+            break;
+        }
+        if !builder.empty_element_parsed_guard("MatchBody_1", position) {
+            break;
+        }
+    }
+    true
+}
+
+// MatchArm_with_recover*
+fn match_body_2(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "MatchBody_2") {
         return false;
     }
     loop {
@@ -7866,7 +7887,7 @@ fn match_body_1(builder: &mut PsiBuilder, level: i32) -> bool {
         if !match_arm_with_recover(builder, level + 1) {
             break;
         }
-        if !builder.empty_element_parsed_guard("MatchBody_1", position) {
+        if !builder.empty_element_parsed_guard("MatchBody_2", position) {
             break;
         }
     }

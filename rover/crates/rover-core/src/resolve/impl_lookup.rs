@@ -414,7 +414,7 @@ impl LazyParamEnv {
                     .unwrap_or_default()
             })
             .filter_map(|polybound| {
-                if polybound.has_q(db) {
+                if polybound.relaxes_sized(db) {
                     return None;
                 }
                 polybound
@@ -1553,11 +1553,47 @@ impl<'db> ImplLookup<'db> {
         ) = (victim, other)
             && matches!(victim.formal_self_ty.kind(), TyKind::TypeParameter(_))
             && !matches!(other.formal_self_ty.kind(), TyKind::TypeParameter(_))
+            && self.impl_specializes(other, victim)
         {
             TypeInferenceMarks::WINNOW_SPECIALIZATION.hit();
             return true;
         }
         false
+    }
+
+    /// Whether the header of the impl `specific` is an instance of the header of `general`:
+    /// `impl Tr<u8> for S` specializes `impl<T> Tr<u8> for T`, while `impl Tr<str> for S` does
+    /// not specialize `impl<T: ?Sized> Tr<T> for T` (both only match `S: Tr<?U>` while `?U` is
+    /// unknown, which is ambiguous).
+    fn impl_specializes(
+        &self,
+        specific: &ImplCandidateExplicitImpl,
+        general: &ImplCandidateExplicitImpl,
+    ) -> bool {
+        let db = self.0.db;
+        let general_impl = RsCachedImplItem::for_impl(db, &general.impl_);
+        let Some((_, generics, const_generics)) = general_impl.type_and_generics(db) else {
+            return true;
+        };
+        let specific_trait_ref = TraitRef::new(
+            specific.formal_self_ty.clone(),
+            specific
+                .formal_trait
+                .substitute(&self_subst(specific.formal_self_ty.clone())),
+        );
+        let ctx = self.ctx();
+        ctx.probe(|| {
+            let (_, general_trait_ref, _) = prepare_subst_and_trait_ref_raw(
+                ctx,
+                self,
+                generics,
+                const_generics,
+                &general.formal_self_ty,
+                &general.formal_trait,
+                0,
+            );
+            ctx.combine_trait_refs(&general_trait_ref, &specific_trait_ref)
+        })
     }
 
     // https://github.com/rust-lang/rust/blob/3a90bedb332d/compiler/rustc_trait_selection/src/traits/select/candidate_assembly.rs#L242

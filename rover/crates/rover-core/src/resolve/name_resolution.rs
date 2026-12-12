@@ -848,7 +848,8 @@ fn process_qualified_path_resolve_variants1(
                     AnyRsItemElement::from(trait_.clone()),
                 )))
             } else {
-                Ty::unknown()
+                // `struct S([u8; Self::LEN]);`: `Self` of a struct, enum or union definition
+                base_decl.declared_type(db)
             }
         } else {
             let generic_decl = base.cast::<AnyRsGenericDeclaration>();

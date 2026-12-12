@@ -16,7 +16,7 @@ pub trait RsTypeParameterExt {
     /// The bounds of the parameter and of the where predicates for it.
     fn bounds(&self, db: &RoverDb) -> Vec<PsiNode<RsPolybound>>;
 
-    /// Whether the parameter has no `?Sized` bound.
+    /// Whether the parameter has no `?Sized`-like bound, see [`RsPolyboundExt::relaxes_sized`].
     fn is_sized(&self, db: &RoverDb) -> bool;
 }
 
@@ -46,14 +46,15 @@ impl RsTypeParameterExt for PsiNode<RsTypeParameter> {
     /// }                 //^ `T` is sized
     /// ```
     fn is_sized(&self, db: &RoverDb) -> bool {
-        // We just check `?` before trait name in bound because at this moment only `Sized` trait can have `?` modifier
+        // Bounds are not resolved: only `Sized` can have the `?` modifier, and the sizedness
+        // traits are recognized by name
         let name = self.name(db);
         let where_bounds = where_bounds(db, self, |path| {
             Some(RsReferenceElementBase::reference_name(path, db) == name)
         });
         let mut bounds = own_bounds(db, self);
         bounds.extend(where_bounds);
-        bounds.iter().all(|bound| !bound.has_q(db))
+        bounds.iter().all(|bound| !bound.relaxes_sized(db))
     }
 }
 

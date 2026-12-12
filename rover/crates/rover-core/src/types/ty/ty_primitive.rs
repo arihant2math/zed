@@ -4,7 +4,9 @@
 
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsPath, RsPathType};
+use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxToken;
 
 use crate::psi::element::{AnyRsElement, AnyRsMod, PsiElement, PsiNode};
@@ -85,10 +87,14 @@ impl TyPrimitive {
                 Some(it) => it.to_vec(),
                 None => path.reference(db)?.raw_multi_resolve(db),
             };
+            // A type argument path is also resolved in the value namespace, whose items don't
+            // shadow primitive types: `usize` is a type in `Result<usize, ()>` even next to
+            // `fn usize()`
             if is_type
-                && resolved_to
-                    .iter()
-                    .any(|it| !AnyRsMod::can_cast(it.element.raw_kind()))
+                && resolved_to.iter().any(|it| {
+                    let kind = it.element.raw_kind();
+                    !AnyRsMod::can_cast(kind) && !is_value_item(kind)
+                })
             {
                 return None;
             }
@@ -156,4 +162,12 @@ impl TyFloat {
             .into_iter()
             .find(|it| text.ends_with(it.name()))
     }
+}
+
+/// Whether an item of the kind is in the value namespace only.
+fn is_value_item(kind: RawSyntaxKind) -> bool {
+    matches!(
+        SyntaxKind::from_raw(kind),
+        Some(SyntaxKind::FUNCTION | SyntaxKind::CONSTANT | SyntaxKind::CONST_PARAMETER)
+    )
 }

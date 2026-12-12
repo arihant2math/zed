@@ -52,7 +52,9 @@ impl<T: RsAttr + ?Sized> RsAttrExt for T {
         match self.kind() {
             SyntaxKind::OUTER_ATTR => AnyRsDocAndAttributeOwner::from_psi_node(parent),
             SyntaxKind::INNER_ATTR => match parent.kind() {
-                SyntaxKind::MEMBERS => AnyRsDocAndAttributeOwner::from_psi_node(parent.parent(db)?),
+                SyntaxKind::MEMBERS | SyntaxKind::MATCH_BODY => {
+                    AnyRsDocAndAttributeOwner::from_psi_node(parent.parent(db)?)
+                }
                 SyntaxKind::BLOCK => match parent.parent(db) {
                     Some(grand_parent) if grand_parent.kind() == SyntaxKind::FUNCTION => {
                         AnyRsDocAndAttributeOwner::from_psi_node(grand_parent)

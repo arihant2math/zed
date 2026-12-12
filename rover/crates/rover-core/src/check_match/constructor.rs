@@ -7,7 +7,7 @@ use rover_syntax::generated::nodes::RsEnumVariant;
 
 use crate::check_match::check_match_utils::CheckMatchException;
 use crate::psi::element::PsiNode;
-use crate::psi::ext::{RsEnumItemExt, RsFieldsOwnerExt};
+use crate::psi::ext::{RsDocAndAttributeOwnerExt, RsEnumItemExt, RsFieldsOwnerExt};
 use crate::types::consts::const_::ConstExprValue;
 use crate::types::infer::fold::FoldExt;
 use crate::types::ty::ty::{AnyRsStructOrEnumItemElement, Ty, TyInteger, TyKind};
@@ -199,11 +199,15 @@ impl Constructor {
                 }
             }))),
             TyKind::Adt(adt) => match &adt.item {
-                AnyRsStructOrEnumItemElement::EnumItem(item) => Ok(Box::new(
-                    item.variants(db)
-                        .into_iter()
-                        .map(|variant| Constructor::Variant { variant }),
-                )),
+                AnyRsStructOrEnumItemElement::EnumItem(item) => {
+                    let mut variants = item.variants(db);
+                    variants.retain(|variant| variant.exists_after_expansion_self(db));
+                    Ok(Box::new(
+                        variants
+                            .into_iter()
+                            .map(|variant| Constructor::Variant { variant }),
+                    ))
+                }
                 AnyRsStructOrEnumItemElement::StructItem(_) => {
                     Ok(Box::new(std::iter::once(Constructor::Single)))
                 }

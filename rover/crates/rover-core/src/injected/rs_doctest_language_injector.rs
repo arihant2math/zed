@@ -148,6 +148,11 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
             (false, false)
         };
 
+        // Rustdoc makes `main` return a `Result` if the doctest ends with `(())`, so that `?`
+        // can be used, e.g. with a hidden `# Ok::<(), Error>(())` line.
+        // See `make_test` in `src/librustdoc/doctest.rs`.
+        let returns_result = full_injection_text.trim_end().ends_with("(())");
+
         // Crate attributes like `#![no_std]` should always be at the start of the file
         let (attrs_end_index, crates_end_index) = partition_source(text, &ranges);
 
@@ -169,7 +174,11 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
                 let prefix = prefix.get_or_insert_with(String::new);
                 prefix.push_str("fn ");
                 prefix.push_str(RsDoctestLanguageInjector::INJECTED_MAIN_NAME);
-                prefix.push_str("() {\n");
+                prefix.push_str(if returns_result {
+                    "() -> core::result::Result<(), impl core::fmt::Debug> {\n"
+                } else {
+                    "() {\n"
+                });
             }
 
             let suffix = (is_last_iteration && !already_has_main).then_some("\n}");

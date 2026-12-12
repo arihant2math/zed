@@ -181,7 +181,7 @@ fn super_traits(
         .into_iter()
         .chain(where_bounds);
     bounds
-        .filter(|it| !it.has_q(db))
+        .filter(|it| !it.relaxes_sized(db))
         .filter_map(|it| it.bound(db)?.trait_ref(db)?.resolve_to_bound_trait(db))
         .collect()
 }

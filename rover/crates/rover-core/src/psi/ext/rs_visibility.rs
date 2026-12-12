@@ -14,10 +14,11 @@ use crate::psi::element::{
     AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement,
 };
 use crate::psi::ext::{
-    PsiElementPsiNodeExt, RsElementExt, RsEnumVariantExt, RsMod, RsModExt, RsQualifiedNamedElement,
-    RsReferenceElement, RsTraitRefExt, common_parent_mod,
+    PsiElementExt, PsiElementPsiNodeExt, RsElementExt, RsEnumVariantExt, RsMod, RsModExt,
+    RsQualifiedNamedElement, RsReferenceElement, RsTraitRefExt, common_parent_mod,
 };
 use crate::psi::rs_file::{RsFile, RsFileBase};
+use crate::resolve2::find_file_inclusion_points_for;
 use crate::stubs::index::rs_modules_index::RsModulesIndex;
 pub use crate::stubs::stub_implementations::RsVisStubKind;
 
@@ -185,7 +186,9 @@ impl<T: RsVisible + ?Sized> RsVisibilityRsVisibleExt for T {
             return true;
         }
 
-        let element_mod = match self.visibility(db) {
+        let visibility = self.visibility(db);
+        let is_restricted = matches!(visibility, RsVisibility::Restricted(_));
+        let element_mod = match visibility {
             RsVisibility::Public => return true,
             RsVisibility::Private => {
                 let parent = match AnyRsMod::from_psi_node(self.psi()) {
@@ -202,6 +205,13 @@ impl<T: RsVisible + ?Sized> RsVisibilityRsVisibleExt for T {
 
         // Any item of any super module of `mod_` is accessible, `super_mods` includes `mod_`.
         if mod_.super_mods(db).contains(&element_mod) {
+            return true;
+        }
+        // A file can be a module of several crates, like `tests/common.rs` that is both a test
+        // target and a module of the other test targets: its `pub(crate)` items are visible in
+        // all of them, while the visibility is computed relative to only one of their roots
+        if is_restricted && element_mod.is_crate_root(db) && is_included_in_crate_of(db, self, mod_)
+        {
             return true;
         }
         if let AnyRsMod::File(file) = mod_
@@ -284,6 +294,23 @@ impl RsVisibilityRsVisExt for PsiNode<RsVis> {
                 .map_or(RsVisibility::Public, RsVisibility::Restricted),
         }
     }
+}
+
+/// Whether the file of `element` is a module of the crate of `mod_`.
+fn is_included_in_crate_of<T: PsiElement + ?Sized>(
+    db: &RoverDb,
+    element: &T,
+    mod_: &AnyRsMod,
+) -> bool {
+    let Some(file) = element.containing_rs_file_skipping_code_fragments(db) else {
+        return false;
+    };
+    let Some(crate_id) = mod_.containing_crate(db).id() else {
+        return false;
+    };
+    find_file_inclusion_points_for(db, &file)
+        .iter()
+        .any(|point| point.mod_data.crate_ == crate_id)
 }
 
 /// The number of `mod` declarations of the file, `RsFile.declarations.size`.
