@@ -720,7 +720,10 @@ fn reparsed_files_reuse_parsed_function_bodies() {
     assert!(!blocks[0].green().is_unparsed_lazy());
     assert!(!blocks[1].green().is_unparsed_lazy());
     assert!(blocks[2].green().is_unparsed_lazy());
-    assert_eq!(blocks[1].green().children(), old_blocks[1].green().children());
+    assert_eq!(
+        blocks[1].green().children(),
+        old_blocks[1].green().children()
+    );
     assert_eq!(psi_dump(&new_root), psi_dump(&file(new_text).syntax_node()));
 }
 
@@ -1052,7 +1055,15 @@ fn space_requirements() {
         SpaceRequirements::May
     );
     assert_eq!(
-        space_existence_type_between_tokens(&find("//! d"), &find("fn")),
+        space_existence_type_between_tokens(&find("d"), &find("fn")),
+        SpaceRequirements::MustLineBreak
+    );
+    let doc_comment = root
+        .descendants_with_tokens()
+        .find(|element| element.text() == "//! d")
+        .unwrap();
+    assert_eq!(
+        space_existence_type_between_tokens(&doc_comment, &find("fn")),
         SpaceRequirements::MustLineBreak
     );
 }

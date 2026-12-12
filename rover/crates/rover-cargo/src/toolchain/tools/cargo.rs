@@ -155,7 +155,7 @@ impl RsTool for Cargo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct BinaryCrate {
+pub(crate) struct BinaryCrate {
     pub name: String,
     pub version: Option<Version>,
 }
@@ -631,7 +631,10 @@ impl Cargo {
             if let Ok(output) = &process_result
                 && output.exit_code != 0
                 && output.stderr.contains(BUILD_STD_REQUIRES_TARGET)
-                && !command_line.additional_arguments.iter().any(|it| it == "--target")
+                && !command_line
+                    .additional_arguments
+                    .iter()
+                    .any(|it| it == "--target")
                 && let Some(rustc_version) = rustc_version
             {
                 command_line

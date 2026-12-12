@@ -1,7 +1,5 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/lexer/RsLexingTestCase.kt
-//! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/lexer/RsEscapesLexerTestCase.kt
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/lexer/RsHighlightingLexingTestCase.kt
-//! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/lexer/RsRestartLexingTestCase.kt
 
 use super::*;
 use crate::generated::SyntaxKind::{self, *};

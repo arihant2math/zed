@@ -24,9 +24,6 @@ use super::impl_::{CargoProjectsServiceImpl, SyncEvent, UserDisabledFeatures};
 pub type CargoProjectsFuture = CompletableFuture<Vec<Arc<CargoProject>>>;
 
 /// Stores the list of [`CargoProject`]s of the current project.
-///
-/// See [ARCHITECTURE.md](https://github.com/intellij-rust/intellij-rust/blob/master/ARCHITECTURE.md#project-model)
-/// for more details.
 pub trait CargoProjectsService: Send + Sync {
     fn all_projects(&self) -> Vec<Arc<CargoProject>>;
 

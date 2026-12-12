@@ -8,7 +8,7 @@ use crate::token_type::token_set_of;
 
 /// The composite doc element types (IntelliJ's `RsDocCompositeTokenType`s), which are the
 /// kinds of the Markdown nodes inside doc comments.
-pub const RS_DOC_COMPOSITE_TOKEN_TYPES: TokenSet = token_set_of(&[
+pub(crate) const RS_DOC_COMPOSITE_TOKEN_TYPES: TokenSet = token_set_of(&[
     DOC_ATX_HEADING,
     DOC_SETEXT_HEADING,
     DOC_EMPHASIS,
@@ -31,7 +31,7 @@ pub const RS_DOC_COMPOSITE_TOKEN_TYPES: TokenSet = token_set_of(&[
 ]);
 
 /// All doc element types (IntelliJ's `RsDocTokenType`s).
-pub const RS_DOC_TOKEN_TYPES: TokenSet =
+pub(crate) const RS_DOC_TOKEN_TYPES: TokenSet =
     token_set_of(&[DOC_DATA, DOC_GAP]).union(RS_DOC_COMPOSITE_TOKEN_TYPES);
 
 pub fn is_doc_token_type(kind: SyntaxKind) -> bool {

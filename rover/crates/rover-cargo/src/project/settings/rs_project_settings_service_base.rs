@@ -214,7 +214,8 @@ impl<T: RsProjectSettingsBase> Drop for SettingsRestoreGuard<T> {
     }
 }
 
-/// Serializes [`crate::toolchain::RustChannel`] by its Kotlin `toString`.
+/// Serializes [`crate::toolchain::RustChannel`] by its channel name, `[default]` for the default
+/// channel.
 pub(crate) mod rust_channel_serde {
     use serde::{Deserialize, Deserializer, Serializer};
 

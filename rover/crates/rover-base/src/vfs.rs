@@ -268,7 +268,7 @@ impl VfsState {
         let file_id = FileId(raw);
         self.last_stamp += 1;
         self.paths.push(path.clone());
-        if self.paths.len() % PATH_CHUNK == 0 {
+        if self.paths.len().is_multiple_of(PATH_CHUNK) {
             let chunk = &self.paths[self.paths.len() - PATH_CHUNK..];
             self.path_chunks.push(Arc::from(chunk));
         }

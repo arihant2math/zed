@@ -7,8 +7,8 @@ use std::sync::LazyLock;
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
-pub const BUNDLE: &str = "messages.RsBundle";
-pub const TOML_BUNDLE: &str = "messages.RsTomlBundle";
+pub(crate) const BUNDLE: &str = "messages.RsBundle";
+pub(crate) const TOML_BUNDLE: &str = "messages.RsTomlBundle";
 
 pub const BUILTIN_ATTRIBUTES_JSON: &str =
     include_str!("../resources/compiler-info/builtin-attributes.json");
@@ -181,7 +181,7 @@ impl ResourceBundle {
 }
 
 /// Parses the contents of a Java `.properties` file, following `java.util.Properties.load`.
-pub fn parse_properties(text: &str) -> Vec<(String, String)> {
+pub(crate) fn parse_properties(text: &str) -> Vec<(String, String)> {
     let mut result = Vec::new();
     let mut lines = text.lines();
     while let Some(line) = lines.next() {

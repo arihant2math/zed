@@ -10,8 +10,6 @@ use crate::experiments::{Experiments, FeatureOverrideGuard};
 use crate::user_data::{Key, UserDataMap};
 use crate::vfs::{VfsPath, VirtualFile};
 
-pub const PLUGIN_ID: &str = "org.rust.lang";
-
 static UNIT_TEST_MODE: AtomicBool = AtomicBool::new(false);
 
 /// Whether the engine runs under the test harness, which enables test-only assertions.
@@ -24,7 +22,7 @@ pub fn set_unit_test_mode(enabled: bool) {
 }
 
 /// Rover never shows UI itself; clients render everything.
-pub fn is_headless_environment() -> bool {
+pub(crate) fn is_headless_environment() -> bool {
     true
 }
 
@@ -130,11 +128,6 @@ impl<'a> UtilsVirtualFileExt<'a> for VirtualFile<'a> {
             VfsPath::Macro(_) => None,
         }
     }
-}
-
-/// Re-reads a directory and everything below it from disk.
-pub fn fully_refresh_directory(directory: &VirtualFile<'_>) {
-    directory.vfs().refresh(&directory.path());
 }
 
 pub trait UtilsStringExt {

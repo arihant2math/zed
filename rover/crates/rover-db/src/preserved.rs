@@ -43,6 +43,15 @@ pub enum Rebind {
     Reclaimed,
 }
 
+/// Identifies a preserved value: the namespace, the node that claims the value and the hash of
+/// the content the value is computed from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PreservedKey {
+    pub ns: CacheNs,
+    pub owner: NodeKey,
+    pub content: u64,
+}
+
 /// The lookups of preserved values of one namespace, see [`PreservedCache::stats`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PreservedStats {
@@ -133,7 +142,8 @@ impl PreservedCache {
             .store(max_entries.max(1), Ordering::Relaxed);
     }
 
-    /// The value with content hash `content` claimed by `owner`, a node of a physical tree.
+    /// The value with content hash `key.content` claimed by `key.owner`, a node of a physical
+    /// tree.
     ///
     /// The value claimed by `owner` in the current revision of its file is returned as is. If
     /// there is none, a value with the same content claimed in an earlier revision is claimed
@@ -145,9 +155,7 @@ impl PreservedCache {
     pub fn get_or_compute<T, E>(
         &self,
         revisions: &DbRevisions,
-        ns: CacheNs,
-        owner: NodeKey,
-        content: u64,
+        key: PreservedKey,
         deps: Deps,
         compute: impl FnOnce() -> Result<T, E>,
         rebind: impl FnOnce(&T, Rebind),
@@ -155,6 +163,7 @@ impl PreservedCache {
     where
         T: Clone + Send + Sync + 'static,
     {
+        let PreservedKey { ns, owner, content } = key;
         let Some(file_id) = owner.tree_id.file_id() else {
             return compute();
         };

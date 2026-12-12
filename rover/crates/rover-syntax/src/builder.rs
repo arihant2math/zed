@@ -6,7 +6,7 @@ use rover_base::user_data::UserDataMap;
 use crate::green::{GreenNode, GreenNodeBuilder, LazyParser, RawSyntaxKind};
 use crate::token_set::TokenSet;
 
-pub const MAX_RECURSION_LEVEL: i32 = 1000;
+pub(crate) const MAX_RECURSION_LEVEL: i32 = 1000;
 const MAX_VARIANTS_SIZE: usize = 10000;
 const MAX_VARIANTS_TO_DISPLAY: usize = 50;
 const MAX_ERROR_TOKEN_TEXT: usize = 20;
@@ -77,11 +77,11 @@ fn bind_all_to_the_right(_: &[RawSyntaxKind], _: bool, _: &TokenTextGetter<'_>) 
 }
 
 /// Leaves preceding trivia outside of the node.
-pub static DEFAULT_LEFT_BINDER: Binder = &bind_all_to_the_left;
+pub(crate) static DEFAULT_LEFT_BINDER: Binder = &bind_all_to_the_left;
 /// Leaves following trivia outside of the node.
-pub static DEFAULT_RIGHT_BINDER: Binder = &bind_all_to_the_right;
+pub(crate) static DEFAULT_RIGHT_BINDER: Binder = &bind_all_to_the_right;
 /// Pulls preceding trivia into the node.
-pub static GREEDY_LEFT_BINDER: Binder = &bind_all_to_the_right;
+pub(crate) static GREEDY_LEFT_BINDER: Binder = &bind_all_to_the_right;
 /// Pulls following trivia into the node.
 pub static GREEDY_RIGHT_BINDER: Binder = &bind_all_to_the_left;
 
@@ -399,7 +399,7 @@ bitflags::bitflags! {
 /// A parsing function as passed around by generated parsers.
 pub type Parser<'a> = &'a dyn Fn(&mut PsiBuilder, i32) -> bool;
 
-pub fn token_advancer(builder: &mut PsiBuilder, _level: i32) -> bool {
+pub(crate) fn token_advancer(builder: &mut PsiBuilder, _level: i32) -> bool {
     if builder.eof() {
         return false;
     }
@@ -595,7 +595,7 @@ impl ErrorState {
 }
 
 /// Builds a lossless green tree from a token stream under the control of a recursive descent
-/// parser. Ports IntelliJ's `PsiBuilderImpl` together with Grammar-Kit's
+/// parser, the counterpart of IntelliJ's `PsiBuilderImpl` together with Grammar-Kit's
 /// `GeneratedParserUtilBase` runtime.
 pub struct PsiBuilder {
     config: &'static PsiBuilderConfig,

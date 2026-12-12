@@ -2,9 +2,8 @@
 
 use std::iter::{Filter, Map};
 
-/// IntelliJ's lazily evaluated search `Query` is an iterator in Rover. These adapters keep the
-/// lazy semantics explicit at call sites ported from Kotlin, where `Iterable` operations would
-/// collect eagerly.
+/// Lazily evaluated search results are plain iterators. These adapters make the laziness
+/// explicit at call sites, so that filtering and mapping a search never collects eagerly.
 pub trait QueryExt: Iterator + Sized {
     fn filter_query<P>(self, condition: P) -> Filter<Self, P>
     where

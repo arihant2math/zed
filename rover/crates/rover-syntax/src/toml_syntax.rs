@@ -137,7 +137,8 @@ impl PartialEq<TomlSyntaxKind> for RawSyntaxKind {
     }
 }
 
-pub const TOML_TRIVIA: TokenSet = TokenSet::new(&[WHITESPACE.raw(), NEWLINE.raw(), COMMENT.raw()]);
+pub(crate) const TOML_TRIVIA: TokenSet =
+    TokenSet::new(&[WHITESPACE.raw(), NEWLINE.raw(), COMMENT.raw()]);
 
 pub const TOML_STRING_LITERALS: TokenSet = TokenSet::new(&[
     BASIC_STRING.raw(),

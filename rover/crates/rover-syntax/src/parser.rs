@@ -393,8 +393,8 @@ pub fn space_existence_type_between_tokens(
     if left_kind == Some(EOL_COMMENT) {
         return SpaceRequirements::MustLineBreak;
     }
-    // A doc comment is a single token here; its first and last leaves in IntelliJ's lazily
-    // parsed doc comment element are doc leaf tokens.
+    // A doc comment matches both as a whole element and by its first and last leaves, which
+    // are doc leaf tokens once the comment is expanded.
     let is_doc_leaf = |kind: Option<SyntaxKind>| {
         kind.is_some_and(|kind| {
             is_doc_comment_leaf_token(kind) || RS_DOC_COMMENTS.contains(kind.raw())
@@ -420,7 +420,7 @@ pub fn space_existence_type_between_tokens(
 
 /// Whether the concatenated texts of `left` and `right` lex back into the same two tokens,
 /// IntelliJ's `LanguageUtil.canStickTokensTogetherByLexer`.
-pub fn can_stick_tokens_together_by_lexer(
+pub(crate) fn can_stick_tokens_together_by_lexer(
     left: &SyntaxElement,
     right: &SyntaxElement,
 ) -> SpaceRequirements {

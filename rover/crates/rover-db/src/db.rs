@@ -34,7 +34,7 @@ use crate::index::{
     erase_file_indexer,
 };
 use crate::macro_overlay::MacroExpansionOverlay;
-use crate::preserved::Rebind;
+use crate::preserved::{PreservedKey, Rebind};
 use crate::relocate::{Relocate, TreeRelocation};
 use crate::revision::DbRevisions;
 use crate::services::ServiceRegistry;
@@ -1482,9 +1482,7 @@ impl RoverDb {
     {
         self.caches.preserved().get_or_compute(
             &self.revisions,
-            ns,
-            owner,
-            content,
+            PreservedKey { ns, owner, content },
             deps,
             compute,
             rebind,
@@ -2137,9 +2135,11 @@ mod tests {
         let get = |(key, content): (NodeKey, u64)| -> u32 {
             let result: Result<u32, ()> = db.caches().preserved().get_or_compute(
                 db.revisions(),
-                NS,
-                key,
-                content,
+                PreservedKey {
+                    ns: NS,
+                    owner: key,
+                    content,
+                },
                 Deps::CARGO,
                 || Ok(next.fetch_add(1, Ordering::Relaxed)),
                 |value, how| rebinds.lock().push((*value, how)),

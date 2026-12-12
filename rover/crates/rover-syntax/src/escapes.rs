@@ -29,7 +29,7 @@ pub fn parse_rust_string_characters(chars: &str) -> (String, Vec<usize>, bool) {
     (out_chars, offsets, success)
 }
 
-pub fn parse_rust_string_characters_into(
+pub(crate) fn parse_rust_string_characters_into(
     chars: &str,
     out_chars: &mut String,
 ) -> (Vec<usize>, bool) {

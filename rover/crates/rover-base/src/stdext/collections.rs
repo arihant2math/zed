@@ -7,19 +7,7 @@ use std::iter::Peekable;
 
 use indexmap::IndexMap;
 use indexmap::map::Entry;
-use rustc_hash::{FxBuildHasher, FxHashMap};
-
-pub fn optimize_list<T>(mut list: Vec<T>) -> Vec<T> {
-    list.shrink_to_fit();
-    list
-}
-
-pub fn replace_trivial_map<K: Eq + Hash, V, S: BuildHasher>(
-    mut map: HashMap<K, V, S>,
-) -> HashMap<K, V, S> {
-    map.shrink_to_fit();
-    map
-}
+use rustc_hash::FxBuildHasher;
 
 const INT_MAX_POWER_OF_TWO: usize = (i32::MAX / 2 + 1) as usize;
 
@@ -33,10 +21,6 @@ pub fn map_capacity(expected_size: usize) -> usize {
         return expected_size + expected_size / 3;
     }
     i32::MAX as usize
-}
-
-pub fn new_hash_map_with_expected_size<K, V>(size: usize) -> FxHashMap<K, V> {
-    FxHashMap::with_capacity_and_hasher(size, FxBuildHasher)
 }
 
 pub const fn make_bit_mask(bit_to_set: u32) -> u32 {

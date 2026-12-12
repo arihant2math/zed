@@ -13,7 +13,7 @@ pub trait RsToolchainProvider: Send + Sync {
 }
 
 #[derive(Debug, Default)]
-pub struct RsLocalToolchainProvider;
+pub(crate) struct RsLocalToolchainProvider;
 
 impl RsToolchainProvider for RsLocalToolchainProvider {
     fn get_toolchain(&self, home_path: &Utf8Path) -> Option<Arc<dyn RsToolchainBase>> {
@@ -22,7 +22,7 @@ impl RsToolchainProvider for RsLocalToolchainProvider {
 }
 
 /// All registered providers, in the order they are queried.
-pub fn toolchain_providers() -> &'static [&'static dyn RsToolchainProvider] {
+pub(crate) fn toolchain_providers() -> &'static [&'static dyn RsToolchainProvider] {
     &[&RsLocalToolchainProvider]
 }
 

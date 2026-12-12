@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/stdext/RsResult.kt
 
-/// Kotlin's `RsResult` mirrors Rust's `Result`, whose combinators (`map`, `map_err`, `and_then`,
-/// `or_else`, `unwrap_or_else`, `ok`, `err`) cover the Kotlin API.
+/// A plain [`Result`]; its combinators (`map`, `map_err`, `and_then`, `or_else`,
+/// `unwrap_or_else`, `ok`, `err`) cover everything callers need.
 pub type RsResult<T, E> = Result<T, E>;
 
 pub trait RsResultExt<T> {

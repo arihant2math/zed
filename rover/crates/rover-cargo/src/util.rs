@@ -6,7 +6,6 @@ pub mod install_utils;
 pub mod parameters_list_lexer;
 pub mod parameters_list_util;
 pub mod rust_crate_util;
-pub mod test_unit_test_rustc_cache_service;
 pub mod toolchain_util;
 pub mod unit_test_rustc_cache_service;
 
@@ -17,6 +16,5 @@ pub use self::install_utils::*;
 pub use self::parameters_list_lexer::*;
 pub use self::parameters_list_util::*;
 pub use self::rust_crate_util::*;
-pub use self::test_unit_test_rustc_cache_service::*;
 pub use self::toolchain_util::*;
 pub use self::unit_test_rustc_cache_service::*;

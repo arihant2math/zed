@@ -951,7 +951,7 @@ fn contextual_keyword_with_rollback(
     false
 }
 
-pub fn parse_macro_argument_lazy(b: &mut PsiBuilder, level: i32) -> bool {
+pub(crate) fn parse_macro_argument_lazy(b: &mut PsiBuilder, level: i32) -> bool {
     parse_token_tree_lazy(b, level, MACRO_ARGUMENT)
 }
 
@@ -990,7 +990,7 @@ pub fn has_proper_token_tree_brace_balance(text: &str) -> bool {
 
 /// Checks that the text of `lexer` starts with `left_brace`, has balanced braces and ends with
 /// the brace closing the first one, IntelliJ's `PsiBuilderUtil.hasProperBraceBalance`.
-pub fn has_proper_brace_balance(
+pub(crate) fn has_proper_brace_balance(
     mut lexer: RsLexer<'_>,
     left_brace: SyntaxKind,
     right_brace: SyntaxKind,
@@ -1019,7 +1019,7 @@ pub fn has_proper_brace_balance(
 
 /// Collapses the block delimited by `left_brace` and `right_brace` into a single lazily parsed
 /// node of `code_block` kind, IntelliJ's `PsiBuilderUtil.parseBlockLazy`.
-pub fn parse_block_lazy(
+pub(crate) fn parse_block_lazy(
     b: &mut PsiBuilder,
     left_brace: SyntaxKind,
     right_brace: SyntaxKind,

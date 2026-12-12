@@ -71,7 +71,7 @@ static SERVICE: LazyLock<RwLock<Arc<dyn UnitTestRustcCacheService>>> =
 
 /// The production implementation: never caches.
 #[derive(Debug, Default)]
-pub struct UnitTestRustcCacheServiceImpl;
+pub(crate) struct UnitTestRustcCacheServiceImpl;
 
 impl UnitTestRustcCacheService for UnitTestRustcCacheServiceImpl {
     fn cached_inner(

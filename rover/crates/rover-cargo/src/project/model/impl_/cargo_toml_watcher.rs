@@ -19,7 +19,7 @@ use super::cargo_event_service::current_time_millis;
 
 /// `org.rust.cargo.lock.update.delay.threshold`: changes of `Cargo.lock` that happen within this
 /// many milliseconds after a `cargo metadata` call are attributed to that call and ignored.
-pub static CARGO_LOCK_UPDATE_DELAY_THRESHOLD: AtomicU64 = AtomicU64::new(5000);
+pub(crate) static CARGO_LOCK_UPDATE_DELAY_THRESHOLD: AtomicU64 = AtomicU64::new(5000);
 
 /// The name of the property changed by a rename.
 pub const PROP_NAME: &str = "name";

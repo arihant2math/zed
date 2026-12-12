@@ -19,6 +19,6 @@ pub mod stubs;
 pub use crate::cache::{CacheKey, CacheNs, CacheOwner, Deps, ProjectCache, drop_in_background};
 pub use crate::db::{AppliedChange, Change, ChangeError, DbSnapshot, RoverDb, StructureChange};
 pub use crate::index::{GlobalSearchScope, IndexNotReady, StubIndex};
-pub use crate::preserved::{PreservedCache, PreservedStats, Rebind};
+pub use crate::preserved::{PreservedCache, PreservedKey, PreservedStats, Rebind};
 pub use crate::relocate::{Relocate, TreeRelocation};
 pub use crate::revision::DbRevisions;

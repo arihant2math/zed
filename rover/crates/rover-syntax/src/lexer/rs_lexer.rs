@@ -418,9 +418,10 @@ impl<'a> Cursor<'a> {
         let ws_end = self.skip_while(self.start, |c| matches!(c, ' ' | '\t' | '\n' | '\r'));
         let line_ws_end = self.skip_while(self.start, is_line_ws);
         if line_ws_end == ws_end
-            && let Some(doc) = self.eol_doc_comment(line_ws_end) {
-                return doc;
-            }
+            && let Some(doc) = self.eol_doc_comment(line_ws_end)
+        {
+            return doc;
+        }
         (WHITE_SPACE, ws_end)
     }
 

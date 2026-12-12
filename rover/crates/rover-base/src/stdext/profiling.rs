@@ -69,7 +69,7 @@ fn measure_time_millis<T>(f: impl FnOnce() -> T) -> (T, u64) {
 
 /// Collects [`Timings`] of several runs and reports their statistics.
 #[derive(Debug, Default)]
-pub struct ListTimings {
+pub(crate) struct ListTimings {
     timings: IndexMap<String, Vec<u64>>,
 }
 
@@ -165,7 +165,7 @@ impl Statistics {
 /// The default wall-clock budget of [`repeat_benchmark`], overridden by the environment variable
 /// [`BENCHMARK_BUDGET_VAR`] (in seconds, `0` disables the budget).
 const DEFAULT_BENCHMARK_BUDGET: Duration = Duration::from_secs(10);
-pub const BENCHMARK_BUDGET_VAR: &str = "ROVER_BENCHMARK_BUDGET_SECS";
+pub(crate) const BENCHMARK_BUDGET_VAR: &str = "ROVER_BENCHMARK_BUDGET_SECS";
 
 fn benchmark_budget() -> Option<Duration> {
     match std::env::var(BENCHMARK_BUDGET_VAR)
@@ -222,7 +222,7 @@ impl Budget {
             && self.start.elapsed() + self.last_iteration > limit
         {
             self.exhausted = true;
-            eprintln!("The benchmark time budget of {limit:?} is exhausted, stopping");
+            tracing::info!("the benchmark time budget of {limit:?} is exhausted, stopping");
         }
         !self.exhausted
     }
@@ -239,12 +239,11 @@ fn repeat_benchmark_internal(
         if !budget.allows_another_iteration() {
             return;
         }
-        eprintln!("{label} #{}", i + 1);
+        tracing::debug!("{label} #{}", i + 1);
         let start = Instant::now();
         timings.add_action(&mut *action);
         budget.last_iteration = start.elapsed();
         timings.print();
-        eprintln!();
     }
 }
 

@@ -43,7 +43,7 @@ pub trait RsToolchainFlavor: Send + Sync {
 }
 
 /// All registered flavors, in the order they are queried.
-pub fn toolchain_flavors() -> &'static [&'static dyn RsToolchainFlavor] {
+pub(crate) fn toolchain_flavors() -> &'static [&'static dyn RsToolchainFlavor] {
     &[
         &CargoToolchainFlavor,
         &RsSysPathToolchainFlavor,

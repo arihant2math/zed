@@ -1,5 +1,3 @@
-//! Ported from intellij-rust: src/test/kotlin/org/rust/lang/doc/RsDocRemoveDecorationTest.kt
-
 use super::*;
 use crate::generated::SyntaxKind::{self, *};
 use crate::green::{GreenElement, GreenNode, GreenToken};

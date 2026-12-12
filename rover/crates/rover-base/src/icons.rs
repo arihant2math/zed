@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum IconKind {
     Rust,
+    Cargo,
     RustFile,
     MainRs,
     ModRs,
@@ -170,6 +171,7 @@ impl RsIcons {
     // Logos
 
     pub const RUST: RsIcon = RsIcon::new(IconKind::Rust);
+    pub const CARGO: RsIcon = RsIcon::new(IconKind::Cargo);
 
     // File types
 

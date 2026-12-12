@@ -186,8 +186,8 @@ impl RsColor {
         RsColor::GeneratedItem,
     ];
 
-    /// The Kotlin enum constant name, used as the highlighting severity in annotator tests
-    /// (`<FUNCTION>main</FUNCTION>`).
+    /// The upper snake case name of the color, used as the highlighting severity in annotator
+    /// tests (`<FUNCTION>main</FUNCTION>`).
     pub const fn name(self) -> &'static str {
         match self {
             RsColor::Variable => "VARIABLE",

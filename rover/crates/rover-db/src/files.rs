@@ -374,7 +374,7 @@ impl<T: Default> DenseSlots<T> {
 type FileSlot = RwLock<Option<Arc<FileData>>>;
 
 /// The default of [`FileStore::set_max_loaded_asts`].
-pub const DEFAULT_MAX_LOADED_ASTS: usize = 32;
+pub(crate) const DEFAULT_MAX_LOADED_ASTS: usize = 32;
 
 /// All files known to the database, in a slot per [`FileId`].
 pub struct FileStore {

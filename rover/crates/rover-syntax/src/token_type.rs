@@ -83,11 +83,6 @@ pub const RS_RAW_LITERALS: TokenSet = token_set_of(&[
     RAW_CSTRING_LITERAL,
 ]);
 
-pub const RS_BYTE_STRING_LITERALS: TokenSet =
-    token_set_of(&[BYTE_STRING_LITERAL, RAW_BYTE_STRING_LITERAL]);
-
-pub const RS_CSTRING_LITERALS: TokenSet = token_set_of(&[CSTRING_LITERAL, RAW_CSTRING_LITERAL]);
-
 pub const RS_ALL_STRING_LITERALS: TokenSet = token_set_of(&[
     STRING_LITERAL,
     BYTE_STRING_LITERAL,

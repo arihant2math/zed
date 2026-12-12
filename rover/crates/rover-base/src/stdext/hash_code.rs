@@ -136,8 +136,8 @@ impl Sha1 {
 
     fn compress(state: &mut [u32; 5], block: &[u8; SHA1_BLOCK_LEN]) {
         let mut w = [0u32; 80];
-        for (word, bytes) in w.iter_mut().zip(block.chunks_exact(4)) {
-            *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        for (word, bytes) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+            *word = u32::from_be_bytes(*bytes);
         }
         for i in 16..80 {
             w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
@@ -180,14 +180,10 @@ impl Sha1 {
             Sha1::compress(&mut self.state, &self.block);
             self.block_len = 0;
         }
-        let mut blocks = bytes.chunks_exact(SHA1_BLOCK_LEN);
-        for block in &mut blocks {
-            Sha1::compress(
-                &mut self.state,
-                block.try_into().expect("invariant: a full block"),
-            );
+        let (blocks, rest) = bytes.as_chunks::<SHA1_BLOCK_LEN>();
+        for block in blocks {
+            Sha1::compress(&mut self.state, block);
         }
-        let rest = blocks.remainder();
         self.block[..rest.len()].copy_from_slice(rest);
         self.block_len = rest.len();
     }
@@ -203,7 +199,7 @@ impl Sha1 {
         debug_assert_eq!(self.block_len, 0);
 
         let mut result = [0; HashCode::ARRAY_LEN];
-        for (bytes, word) in result.chunks_exact_mut(4).zip(self.state) {
+        for (bytes, word) in result.as_chunks_mut::<4>().0.iter_mut().zip(self.state) {
             bytes.copy_from_slice(&word.to_be_bytes());
         }
         result

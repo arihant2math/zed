@@ -128,7 +128,14 @@ impl Rustc {
     ) -> Option<CfgOptions> {
         let output = self
             .create_base_command_line(
-                ["--print", "cfg", "--target", target, "-Z", "unstable-options"],
+                [
+                    "--print",
+                    "cfg",
+                    "--target",
+                    target,
+                    "-Z",
+                    "unstable-options",
+                ],
                 project_directory,
                 [(RUSTC_BOOTSTRAP, "1")],
             )

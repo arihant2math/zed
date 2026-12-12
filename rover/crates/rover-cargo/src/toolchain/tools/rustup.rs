@@ -20,7 +20,7 @@ use super::{NO_ENV, RsTool, RustcExt};
 const QUERY_ENV: [(&str, &str); 1] = [("RUSTUP_AUTO_INSTALL", "0")];
 
 /// The target of `wasm-pack` builds.
-pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
+pub(crate) const WASM_TARGET: &str = "wasm32-unknown-unknown";
 
 pub trait RustupExt {
     fn is_rustup_available(&self) -> bool;
@@ -59,7 +59,7 @@ impl RsTool for Rustup {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct RustupComponent {
+pub(crate) struct RustupComponent {
     pub name: String,
     pub is_installed: bool,
 }
@@ -72,7 +72,7 @@ impl RustupComponent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct RustupTarget {
+pub(crate) struct RustupTarget {
     pub name: String,
     pub is_installed: bool,
 }
