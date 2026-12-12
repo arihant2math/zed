@@ -1,7 +1,7 @@
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use dashmap::DashMap;
 use parking_lot::RwLock;
 use rover_base::constants::is_rust_file;
 use rover_base::ids::FileId;
@@ -10,7 +10,6 @@ use rover_base::vfs::VfsPath;
 use rover_syntax::parser::{Parse, RsFile, parse_file};
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
-use rustc_hash::FxBuildHasher;
 
 use crate::index::SourceRootKind;
 use crate::stubs::{
@@ -292,10 +291,63 @@ impl fmt::Debug for AstLoadGuard {
     }
 }
 
-/// All files known to the database.
-#[derive(Debug, Default)]
+const FIRST_SEGMENT_BITS: u32 = 6;
+const SEGMENTS: usize = (u32::BITS - FIRST_SEGMENT_BITS + 1) as usize;
+
+/// A slot for every `u32` index, allocated on first use in segments of doubling size: finding
+/// the slot of an index takes neither hashing nor locking, and slots never move.
+pub(crate) struct DenseSlots<T> {
+    segments: [OnceLock<Box<[T]>>; SEGMENTS],
+}
+
+impl<T> Default for DenseSlots<T> {
+    fn default() -> DenseSlots<T> {
+        DenseSlots {
+            segments: std::array::from_fn(|_| OnceLock::new()),
+        }
+    }
+}
+
+impl<T: Default> DenseSlots<T> {
+    /// The segment of the slot of `index` and the offset of the slot in the segment.
+    fn position(index: u32) -> (usize, usize) {
+        let index = u64::from(index) + (1 << FIRST_SEGMENT_BITS);
+        let segment = index.ilog2() - FIRST_SEGMENT_BITS;
+        let offset = index - (1 << (segment + FIRST_SEGMENT_BITS));
+        (segment as usize, offset as usize)
+    }
+
+    /// The slot of `index`, `None` if no slot of its segment was used yet.
+    pub(crate) fn get(&self, index: u32) -> Option<&T> {
+        let (segment, offset) = DenseSlots::<T>::position(index);
+        Some(&self.segments[segment].get()?[offset])
+    }
+
+    pub(crate) fn get_or_alloc(&self, index: u32) -> &T {
+        let (segment, offset) = DenseSlots::<T>::position(index);
+        let slots = self.segments[segment].get_or_init(|| {
+            let len = 1usize << (segment as u32 + FIRST_SEGMENT_BITS);
+            (0..len).map(|_| T::default()).collect()
+        });
+        &slots[offset]
+    }
+
+    /// The allocated slots in the order of their indices.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &T> {
+        self.segments
+            .iter()
+            .filter_map(OnceLock::get)
+            .flat_map(|slots| slots.iter())
+    }
+}
+
+type FileSlot = RwLock<Option<Arc<FileData>>>;
+
+/// All files known to the database, in a slot per [`FileId`].
+#[derive(Default)]
 pub struct FileStore {
-    files: DashMap<FileId, Arc<FileData>, FxBuildHasher>,
+    files: DenseSlots<FileSlot>,
+    len: AtomicUsize,
     ast_load_guard: AstLoadGuard,
 }
 
@@ -304,32 +356,37 @@ impl FileStore {
         FileStore::default()
     }
 
+    fn slot(&self, file_id: FileId) -> Option<&FileSlot> {
+        self.files.get(file_id.0)
+    }
+
     pub fn get(&self, file_id: FileId) -> Option<Arc<FileData>> {
-        self.files.get(&file_id).map(|it| it.clone())
+        self.slot(file_id)?.read().clone()
     }
 
     /// Applies `f` to the data of `file_id` without taking a reference to it: shared data of
     /// hot files is accessed by many threads at once.
     pub fn with<R>(&self, file_id: FileId, f: impl FnOnce(&FileData) -> R) -> Option<R> {
-        self.files.get(&file_id).map(|it| f(&it))
+        self.slot(file_id)?.read().as_deref().map(f)
     }
 
     pub fn contains(&self, file_id: FileId) -> bool {
-        self.files.contains_key(&file_id)
+        self.slot(file_id).is_some_and(|slot| slot.read().is_some())
     }
 
     pub fn len(&self) -> usize {
-        self.files.len()
+        self.len.load(Ordering::Relaxed)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
+        self.len() == 0
     }
 
     pub fn file_ids(&self) -> Vec<FileId> {
-        let mut ids: Vec<FileId> = self.files.iter().map(|it| *it.key()).collect();
-        ids.sort_unstable();
-        ids
+        self.files
+            .iter()
+            .filter_map(|slot| slot.read().as_ref().map(|data| data.file_id))
+            .collect()
     }
 
     pub fn ast_load_guard(&self) -> &AstLoadGuard {
@@ -337,19 +394,37 @@ impl FileStore {
     }
 
     pub(crate) fn insert(&self, data: Arc<FileData>) -> Option<Arc<FileData>> {
-        self.files.insert(data.file_id, data)
+        let old = self
+            .files
+            .get_or_alloc(data.file_id.0)
+            .write()
+            .replace(data);
+        if old.is_none() {
+            self.len.fetch_add(1, Ordering::Relaxed);
+        }
+        old
     }
 
     pub(crate) fn remove(&self, file_id: FileId) -> Option<Arc<FileData>> {
-        self.files.remove(&file_id).map(|(_, data)| data)
+        let old = self.slot(file_id)?.write().take();
+        if old.is_some() {
+            self.len.fetch_sub(1, Ordering::Relaxed);
+        }
+        old
     }
 
     /// Inserts `data` unless the file is already known, returning the stored data.
     pub(crate) fn get_or_insert(&self, data: FileData) -> Arc<FileData> {
-        self.files
-            .entry(data.file_id)
-            .or_insert_with(|| Arc::new(data))
-            .clone()
+        let slot = self.files.get_or_alloc(data.file_id.0);
+        if let Some(stored) = &*slot.read() {
+            return stored.clone();
+        }
+        let mut slot = slot.write();
+        if let Some(stored) = &*slot {
+            return stored.clone();
+        }
+        self.len.fetch_add(1, Ordering::Relaxed);
+        slot.insert(Arc::new(data)).clone()
     }
 
     /// The parsed Rust file, subject to the [`AstLoadGuard`].
@@ -373,16 +448,29 @@ impl FileStore {
     }
 
     pub fn is_ast_loaded(&self, file_id: FileId) -> bool {
-        self.get(file_id).is_some_and(|data| data.is_ast_loaded())
+        self.with(file_id, FileData::is_ast_loaded).unwrap_or(false)
     }
 
     /// Drops the syntax trees of `file_id`, keeping its text and stubs.
     pub fn unload_ast(&self, file_id: FileId) {
-        if let Some(mut data) = self.files.get_mut(&file_id)
+        let Some(slot) = self.slot(file_id) else {
+            return;
+        };
+        let mut slot = slot.write();
+        if let Some(data) = &mut *slot
             && data.is_ast_loaded()
         {
             *data = Arc::new(data.without_ast());
         }
+    }
+}
+
+impl fmt::Debug for FileStore {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FileStore")
+            .field("len", &self.len())
+            .field("ast_load_guard", &self.ast_load_guard)
+            .finish()
     }
 }
 
@@ -420,6 +508,74 @@ mod tests {
         let (store, file) = store_with("/Cargo.toml", "[package]\nname = \"a\"\n");
         assert!(store.parse_rust(file).is_none());
         assert_eq!(store.parse_toml(file).unwrap().tables().count(), 1);
+    }
+
+    fn data(file_id: FileId) -> FileData {
+        FileData::new(
+            file_id,
+            VfsPath::new_memory(&format!("/{}.rs", file_id.0)),
+            SourceRootKind::Library,
+            "struct S;".into(),
+        )
+    }
+
+    #[test]
+    fn dense_slots() {
+        let position = DenseSlots::<FileSlot>::position;
+        assert_eq!(position(0), (0, 0));
+        assert_eq!(position(63), (0, 63));
+        assert_eq!(position(64), (1, 0));
+        assert_eq!(position(191), (1, 127));
+        assert_eq!(position(192), (2, 0));
+        assert_eq!(position(u32::MAX), (SEGMENTS - 1, 63));
+
+        let store = FileStore::new();
+        let ids = [0, 5, 63, 64, 192, 100_000].map(FileId);
+        for file_id in ids.into_iter().rev() {
+            assert!(store.insert(Arc::new(data(file_id))).is_none());
+        }
+        assert_eq!(store.len(), ids.len());
+        assert_eq!(store.file_ids(), ids);
+        assert!(!store.contains(FileId(1)));
+        assert!(store.get(FileId(4_000_000)).is_none());
+        assert_eq!(
+            store.with(FileId(192), FileData::file_id),
+            Some(FileId(192))
+        );
+        assert!(store.insert(Arc::new(data(FileId(5)))).is_some());
+        assert_eq!(store.len(), ids.len());
+        assert!(store.remove(FileId(64)).is_some());
+        assert!(store.remove(FileId(64)).is_none());
+        assert!(store.remove(FileId(4_000_000)).is_none());
+        assert_eq!(store.len(), ids.len() - 1);
+        assert!(!store.contains(FileId(64)));
+    }
+
+    #[test]
+    fn concurrent_loads() {
+        let store = FileStore::new();
+        let loaded: Vec<Vec<Arc<FileData>>> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        (0..5000)
+                            .map(|it| {
+                                let file_id = FileId(it * 7);
+                                if let Some(root) = store.with(file_id, FileData::source_root) {
+                                    assert_eq!(root, SourceRootKind::Library);
+                                }
+                                store.get_or_insert(data(file_id))
+                            })
+                            .collect()
+                    })
+                })
+                .collect();
+            threads.into_iter().map(|it| it.join().unwrap()).collect()
+        });
+        assert_eq!(store.len(), 5000);
+        for files in &loaded[1..] {
+            assert!(files.iter().zip(&loaded[0]).all(|(a, b)| Arc::ptr_eq(a, b)));
+        }
     }
 
     #[test]

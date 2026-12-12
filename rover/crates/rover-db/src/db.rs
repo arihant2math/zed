@@ -30,7 +30,7 @@ use crate::events::{
 use crate::files::{FileData, FileKind, FileStore};
 use crate::index::{
     ErasedFileIndexer, FileBasedIndex, FileContent, GlobalSearchScope, IndexEntry, IndexKeyCodec,
-    IndexNotReady, IndexSink, IndexStorage, IndexValueCodec, SourceRootKind, StubIndex,
+    IndexNotReady, IndexScope, IndexSink, IndexStorage, IndexValueCodec, SourceRootKind, StubIndex,
     erase_file_indexer,
 };
 use crate::macro_overlay::MacroExpansionOverlay;
@@ -661,8 +661,11 @@ impl RoverDb {
             if !update.content_changed {
                 if let Some(data) = &update.new {
                     self.files.insert(data.clone());
-                    self.index
-                        .update_file(file_id, std::mem::take(&mut update.entries));
+                    self.index.update_file_in(
+                        file_id,
+                        data.source_root(),
+                        std::mem::take(&mut update.entries),
+                    );
                     self.macro_overlay.file_written(file_id, data.path());
                 }
                 continue;
@@ -693,8 +696,11 @@ impl RoverDb {
             match &update.new {
                 Some(data) => {
                     self.files.insert(data.clone());
-                    self.index
-                        .update_file(file_id, std::mem::take(&mut update.entries));
+                    self.index.update_file_in(
+                        file_id,
+                        data.source_root(),
+                        std::mem::take(&mut update.entries),
+                    );
                     self.macro_overlay.file_written(file_id, data.path());
                     self.macro_overlay.content_written(file_id);
                     applied.changed_files.push(file_id);
@@ -912,7 +918,8 @@ impl RoverDb {
             };
             self.index.clear();
             for (data, entries) in updated {
-                self.index.update_file(data.file_id(), entries);
+                self.index
+                    .update_file_in(data.file_id(), data.source_root(), entries);
                 self.files.insert(data);
             }
             self.revisions.bump_global();
@@ -1132,6 +1139,7 @@ impl RoverDb {
         stub: Option<Arc<StubTree>>,
     ) -> FileId {
         let file_id = self.vfs.intern(path);
+        self.index.set_source_root(file_id, source_root);
         self.files.insert(Arc::new(FileData::new_ephemeral(
             file_id,
             path.clone(),
@@ -1248,11 +1256,11 @@ impl RoverDb {
 
     // Indices
 
-    fn in_scope(&self, scope: &GlobalSearchScope, file_id: FileId) -> bool {
-        match scope {
-            GlobalSearchScope::Files(files) => files.contains(&file_id),
-            _ => scope.contains(file_id, self.source_root(file_id)),
-        }
+    fn index_scope<'a>(
+        &'a self,
+        scope: &'a GlobalSearchScope,
+    ) -> IndexScope<'a, impl Fn(FileId) -> SourceRootKind + 'a> {
+        IndexScope::new(scope, |file_id| self.source_root(file_id))
     }
 
     fn check_index_ready(&self) -> Result<(), IndexNotReady> {
@@ -1261,6 +1269,36 @@ impl RoverDb {
         } else {
             Ok(())
         }
+    }
+
+    /// Feeds the keys of `index` with at least one file in `scope` to `processor`, in no
+    /// particular order, until it returns `false`; the equivalent of
+    /// `StubIndex.processAllKeys`. Returns whether all keys were processed.
+    ///
+    /// `processor` must not modify the indices.
+    pub fn try_stub_index_process_keys<K: IndexKeyCodec, V>(
+        &self,
+        index: &StubIndex<K, V>,
+        scope: &GlobalSearchScope,
+        mut processor: impl FnMut(K) -> bool,
+    ) -> Result<bool, IndexNotReady> {
+        self.check_index_ready()?;
+        Ok(self
+            .index
+            .process_keys(index.id, &self.index_scope(scope), |key| {
+                K::from_index_key(key).is_none_or(&mut processor)
+            }))
+    }
+
+    /// Like [`RoverDb::try_stub_index_process_keys`], but processes no keys in dumb mode.
+    pub fn stub_index_process_keys<K: IndexKeyCodec, V>(
+        &self,
+        index: &StubIndex<K, V>,
+        scope: &GlobalSearchScope,
+        processor: impl FnMut(K) -> bool,
+    ) -> bool {
+        self.try_stub_index_process_keys(index, scope, processor)
+            .unwrap_or(true)
     }
 
     /// The stubs indexed under `key`, the equivalent of `StubIndex.getElements`.
@@ -1273,9 +1311,7 @@ impl RoverDb {
         self.check_index_ready()?;
         Ok(self
             .index
-            .get(index.id, &key.to_index_key(), |file_id| {
-                self.in_scope(scope, file_id)
-            })
+            .get(index.id, &key.to_index_key(), &self.index_scope(scope))
             .into_iter()
             .map(|(file_id, value)| (file_id, StubId::from_index_value(value)))
             .collect())
@@ -1319,9 +1355,7 @@ impl RoverDb {
         self.check_index_ready()?;
         Ok(self
             .index
-            .get(index.id, &key.to_index_key(), |file_id| {
-                self.in_scope(scope, file_id)
-            })
+            .get(index.id, &key.to_index_key(), &self.index_scope(scope))
             .into_iter()
             .map(|(file_id, value)| (file_id, V::from_index_value(value)))
             .collect())
@@ -1348,7 +1382,7 @@ impl RoverDb {
 
     fn all_keys<K: IndexKeyCodec>(&self, index: IndexId, scope: &GlobalSearchScope) -> Vec<K> {
         self.index
-            .all_keys(index, |file_id| self.in_scope(scope, file_id))
+            .all_keys(index, &self.index_scope(scope))
             .iter()
             .filter_map(K::from_index_key)
             .collect()

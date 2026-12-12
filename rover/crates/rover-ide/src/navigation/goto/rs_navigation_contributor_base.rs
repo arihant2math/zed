@@ -16,17 +16,16 @@ pub trait RsNavigationContributorBase {
     /// The index the contributor looks names up in.
     fn index_key(&self) -> StubIndex<SmolStr, RsNode>;
 
+    /// Processes the names of the elements in `scope`, in no particular order.
     fn process_names(
         &self,
         db: &RoverDb,
         scope: &GlobalSearchScope,
         processor: &mut dyn FnMut(&str) -> bool,
     ) {
-        for name in db.stub_index_all_keys(&self.index_key(), &with_macros_scope(scope)) {
-            if !processor(&name) {
-                return;
-            }
-        }
+        db.stub_index_process_keys(&self.index_key(), &with_macros_scope(scope), |name| {
+            processor(&name)
+        });
     }
 
     /// Processes the elements named `name` in `scope`, including the ones expanded from macro

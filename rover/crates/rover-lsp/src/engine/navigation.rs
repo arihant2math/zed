@@ -1,6 +1,8 @@
 //! Navigation: definitions, declarations, type definitions, implementations, usages, symbols
 //! and parent modules.
 
+use std::cmp::Reverse;
+
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{
@@ -24,6 +26,7 @@ use rover_syntax::toml_syntax::{TomlKeySegment, TomlSyntaxKind};
 use rover_toml::resolve::{CargoTomlReference, CargoTomlReferenceContributor};
 use rover_toml::toml::UtilFileIdExt;
 use rustc_hash::FxHashSet;
+use smol_str::SmolStr;
 
 use crate::engine::analysis::{
     navigation_target, reference_range, target_elements, token_at_position,
@@ -272,12 +275,12 @@ pub fn workspace_symbols(db: &RoverDb, query: &str) -> Vec<NavigationTarget> {
         let mut names = Vec::new();
         contributor.process_names(db, &scope, &mut |name| {
             if query.is_empty() || matcher.prefix_matches(name) {
-                names.push(name.to_owned());
+                names.push((Reverse(matcher.matching_degree(name)), SmolStr::new(name)));
             }
             true
         });
-        names.sort_by_key(|name| std::cmp::Reverse(matcher.matching_degree(name)));
-        for name in names {
+        names.sort_unstable();
+        for (_, name) in names {
             contributor.process_elements_with_name(db, &name, &scope, &mut |element| {
                 let element = AnyRsElement::from(element);
                 if seen.insert(element.node_key())
