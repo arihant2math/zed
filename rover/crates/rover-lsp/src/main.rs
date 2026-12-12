@@ -6,6 +6,10 @@ use rover_db::RoverDb;
 use rover_lsp::{Connection, RoverEngine, ServerOptions};
 use tracing_subscriber::EnvFilter;
 
+#[cfg(all(feature = "jemalloc", not(target_env = "msvc")))]
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 const USAGE: &str = "\
 Usage: rover-lsp [--stdio | --print-config-schema]
 

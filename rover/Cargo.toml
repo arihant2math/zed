@@ -49,6 +49,7 @@ toml = { version = "0.9.8", default-features = false, features = ["std", "serde"
 toml_edit = { version = "0.22.27", default-features = false, features = ["parse", "display"] }
 md-5 = "0.10.6"
 sha2 = "0.10.9"
+tikv-jemallocator = "0.7.0"
 
 [workspace.lints.cargo]
 unused_dependencies = "allow"

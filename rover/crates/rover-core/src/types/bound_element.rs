@@ -6,12 +6,11 @@ use std::hash::{Hash, Hasher};
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsTypeAlias;
-use triomphe::Arc;
 
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode};
 use crate::psi::ext::{RsGenericDeclaration, RsGenericDeclarationExt};
 use crate::types::consts::const_::{Const, CtConstParameter};
-use crate::types::substitution::{FxIndexMap, Substitution, unordered_map_hash};
+use crate::types::substitution::{FxIndexMap, SharedMap, Substitution, unordered_map_hash};
 use crate::types::ty::ty::{
     Ty, TyTypeParameter, TypeFoldable, TypeFolder, TypeVisitable, TypeVisitor,
 };
@@ -27,7 +26,7 @@ pub struct BoundElement<E> {
     pub subst: Substitution,
     /// Associated type bindings, e.g. for `trait Trait { type Item; }` used as
     /// `Trait<Item=u8>`, `assoc` maps `Item` to `u8`.
-    pub assoc: Arc<FxIndexMap<PsiNode<RsTypeAlias>, Ty>>,
+    pub assoc: SharedMap<PsiNode<RsTypeAlias>, Ty>,
 }
 
 impl<E> BoundElement<E> {
@@ -36,7 +35,11 @@ impl<E> BoundElement<E> {
     }
 
     pub fn with_subst(element: E, subst: Substitution) -> BoundElement<E> {
-        BoundElement::with_subst_and_assoc(element, subst, FxIndexMap::default())
+        BoundElement {
+            element,
+            subst,
+            assoc: SharedMap::empty(),
+        }
     }
 
     pub fn with_subst_and_assoc(
@@ -47,7 +50,7 @@ impl<E> BoundElement<E> {
         BoundElement {
             element,
             subst,
-            assoc: Arc::new(assoc),
+            assoc: SharedMap::from(assoc),
         }
     }
 
@@ -165,12 +168,11 @@ impl<E: Clone> TypeFoldable for BoundElement<E> {
         BoundElement {
             element: self.element.clone(),
             subst: self.subst.fold_values(folder),
-            assoc: Arc::new(
-                self.assoc
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.fold_with(folder)))
-                    .collect(),
-            ),
+            assoc: self
+                .assoc
+                .iter()
+                .map(|(key, value)| (key.clone(), value.fold_with(folder)))
+                .collect(),
         }
     }
 }
@@ -221,6 +223,12 @@ mod tests {
         assert_eq!(stub, ast);
         assert_eq!(hash_of(&stub), hash_of(&ast));
         assert_ne!(stub, BoundElement::new(first_ast::<RsTraitItem>(&db, file)));
+        assert!(stub.assoc.ptr_eq(&SharedMap::empty()));
+        assert!(
+            BoundElement::with_subst_and_assoc(stub.element, stub.subst, FxIndexMap::default())
+                .assoc
+                .ptr_eq(&SharedMap::empty())
+        );
 
         let item = BoundElement::new(AnyRsItemElement::from(first_stub::<RsStructItem>(
             &db, file,

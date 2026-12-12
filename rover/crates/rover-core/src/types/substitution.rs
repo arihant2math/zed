@@ -2,12 +2,13 @@
 //!
 //! Substitutions: bindings of type, lifetime and const parameters to their actual values.
 
+use std::fmt;
 use std::hash::{BuildHasher, Hash, Hasher};
-use std::ops::Add;
-use std::sync::LazyLock;
+use std::ops::{Add, Deref};
 
 use indexmap::IndexMap;
 use rover_db::RoverDb;
+use rover_db::relocate::{Relocate, TreeRelocation};
 use rover_syntax::generated::nodes::{RsConstParameter, RsLifetimeParameter, RsTypeParameter};
 use rustc_hash::FxBuildHasher;
 use triomphe::Arc;
@@ -23,22 +24,105 @@ use crate::types::ty::ty::{
 
 pub type FxIndexMap<K, V> = IndexMap<K, V, FxBuildHasher>;
 
+/// An immutable, cheaply cloneable map. The empty map is neither allocated nor reference
+/// counted, so creating, cloning and dropping it costs nothing.
+pub struct SharedMap<K, V>(Option<Arc<FxIndexMap<K, V>>>);
+
+impl<K, V> SharedMap<K, V> {
+    pub const fn empty() -> SharedMap<K, V> {
+        SharedMap(None)
+    }
+
+    /// Whether both maps are the same allocation (or both empty).
+    pub fn ptr_eq(&self, other: &SharedMap<K, V>) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl<K, V> Deref for SharedMap<K, V> {
+    type Target = FxIndexMap<K, V>;
+
+    fn deref(&self) -> &FxIndexMap<K, V> {
+        match &self.0 {
+            Some(map) => map,
+            None => const { &FxIndexMap::with_hasher(FxBuildHasher) },
+        }
+    }
+}
+
+impl<K, V> From<FxIndexMap<K, V>> for SharedMap<K, V> {
+    fn from(map: FxIndexMap<K, V>) -> SharedMap<K, V> {
+        if map.is_empty() {
+            SharedMap(None)
+        } else {
+            SharedMap(Some(Arc::new(map)))
+        }
+    }
+}
+
+impl<K: Hash + Eq, V> FromIterator<(K, V)> for SharedMap<K, V> {
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> SharedMap<K, V> {
+        SharedMap::from(FxIndexMap::from_iter(iter))
+    }
+}
+
+impl<'a, K, V> IntoIterator for &'a SharedMap<K, V> {
+    type Item = (&'a K, &'a V);
+    type IntoIter = indexmap::map::Iter<'a, K, V>;
+
+    fn into_iter(self) -> indexmap::map::Iter<'a, K, V> {
+        self.iter()
+    }
+}
+
+impl<K, V> Clone for SharedMap<K, V> {
+    fn clone(&self) -> SharedMap<K, V> {
+        SharedMap(self.0.clone())
+    }
+}
+
+impl<K, V> Default for SharedMap<K, V> {
+    fn default() -> SharedMap<K, V> {
+        SharedMap::empty()
+    }
+}
+
+impl<K: fmt::Debug, V: fmt::Debug> fmt::Debug for SharedMap<K, V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&**self, f)
+    }
+}
+
+impl<K: Hash + Eq, V: PartialEq> PartialEq for SharedMap<K, V> {
+    fn eq(&self, other: &SharedMap<K, V>) -> bool {
+        self.ptr_eq(other) || **self == **other
+    }
+}
+
+impl<K: Hash + Eq, V: Eq> Eq for SharedMap<K, V> {}
+
+impl<K: Relocate + Hash + Eq, V: Relocate> Relocate for SharedMap<K, V> {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<SharedMap<K, V>> {
+        Some(SharedMap(self.0.relocate(relocation)?))
+    }
+}
+
 /// Bindings of generic parameters to actual arguments, e.g. `T := i32` for `S<i32>` where
 /// `struct S<T>`. The maps are immutable and shared, so cloning a substitution is cheap.
 ///
 /// Only the type bindings take part in equality and hashing.
 #[derive(Debug, Clone)]
 pub struct Substitution {
-    pub type_subst: Arc<FxIndexMap<TyTypeParameter, Ty>>,
-    pub region_subst: Arc<FxIndexMap<ReEarlyBound, Region>>,
-    pub const_subst: Arc<FxIndexMap<CtConstParameter, Const>>,
+    pub type_subst: SharedMap<TyTypeParameter, Ty>,
+    pub region_subst: SharedMap<ReEarlyBound, Region>,
+    pub const_subst: SharedMap<CtConstParameter, Const>,
 }
 
-pub static EMPTY_SUBSTITUTION: LazyLock<Substitution> = LazyLock::new(|| Substitution {
-    type_subst: Arc::new(FxIndexMap::default()),
-    region_subst: Arc::new(FxIndexMap::default()),
-    const_subst: Arc::new(FxIndexMap::default()),
-});
+pub static EMPTY_SUBSTITUTION: Substitution = Substitution::empty();
 
 impl Substitution {
     pub fn new(
@@ -47,14 +131,18 @@ impl Substitution {
         const_subst: FxIndexMap<CtConstParameter, Const>,
     ) -> Substitution {
         Substitution {
-            type_subst: share(type_subst, &EMPTY_SUBSTITUTION.type_subst),
-            region_subst: share(region_subst, &EMPTY_SUBSTITUTION.region_subst),
-            const_subst: share(const_subst, &EMPTY_SUBSTITUTION.const_subst),
+            type_subst: SharedMap::from(type_subst),
+            region_subst: SharedMap::from(region_subst),
+            const_subst: SharedMap::from(const_subst),
         }
     }
 
-    pub fn empty() -> Substitution {
-        EMPTY_SUBSTITUTION.clone()
+    pub const fn empty() -> Substitution {
+        Substitution {
+            type_subst: SharedMap::empty(),
+            region_subst: SharedMap::empty(),
+            const_subst: SharedMap::empty(),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -185,12 +273,11 @@ impl Substitution {
         mut transform: impl FnMut(&TyTypeParameter, &Ty) -> TyTypeParameter,
     ) -> Substitution {
         Substitution {
-            type_subst: Arc::new(
-                self.type_subst
-                    .iter()
-                    .map(|(key, value)| (transform(key, value), value.clone()))
-                    .collect(),
-            ),
+            type_subst: self
+                .type_subst
+                .iter()
+                .map(|(key, value)| (transform(key, value), value.clone()))
+                .collect(),
             ..self.clone()
         }
     }
@@ -200,12 +287,11 @@ impl Substitution {
         mut transform: impl FnMut(&TyTypeParameter, &Ty) -> Ty,
     ) -> Substitution {
         Substitution {
-            type_subst: Arc::new(
-                self.type_subst
-                    .iter()
-                    .map(|(key, value)| (key.clone(), transform(key, value)))
-                    .collect(),
-            ),
+            type_subst: self
+                .type_subst
+                .iter()
+                .map(|(key, value)| (key.clone(), transform(key, value)))
+                .collect(),
             ..self.clone()
         }
     }
@@ -215,12 +301,11 @@ impl Substitution {
         mut transform: impl FnMut(&CtConstParameter, &Const) -> CtConstParameter,
     ) -> Substitution {
         Substitution {
-            const_subst: Arc::new(
-                self.const_subst
-                    .iter()
-                    .map(|(key, value)| (transform(key, value), value.clone()))
-                    .collect(),
-            ),
+            const_subst: self
+                .const_subst
+                .iter()
+                .map(|(key, value)| (transform(key, value), value.clone()))
+                .collect(),
             ..self.clone()
         }
     }
@@ -230,22 +315,13 @@ impl Substitution {
         mut transform: impl FnMut(&CtConstParameter, &Const) -> Const,
     ) -> Substitution {
         Substitution {
-            const_subst: Arc::new(
-                self.const_subst
-                    .iter()
-                    .map(|(key, value)| (key.clone(), transform(key, value)))
-                    .collect(),
-            ),
+            const_subst: self
+                .const_subst
+                .iter()
+                .map(|(key, value)| (key.clone(), transform(key, value)))
+                .collect(),
             ..self.clone()
         }
-    }
-}
-
-fn share<K, V>(map: FxIndexMap<K, V>, empty: &Arc<FxIndexMap<K, V>>) -> Arc<FxIndexMap<K, V>> {
-    if map.is_empty() {
-        empty.clone()
-    } else {
-        Arc::new(map)
     }
 }
 
@@ -259,9 +335,9 @@ fn zip_values<K: Hash + Eq, V: Clone>(
 }
 
 fn merge_maps<K: Hash + Eq + Clone, V: Clone>(
-    map1: &Arc<FxIndexMap<K, V>>,
-    map2: &Arc<FxIndexMap<K, V>>,
-) -> Arc<FxIndexMap<K, V>> {
+    map1: &SharedMap<K, V>,
+    map2: &SharedMap<K, V>,
+) -> SharedMap<K, V> {
     if map1.is_empty() {
         map2.clone()
     } else if map2.is_empty() {
@@ -271,7 +347,7 @@ fn merge_maps<K: Hash + Eq + Clone, V: Clone>(
             FxIndexMap::with_capacity_and_hasher(map1.len() + map2.len(), FxBuildHasher);
         merged.extend(map1.iter().map(|(k, v)| (k.clone(), v.clone())));
         merged.extend(map2.iter().map(|(k, v)| (k.clone(), v.clone())));
-        Arc::new(merged)
+        SharedMap::from(merged)
     }
 }
 
@@ -304,7 +380,7 @@ impl Add for Substitution {
 
 impl PartialEq for Substitution {
     fn eq(&self, other: &Substitution) -> bool {
-        Arc::ptr_eq(&self.type_subst, &other.type_subst) || self.type_subst == other.type_subst
+        self.type_subst == other.type_subst
     }
 }
 
@@ -409,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_substitutions_share_maps() {
+    fn empty_substitutions_do_not_allocate() {
         let a = Substitution::empty();
         let b = Substitution::new(
             FxIndexMap::default(),
@@ -417,9 +493,18 @@ mod tests {
             FxIndexMap::default(),
         );
         assert!(a.is_empty());
-        assert!(Arc::ptr_eq(&a.type_subst, &b.type_subst));
+        assert!(b.type_subst.0.is_none() && b.region_subst.0.is_none());
+        assert!(b.const_subst.0.is_none());
+        assert!(a.type_subst.ptr_eq(&b.type_subst));
         assert_eq!(a, b);
+        assert_eq!(a, EMPTY_SUBSTITUTION);
         assert_eq!(a.flags(), TypeFlags::empty());
+        assert_eq!(a.types().count(), 0);
+        assert_eq!(hash_of(&a), hash_of(&b));
+
+        let p = params();
+        let merged = &type_subst(&[(&p.t, Ty::bool())]) + &a;
+        assert!(merged.region_subst.0.is_none());
     }
 
     #[test]
@@ -469,10 +554,11 @@ mod tests {
             merged.get_rs_type_parameter(&p.db, t_psi),
             Some(&Ty::char())
         );
-        assert!(Arc::ptr_eq(
-            &(&Substitution::empty() + &first).type_subst,
-            &first.type_subst
-        ));
+        assert!(
+            (&Substitution::empty() + &first)
+                .type_subst
+                .ptr_eq(&first.type_subst)
+        );
 
         assert_eq!(
             first.zip_type_values(&second),
