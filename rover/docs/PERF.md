@@ -1,5 +1,11 @@
 # Rover Performance Profile and Optimization Plan
 
+> **Status:** All of the planned optimizations, including `P01`–`P08`, landed after the
+> Scoreboard v1 (2026-12-11) baseline: the whole `P01`–`P10` set from §4 is merged. The baseline
+> numbers and hotspot analysis below describe the engine *before* those changes and are kept as a
+> record of why each change was made. For current numbers, run `rover/tools/bench/scoreboard.sh`
+> (or `--quick`). Results go to `rover/tools/bench/results/`.
+
 Optimization plan for `rover-lsp` and the `rover/` engine to beat `rust-analyzer` across the head-to-head
 scoreboard (`rover/tools/bench/scoreboard.sh`, Scoreboard v1 in `rover/docs/QA_REALWORLD.md` and
 `rover/tools/bench/results/2026-12-11.md`) while preserving behaviour (97%+ of the ported intellij-rust

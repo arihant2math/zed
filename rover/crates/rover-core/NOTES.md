@@ -1,6 +1,6 @@
 # rover-core integration notes
 
-Naming and shape decisions made while integrating the skeletons.
+Naming and shape decisions that differ from the Kotlin sources.
 
 ## MIR
 - `MirBody` / `MirBasicBlock` stay traits (Kotlin interfaces), but `MirBasicBlock` is not

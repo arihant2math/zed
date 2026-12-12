@@ -1,6 +1,6 @@
 # rover-ide integration notes
 
-Naming and placement decisions made while integrating the package skeletons.
+Naming and placement decisions that differ from the Kotlin sources.
 
 ## Platform APIs added to `framework`
 - `framework::surround`: `Surrounder` / `SurroundDescriptor` (IntelliJ `lang.surroundWith`).
@@ -39,9 +39,12 @@ Naming and placement decisions made while integrating the package skeletons.
 - `runconfig::target::utils` ports only `BuildTarget`; IntelliJ target environments (remote run
   targets, `startProcess`) have no Rover counterpart.
 
-## Shims for missing upstream items
-- `annotator::format::format_parser` (private): stands in for
-  `rover_core::macros::builtin::format_parser` (format string parsing types and
-  `parse_parameters` / `build_parameters` / `check_syntax_errors`, `RsFormatMacroArg::name`).
-- `runconfig::completion::cargo_command_completion_provider::CARGO_ICON` uses `RsIcons::RUST`
-  until `rover_base::icons` gains a Cargo icon.
+## Format strings
+- `annotator::format::format_parser` (private) is the diagnostic parser of format macros: it
+  parses every format specifier (`ParseContext`, `FormatParameter`, `parse_parameters`,
+  `check_syntax_errors`, `build_parameters`, `RsFormatMacroArg::name`) for
+  `RsFormatMacroAnnotator` and its quick fixes.
+- `rover_core::macros::builtin::format_parser` is a different, lighter layer: it only scans
+  format strings for the names they reference and capture (`scan_format_string`,
+  `named_references`, `format_captures`) for name resolution. The two are not duplicates and stay
+  separate.

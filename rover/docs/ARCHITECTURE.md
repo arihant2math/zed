@@ -2,7 +2,7 @@
 
 Rover is a Rust code intelligence engine ported from **intellij-rust** (MIT) and the subset of the **IntelliJ Platform** (Apache-2.0) it depends on, built in pure Rust and integrated into a fork of the **Zed** editor.
 
-This document is binding for all agents working on Rover. Every crate boundary, platform abstraction, data representation, concurrency invariant, cross-layer seam, and integration contract defined here must be followed without unilateral deviation.
+This document describes the implemented architecture and is binding for all work on Rover. Every crate boundary, platform abstraction, data representation, concurrency invariant, cross-layer seam, and integration contract defined here must be followed without unilateral deviation. `rover/README.md` is the maintainer quick start.
 
 ---
 
@@ -13,12 +13,14 @@ Rover lives inside the Zed fork as an independent Cargo workspace under `rover/`
 ```text
 rover/
 ├── Cargo.toml                 # Standalone Cargo workspace (resolver = "2", edition = "2024")
+├── clippy.toml                # Rover's own Clippy config (Zed's root clippy.toml does not apply)
+├── README.md                  # Maintainer quick start
 ├── LICENSE-MIT                # Ported from ~/src/intellij-rust/LICENSE
 ├── NOTICE-APACHE              # Derived from ~/src/intellij-community/NOTICE.txt (Apache-2.0)
-├── docs/
-│   ├── ARCHITECTURE.md        # This document
-│   └── CONVENTIONS.md         # Mechanical Kotlin -> Rust translation rules
-├── plan/                      # Machine-readable crate, mapping, foundation, and phase plans
+├── docs/                      # This document, CONVENTIONS.md and the other design/QA/perf docs
+├── plan/                      # Machine-readable crate, mapping, and task plans
+├── testdata/intellij/         # intellij-rust test corpus extracted to JSON
+├── tools/                     # corpus.sh, qa/ (real-world QA), bench/ (scoreboard vs rust-analyzer)
 └── crates/
     ├── rover-base/            # Core primitives, VFS, RsBundle, compiler-info JSON, cancellation, colors, settings, stdext
     ├── rover-grammar-gen/     # Grammar-Kit BNF -> Rust syntax/AST/parser/PSI-accessor generator
@@ -37,7 +39,8 @@ Layout & licensing rules:
 - **Standard `src/lib.rs` crate roots**: Every library crate in the standalone `rover/` workspace uses standard `src/lib.rs` (required by `~/port/tools/expand.py` and `scaffold.py`), intentionally diverging from Zed's `[lib] path = "<crate>.rs"` guideline. Never create `mod.rs` files anywhere inside `rover/`.
 - `rover/LICENSE-MIT` preserves intellij-rust's MIT license notice.
 - `rover/NOTICE-APACHE` preserves the Apache-2.0 notice for platform concepts derived from IntelliJ Community.
-- **Mandatory traceability header**: Every Rust file that ports one or more Kotlin files (including foundation-implemented files in `F02`–`F14`) MUST start with `//! Ported from intellij-rust: <relative-path>` (one line per ported Kotlin file). The orchestrator (`expand.py`) scans these headers to avoid scheduling duplicate Skeleton/Body tasks.
+- **Mandatory traceability header**: Every Rust file that ports one or more Kotlin files MUST start with `//! Ported from intellij-rust: <relative-path>` (one line per ported Kotlin file). The port tooling (`~/port/tools/expand.py`) scans these headers to know which Kotlin files are already ported. When a ported file is split into submodules, the header stays on the parent `<stem>.rs`.
+- **Lints**: `rover/clippy.toml` is the workspace Clippy configuration; the workspace builds with zero rustc and Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`) and is `cargo fmt` clean.
 
 ---
 
@@ -46,7 +49,7 @@ Layout & licensing rules:
 The 11 crates form a strict DAG (see `rover/plan/crates.json`):
 
 ```text
-rover-grammar-gen (standalone codegen tool; targets F05's pinned syntax ABI)
+rover-grammar-gen (standalone codegen tool; targets rover-syntax's pinned syntax ABI)
 
 rover-base
   └── rover-syntax
@@ -54,10 +57,10 @@ rover-base
               └── rover-db
                     └── rover-core
                           └── rover-ide
-                                └── rover-toml
-                                      ├── rover-lsp
-                                      └── rover-test-harness
-                                            └── rover-tests
+                                ├── rover-toml
+                                │     └── rover-lsp
+                                └── rover-test-harness
+                                      └── rover-tests (also depends on rover-toml)
 ```
 
 ### Why These Exact Crate Boundaries?
@@ -101,7 +104,7 @@ Replaces IntelliJ's `ASTNode` / `TreeElement` / `PsiElement` tree with a custom 
   - Every `StubNodeData` records its `ptr: SyntaxNodePtr` at stub-build time.
   - **`PartialEq`, `Eq`, and `Hash` on `PsiNode<N>` and all `AnyRs*` enums are implemented strictly via `NodeKey`** (`TreeId::from_file(file_id)` + `ptr` in `Stub` mode; `syntax.node_key()` in `Ast` mode). Consequently, `PsiNode::Ast(x) == PsiNode::Stub(x)` and hashes identically **without needing `&RoverDb`**, preventing silent unification, trait-lookup, and cache mismatches.
   - Reading stub-indexed fields reads directly from `db.file_stub(file_id)` **without loading or parsing the full AST**. Calling `.syntax(db)` transparently loads the AST and enforces `AstLoadGuard` (so `stubOnlyResolve` and `stubOnlyTypeInfer` tests fail immediately if code accidentally forces an AST load on another file).
-- **BNF Parser & Accessor Generator (`rover-grammar-gen`)**: Parses `~/src/intellij-rust/src/main/grammars/RustParser.bnf` directly and emits **three independent optional targets** (each runnable separately so `F06`, `F07`, and `F11a` never touch files outside their own scope):
+- **BNF Parser & Accessor Generator (`rover-grammar-gen`)**: Parses `~/src/intellij-rust/src/main/grammars/RustParser.bnf` directly and emits **three independent optional targets** (each runnable separately):
   - `--out-ast rover/crates/rover-syntax/src/generated/`:
     - `syntax_kind.rs` (`SyntaxKind` enum for all tokens, doc tokens, and composite nodes)
     - `nodes.rs` (typed AST wrapper structs with zero-alloc `AstChildren<N>` iterators for repeated children, `extends` sum enums like `RsExpr`/`RsPat`/`RsTypeReference`, and `implements` marker traits)
@@ -111,11 +114,11 @@ Replaces IntelliJ's `ASTNode` / `TreeElement` / `PsiElement` tree with a custom 
   - `--out-psi-accessors rover/crates/rover-core/src/psi/generated_accessors.rs`:
     - Stub-aware child accessors (`fn <child>(&self, db: &RoverDb) -> Option<PsiNode<RsChild>>` and `fn <child>_list(&self, db: &RoverDb) -> Vec<PsiNode<RsChild>>`) on `PsiNode<RsFoo>` for every stubbed rule, dispatching to `StubTree` child iteration in `Stub` mode (zero AST load) and `SyntaxNode` child lookup in `Ast` mode.
 
-Generated files are checked into `rover/crates/` and verified with `cargo run -p rover-grammar-gen -- --check ...`.
+Generated files are checked into `rover/crates/`. They were produced from the upstream `RustParser.bnf` and have since been extended by hand for newer Rust syntax (`safe`/`unsafe extern` items, `#[unsafe(..)]` attributes, `use<..>` precise capturing), so `cargo run -p rover-grammar-gen -- --check ...` now reports them as out of date and they must not be regenerated wholesale (see `rover/README.md`).
 
 ### 3.2 Incremental Query Database (`rover-db`) — Decision: Custom `RoverDb` over `salsa`
 
-**Decision**: Implement a purpose-built incremental query database (`RoverDb`, ~1,200 LOC in `rover-db`) modeled on IntelliJ's modification trackers + `CachedValuesManager` and rust-analyzer's snapshot/cancellation model, rather than using `salsa`.
+**Decision**: A purpose-built incremental query database (`RoverDb` in `rover-db`) modeled on IntelliJ's modification trackers + `CachedValuesManager` and rust-analyzer's snapshot/cancellation model, rather than using `salsa`.
 
 **Justification**:
 1. **Semantic fit with `intellij-rust`**: `intellij-rust`'s incrementality is designed around coarse monotonic modification trackers (`rustStructureModificationTracker` intentionally NOT invalidated by function-body edits), stateful incremental `DefMapService` patching, `CachedValuesManager` with `RecursionManager` cycle breaking, and out-of-process stateful proc-macro expansion.
@@ -204,7 +207,7 @@ IntelliJ-Rust mutates PSI trees in place inside `WriteCommandAction` (`element.r
 - **`SyntaxEditor` (`rover-syntax::syntax_editor`)**: Modeled on `rust-analyzer`'s `syntax_editor`, `SyntaxEditor` accepts chained and nested mutations (`replace`, `delete`, `insert_before`, `insert_after`, `replace_all`) against an immutable tree, rewrites the affected green subtrees structurally, and compiles the result into a single unified non-overlapping `TextEdit` (with optional `reformat`). This eliminates overlapping-range panics across the 449 PSI mutation sites in `rover-ide`.
 - **`PsiTransaction` (`rover-db::edit`)**: Accumulates `TextEdit`s and file operations into a `WorkspaceEdit`. When a multi-step refactoring needs an updated semantic AST mid-flight (e.g., rename + add import), `PsiTransaction::commit_to_db(db)` applies the edits via `db.apply_change`, re-parses incrementally, and re-resolves anchors cleanly. At the LSP boundary, the `WorkspaceEdit` is returned directly to Zed.
 
-### 3.9 Cross-Layer Decoupling Seams (Binding for Skeleton & Body Agents)
+### 3.9 Cross-Layer Decoupling Seams
 
 In `intellij-rust`, a single JVM module allowed a small number of upward calls from lower layers into higher layers. Rover eliminates every upward dependency via these exact seams:
 
@@ -216,8 +219,9 @@ In `intellij-rust`, a single JVM module allowed a small number of upward calls f
 3. **`Processors.kt` (`rover-core::resolve::processors` ↔ `rover-ide::completion`)**:
    - All resolve processors, `filter_completion_variants_by_visibility`, and `should_hide_element_in_completion` live in `rover-core::resolve::processors`.
    - `collect_completion_variants` and `CompletionVariantsCollector` live in `rover-ide::completion::variants_collector`.
-4. **Format-string parsing (`BuiltinMacroExpander` ↔ `RsFormatMacroAnnotator`)**:
-   - Pure `parse_format_parameters` lives in `rover-core::macros::builtin::format_parser`, shared by `BuiltinMacroExpander` (`rover-core`) and `RsFormatMacroAnnotator` (`rover-ide`).
+4. **Format-string parsing (`rover-core` name resolution vs `RsFormatMacroAnnotator`)**:
+   - `rover-core::macros::builtin::format_parser` scans format strings for the arguments and identifiers they reference or capture (`scan_format_string`, `named_references`, `format_captures`), which name resolution needs.
+   - The full specifier parser used for diagnostics (`parse_parameters`, `check_syntax_errors`, `build_parameters`) is private to `rover-ide::annotator::format::format_parser`, next to `RsFormatMacroAnnotator`. The two layers are deliberately separate.
 5. **Cargo ↔ Core/DB/Runconfig (`rover-cargo` ↔ `rover-db`/`rover-core`/`rover-ide`)**:
    - `CargoProjectsService` / `CargoProjectImpl` / `TestCargoProjectsServiceImpl` / `CargoSettingsFilesService` invoke registered `CargoEventListener` callbacks (wired by `RoverDb::events()`) instead of importing `RsPsiManager`, `MacroExpansionManager`, or `ProcMacroServerPool`.
    - `Rustfmt` takes `(edition: Edition, path: &VfsPath, text: &str)` instead of `RsFile`.
@@ -254,15 +258,15 @@ In `intellij-rust`, a single JVM module allowed a small number of upward calls f
 
 ## 5. Dropped & Deferred Areas
 
-Policy: **Never discard engine logic just because it sat behind IntelliJ UI glue.** Every file is evaluated individually — non-UI logic is `port`, user-facing UI panels/dialogs/banners are `defer-ui` (GPUI in Phase 5), and only pure JVM/IntelliJ/Swing plumbing is `drop`.
+Policy: **Never discard engine logic just because it sat behind IntelliJ UI glue.** Every file is evaluated individually — non-UI logic is `port`, user-facing UI panels/dialogs/banners are `defer-ui` (rebuilt in GPUI in `crates/rover_ui`), and only pure JVM/IntelliJ/Swing plumbing is `drop`.
 
 ### Dropped (`action: "drop"` in `mapping_rules.json`)
 - **Sub-plugins**: `clion/`, `debugger/`, `coverage/`, `ml-completion/`, `grazie/`, `js/`, `idea/`, `copyright/`, `intelliLang/`, `duplicates/` — tied to other JetBrains products/plugins.
 - **Build hacks**: `grammar-kit-fake-psi-deps/` — replaced by `rover-grammar-gen`.
 - **Pure IntelliJ Platform Plumbing**: Swing `Configurable`/settings panels (Zed uses JSON settings), IntelliJ `ProgramRunner`/`ExecutionEnvironment`/`RunContentDescriptor`/`Swing` run-config editors (while ALL non-UI `cargo/runconfig/` logic — target/test/bench producers, command configuration, test-arg patching, `CargoTestEventsConverter`, `RsBuildEventsConverter`, build context/result, console link filters, and Cargo CLI completion — is **ported**!), pure `AnAction`/`ToggleAction`/`RunAnythingProvider` menu glue (while ALL non-UI `ide/actions/` logic — join lines, movers, macro expansion, doctest enter handler, playground URL builder, crate creation, rustfmt, build, linter, refresh, GitHub issue formatter — is **ported**!), IntelliJ `WSLDistribution` Java bridge (Zed runs natively inside remote WSL/SSH servers), Jackson serializers (replaced by `serde`), `ModuleType`/ProjectView/FocusMode/TabTitle/DynamicPlugin/Trust/Spellchecker glue, and JUnit4 runners.
 
-### Deferred to GPUI (`action: "defer-ui"` in `mapping_rules.json` — 25 files)
-User-facing interactive UI panels, dialogs, and editor banners deferred to Phase 5 (`crates/rover_ui` in Zed using GPUI), while **100% of their underlying semantic engines, headless `*Ui` interfaces, candidate finders, and `MOCK` test hooks are ported in `rover-ide`**:
+### Rebuilt in GPUI (`action: "defer-ui"` in `mapping_rules.json` — 25 files)
+User-facing interactive UI panels, dialogs, and editor banners are not ported from Kotlin but rebuilt in `crates/rover_ui` (GPUI, see `ZED_INTEGRATION.md` §3), while **100% of their underlying semantic engines, headless `*Ui` interfaces, candidate finders, and `MOCK` test hooks are ported in `rover-ide`**:
 - `cargo/project/toolwindow/*` (Cargo workspace tree & feature toggle panel)
 - `ide/actions/macroExpansion/RsShowMacroExpansionGroup.kt` & `ide/actions/ui/CargoNewCrateDialog.kt` (Macro expansion preview tab & New Cargo Crate modal)
 - `ide/newProject/ui/{RsNewProjectPanel,AddUserTemplateDialog}.kt` (New Rust Project modal)
@@ -271,33 +275,33 @@ User-facing interactive UI panels, dialogs, and editor banners deferred to Phase
 - `ide/notifications/{NoCargoProjectNotificationProvider,MissingToolchainNotificationProvider,RsExternalLinterSlowRunNotifier}.kt` (Editor banner notifications)
 - Pure Swing refactoring dialogs: `RsChangeSignatureDialog`, `ExtractFunctionParameterTablePanel`, `RsInlineFunctionDialog`, `RsInlineTypeAliasDialog`, `RsInlineValueDialog`, `RsMoveTopLevelItemsDialog`, `RsMoveFilesOrDirectoriesDialog`, `RsMoveMemberSelection`, `RsSuggestedRefactoringUI`, `RsInPlaceVariableIntroducer`.
 
-### Deferred to Performance & Integration Phase (`action: "defer"` — 34 test files)
-Slow/benchmark and real-toolchain integration tests (`org/rustPerformanceTests/*`, `org/rustSlowTests/*` including `cargo/runconfig/` and `RsBuildActionTest`) are deferred to Phase 6 (Integration & Performance QA).
+### Slow & Performance Tests (`action: "defer"` — 34 test files)
+Slow/benchmark and real-toolchain integration tests (`org/rustPerformanceTests/*`, `org/rustSlowTests/*` including `cargo/runconfig/` and `RsBuildActionTest`) were deferred during the main port. Their extracted cases live in `rover/testdata/intellij/` and run with the rest of the corpus; because `rustSlowTests` drive real `cargo`/`rustc` processes and are timing-dependent, they are not used as a regression gate. Real-world performance is measured with `rover/tools/bench/` instead (`PERF.md`).
 
 ---
 
-## 6. Zed Integration Design (Phase 5)
+## 6. Zed Integration
 
-Rover integrates into the Zed fork as an out-of-process LSP binary (`rover-lsp`) plus a thin GPUI extension crate (`crates/rover_ui`):
+Rover integrates into the Zed fork as an out-of-process LSP binary (`rover-lsp`) plus a thin GPUI extension crate (`crates/rover_ui`). `ZED_INTEGRATION.md` is the detailed reference; this section summarizes the design:
 
 1. **Why out-of-process `rover-lsp`?**
    - Isolates heavy analysis memory/CPU and proc-macro child processes from Zed's GPUI render thread.
    - Keeps `rover/` completely independent of GPUI (fast builds, headless testing, reusable standalone server).
 2. **LSP Adapter & Settings in Zed (Rust + TOML)**:
-   - Register `RoverLspAdapter` (server name `"rover"`) for **both** `Rust` (`crates/languages/src/rust.rs`) and `TOML` (filtering to `Cargo.toml` / `.cargo/config.toml` or workspace manifests so `rover-toml` receives `Cargo.toml` buffers!).
-   - Configure `assets/settings/default.json` so `rover` replaces `rust-analyzer` by default without launching both servers simultaneously:
+   - `RoverLspAdapter` (`crates/languages/src/rover.rs`, server name `"rover"`) is registered in `crates/languages/src/lib.rs` for **both** `Rust` and `TOML` (`rover-lsp` only analyzes Cargo/Rust manifests among TOML files, so `rover-toml` receives `Cargo.toml` buffers). It delegates the Rust-specific presentation hooks (`process_diagnostics`, `diagnostic_message_to_markdown`, `label_for_completion`, `label_for_symbol`, `client_command`) directly to the unit struct `RustLspAdapter`, so the upstream `crates/languages/src/rust.rs` diff stays at a few lines (`is_opt_in_for` and `lsp_task_sources`).
+   - `assets/settings/default.json` makes `rover` replace `rust-analyzer` by default without launching both servers simultaneously:
      ```json
      "Rust": { "language_servers": ["rover", "!rust-analyzer", "..."] },
      "TOML": { "language_servers": ["rover", "..."] }
      ```
      Users can opt back into `rust-analyzer` via standard Zed `language_servers` settings.
-   - **`rover-lsp` binary discovery & packaging**: Lookup order in `RoverLspAdapter`: (1) `ROVER_LSP_PATH` environment variable, (2) sibling binary next to `zed` / `remote_server` executable (packaged alongside both local Zed and Zed's `remote_server`), (3) `rover-lsp` in `PATH`.
-   - **Semantic token legend**: Align `crates/languages/src/rust/semantic_token_rules.json` with `rover-lsp`'s `RsColor` semantic token types/modifiers so highlighting themes render identically.
+   - **`rover-lsp` binary discovery & packaging**: Lookup order in `RoverLspAdapter` (after the `lsp.rover.binary.path` setting): (1) `ROVER_LSP_PATH` environment variable, (2) sibling binary next to `zed` / `remote_server` executable (packaged alongside both local Zed and Zed's `remote_server`), (3) in debug builds, `rover/target/{release,debug}/rover-lsp` of a source checkout, (4) `rover-lsp` in `PATH`.
+   - **Semantic token legend**: `crates/grammars/src/rust/semantic_token_rules.json` is aligned with `rover-lsp`'s `RsColor` semantic token types/modifiers so highlighting themes render identically.
 3. **Standard LSP 3.17 + Zed's Existing Rust Extensions**:
    - Full LSP 3.17 coverage: Diagnostics, Completion + Resolve, Hover, Signature Help, Definition / Type Definition / Implementation / References, Document Highlights, Document & Workspace Symbols, Code Actions, Code Lens, Formatting / Range / On-Type Formatting, Rename + Prepare Rename, Folding Ranges, Selection Ranges, Semantic Tokens, Inlay Hints, and Call Hierarchy.
-   - **Reuse Zed's existing Rust LSP extension methods & UI**: `rover-lsp` natively implements `rust-analyzer/expandMacro`, `experimental/parentModule`, `experimental/externalDocs`, `experimental/runnables` (backed by our ported `rover-ide::runconfig` producers & Zed's native Tasks!), `rust-analyzer/{run,cancel,clear}Flycheck`, and `experimental/serverStatus`. Generalize `crates/editor/src/rust_analyzer_ext.rs` and `crates/project/src/lsp_store/rust_analyzer_ext.rs` (currently hardcoded to `RUST_ANALYZER_NAME`) to match both `"rover"` and `"rust-analyzer"`.
+   - **Reuse Zed's existing Rust LSP extension methods & UI**: `rover-lsp` natively implements `rust-analyzer/expandMacro`, `experimental/parentModule`, `experimental/externalDocs`, `experimental/runnables` (backed by our ported `rover-ide::runconfig` producers & Zed's native Tasks!), `rust-analyzer/{run,cancel,clear}Flycheck`, and `experimental/serverStatus`. `crates/editor/src/rust_analyzer_ext.rs` and `crates/project/src/lsp_store/rust_analyzer_ext.rs` match both `"rover"` and `"rust-analyzer"`.
 4. **Remote SSH/WSL/Docker Proxy + Custom `rover/*` Extensions (`crates/rover_ui`)**:
-   - **Generic remote RPC proxy**: Zed's `LspStore` requires explicit `rpc::proto` definitions for every custom LSP method to work over SSH/WSL/Docker remote connections. Add ONE generic `proto::LspExtCustomRequest { project_id, language_server_id, method, params_json }` (and response `proto::LspExtCustomResponse { result_json }`) in `crates/proto` + `LocalLspStore`/`RemoteLspStore`, automatically proxying ALL `rover/*` custom methods over remote connections!
+   - **Generic remote RPC proxy**: Zed's `LspStore` requires explicit `rpc::proto` definitions for every custom LSP method to work over SSH/WSL/Docker remote connections. ONE generic `proto::LspExtCustomRequest { project_id, language_server_id, method, params_json, is_notification }` (and response `proto::LspExtCustomResponse { result_json }`) in `crates/proto`, handled in `crates/project/src/lsp_store/rover_ext.rs`, proxies ALL `rover/*` custom methods over remote connections.
    - Custom `rover/*` methods (all proxied via `LspExtCustomRequest`):
      - `rover/expandMacro` (single-step & recursive expansion preview in GPUI tab)
      - `rover/gotoSuper` (super trait method / parent module)
@@ -317,7 +321,7 @@ The **738** ported `intellij-rust` test files (and **11,576** extracted test met
 - **Data-Driven JSON Corpus Runner (`rover-test-harness::json_runner`)**: `rover/testdata/intellij/INDEX.md` already contains **11,576** extracted test methods from 694 Kotlin files, of which **91.7% (10,619)** are fully literal! `rover-test-harness` includes a data-driven JSON runner executing those 10,619 literal tests directly from `rover/testdata/intellij/*.json`, reserving hand-porting for the remaining ~8.3% non-literal tests and custom test bases.
 - **638 External Golden Fixtures (`rover-test-harness::golden`)**: Loads external `.rs`/`.txt` golden fixtures directly from `~/src/intellij-rust/src/test/resources/` (226 MIR, 185 Parser, 58 Lexer, 58 Runconfig producer, 38 Formatter, 30 Folding, 28 Move, 6 Typing, 5 Stub, 3 Annotator) and provides IntelliJ-compatible PSI tree `.txt`, lexer `.txt`, stub `.txt`, and MIR dump serializers.
 - **Process-Global `PrebuiltStdlib` & Proc-Macro Cache (`rover-test-harness::stdlib_cache`)**: Parses and stub-indexes Rust `core`/`alloc`/`std` **once per test binary** inside `LazyLock<Arc<PrebuiltStdlib>>` and mounts it read-only into each test's `RoverDb` in <1 ms (avoiding 568x stdlib re-indexing!), and pre-builds `~/src/intellij-rust/testData/test-proc-macros` once per test binary for `WithProcMacro*` descriptors.
-- **Pre-Body Decoupling & Phase 3 Wiring**: Because `F14-test-harness` runs before Phase 2 Body tasks complete, `rover-test-harness` invokes semantic/IDE passes through a pluggable `TestEngineHooks` trait. Immediately after Phase 2 Body tasks complete, Phase 3 begins with wiring tasks (`W-harness-wiring` and `W-lsp-wiring`) plugging the concrete `CrateGraphService`, `DefMapService`, `MacroExpansionManager`, `RsInferenceContext`, `rover-ide`, and `rover-toml` implementations into `TestEngineHooks` and `rover-lsp/src/handlers.rs`.
+- **Engine Decoupling via `TestEngineHooks`**: `rover-test-harness` does not depend on `rover-toml` and invokes semantic/IDE passes through the pluggable `TestEngineHooks` trait (`hooks.rs`; the default `UnwiredEngine` makes every engine operation unavailable). `rover-tests` implements it with `RoverEngine` (`rover-tests/src/engine.rs`), which plugs in the concrete `CrateGraphService`, `DefMapService`, `MacroExpansionManager`, `RsInferenceContext`, `rover-ide`, and `rover-toml` implementations.
 
 ### Mechanical Fixture Compatibility (`rover-test-harness`)
 - **Inline Markers**: `/*caret*/`, `<caret>`, `<selection>...</selection>`, `//^ [expected_data]`, `//X`, and nested XML highlight tags (`<error descr="...">`, `<warning>`, `<weak_warning>`, `<info>`, `<hint text="..."/>`).

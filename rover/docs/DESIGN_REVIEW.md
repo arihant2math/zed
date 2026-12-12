@@ -1,5 +1,13 @@
 # Rover Design Review
 
+> **Status: Historical (Resolved).** This is the pre-implementation (Phase 0) review of the original
+> design. Every P0 and P1 finding below was resolved in `ARCHITECTURE.md`, `CONVENTIONS.md` and the
+> plan files before implementation started, a few through the alternatives listed in *Chief
+> Architect Revision Response* at the end. For
+> example, `PsiNode<N>` identity is canonical via `NodeKey` and stub-aware child accessors are
+> generated. The present-tense problem statements describe the design as it was then, not the
+> current codebase. `ARCHITECTURE.md` describes the implemented design.
+
 **Scope reviewed**: `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, `rover/plan/{crates,phases,foundation_tasks,mapping_rules}.json`, cross-checked against `~/src/intellij-rust`, `~/port/plan/{inventory,packages}.json`, `rover/testdata/intellij/INDEX.md`, and Zed `crates/`.
 
 **Bottom line**: The high-level crate layering (`rover-base` → `rover-syntax` → `rover-cargo` → `rover-db` → `rover-core` → `rover-ide` → `rover-toml`) and the decision to build a custom `RoverDb` rather than forcing `salsa` are sound. However, the design has **several P0 structural flaws** that will cause immediate deadlocks, cross-package compile failures, silent type-checker corruption, and wasted work if hundreds of parallel agents execute it as written. Every P0 and P1 item below should be resolved in the design docs and plan JSONs before starting Phase 1.

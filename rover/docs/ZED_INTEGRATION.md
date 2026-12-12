@@ -2,7 +2,7 @@
 
 This document specifies how Rover (`rover-lsp`) integrates into the Zed editor fork: binary discovery and lifecycle, settings and switching between `rover` and `rust-analyzer`, remote SSH/WSL/Docker proxying, the full standard + custom LSP protocol surface, and the GPUI UI crate (`crates/rover_ui`) covering every `defer-ui` dialog, panel, popup, banner, and status widget from `intellij-rust`.
 
-This specification complements `rover/docs/ARCHITECTURE.md` (§6) and is binding for Phase 5 (`rover/plan/zed_tasks.json`).
+This specification complements `rover/docs/ARCHITECTURE.md` (§6) and is the reference for the implemented integration. It was written as the plan for tasks `Z01`–`Z16` (`rover/plan/zed_tasks.json`, see §4), all of which landed; the cleanup tasks `C10`/`C11` later shrank the upstream Zed diff and split `crates/rover_ui` into the modules listed in §3.1.
 
 ---
 
@@ -161,7 +161,7 @@ In Zed's remote architecture, `remote_server` (`crates/remote_server/src/headles
 
 - Remote toolchains, `cargo`, `rustc`, `rustup`, `evcxr`, and proc-macro shared libraries execute natively on the remote host (no path translation or WSL JVM bridge needed).
 - Standard LSP 3.17 requests and Zed's existing Rust extensions (`rust-analyzer/expandMacro`, `experimental/parentModule`, `experimental/externalDocs`, `experimental/runnables`, `rust-analyzer/{run,cancel,clear}Flycheck`, `experimental/serverStatus`) already have dedicated `proto::*` definitions in `crates/proto` and work automatically once `crates/editor/src/rust_analyzer_ext.rs` and `crates/project/src/lsp_store/rust_analyzer_ext.rs` accept both `ROVER_SERVER_NAME` and `RUST_ANALYZER_NAME`.
-- **Generic Remote Custom LSP Proxy**: Rather than adding 30 separate protobuf messages for every `rover/*` endpoint, we add ONE generic proxy pair in `crates/proto`:
+- **Generic Remote Custom LSP Proxy**: Rather than adding 30 separate protobuf messages for every `rover/*` endpoint, Rover uses ONE generic proxy pair in `crates/proto`:
   - `crates/proto/proto/lsp.proto`:
     ```protobuf
     message LspExtCustomRequest {
@@ -181,9 +181,9 @@ In Zed's remote architecture, `remote_server` (`crates/remote_server/src/headles
       string params_json = 2;
     }
     ```
-  - `crates/proto/proto/zed.proto`: Add `LspExtCustomRequest lsp_ext_custom_request = 507;` and `LspExtCustomResponse lsp_ext_custom_response = 508;` to `Envelope.payload`.
-  - `crates/proto/proto/lsp.proto` (`UpdateLanguageServer.variant`): Add `CustomNotification custom_notification = 13;`.
-  - `crates/lsp/src/lsp.rs`: Add `LanguageServer::request_raw(&self, method: &str, params: serde_json::Value, timeout: Duration)` (returning `LspRequestFuture<serde_json::Value>`), `notify_raw(&self, method: &str, params: serde_json::Value)`, and `on_raw_notification(&self, method: &'static str, callback)`.
+  - `crates/proto/proto/zed.proto`: `Envelope.payload` carries `LspExtCustomRequest lsp_ext_custom_request = 507;` and `LspExtCustomResponse lsp_ext_custom_response = 508;`.
+  - `crates/proto/proto/lsp.proto` (`UpdateLanguageServer.variant`): `CustomNotification custom_notification = 13;`.
+  - `crates/lsp/src/lsp.rs`: `LanguageServer::request_raw(&self, method: &str, params: serde_json::Value, timeout: Duration)` (returning `LspRequestFuture<serde_json::Value>`), `notify_raw(&self, method: &str, params: serde_json::Value)`, and `on_raw_notification(&self, method: &'static str, callback)`.
   - `crates/project/src/lsp_store/rover_ext.rs`:
     - `LspStore::request_custom<R>(&self, server_id, params, cx)` dispatches locally to `server.request_raw(...)` on `LocalLspStore`, or sends `proto::LspExtCustomRequest` to `upstream_client` on `RemoteLspStore` (handled by `LocalLspStore::handle_lsp_ext_custom_request` on `remote_server`).
     - `LspStore::notify_custom<N>(&self, server_id, params, cx)` dispatches locally or with `is_notification: true`.
@@ -198,14 +198,14 @@ In Zed's remote architecture, `remote_server` (`crates/remote_server/src/headles
 
 | Standard LSP Method | Rover Provider (`rover-ide` / `rover-toml`) | Zed Consumer / Notes |
 |---|---|---|
-| `textDocument/publishDiagnostics` & `textDocument/diagnostic` | 14 annotators, 70+ inspections, TOML inspections, external linter (`cargo check`/`clippy` with `source = "rustc"`) | `RoverLspAdapter::disk_based_diagnostic_sources() = ["rustc"]`, `disk_based_diagnostics_progress_token() = Some("rust-analyzer/flycheck")`; `process_diagnostics` & `diagnostic_message_to_markdown` match `RustLspAdapter` |
-| `textDocument/completion` & `completionItem/resolve` | Rust & TOML completion contributors, auto-import `additionalTextEdits`, snippets, postfix & live templates | `RoverLspAdapter::label_for_completion` reuses Rust signature syntax-highlighting from `crates/languages/src/rust.rs` |
+| `textDocument/publishDiagnostics` & `textDocument/diagnostic` | 14 annotators, 70+ inspections, TOML inspections, external linter (`cargo check`/`clippy` with `source = "rustc"`) | `RoverLspAdapter::disk_based_diagnostic_sources() = ["rustc"]`, `disk_based_diagnostics_progress_token() = Some("rust-analyzer/flycheck")`; `process_diagnostics` & `diagnostic_message_to_markdown` delegate to `RustLspAdapter` |
+| `textDocument/completion` & `completionItem/resolve` | Rust & TOML completion contributors, auto-import `additionalTextEdits`, snippets, postfix & live templates | `RoverLspAdapter::label_for_completion` delegates to `RustLspAdapter::label_for_completion` (Rust signature syntax highlighting) |
 | `textDocument/hover` | `RsDocumentationProvider`, inferred + coerced type display, TOML crate/feature docs | Zed Hover Popover |
 | `textDocument/signatureHelp` | `RsParameterInfoHandler`, `RsGenericParameterInfoHandler`, `RsStructLiteralParameterInfoHandler` | Zed Signature Help popup |
 | `textDocument/definition`, `declaration`, `typeDefinition`, `implementation`, `references` | `resolve2`, `RsImplsLineMarkerProvider`, `RsTraitItemImplLineMarkerProvider`, `FindUsages`, TOML ↔ Rust cross-refs | Zed Go to Definition / Type Def / Impl / References |
 | `textDocument/documentHighlight` | `RsHighlightExitPointsHandler`, `RsHighlightErrorTargetHandler`, read/write symbol highlights | Zed Document Highlights |
 | `textDocument/documentSymbol` | `RsStructureViewModel` (nested modules, structs, enums, traits, impls, fns, consts, macro-expanded filter) | Zed Outline Panel, Outline Modal, Breadcrumbs |
-| `workspace/symbol` | `RsNamedElementIndex` + `RsGotoClassContributor` / `RsGotoSymbolContributor` | Zed Project Symbols Modal (`RoverLspAdapter::label_for_symbol`) |
+| `workspace/symbol` | `RsNamedElementIndex` + `RsGotoClassContributor` / `RsGotoSymbolContributor` | Zed Project Symbols Modal (`RoverLspAdapter::label_for_symbol`, delegating to `RustLspAdapter`) |
 | `textDocument/codeAction` & `codeAction/resolve` | 88 quick fixes, 70+ intentions, `source.organizeImports` (`RsImportOptimizer`), non-interactive refactorings, plus `command`-backed triggers (`rover.triggerRefactoring`) for interactive GPUI modals | Zed Code Actions menu + quick-fix lightbulb |
 | `textDocument/codeLens` & `codeLens/resolve` | `RsImplementationsCodeVisionProvider` (`N implementations`), `RsReferenceCodeVisionProvider` (`N usages`), `CargoFeatureLineMarkerProvider` (`[✓] feat` / `[ ] feat` + `Configure features`), `CargoCrateDocLineMarkerProvider` (`Docs`), recursive-call / runnable lenses | Zed Code Lens (`crates/editor/src/code_lens.rs`) |
 | `textDocument/inlayHint` & `inlayHint/resolve` | `RsInlayTypeHintsProvider`, `RsChainMethodTypeHintsProvider`, `RsInlayParameterHintsProvider`, `RsInlayValueHintsProvider` (range exclusive `..=`) | Zed Inlay Hints cache |
@@ -534,15 +534,19 @@ crates/rover_ui/
 └── src/
     ├── rover_ui.rs             # pub fn init(cx: &mut App) + workspace subscriptions
     ├── protocol.rs             # Typed serde structs mirroring §2.3 rover/* LSP methods
+    ├── protocol/               # cargo, console, editing, generate, notifications, refactoring, ssr
     ├── client.rs               # RoverClient helper wrapping LspStore::{request_custom, notify_custom}
     ├── actions.rs              # actions!(rover, [...]) for all commands, panels & refactorings
+    ├── modal_utils.rs          # Shared modal building blocks (cancel, footer, inputs, debounced validation)
     ├── cargo_panel.rs          # §3.2 Cargo Workspace & Features Panel
+    ├── cargo_panel/            # model.rs (tree state), render.rs (GPUI view)
     ├── linter_status.rs        # §3.3 External Linter Status Bar Widget & Slow-Run Popover
     ├── banners.rs              # §3.4 Editor Notification Banners (No Cargo / Toolchain / Stdlib)
     ├── macro_expansion.rs      # §3.5 Macro Expansion Preview & Single-Step Modal
     ├── new_crate_modal.rs      # §3.6 New Cargo Crate Modal
     ├── new_project_modal.rs    # §3.7 New Rust Project & Add User Template Modals
     ├── repl_panel.rs           # §3.8 Evcxr Rust REPL Console Panel
+    ├── repl_panel/             # state.rs (session/history), completion.rs, render.rs
     ├── ssr_modal.rs            # §3.16 Structural Search & Replace Modal
     ├── editor_actions.rs       # §3.17 Quick Editor Surfaces (Surround With, Expr Type, Features, Playground...)
     ├── refactoring.rs          # Dispatch table mapping RefactoringKind -> GPUI modal / chooser
@@ -563,9 +567,11 @@ crates/rover_ui/
 - `crates/lsp/src/lsp.rs`: `request_raw`, `notify_raw`, `on_raw_notification`.
 - `crates/project/src/lsp_store.rs`, `rust_analyzer_ext.rs`, new `rover_ext.rs`: Custom proxy + generalized Rust server matching.
 - `crates/language/src/{task_context.rs,language.rs}`: `lsp_task_sources()` default method + `ClientCommand::{OpenUrl, Custom}`.
-- `crates/languages/src/{lib.rs,rust.rs,rover.rs}` + `crates/grammars/src/rust/semantic_token_rules.json` + `assets/settings/default.json`: Register `RoverLspAdapter`.
+- `crates/languages/src/{lib.rs,rust.rs,rover.rs}` + `crates/grammars/src/rust/semantic_token_rules.json` + `assets/settings/default.json`: Register `RoverLspAdapter`. `rover.rs` delegates the Rust presentation hooks (`process_diagnostics`, `diagnostic_message_to_markdown`, `label_for_completion`, `label_for_symbol`, `client_command`) to the unit struct `RustLspAdapter`, so `rust.rs` only gains `is_opt_in_for` and `RustContextProvider::lsp_task_sources` (~10 lines).
 - `crates/editor/src/{rust_analyzer_ext.rs,runnables.rs,code_lens.rs}`: Accept `"rover"` alongside `"rust-analyzer"`, query `lsp_task_sources()`, dispatch `ClientCommand::{OpenUrl, Custom}`.
 - `crates/zed/src/{main.rs,zed.rs}` + `Cargo.toml` + `crates/zed/Cargo.toml`: Call `rover_ui::init(cx)` (1 line), register `CargoPanel` & `RustReplPanel` in `initialize_panels` (2 lines), add `RoverNotificationBanner` to pane toolbar (1 line), add `RoverLinterStatusItem` to status bar (1 line).
+
+The GPUI end-to-end tests in `rover_ui.rs` are gated behind `#[cfg(all(test, feature = "test-support"))]`; `crates/rover_ui/Cargo.toml` does not define that feature yet (adding it and its `test-support` dev-dependencies touches the root `Cargo.lock`), so they are not compiled by default.
 
 All modals implement `workspace::ModalView`, compose `ui::Modal` / `ModalHeader` / `ModalFooter`, use `Editor::single_line` for text inputs (inheriting Zed keybindings, clipboard, selection), handle `menu::Cancel` (Esc) and `menu::Confirm` (Enter), and trap focus cleanly.
 
@@ -887,9 +893,9 @@ Covers all remaining non-UI `intellij-rust` features that require lightweight ed
 
 ---
 
-## 4. Implementation Plan & Task Graph (`rover/plan/zed_tasks.json`)
+## 4. Implementation History (`rover/plan/zed_tasks.json`)
 
-The Phase 5 Zed integration is decomposed into **16 tasks (`Z01`–`Z16`)** in `rover/plan/zed_tasks.json` using the same schema as `rover/plan/foundation_tasks.json`.
+The Zed integration was built as **16 tasks (`Z01`–`Z16`)** in `rover/plan/zed_tasks.json` (same schema as `rover/plan/foundation_tasks.json`), all of which landed. The graph is kept as a map of which task introduced which part of the integration.
 
 ### Dependency Graph
 
@@ -909,7 +915,8 @@ Z05-rover-lsp-custom-protocol-and-handlers ────────────�
                                                        Z16-zed-wiring-keymaps-and-e2e-tests
 ```
 
-- **Wave 1 (Parallel)**: `Z01` → `Z02` → `Z03` → `Z04` (Zed LSP/proto/project/languages/editor plumbing) runs in parallel with `Z05` (`rover-lsp` custom protocol handlers).
-- **Wave 2**: `Z06` scaffolds `crates/rover_ui` with shared `protocol.rs`, `client.rs`, `actions.rs`, and empty pre-declared module stubs.
-- **Wave 3 (9-way Parallel)**: `Z07`–`Z15` implement every GPUI panel, modal, popover, banner, and status widget in strictly disjoint files under `crates/rover_ui/src/`.
-- **Wave 4**: `Z16` wires `rover_ui` into `crates/zed`, adds default keybindings, and validates local + remote flows with GPUI `FakeLanguageServer` tests.
+- **Wave 1 (Parallel)**: `Z01` → `Z02` → `Z03` → `Z04` (Zed LSP/proto/project/languages/editor plumbing) ran in parallel with `Z05` (`rover-lsp` custom protocol handlers).
+- **Wave 2**: `Z06` scaffolded `crates/rover_ui` with shared `protocol.rs`, `client.rs`, and `actions.rs`.
+- **Wave 3 (9-way Parallel)**: `Z07`–`Z15` implemented every GPUI panel, modal, popover, banner, and status widget in disjoint files under `crates/rover_ui/src/`.
+- **Wave 4**: `Z16` wired `rover_ui` into `crates/zed`, added default keybindings, and added local + remote GPUI `FakeLanguageServer` tests.
+- **Cleanup**: `C10` replaced the `Z03` free-function extraction in `crates/languages/src/rust.rs` with direct delegation to `RustLspAdapter`; `C11` deduplicated modal helpers into `modal_utils.rs` and split `protocol.rs`, `cargo_panel.rs` and `repl_panel.rs` into submodules.
