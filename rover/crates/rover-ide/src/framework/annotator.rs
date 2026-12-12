@@ -281,10 +281,16 @@ impl AnnotationHolder {
     /// to the editor for the results of a highlighting pass, and without fixes that an annotation
     /// covering the same text already offers.
     pub fn into_annotations(self) -> Vec<Annotation> {
-        let mut annotations = remove_warnings_covered_by_errors(self.annotations);
-        remove_duplicate_fixes(&mut annotations);
-        annotations
+        finish_annotations(self.annotations)
     }
+}
+
+/// The annotations one annotator made in a file, without the ones covered by errors and without
+/// duplicate fixes, see [`AnnotationHolder::into_annotations`].
+pub fn finish_annotations(annotations: Vec<Annotation>) -> Vec<Annotation> {
+    let mut annotations = remove_warnings_covered_by_errors(annotations);
+    remove_duplicate_fixes(&mut annotations);
+    annotations
 }
 
 /// Removes the fixes of an annotation that an annotation covering its range offers under the same
@@ -543,6 +549,19 @@ pub struct ProblemDescriptor {
 }
 
 impl ProblemDescriptor {
+    /// The annotation showing the problem, found by an inspection of `default_severity`.
+    pub fn into_annotation(self, default_severity: HighlightSeverity) -> Annotation {
+        let mut annotation = Annotation::new(
+            self.range,
+            self.highlight_type.severity(default_severity),
+            Some(self.description),
+        );
+        annotation.highlight_kind = Some(self.highlight_type);
+        annotation.after_end_of_line = self.after_end_of_line;
+        annotation.fixes = self.fixes;
+        annotation
+    }
+
     pub fn new(
         range: TextRange,
         description: impl Into<String>,
@@ -896,33 +915,9 @@ pub fn annotate_tree(
     annotators: &[&dyn Annotator],
     holder: &mut AnnotationHolder,
 ) {
-    annotate_tree_inner(db, root, annotators, holder, true);
-}
-
-/// Like [`annotate_tree`], but without highlighting the bodies of macro calls by their
-/// expansions, for callers that run [`RsMacroExpansionHighlightingPass`] themselves.
-///
-/// [`RsMacroExpansionHighlightingPass`]: crate::annotator::RsMacroExpansionHighlightingPass
-pub fn annotate_tree_without_macro_expansions(
-    db: &RoverDb,
-    root: &SyntaxNode,
-    annotators: &[&dyn Annotator],
-    holder: &mut AnnotationHolder,
-) {
-    annotate_tree_inner(db, root, annotators, holder, false);
-}
-
-fn annotate_tree_inner(
-    db: &RoverDb,
-    root: &SyntaxNode,
-    annotators: &[&dyn Annotator],
-    holder: &mut AnnotationHolder,
-    highlight_macro_expansions: bool,
-) {
     holder.session.tree_id = root.tree_id();
     annotate_elements(db, root, annotators, holder);
-    if highlight_macro_expansions
-        && holder.session.expansion_mapper.is_some()
+    if holder.session.expansion_mapper.is_some()
         && let Some(file_id) = root.file_id()
         && let Some(mut pass) = RsMacroExpansionHighlightingPassFactory::default()
             .create_highlighting_pass(db, file_id, Some(root.text_range()))
@@ -1180,19 +1175,215 @@ pub fn annotator_colors(
         .collect()
 }
 
-/// Runs an annotator, logging its panics instead of propagating them, except for
-/// cancellation.
-fn catch_annotator_panic(name: &str, f: impl FnOnce()) {
-    if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(f)) {
-        if Cancelled::is_cancelled_payload(payload.as_ref()) {
-            panic::resume_unwind(payload);
+/// Runs an annotator or an inspection, logging its panics instead of propagating them, except
+/// for cancellation. Returns whether it completed.
+fn catch_annotator_panic(name: &str, f: impl FnOnce()) -> bool {
+    let Err(payload) = panic::catch_unwind(AssertUnwindSafe(f)) else {
+        return true;
+    };
+    if Cancelled::is_cancelled_payload(payload.as_ref()) {
+        panic::resume_unwind(payload);
+    }
+    let message = payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("unknown panic");
+    tracing::warn!("`{name}` failed: {message}");
+    false
+}
+
+/// What an annotator or an inspection reported on the elements a [`FusedPass`] visited.
+#[derive(Debug, Default)]
+pub struct ToolAnnotations {
+    /// The annotations of the elements of the tree, in the order of the elements. The
+    /// annotations of an annotator are not filtered with [`finish_annotations`] yet.
+    pub tree: Vec<Annotation>,
+    /// The annotations of the injected files, in the host file, in the order of the files.
+    pub injected: Vec<Annotation>,
+    /// Whether the tool panicked. A tool that panics is not run on the remaining elements
+    /// of the part of the file being visited.
+    pub failed: bool,
+}
+
+struct AnnotatorRun<'t> {
+    name: &'t str,
+    annotator: &'t dyn Annotator,
+    holder: AnnotationHolder,
+    injected: Vec<Annotation>,
+    failed: bool,
+}
+
+struct InspectionRun<'t> {
+    inspection: &'t dyn LocalInspection,
+    holder: ProblemsHolder,
+    is_file_applicable: Option<bool>,
+    injected: Vec<ProblemDescriptor>,
+    failed: bool,
+}
+
+/// Runs annotators and inspections over the elements of a file in a single traversal, instead
+/// of one traversal per annotator ([`annotate_tree`]) and per inspection ([`inspect_tree`]).
+/// The results of every tool are kept apart, so they are the same as those of separate
+/// traversals.
+///
+/// A file can be visited part by part: [`FusedPass::take`] returns what the tools reported
+/// since the previous call, and the results of a part don't depend on the other parts.
+pub struct FusedPass<'t> {
+    db: &'t RoverDb,
+    annotators: Vec<AnnotatorRun<'t>>,
+    inspections: Vec<InspectionRun<'t>>,
+}
+
+impl<'t> FusedPass<'t> {
+    /// A pass whose tools each run in a session made by `session`, whose tree is the visited
+    /// one.
+    pub fn new(
+        db: &'t RoverDb,
+        annotators: &[(&'t str, &'t dyn Annotator)],
+        inspections: &[&'t dyn LocalInspection],
+        session: impl Fn() -> AnnotationSession,
+    ) -> FusedPass<'t> {
+        FusedPass {
+            db,
+            annotators: annotators
+                .iter()
+                .map(|&(name, annotator)| AnnotatorRun {
+                    name,
+                    annotator,
+                    holder: AnnotationHolder::new(session()),
+                    injected: Vec::new(),
+                    failed: false,
+                })
+                .collect(),
+            inspections: inspections
+                .iter()
+                .map(|&inspection| InspectionRun {
+                    inspection,
+                    holder: ProblemsHolder::new(session()),
+                    is_file_applicable: None,
+                    injected: Vec::new(),
+                    failed: false,
+                })
+                .collect(),
         }
-        let message = payload
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-            .unwrap_or("unknown panic");
-        tracing::warn!("`{name}` failed: {message}");
+    }
+
+    /// Runs every tool that has not panicked on `element`.
+    pub fn visit(&mut self, element: &SyntaxElement) {
+        check_canceled_current();
+        let db = self.db;
+        for run in &mut self.annotators {
+            if run.failed {
+                continue;
+            }
+            run.holder.set_current_element(element.text_range());
+            let holder = &mut run.holder;
+            let annotator = run.annotator;
+            run.failed =
+                !catch_annotator_panic(run.name, || annotator.annotate(db, element, holder));
+        }
+        for run in &mut self.inspections {
+            if run.failed {
+                continue;
+            }
+            let inspection = run.inspection;
+            let mut holder = RsProblemsHolder {
+                holder: &mut run.holder,
+                is_file_applicable: run.is_file_applicable,
+            };
+            let completed = catch_annotator_panic(inspection.short_name(), || {
+                inspection.visit(db, element, &mut holder)
+            });
+            run.is_file_applicable = holder.is_file_applicable;
+            run.failed = !completed;
+        }
+    }
+
+    /// Runs the tools over the file `injected`, whose host is among the visited elements,
+    /// reporting its annotations at the corresponding ranges of the host file, whose text is
+    /// `host_text`.
+    pub fn visit_injected(&mut self, injected: &InjectedFile, host_text: &str) {
+        let tree_id = injected.root().tree_id();
+        let session = |session: &AnnotationSession| AnnotationSession {
+            file_id: session.file_id,
+            tree_id,
+            is_on_the_fly: session.is_on_the_fly,
+            user_data: UserDataMap::new(),
+            expansion_mapper: session.expansion_mapper.clone(),
+        };
+        let mut pass = FusedPass {
+            db: self.db,
+            annotators: self
+                .annotators
+                .iter()
+                .map(|run| AnnotatorRun {
+                    holder: AnnotationHolder::new(session(&run.holder.session)),
+                    injected: Vec::new(),
+                    ..*run
+                })
+                .collect(),
+            inspections: self
+                .inspections
+                .iter()
+                .map(|run| InspectionRun {
+                    holder: ProblemsHolder::new(session(&run.holder.session)),
+                    is_file_applicable: None,
+                    injected: Vec::new(),
+                    ..*run
+                })
+                .collect(),
+        };
+        for element in injected.root().descendants_with_tokens() {
+            pass.visit(&element);
+        }
+        for (run, injected_run) in self.annotators.iter_mut().zip(pass.annotators) {
+            run.failed |= injected_run.failed;
+            if run.failed {
+                continue;
+            }
+            for annotation in injected_run.holder.into_annotations() {
+                run.injected
+                    .extend(patch_injected_annotation(injected, annotation, host_text));
+            }
+        }
+        for (run, injected_run) in self.inspections.iter_mut().zip(pass.inspections) {
+            run.failed |= injected_run.failed;
+            if run.failed {
+                continue;
+            }
+            for mut problem in injected_run.holder.into_problems() {
+                if let Some(range) = injected.injected_to_host(problem.range) {
+                    problem.range = range;
+                    run.injected.push(problem);
+                }
+            }
+        }
+    }
+
+    /// What every tool, the annotators followed by the inspections, reported since the
+    /// previous call. The problems of the inspections are turned into annotations.
+    pub fn take(&mut self) -> Vec<ToolAnnotations> {
+        let annotators = self.annotators.iter_mut().map(|run| ToolAnnotations {
+            tree: std::mem::take(&mut run.holder.annotations),
+            injected: std::mem::take(&mut run.injected),
+            failed: std::mem::take(&mut run.failed),
+        });
+        let inspections = self.inspections.iter_mut().map(|run| {
+            let severity = run.inspection.default_severity();
+            let into_annotations = |problems: Vec<ProblemDescriptor>| {
+                problems
+                    .into_iter()
+                    .map(|problem| problem.into_annotation(severity))
+                    .collect()
+            };
+            ToolAnnotations {
+                tree: into_annotations(std::mem::take(&mut run.holder.problems)),
+                injected: into_annotations(std::mem::take(&mut run.injected)),
+                failed: std::mem::take(&mut run.failed),
+            }
+        });
+        annotators.chain(inspections).collect()
     }
 }
 

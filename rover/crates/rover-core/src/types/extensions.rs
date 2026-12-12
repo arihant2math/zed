@@ -268,6 +268,19 @@ fn cached_for_owner<T: Clone + Send + Sync + 'static>(
     db.cached(key, deps, compute)
 }
 
+/// Like [`cached_for_owner`], but the value outlives the edits of the file of `owner` that
+/// leave `owner` untouched, like [`self_inference_result`].
+fn cached_relocatable_for_owner<T: Relocate + Clone + Send + Sync + 'static>(
+    db: &RoverDb,
+    owner: &AnyRsInferenceContextOwner,
+    ns: CacheNs,
+    compute: impl FnOnce() -> T,
+) -> T {
+    let key = CacheKey::new(ns, owner.node_key());
+    let deps = owner.create_cached_result(db, ()).1;
+    db.cached_relocatable(key, deps, compute)
+}
+
 pub trait ExtensionsRsInferenceContextOwnerExt {
     fn self_inference_result(&self, db: &RoverDb) -> Arc<RsInferenceResult>;
 
@@ -286,7 +299,7 @@ impl ExtensionsRsInferenceContextOwnerExt for AnyRsInferenceContextOwner {
     }
 
     fn borrow_check_result(&self, db: &RoverDb) -> Option<Arc<BorrowCheckResult>> {
-        cached_for_owner(db, self, BORROW_CHECKER_KEY, || {
+        cached_relocatable_for_owner(db, self, BORROW_CHECKER_KEY, || {
             if !self.exists_after_expansion(db) {
                 return None;
             }
@@ -296,7 +309,7 @@ impl ExtensionsRsInferenceContextOwnerExt for AnyRsInferenceContextOwner {
     }
 
     fn mir_borrow_check_result(&self, db: &RoverDb) -> Option<Arc<MirBorrowCheckResult>> {
-        cached_for_owner(db, self, MIR_BORROW_CHECKER_KEY, || {
+        cached_relocatable_for_owner(db, self, MIR_BORROW_CHECKER_KEY, || {
             if !self.exists_after_expansion(db) {
                 return None;
             }
@@ -321,7 +334,7 @@ impl ExtensionsRsInferenceContextOwnerExt for AnyRsInferenceContextOwner {
     }
 
     fn liveness(&self, db: &RoverDb) -> Option<Arc<Liveness>> {
-        cached_for_owner(db, self, LIVENESS_KEY, || {
+        cached_relocatable_for_owner(db, self, LIVENESS_KEY, || {
             if !self.exists_after_expansion(db) {
                 return None;
             }
@@ -591,4 +604,163 @@ impl<T: RsNamedElement> ExtensionsRsNamedElementExt for Option<T> {
 
 fn type_declaration<T: RsNamedElement>(element: &Option<T>) -> Option<AnyRsTypeDeclarationElement> {
     AnyRsTypeDeclarationElement::from_psi_node(element.as_ref()?.psi())
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::ids::FileId;
+    use rover_base::text::{TextRange, TextSize};
+    use rover_db::Change;
+    use rover_syntax::generated::nodes::RsFunction;
+    use rover_syntax::text_edit::TextEdit;
+
+    use super::*;
+    use crate::crate_::CrateGraphService;
+    use crate::crate_::impl_::crate_graph_service_impl::CrateGraphServiceImpl;
+    use crate::psi::element::test_utils::{add_file, db_with_stubs};
+    use crate::psi::rs_psi_manager::RsPsiManager;
+
+    const TEXT: &str = "\
+struct S;
+fn consume(_s: S) {}
+fn edited() {
+    let a = 1;
+}
+fn checked(p: S) {
+    let dead = 1;
+    let s = S;
+    consume(s);
+    consume(s);
+    consume(p);
+    let late: S;
+    consume(late);
+}
+";
+
+    fn setup() -> Arc<RoverDb> {
+        let db = Arc::new(db_with_stubs());
+        RsPsiManager::install(&db);
+        let crate_graph: Arc<dyn CrateGraphService> = Arc::new(CrateGraphServiceImpl::new(&db));
+        db.register_service(crate_graph);
+        db
+    }
+
+    fn function(db: &RoverDb, file: FileId, name: &str) -> AnyRsInferenceContextOwner {
+        let function = db
+            .rust_syntax(file)
+            .unwrap()
+            .descendants()
+            .filter_map(RsFunction::cast)
+            .find(|function| function.syntax().text().starts_with(&format!("fn {name}(")))
+            .unwrap();
+        AnyRsInferenceContextOwner::from_psi_node(PsiNode::new(function).upcast()).unwrap()
+    }
+
+    fn edit(db: &RoverDb, file: FileId, from: &str, to: &str) {
+        let text = db.file_text(file).unwrap();
+        let start = text.find(from).unwrap() as u32;
+        let range = TextRange::at(TextSize::new(start), TextSize::of(from));
+        let change = Change::new()
+            .edit_file(file, TextEdit::replace(range, to))
+            .clone();
+        assert!(!db.apply_change(change).unwrap().rust_structure_changed);
+    }
+
+    /// Asserts that `element` is a node of the current version of `file`.
+    fn assert_current(db: &RoverDb, file: FileId, element: &(impl PsiElement + std::fmt::Debug)) {
+        let node = element.psi().try_syntax(db).unwrap();
+        let root = node.ancestors().last().unwrap();
+        assert_eq!(root.text(), *db.file_text(file).unwrap(), "{element:?} is stale");
+    }
+
+    fn is_cached<T: Clone + Send + Sync + 'static>(
+        db: &RoverDb,
+        owner: &AnyRsInferenceContextOwner,
+        ns: CacheNs,
+    ) -> bool {
+        let key = CacheKey::new(ns, owner.node_key());
+        db.caches().get::<T>(db.revisions(), &key).is_some()
+    }
+
+    #[test]
+    fn dfa_results_follow_edits_of_other_functions() {
+        let db = setup();
+        let file = add_file(&db, "/main.rs", TEXT);
+        let checked = function(&db, file, "checked");
+        let liveness = checked.liveness(&db).unwrap();
+        let borrowck = checked.borrow_check_result(&db).unwrap();
+        checked.mir_borrow_check_result(&db);
+        assert!(!liveness.dead_declarations.is_empty());
+        assert!(!borrowck.uses_of_uninitialized_variable.is_empty());
+
+        edit(&db, file, "let a = 1;", "let a = 100;");
+        let checked = function(&db, file, "checked");
+        assert!(is_cached::<Option<Arc<Liveness>>>(&db, &checked, LIVENESS_KEY));
+        assert!(is_cached::<Option<Arc<BorrowCheckResult>>>(
+            &db,
+            &checked,
+            BORROW_CHECKER_KEY
+        ));
+        assert!(is_cached::<Option<Arc<MirBorrowCheckResult>>>(
+            &db,
+            &checked,
+            MIR_BORROW_CHECKER_KEY
+        ));
+
+        let liveness = checked.liveness(&db).unwrap();
+        let fresh = LivenessContext::build_for(&db, &checked).unwrap().check();
+        assert_eq!(*liveness, fresh);
+        for dead in &liveness.dead_declarations {
+            assert_current(&db, file, &dead.binding);
+        }
+        for (binding, usages) in &liveness.last_usages {
+            assert_current(&db, file, binding);
+            for usage in usages {
+                assert_current(&db, file, usage);
+            }
+        }
+
+        let borrowck = checked.borrow_check_result(&db).unwrap();
+        let fresh = BorrowCheckContext::build_for(&db, &checked).unwrap().check();
+        assert_eq!(borrowck.uses_of_moved_value, fresh.uses_of_moved_value);
+        assert_eq!(
+            borrowck.uses_of_uninitialized_variable,
+            fresh.uses_of_uninitialized_variable
+        );
+        assert_eq!(borrowck.move_errors, fresh.move_errors);
+        for error in &borrowck.uses_of_moved_value {
+            assert_current(&db, file, &error.use_);
+            assert_current(&db, file, &error.move_.element);
+        }
+        for error in &borrowck.uses_of_uninitialized_variable {
+            assert_current(&db, file, &error.use_);
+        }
+
+        let mir_borrowck = checked.mir_borrow_check_result(&db);
+        for element in mir_borrowck.iter().flat_map(|result| {
+            result
+                .uses_of_moved_value
+                .iter()
+                .chain(&result.uses_of_uninitialized_variable)
+        }) {
+            assert_current(&db, file, element);
+        }
+    }
+
+    #[test]
+    fn dfa_results_of_an_edited_function_are_recomputed() {
+        let db = setup();
+        let file = add_file(&db, "/main.rs", TEXT);
+        let checked = function(&db, file, "checked");
+        assert_eq!(checked.liveness(&db).unwrap().dead_declarations.len(), 1);
+
+        edit(&db, file, "consume(p);", "consume(p);\n    let w = 2;");
+        let checked = function(&db, file, "checked");
+        assert!(!is_cached::<Option<Arc<Liveness>>>(&db, &checked, LIVENESS_KEY));
+        let liveness = checked.liveness(&db).unwrap();
+        assert_eq!(liveness.dead_declarations.len(), 2);
+        for dead in &liveness.dead_declarations {
+            assert_current(&db, file, &dead.binding);
+        }
+    }
 }

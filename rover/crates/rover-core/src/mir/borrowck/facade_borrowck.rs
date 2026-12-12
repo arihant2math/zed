@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rover_db::RoverDb;
+use rover_db::{Relocate, RoverDb, TreeRelocation};
 
 use crate::mir::borrowck::{MirBorrowCheckVisitor, borrows_out_of_scope_at_location};
 use crate::mir::dataflow::framework::{
@@ -54,4 +54,18 @@ pub struct MirBorrowCheckResult {
     pub uses_of_uninitialized_variable: Vec<AnyRsElement>,
     pub uses_of_moved_value: Vec<AnyRsElement>,
     pub move_out_while_borrowed_values: Vec<AnyRsElement>,
+}
+
+impl Relocate for MirBorrowCheckResult {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<MirBorrowCheckResult> {
+        Some(MirBorrowCheckResult {
+            uses_of_uninitialized_variable: self
+                .uses_of_uninitialized_variable
+                .relocate(relocation)?,
+            uses_of_moved_value: self.uses_of_moved_value.relocate(relocation)?,
+            move_out_while_borrowed_values: self
+                .move_out_while_borrowed_values
+                .relocate(relocation)?,
+        })
+    }
 }

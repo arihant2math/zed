@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
-use rover_db::RoverDb;
+use rover_db::{Relocate, RoverDb, TreeRelocation};
 use rover_syntax::generated::nodes::{RsBlock, RsExpr, RsPat, RsPatBinding, RsValueParameter};
 use rustc_hash::FxHashMap;
 
@@ -38,6 +38,24 @@ pub struct Liveness {
     /// For each local binding, `last_usages` provides the locations after which the binding
     /// is certainly not accessed during any execution flow of the program.
     pub last_usages: IndexMap<PsiNode<RsPatBinding>, Vec<AnyRsElement>>,
+}
+
+impl Relocate for Liveness {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<Liveness> {
+        Some(Liveness {
+            dead_declarations: self
+                .dead_declarations
+                .iter()
+                .map(|dead| {
+                    Some(DeadDeclaration {
+                        binding: dead.binding.relocate(relocation)?,
+                        kind: dead.kind,
+                    })
+                })
+                .collect::<Option<_>>()?,
+            last_usages: self.last_usages.relocate(relocation)?,
+        })
+    }
 }
 
 pub struct LivenessContext<'db> {

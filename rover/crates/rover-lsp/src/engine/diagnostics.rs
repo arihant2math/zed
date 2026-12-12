@@ -1,21 +1,35 @@
 //! The problems and highlights of a file: syntax errors, annotators, inspections, and the
 //! annotations of macro expansions mapped back to the macro calls.
 
+use std::cell::OnceCell;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
-use rover_db::RoverDb;
-use rover_ide::annotator::{ALL_ANNOTATORS, RsMacroExpansionHighlightingPass};
+use rover_core::injected::{
+    InjectedFile, MultiHostInjector, RsDoctestLanguageInjector, injected_files,
+};
+use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
+use rover_ide::annotator::{
+    ALL_ANNOTATORS, DIAGNOSTIC_ANNOTATORS, RsMacroExpansionHighlightingPass,
+    macro_expansion_problems,
+};
 use rover_ide::framework::{
-    Annotation, AnnotationHolder, AnnotationSession, HighlightSeverity, LocalInspection,
-    ProblemsHolder, annotate_tree_without_macro_expansions, annotator_colors, inspect_tree,
+    Annotation, AnnotationSession, Annotator, FusedPass, HighlightSeverity, LocalInspection,
+    ProblemHighlightType, ProblemsHolder, ToolAnnotations, annotator_colors, finish_annotations,
+    inspect_tree,
 };
 use rover_ide::inspections::ALL_INSPECTIONS;
+use rover_ide::inspections::lints::RsUnusedImportInspection;
 use rover_ide::inspections::rs_local_inspection_tool::RsMacroExpansionMapper;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::red::SyntaxNode;
+use rover_syntax::doc_syntax::rs_doc_comment_element_type::RsDocCommentElementType;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rustc_hash::FxHasher;
+use smol_str::SmolStr;
 
 use crate::engine::analysis::{is_rust_file, rust_root};
 use crate::engine::guarded;
@@ -39,7 +53,12 @@ impl Passes {
     };
 }
 
-/// The annotations of a file, problems and highlights, restricted to `range` if given.
+/// The annotations of a file that can report problems, restricted to `range` if given. The
+/// annotators that only color code don't run.
+///
+/// The annotations of all passes over a whole Rust file are the diagnostics of the file: they
+/// are computed incrementally (see [`cached_rust_annotations`]), carry no fixes, and leave out
+/// silent annotations. Fixes are computed for a range only.
 pub fn annotations(
     db: &RoverDb,
     file_id: FileId,
@@ -47,7 +66,7 @@ pub fn annotations(
     range: Option<TextRange>,
 ) -> Vec<Annotation> {
     let mut annotations = if is_rust_file(db, file_id) {
-        rust_annotations(db, file_id, passes)
+        rust_annotations(db, file_id, passes, range.is_none())
     } else if is_cargo_toml(db, file_id) {
         toml_annotations(db, file_id, passes)
     } else {
@@ -71,11 +90,7 @@ pub fn highlighting_colors(
     root: &SyntaxNode,
 ) -> Vec<(TextRange, RsColor)> {
     let mut colors = annotator_colors(db, file_id, root, ALL_ANNOTATORS);
-    let expansions = guarded("RsMacroExpansionHighlightingPass", || {
-        let mut pass = RsMacroExpansionHighlightingPass::new(file_id, root.text_range());
-        pass.do_collect_information(db);
-        pass.into_results()
-    });
+    let expansions = expansion_annotations(db, file_id, root.text_range());
     colors.extend(
         expansions
             .into_iter()
@@ -115,45 +130,521 @@ fn is_cargo_toml(db: &RoverDb, file_id: FileId) -> bool {
         .is_some_and(|path| path.name() == "Cargo.toml")
 }
 
-fn rust_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annotation> {
+/// The annotations of the macro calls of `range` highlighted by their expansions, `None` if
+/// the pass failed.
+fn expansion_annotations(
+    db: &RoverDb,
+    file_id: FileId,
+    range: TextRange,
+) -> Option<Vec<Annotation>> {
+    guarded("RsMacroExpansionHighlightingPass", || {
+        let mut pass = RsMacroExpansionHighlightingPass::new(file_id, range);
+        pass.do_collect_information(db);
+        pass.into_results()
+    })
+}
+
+/// The syntax errors of a Rust file as annotations.
+fn syntax_error_annotations(db: &RoverDb, file_id: FileId) -> Vec<Annotation> {
+    let Some(parse) = db.parse_rust_file(file_id) else {
+        return Vec::new();
+    };
+    parse
+        .syntax_errors()
+        .iter()
+        .map(|error| {
+            Annotation::new(
+                error.range,
+                HighlightSeverity::Error,
+                Some(error.message.clone()),
+            )
+        })
+        .collect()
+}
+
+/// The annotators and the enabled inspections producing the annotations of Rust files.
+struct Tools {
+    annotators: &'static [(&'static str, &'static dyn Annotator)],
+    /// The inspections whose problems in an item depend only on the item and on the Rust
+    /// structure of the project, so that they can be reused while other items are edited.
+    /// Inspections of the file as a whole only act on its root, which is checked on every
+    /// request.
+    item_inspections: Vec<&'static dyn LocalInspection>,
+    /// The inspections whose problems in an item depend on the code of other items, which
+    /// check the whole file on every request.
+    file_inspections: Vec<&'static dyn LocalInspection>,
+    /// For every enabled inspection, in the order of [`ALL_INSPECTIONS`]: whether it is a file
+    /// inspection, and its index among the item or file inspections.
+    order: Vec<(bool, usize)>,
+}
+
+impl Tools {
+    fn new(passes: Passes) -> Tools {
+        let mut tools = Tools {
+            annotators: if passes.annotators {
+                DIAGNOSTIC_ANNOTATORS
+            } else {
+                &[]
+            },
+            item_inspections: Vec::new(),
+            file_inspections: Vec::new(),
+            order: Vec::new(),
+        };
+        if !passes.inspections {
+            return tools;
+        }
+        for &inspection in ALL_INSPECTIONS {
+            if !inspection.is_enabled_by_default() {
+                continue;
+            }
+            // Whether an import is used depends on the paths of the whole module
+            let is_file_inspection =
+                inspection.short_name() == RsUnusedImportInspection::SHORT_NAME;
+            let inspections = if is_file_inspection {
+                &mut tools.file_inspections
+            } else {
+                &mut tools.item_inspections
+            };
+            tools.order.push((is_file_inspection, inspections.len()));
+            inspections.push(inspection);
+        }
+        tools
+    }
+
+    /// The number of tools run on items: the annotators and the item inspections.
+    fn item_tool_count(&self) -> usize {
+        self.annotators.len() + self.item_inspections.len()
+    }
+
+    /// Identifies the item tools in cache keys.
+    fn item_tools_hash(&self) -> u64 {
+        let mut hasher = FxHasher::default();
+        for (name, _) in self.annotators {
+            name.hash(&mut hasher);
+        }
+        for inspection in &self.item_inspections {
+            inspection.short_name().hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
+    /// The annotations of the file in the order of running the tools one after another over
+    /// the whole file: those of every annotator, then those of macro expansions, then those
+    /// of every inspection. The annotations of a tool that failed anywhere are left out, as
+    /// are the expansions if `expansions` is `None`.
+    fn collect(
+        &self,
+        item_results: Vec<ToolAnnotations>,
+        mut file_results: Vec<ToolAnnotations>,
+        expansions: Option<Vec<Annotation>>,
+        annotations: &mut Vec<Annotation>,
+    ) {
+        let mut item_results = item_results.into_iter();
+        for tool in item_results.by_ref().take(self.annotators.len()) {
+            if !tool.failed {
+                let mut found = tool.tree;
+                found.extend(tool.injected);
+                annotations.extend(finish_annotations(found));
+            }
+        }
+        annotations.extend(expansions.into_iter().flatten());
+        let mut item_results: Vec<ToolAnnotations> = item_results.collect();
+        for &(is_file_inspection, index) in &self.order {
+            let results = if is_file_inspection {
+                &mut file_results
+            } else {
+                &mut item_results
+            };
+            let tool = std::mem::take(&mut results[index]);
+            if !tool.failed {
+                annotations.extend(tool.tree);
+                annotations.extend(tool.injected);
+            }
+        }
+    }
+}
+
+fn rust_annotations(
+    db: &RoverDb,
+    file_id: FileId,
+    passes: Passes,
+    whole_file: bool,
+) -> Vec<Annotation> {
     let Some(root) = rust_root(db, file_id) else {
         return Vec::new();
     };
-    // One mapper for all passes, so that whether the file is enabled by cfg is computed once
+    let tools = Tools::new(passes);
+    // One mapper for all tools, so that whether the file is enabled by cfg is computed once
     let mapper = Arc::new(RsMacroExpansionMapper::new(file_id));
-    let session = || AnnotationSession::new(file_id).with_expansion_mapper(mapper.clone());
+    let tree_id = root.tree_id();
+    let session = || AnnotationSession {
+        tree_id,
+        ..AnnotationSession::new(file_id).with_expansion_mapper(mapper.clone())
+    };
+    if whole_file && passes == Passes::ALL {
+        return cached_rust_annotations(db, file_id, &root, &tools, &session);
+    }
     let mut annotations = Vec::new();
     if passes.annotators {
-        if let Some(parse) = db.parse_rust_file(file_id) {
-            annotations.extend(parse.syntax_errors().iter().map(|error| {
-                Annotation::new(
-                    error.range,
-                    HighlightSeverity::Error,
-                    Some(error.message.clone()),
-                )
-            }));
-        }
-        for (name, annotator) in ALL_ANNOTATORS {
-            let found = guarded(name, || {
-                let mut holder = AnnotationHolder::new(session());
-                annotate_tree_without_macro_expansions(db, &root, &[*annotator], &mut holder);
-                holder.into_annotations()
-            });
-            annotations.extend(found.into_iter().flatten());
-        }
-        let expansions = guarded("RsMacroExpansionHighlightingPass", || {
-            let mut pass = RsMacroExpansionHighlightingPass::new(file_id, root.text_range());
-            pass.do_collect_information(db);
-            pass.into_results()
-        });
-        annotations.extend(expansions.into_iter().flatten());
+        annotations = syntax_error_annotations(db, file_id);
     }
-    if passes.inspections {
-        for inspection in ALL_INSPECTIONS {
-            annotations.extend(inspect(db, &root, *inspection, session));
-        }
-    }
+    uncached_rust_annotations(db, file_id, &root, &tools, &session, &mut annotations);
     annotations
+}
+
+/// Runs all tools over the whole file in one traversal.
+fn uncached_rust_annotations(
+    db: &RoverDb,
+    file_id: FileId,
+    root: &SyntaxNode,
+    tools: &Tools,
+    session: &dyn Fn() -> AnnotationSession,
+    annotations: &mut Vec<Annotation>,
+) {
+    let inspections: Vec<&dyn LocalInspection> = tools
+        .item_inspections
+        .iter()
+        .chain(&tools.file_inspections)
+        .copied()
+        .collect();
+    let mut pass = FusedPass::new(db, tools.annotators, &inspections, session);
+    Injections::new(db, root).visit_subtree(&mut pass, root, None);
+    let mut item_results = pass.take();
+    let file_results = item_results.split_off(tools.item_tool_count());
+    let expansions = if tools.annotators.is_empty() {
+        None
+    } else {
+        expansion_annotations(db, file_id, root.text_range())
+    };
+    tools.collect(item_results, file_results, expansions, annotations);
+}
+
+/// The files injected into the tree of a file, found once a part of the tree that hosts some
+/// is visited.
+struct Injections<'a> {
+    db: &'a RoverDb,
+    root: &'a SyntaxNode,
+    files: OnceCell<Vec<InjectedFile>>,
+    host_text: OnceCell<String>,
+}
+
+impl<'a> Injections<'a> {
+    fn new(db: &'a RoverDb, root: &'a SyntaxNode) -> Injections<'a> {
+        Injections {
+            db,
+            root,
+            files: OnceCell::new(),
+            host_text: OnceCell::new(),
+        }
+    }
+
+    /// Visits `node`, its descendants, and the files injected into them. Within the tree of
+    /// the file, only the elements of `kinds` are visited if given.
+    fn visit_subtree(
+        &self,
+        pass: &mut FusedPass<'_>,
+        node: &SyntaxNode,
+        kinds: Option<&[SyntaxKind]>,
+    ) {
+        let mut hosts_injected_files = false;
+        for element in node.descendants_with_tokens() {
+            let kind = element.kind();
+            hosts_injected_files |= RsDoctestLanguageInjector
+                .elements_to_inject_in()
+                .iter()
+                .any(|it| it.raw() == kind);
+            if kinds.is_none_or(|kinds| kinds.iter().any(|it| it.raw() == kind)) {
+                pass.visit(&element);
+            }
+        }
+        if !hosts_injected_files {
+            return;
+        }
+        let range = node.text_range();
+        let files = self
+            .files
+            .get_or_init(|| injected_files(self.db, self.root));
+        for file in files {
+            if range.contains_range(file.host().text_range()) {
+                let host_text = self.host_text.get_or_init(|| self.root.text());
+                pass.visit_injected(file, host_text);
+            }
+        }
+    }
+}
+
+/// The elements the file inspections inspect: [`RsUnusedImportInspection`] only visits use
+/// items, and checks nothing at the root of the file.
+const FILE_INSPECTION_KINDS: &[SyntaxKind] = &[SyntaxKind::USE_ITEM];
+
+const ITEM_DIAGNOSTICS: CacheNs = CacheNs::new("org.rust.lsp.diagnostics.ITEM_DIAGNOSTICS");
+
+/// The diagnostics of a Rust file: its syntax errors and the annotations
+/// [`uncached_rust_annotations`] finds, without fixes and without silent annotations.
+///
+/// The file is checked item by item, i.e. node by node of the children of its root, and the
+/// annotations of every item are cached until the Rust structure or the Cargo project changes
+/// or an edit touches the item: typing in a function body checks only that function again,
+/// the root with the tokens between the items, and the whole file with the file inspections.
+fn cached_rust_annotations(
+    db: &RoverDb,
+    file_id: FileId,
+    root: &SyntaxNode,
+    tools: &Tools,
+    session: &dyn Fn() -> AnnotationSession,
+) -> Vec<Annotation> {
+    let injections = Injections::new(db, root);
+    // The file inspections run first, as in a traversal of the whole file, where the unused
+    // import inspection walks the whole module at its first `use` item
+    let mut file_results = Vec::new();
+    if !tools.file_inspections.is_empty() {
+        let mut pass = FusedPass::new(db, &[], &tools.file_inspections, session);
+        injections.visit_subtree(&mut pass, root, Some(FILE_INSPECTION_KINDS));
+        file_results = pass.take();
+    }
+    let tools_hash = tools.item_tools_hash();
+    let mut pass = FusedPass::new(db, tools.annotators, &tools.item_inspections, session);
+    let mut found = FileDiagnostics::new(tools.item_tool_count());
+    pass.visit(&SyntaxElement::Node(root.clone()));
+    for child in root.children_with_tokens() {
+        let node = match child {
+            SyntaxElement::Node(node) => node,
+            // The traversal replaces doc comments with their contents
+            SyntaxElement::Token(token) => {
+                match RsDocCommentElementType::contents(&token) {
+                    Some(contents) => injections.visit_subtree(&mut pass, &contents, None),
+                    None => pass.visit(&SyntaxElement::Token(token)),
+                }
+                continue;
+            }
+        };
+        found.merge(pass.take());
+        let key = CacheKey::new(ITEM_DIAGNOSTICS, node.node_key()).with_discriminator(tools_hash);
+        let item = db.cached_relocatable(key, Deps::RUST_STRUCTURE | Deps::CARGO, || {
+            injections.visit_subtree(&mut pass, &node, None);
+            let expansions = if tools.annotators.is_empty() {
+                Some(Vec::new())
+            } else {
+                guarded("RsMacroExpansionHighlightingPass", || {
+                    macro_expansion_problems(db, file_id, root, &node)
+                })
+            };
+            ItemDiagnostics::new(syntax_errors(&node), pass.take(), expansions)
+        });
+        found.add(&item);
+    }
+    found.merge(pass.take());
+
+    let mut annotations = found.syntax_errors;
+    // The macro calls of a file are highlighted from the last one
+    let expansions = found
+        .expansions
+        .map(|items| items.into_iter().rev().flatten().collect());
+    tools.collect(found.tools, file_results, expansions, &mut annotations);
+    annotations.retain(is_kept);
+    annotations
+}
+
+/// The syntax errors of the nodes of the subtree of `node`.
+fn syntax_errors(node: &SyntaxNode) -> Vec<Annotation> {
+    node.descendants()
+        .filter(|node| node.kind() == SyntaxKind::ERROR.raw())
+        .map(|node| {
+            Annotation::new(
+                node.text_range(),
+                HighlightSeverity::Error,
+                Some(node.error_message().unwrap_or_default().to_owned()),
+            )
+        })
+        .collect()
+}
+
+/// The annotations of the items of a file, collected item by item.
+struct FileDiagnostics {
+    syntax_errors: Vec<Annotation>,
+    /// What every item tool reported, in the order of [`Tools::collect`].
+    tools: Vec<ToolAnnotations>,
+    /// The annotations of the macro calls of every item, `None` if the pass failed.
+    expansions: Option<Vec<Vec<Annotation>>>,
+}
+
+impl FileDiagnostics {
+    fn new(tool_count: usize) -> FileDiagnostics {
+        FileDiagnostics {
+            syntax_errors: Vec::new(),
+            tools: (0..tool_count).map(|_| ToolAnnotations::default()).collect(),
+            expansions: Some(Vec::new()),
+        }
+    }
+
+    /// Adds what the tools reported on a part of the file.
+    fn merge(&mut self, part: Vec<ToolAnnotations>) {
+        for (tool, part) in self.tools.iter_mut().zip(part) {
+            tool.tree.extend(part.tree);
+            tool.injected.extend(part.injected);
+            tool.failed |= part.failed;
+        }
+    }
+
+    /// Adds the diagnostics of an item.
+    fn add(&mut self, item: &ItemDiagnostics) {
+        let item = &*item.0;
+        self.syntax_errors
+            .extend(item.syntax_errors.iter().map(CachedAnnotation::to_annotation));
+        for found in &item.annotations {
+            let tool = &mut self.tools[found.tool];
+            let annotations = if found.injected {
+                &mut tool.injected
+            } else {
+                &mut tool.tree
+            };
+            annotations.push(found.annotation.to_annotation());
+        }
+        for &tool in &item.failed_tools {
+            self.tools[tool].failed = true;
+        }
+        match (&item.expansions, self.expansions.as_mut()) {
+            (Some(found), Some(expansions)) => {
+                expansions.push(found.iter().map(CachedAnnotation::to_annotation).collect())
+            }
+            _ => self.expansions = None,
+        }
+    }
+}
+
+/// An annotation without its fixes.
+#[derive(Clone)]
+struct CachedAnnotation {
+    range: TextRange,
+    severity: HighlightSeverity,
+    message: Option<String>,
+    tooltip: Option<String>,
+    highlight_kind: Option<ProblemHighlightType>,
+    text_attributes: Option<RsColor>,
+    error_code: Option<SmolStr>,
+    after_end_of_line: bool,
+    needs_update_on_typing: bool,
+}
+
+impl CachedAnnotation {
+    fn new(annotation: Annotation) -> CachedAnnotation {
+        CachedAnnotation {
+            range: annotation.range,
+            severity: annotation.severity,
+            message: annotation.message,
+            tooltip: annotation.tooltip,
+            highlight_kind: annotation.highlight_kind,
+            text_attributes: annotation.text_attributes,
+            error_code: annotation.error_code,
+            after_end_of_line: annotation.after_end_of_line,
+            needs_update_on_typing: annotation.needs_update_on_typing,
+        }
+    }
+
+    fn to_annotation(&self) -> Annotation {
+        let mut annotation = Annotation::new(self.range, self.severity, self.message.clone());
+        annotation.tooltip = self.tooltip.clone();
+        annotation.highlight_kind = self.highlight_kind;
+        annotation.text_attributes = self.text_attributes;
+        annotation.error_code = self.error_code.clone();
+        annotation.after_end_of_line = self.after_end_of_line;
+        annotation.needs_update_on_typing = self.needs_update_on_typing;
+        annotation
+    }
+}
+
+impl Relocate for CachedAnnotation {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<CachedAnnotation> {
+        Some(CachedAnnotation {
+            range: relocation.relocate_text_range(self.range)?,
+            ..self.clone()
+        })
+    }
+}
+
+/// An annotation of a tool, of the tree (`false`) or of an injected file (`true`).
+#[derive(Clone)]
+struct ToolAnnotation {
+    tool: usize,
+    injected: bool,
+    annotation: CachedAnnotation,
+}
+
+impl Relocate for ToolAnnotation {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<ToolAnnotation> {
+        Some(ToolAnnotation {
+            annotation: self.annotation.relocate(relocation)?,
+            ..*self
+        })
+    }
+}
+
+/// Whether an annotation is kept in the cache: whether it is a diagnostic or may hide other
+/// annotations of its annotator, i.e. all but silent annotations that are not errors.
+fn is_kept(annotation: &Annotation) -> bool {
+    annotation.message.is_some() || annotation.severity == HighlightSeverity::Error
+}
+
+/// What was found in an item, a node among the children of the root of a file.
+#[derive(Clone)]
+struct ItemDiagnostics(Arc<ItemDiagnosticsData>);
+
+struct ItemDiagnosticsData {
+    syntax_errors: Vec<CachedAnnotation>,
+    /// What the item tools reported, by the index of the tool.
+    annotations: Vec<ToolAnnotation>,
+    failed_tools: Vec<usize>,
+    /// The annotations of the macro calls of the item, `None` if the pass failed.
+    expansions: Option<Vec<CachedAnnotation>>,
+}
+
+impl ItemDiagnostics {
+    fn new(
+        syntax_errors: Vec<Annotation>,
+        tools: Vec<ToolAnnotations>,
+        expansions: Option<Vec<Annotation>>,
+    ) -> ItemDiagnostics {
+        let mut annotations = Vec::new();
+        let mut failed_tools = Vec::new();
+        for (tool, found) in tools.into_iter().enumerate() {
+            if found.failed {
+                failed_tools.push(tool);
+                continue;
+            }
+            let tree = found.tree.into_iter().map(|it| (false, it));
+            let injected = found.injected.into_iter().map(|it| (true, it));
+            annotations.extend(tree.chain(injected).filter(|(_, it)| is_kept(it)).map(
+                |(injected, annotation)| ToolAnnotation {
+                    tool,
+                    injected,
+                    annotation: CachedAnnotation::new(annotation),
+                },
+            ));
+        }
+        ItemDiagnostics(Arc::new(ItemDiagnosticsData {
+            syntax_errors: syntax_errors.into_iter().map(CachedAnnotation::new).collect(),
+            annotations,
+            failed_tools,
+            expansions: expansions.map(|found| {
+                found
+                    .into_iter()
+                    .filter(is_kept)
+                    .map(CachedAnnotation::new)
+                    .collect()
+            }),
+        }))
+    }
+}
+
+impl Relocate for ItemDiagnostics {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<ItemDiagnostics> {
+        Some(ItemDiagnostics(Arc::new(ItemDiagnosticsData {
+            syntax_errors: self.0.syntax_errors.relocate(relocation)?,
+            annotations: self.0.annotations.relocate(relocation)?,
+            failed_tools: self.0.failed_tools.clone(),
+            expansions: self.0.expansions.relocate(relocation)?,
+        })))
+    }
 }
 
 fn toml_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annotation> {
@@ -174,9 +665,7 @@ fn toml_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
     if passes.inspections {
         let root = file.syntax().clone();
         for inspection in rover_toml::inspections::ALL_INSPECTIONS {
-            annotations.extend(inspect(db, &root, *inspection, || {
-                AnnotationSession::new(file_id)
-            }));
+            annotations.extend(inspect(db, file_id, &root, *inspection));
         }
     }
     annotations
@@ -185,15 +674,15 @@ fn toml_annotations(db: &RoverDb, file_id: FileId, passes: Passes) -> Vec<Annota
 /// The problems `inspection` reports in a file, as annotations.
 fn inspect(
     db: &RoverDb,
+    file_id: FileId,
     root: &SyntaxNode,
     inspection: &dyn LocalInspection,
-    session: impl Fn() -> AnnotationSession,
 ) -> Vec<Annotation> {
     if !inspection.is_enabled_by_default() {
         return Vec::new();
     }
     let problems = guarded(inspection.short_name(), || {
-        let mut holder = ProblemsHolder::new(session());
+        let mut holder = ProblemsHolder::new(AnnotationSession::new(file_id));
         inspect_tree(db, root, inspection, &mut holder);
         holder.into_problems()
     });
@@ -201,16 +690,206 @@ fn inspect(
     problems
         .into_iter()
         .flatten()
-        .map(|problem| {
-            let mut annotation = Annotation::new(
-                problem.range,
-                problem.highlight_type.severity(default_severity),
-                Some(problem.description),
-            );
-            annotation.highlight_kind = Some(problem.highlight_type);
-            annotation.after_end_of_line = problem.after_end_of_line;
-            annotation.fixes = problem.fixes;
-            annotation
-        })
+        .map(|problem| problem.into_annotation(default_severity))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::text::TextSize;
+    use rover_base::vfs::VfsPath;
+    use rover_cargo::project::settings::RustProjectSettingsService;
+    use rover_core::crate_::CrateGraphService;
+    use rover_core::crate_::impl_::crate_graph_service_impl::CrateGraphServiceImpl;
+    use rover_core::psi::rs_psi_manager::RsPsiManager;
+    use rover_core::stubs::stub_indexing::register_stub_indexing;
+    use rover_db::Change;
+    use rover_syntax::text_edit::TextEdit;
+
+    use super::*;
+
+    const TEXT: &str = "\
+//! A file.
+//!
+//! ```
+//! let a = 1u99;
+//! ```
+use std::fmt::Debug;
+
+struct Duplicate;
+struct Duplicate;
+
+macro_rules! id {
+    ($($t:tt)*) => { $($t)* };
+}
+
+fn negations() -> i32 {
+    let x = 1;
+    --x
+}
+
+/// Docs.
+///
+/// ```
+/// let b = 0x;
+/// ```
+fn literals() {
+    let a = 1u99;
+    if true {} else if false {}
+    id!(println!(\"{}\"));
+}
+
+fn edited() -> i32 {
+    let y = 2;
+    y
+}
+
+fn broken( {}
+
+fn after() {
+    let b = 0x;
+    let c = --2;
+}
+";
+
+    fn setup(text: &str) -> (Arc<RoverDb>, FileId) {
+        let db = Arc::new(RoverDb::new());
+        register_stub_indexing(&db);
+        RsPsiManager::install(&db);
+        let crate_graph: Arc<dyn CrateGraphService> = Arc::new(CrateGraphServiceImpl::new(&db));
+        db.register_service(crate_graph);
+        db.register_service(Arc::new(RustProjectSettingsService::default()));
+        let path = VfsPath::new_memory("/main.rs");
+        db.apply_change(Change::new().set_file_text(path.clone(), text).clone())
+            .unwrap();
+        let file = db.vfs().file_id(&path).unwrap();
+        (db, file)
+    }
+
+    fn edit(db: &RoverDb, file: FileId, from: &str, to: &str) -> bool {
+        let text = db.file_text(file).unwrap();
+        let start = text.find(from).unwrap() as u32;
+        let range = TextRange::at(TextSize::new(start), TextSize::of(from));
+        let change = Change::new()
+            .edit_file(file, TextEdit::replace(range, to))
+            .clone();
+        db.apply_change(change).unwrap().rust_structure_changed
+    }
+
+    type Summary = (
+        TextRange,
+        HighlightSeverity,
+        Option<String>,
+        Option<SmolStr>,
+    );
+
+    fn summary(annotations: &[Annotation]) -> Vec<Summary> {
+        annotations
+            .iter()
+            .map(|it| {
+                (
+                    it.range,
+                    it.severity,
+                    it.message.clone(),
+                    it.error_code.clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// The diagnostics, checked against the annotations of a whole-file pass without caches.
+    fn diagnostics(db: &RoverDb, file: FileId) -> Vec<Summary> {
+        let cached = annotations(db, file, Passes::ALL, None);
+        let whole_file = TextRange::up_to(TextSize::of(&db.file_text(file).unwrap()));
+        let mut uncached = annotations(db, file, Passes::ALL, Some(whole_file));
+        uncached.retain(is_kept);
+        assert_eq!(summary(&cached), summary(&uncached));
+        summary(&cached)
+    }
+
+    fn is_cached(db: &RoverDb, file: FileId, prefix: &str) -> bool {
+        let root = db.rust_syntax(file).unwrap();
+        let item = root
+            .children()
+            .find(|child| child.text().to_string().contains(prefix))
+            .unwrap();
+        let tools_hash = Tools::new(Passes::ALL).item_tools_hash();
+        let key = CacheKey::new(ITEM_DIAGNOSTICS, item.node_key()).with_discriminator(tools_hash);
+        db.caches()
+            .get::<ItemDiagnostics>(db.revisions(), &key)
+            .is_some()
+    }
+
+    fn messages(diagnostics: &[Summary]) -> Vec<&str> {
+        diagnostics
+            .iter()
+            .filter_map(|(_, _, message, _)| message.as_deref())
+            .collect()
+    }
+
+    #[test]
+    fn diagnostics_are_those_of_a_whole_file_pass() {
+        let (db, file) = setup(TEXT);
+        let found = diagnostics(&db, file);
+        let messages = messages(&found);
+        for expected in ["Duplicate", "u99", "pre-decrement", "expected"] {
+            assert!(
+                messages.iter().any(|it| it.contains(expected)),
+                "{expected}: {messages:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn body_edits_recheck_only_the_edited_item() {
+        let (db, file) = setup(TEXT);
+        let before = diagnostics(&db, file);
+        let items = ["fn negations", "fn literals", "fn edited", "fn after", "struct"];
+        for item in items {
+            assert!(is_cached(&db, file, item), "{item}");
+        }
+
+        assert!(!edit(&db, file, "let y = 2;", "let y = 2 + 40;"));
+        assert!(!is_cached(&db, file, "fn edited"));
+        for item in ["fn negations", "fn literals", "fn after", "struct"] {
+            assert!(is_cached(&db, file, item), "{item}");
+        }
+        let after = diagnostics(&db, file);
+        assert_eq!(messages(&before), messages(&after));
+        let shift = TextSize::of(" + 40");
+        let moved = |found: &[Summary]| {
+            let start = TextSize::of(&TEXT[..TEXT.find("fn broken").unwrap()]);
+            found
+                .iter()
+                .filter(|(range, ..)| range.start() >= start)
+                .map(|(range, ..)| *range)
+                .collect::<Vec<_>>()
+        };
+        let expected: Vec<TextRange> = moved(&before).into_iter().map(|it| it + shift).collect();
+        assert!(!expected.is_empty());
+        assert_eq!(moved(&after)[..], expected[..]);
+
+        assert!(!edit(&db, file, "let c = --2;", "let c = 2;"));
+        let fixed = diagnostics(&db, file);
+        assert!(fixed.len() < after.len());
+    }
+
+    #[test]
+    fn structural_edits_recheck_every_item() {
+        let (db, file) = setup(TEXT);
+        diagnostics(&db, file);
+        assert!(edit(
+            &db,
+            file,
+            "struct Duplicate;\n\n",
+            "struct Unique;\n\n"
+        ));
+        assert!(!is_cached(&db, file, "fn negations"));
+        let found = diagnostics(&db, file);
+        let messages = messages(&found);
+        assert!(
+            !messages.iter().any(|it| it.contains("Duplicate")),
+            "{messages:?}"
+        );
+    }
 }

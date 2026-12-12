@@ -4,12 +4,13 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use rover_db::RoverDb;
+use rover_db::{Relocate, RoverDb, TreeRelocation};
 use rover_syntax::generated::nodes::RsBlock;
 use rustc_hash::FxBuildHasher;
 
 use crate::dfa::borrowck::gather_loans::GatherLoanContext;
 use crate::dfa::borrowck::{CheckLoanContext, FlowedMoveData, LoanPath, Move, MoveData, MoveKind};
+use crate::dfa::memory_categorization::{Categorization, Interior, PointerKind};
 use crate::dfa::{Cmt, ControlFlowGraph};
 use crate::psi::element::{AnyRsElement, AnyRsInferenceContextOwner, PsiNode};
 use crate::psi::ext::RsInferenceContextOwnerExt;
@@ -142,4 +143,101 @@ pub struct UseOfUninitializedVariable {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MoveError {
     pub from: Cmt,
+}
+
+/// The result moves to the reparsed tree with the elements and types it refers to.
+impl Relocate for BorrowCheckResult {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<BorrowCheckResult> {
+        Some(BorrowCheckResult {
+            uses_of_moved_value: self
+                .uses_of_moved_value
+                .iter()
+                .map(|error| {
+                    Some(UseOfMovedValueError {
+                        use_: error.use_.relocate(relocation)?,
+                        move_: error.move_.relocate(relocation)?,
+                    })
+                })
+                .collect::<Option<_>>()?,
+            uses_of_uninitialized_variable: self
+                .uses_of_uninitialized_variable
+                .iter()
+                .map(|error| {
+                    Some(UseOfUninitializedVariable {
+                        use_: error.use_.relocate(relocation)?,
+                    })
+                })
+                .collect::<Option<_>>()?,
+            move_errors: self
+                .move_errors
+                .iter()
+                .map(|error| {
+                    Some(MoveError {
+                        from: error.from.relocate(relocation)?,
+                    })
+                })
+                .collect::<Option<_>>()?,
+        })
+    }
+}
+
+impl Relocate for Move {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<Move> {
+        Some(Move {
+            element: self.element.relocate(relocation)?,
+            ..self.clone()
+        })
+    }
+}
+
+impl Relocate for Cmt {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<Cmt> {
+        Some(Cmt {
+            element: self.element.relocate(relocation)?,
+            category: self.category.relocate(relocation)?,
+            mutability_category: self.mutability_category,
+            ty: self.ty.relocate(relocation)?,
+        })
+    }
+}
+
+impl Relocate for Categorization {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<Categorization> {
+        Some(match self {
+            Categorization::Rvalue { region } => Categorization::Rvalue {
+                region: region.relocate(relocation)?,
+            },
+            Categorization::StaticItem => Categorization::StaticItem,
+            Categorization::Local { declaration } => Categorization::Local {
+                declaration: declaration.relocate(relocation)?,
+            },
+            Categorization::Deref { cmt, pointer_kind } => Categorization::Deref {
+                cmt: cmt.relocate(relocation)?,
+                pointer_kind: pointer_kind.relocate(relocation)?,
+            },
+            Categorization::Interior(interior) => Categorization::Interior(Interior {
+                cmt: interior.cmt.relocate(relocation)?,
+                kind: interior.kind.clone(),
+            }),
+            Categorization::Downcast { cmt, element } => Categorization::Downcast {
+                cmt: cmt.relocate(relocation)?,
+                element: element.relocate(relocation)?,
+            },
+        })
+    }
+}
+
+impl Relocate for PointerKind {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<PointerKind> {
+        Some(match self {
+            PointerKind::BorrowedPointer {
+                borrow_kind,
+                region,
+            } => PointerKind::BorrowedPointer {
+                borrow_kind: *borrow_kind,
+                region: region.relocate(relocation)?,
+            },
+            PointerKind::Unique | PointerKind::UnsafePointer { .. } => self.clone(),
+        })
+    }
 }
