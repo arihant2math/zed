@@ -97,7 +97,11 @@ fn modify_crates(fixture: &TestFixture, crates: &[CrateInfo]) {
 /// Gets the def map of `crate_info` and checks that exactly the def maps of
 /// `crates_updated_expected` were rebuilt for that.
 #[track_caller]
-fn get_def_map(fixture: &TestFixture, crate_info: CrateInfo, crates_updated_expected: &[CrateInfo]) {
+fn get_def_map(
+    fixture: &TestFixture,
+    crate_info: CrateInfo,
+    crates_updated_expected: &[CrateInfo],
+) {
     let db = fixture.db();
     let service = db.def_map_service();
     let crate_ids: Vec<CratePersistentId> = db

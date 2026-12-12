@@ -342,7 +342,7 @@ fn self_parameter_is_searched_only_in_enclosing_method() {
         assert_eq!(
             starts(search_references_to_any(
                 db,
-                &[self_parameter.clone()],
+                std::slice::from_ref(&self_parameter),
                 Some(GlobalSearchScope::All)
             )),
             expected

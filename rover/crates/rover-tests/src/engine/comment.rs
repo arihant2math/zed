@@ -222,7 +222,13 @@ impl Block<'_> {
                 continue;
             };
             edit_document(editor, |document| {
-                RsCommenter.uncomment_line(self.db, line as u32, size(offset), document, &self.state)
+                RsCommenter.uncomment_line(
+                    self.db,
+                    line as u32,
+                    size(offset),
+                    document,
+                    &self.state,
+                )
             })?;
         }
         Ok(())
@@ -233,7 +239,8 @@ impl Block<'_> {
     fn comment_with_indent(&self, editor: &mut Editor) -> HookResult<()> {
         let options = indent_options(self.db);
         let tab_size = options.tab_size.max(1) as usize;
-        let min_indent = compute_min_indent(editor.text(), self.start_line, self.end_line, tab_size);
+        let min_indent =
+            compute_min_indent(editor.text(), self.start_line, self.end_line, tab_size);
         let new_space = min_indent.whitespace(&options);
         for line in (self.start_line..=self.end_line).rev() {
             let text = editor.text();
@@ -266,8 +273,8 @@ impl Block<'_> {
 /// `CommentByLineComment`: comments the lines of the selection or the caret, or uncomments them
 /// if all of them are commented, then moves the caret to the next line.
 pub fn comment_by_line_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
-    let file = RsFileBase::from_file_id(db, editor.file_id())
-        .ok_or_else(|| failed("not a Rust file"))?;
+    let file =
+        RsFileBase::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
     let text = editor.text();
     if text.is_empty() {
         return Ok(());
@@ -345,7 +352,8 @@ pub fn comment_by_line_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<
     let text = editor.text();
     match caret_update {
         Some(CaretUpdate::PutAtCommentStart) => {
-            let prefix = RsCommenter.comment_prefix(start_line as u32, editor.document(), &block.state);
+            let prefix =
+                RsCommenter.comment_prefix(start_line as u32, editor.document(), &block.state);
             let offset = shift_forward(text, line_start(text, start_line)) + prefix.len();
             let offset = shift_forward(text, offset).min(text.len());
             editor.move_caret_to_offset(size(offset));
@@ -400,7 +408,10 @@ fn commit(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
 /// The logical line and column of `offset`.
 fn logical_position(text: &str, offset: usize, tab_size: usize) -> (usize, usize) {
     let line = line_number(text, offset);
-    (line, column(&text[line_start(text, line)..offset], tab_size))
+    (
+        line,
+        column(&text[line_start(text, line)..offset], tab_size),
+    )
 }
 
 /// The offset of a logical position, the end of its line if the column is past it and the end
@@ -468,7 +479,12 @@ impl BlockCommenting<'_> {
     }
 
     /// `findCommentedRange`.
-    fn commented_range(&self, editor: &Editor, start: TextSize, end: TextSize) -> Option<TextRange> {
+    fn commented_range(
+        &self,
+        editor: &Editor,
+        start: TextSize,
+        end: TextSize,
+    ) -> Option<TextRange> {
         RsCommenter
             .block_comment_range(start, end, editor.document(), &self.state)
             .or_else(|| {
@@ -510,8 +526,8 @@ impl BlockCommenting<'_> {
 /// selection.
 pub fn comment_by_block_comment(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
     commit(db, editor)?;
-    let file = RsFileBase::from_file_id(db, editor.file_id())
-        .ok_or_else(|| failed("not a Rust file"))?;
+    let file =
+        RsFileBase::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
     let selection = editor
         .selection_range()
         .unwrap_or_else(|| TextRange::empty(editor.caret_offset()));

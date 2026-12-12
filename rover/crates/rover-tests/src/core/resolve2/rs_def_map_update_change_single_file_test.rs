@@ -118,8 +118,16 @@ fn test_edit_function_arg_type(ctx: &MethodContext<'_>) {
 }
 
 pub fn register(runner: &mut CorpusRunner) {
-    runner.register("RsDefMapUpdateChangeSingleFileTest", "doTestChanged", do_test_replace);
-    runner.register("RsDefMapUpdateChangeSingleFileTest", "doTestNotChanged", do_test_replace);
+    runner.register(
+        "RsDefMapUpdateChangeSingleFileTest",
+        "doTestChanged",
+        do_test_replace,
+    );
+    runner.register(
+        "RsDefMapUpdateChangeSingleFileTest",
+        "doTestNotChanged",
+        do_test_replace,
+    );
     register_ported!(
         runner,
         "RsDefMapUpdateChangeSingleFileTest",

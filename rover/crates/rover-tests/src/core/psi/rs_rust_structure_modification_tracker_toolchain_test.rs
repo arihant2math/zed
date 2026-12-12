@@ -38,7 +38,8 @@ fn test_mod_count_incremented_on_project_refresh(f: &mut ToolchainFixture) {
         });
     });
     f.create(&tree);
-    let mod_count = |f: &ToolchainFixture| f.fixture().db().revisions().rust_structure_tracker().get();
+    let mod_count =
+        |f: &ToolchainFixture| f.fixture().db().revisions().rust_structure_tracker().get();
     let old_count = mod_count(f);
     f.refresh_all_projects();
     assert!(mod_count(f) > old_count);

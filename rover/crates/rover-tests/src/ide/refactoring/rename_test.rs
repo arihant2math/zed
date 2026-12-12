@@ -22,10 +22,12 @@ use crate::engine::rename;
 
 const CLASS: &str = "RenameTest";
 
+type TestFn = fn(&MethodContext<'_>);
+
 pub fn register(runner: &mut CorpusRunner) {
     runner.register(CLASS, "doTest", do_test_driver);
     runner.register(CLASS, "doTestByFileTree", do_test_by_file_tree_driver);
-    let tests: &[(&str, fn(&MethodContext<'_>))] = &[
+    let tests: &[(&str, TestFn)] = &[
         ("test rename file", test_rename_file),
         ("test rename mod declaration", test_rename_mod_declaration),
         ("test rename file to mod_rs", test_rename_file_to_mod_rs),
@@ -109,10 +111,11 @@ fn check_by_directory(
     action: impl FnOnce(&mut TestFixture, &str),
 ) {
     let project = fixture.create_file_tree(&file_tree_from_text(before));
-    let file_with_caret = project
-        .has_file_with_caret()
-        .then(|| project.file_with_caret().to_owned())
-        .unwrap_or_default();
+    let file_with_caret = if project.has_file_with_caret() {
+        project.file_with_caret().to_owned()
+    } else {
+        String::new()
+    };
     action(fixture, &file_with_caret);
     file_tree_from_text(&replace_caret_marker(after))
         .assert_equals(fixture.db(), fixture.project_dir());

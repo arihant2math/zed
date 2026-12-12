@@ -2098,9 +2098,9 @@ fn test_import_aliased_type(ctx: &MethodContext<'_>) {
         fn bar(a: Foo) -> Foo {}
     "#,
         |c| {
-            let foo = c.type_reference();
-            c.add(None, param("a", foo.clone(), None));
-            c.return_type(foo);
+            let foo_ty = c.type_reference();
+            c.add(None, param("a", foo_ty.clone(), None));
+            c.return_type(foo_ty);
         },
     );
 }

@@ -1088,16 +1088,16 @@ impl TestFixture {
             .iter()
             .position(|it| *it == primary)
             .expect("invariant: the primary caret is among the carets");
-        for index in 0..carets.len() {
+        for caret in &mut carets {
             let editor = self.editor_mut();
-            let Some(range) = editor.marker_range(carets[index]) else {
+            let Some(range) = editor.marker_range(*caret) else {
                 continue;
             };
             editor.move_caret_to_offset(range.start());
             action(self);
             let editor = self.editor_mut();
-            editor.dispose_range_marker(carets[index]);
-            carets[index] = editor.create_range_marker(TextRange::empty(editor.caret_offset()));
+            editor.dispose_range_marker(*caret);
+            *caret = editor.create_range_marker(TextRange::empty(editor.caret_offset()));
         }
         let primary = carets.remove(primary_index);
         let editor = self.editor_mut();

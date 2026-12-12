@@ -51,9 +51,7 @@ fn do_select_word(db: &RoverDb, editor: &Editor) -> Option<TextRange> {
                     break;
                 }
             }
-            if element.parent().is_none() {
-                return None;
-            }
+            element.parent()?;
             element = element.next_sibling_or_token()?;
             caret_offset = element.text_range().start();
         }

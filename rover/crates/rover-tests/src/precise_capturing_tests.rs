@@ -8,6 +8,7 @@ use rover_cargo::project::workspace::Edition;
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::{RsNamedElement, RsTraitTypeCapturesExt, RsTraitTypeExt};
 use rover_core::psi::rs_file::RsFile;
+use rover_syntax::generated::nodes::RsTraitType;
 use rover_test_harness::descriptors::ProjectDescriptor;
 use rover_test_harness::fixture::{RsTestBase, TestFixture};
 use rover_test_harness::harness::{
@@ -15,7 +16,6 @@ use rover_test_harness::harness::{
 };
 use rover_test_harness::hooks::{RefactoringRequest, expect_hook};
 use rover_test_harness::util::trim_indent;
-use rover_syntax::generated::nodes::RsTraitType;
 use smol_str::SmolStr;
 
 use crate::engine::RoverEngine;
@@ -323,8 +323,10 @@ fn precise_capturing_in_traits_is_experimental_before_rust_1_87() {
 
 #[test]
 fn precise_capturing_in_traits_is_stable_since_rust_1_87() {
-    error_annotator().mock_rustc_version("1.87.0-nightly").check_errors(
-        r#"
+    error_annotator()
+        .mock_rustc_version("1.87.0-nightly")
+        .check_errors(
+            r#"
         #![feature(return_position_impl_trait_in_trait)]
         trait Tr {
             fn f(&self) -> impl Sized + use<Self>;
@@ -333,7 +335,7 @@ fn precise_capturing_in_traits_is_stable_since_rust_1_87() {
             fn f(&self) -> impl Sized + use<> {}
         }
     "#,
-    );
+        );
 }
 
 #[test]

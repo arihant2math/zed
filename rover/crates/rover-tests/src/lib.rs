@@ -26,19 +26,20 @@ mod dependency_test_macros_tests;
 mod diagnostic_attribute_tests;
 #[cfg(test)]
 mod edition_2024_tests;
-mod let_chains_tests;
 pub mod engine;
+#[cfg(test)]
+mod false_positive_regression_tests;
 #[cfg(test)]
 mod find_usages_scope_tests;
 #[cfg(test)]
 mod format_macro_tests;
-mod ide;
-#[cfg(test)]
-mod false_positive_regression_tests;
 #[cfg(test)]
 mod hang_regression_tests;
+mod ide;
 #[cfg(test)]
 mod inline_const_tests;
+#[cfg(test)]
+mod let_chains_tests;
 #[cfg(test)]
 mod lint_expect_tests;
 #[cfg(test)]

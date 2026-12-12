@@ -2,8 +2,8 @@
 
 use std::collections::VecDeque;
 
-use rover_base::ids::FileId;
 use rover_base::icons::RsIcon;
+use rover_base::ids::FileId;
 use rover_core::presentation::utils::get_presentation;
 use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::*;
@@ -77,10 +77,11 @@ fn get_icon(db: &RoverDb, psi: &PsiNode<RsNode>, flags: u32) -> Option<RsIcon> {
         SyntaxKind::ENUM_VARIANT => psi.cast::<RsEnumVariant>()?.icon(db, flags),
         SyntaxKind::EXTERN_CRATE_ITEM => psi.cast::<RsExternCrateItem>()?.icon(db, flags),
         SyntaxKind::IMPL_ITEM => psi.cast::<RsImplItem>()?.icon(db, flags),
-        SyntaxKind::MACRO_2 => {
-            psi.cast::<RsMacro2>()?
-                .icon_with_visibility(db, flags, rover_base::icons::RsIcons::MACRO2)
-        }
+        SyntaxKind::MACRO_2 => psi.cast::<RsMacro2>()?.icon_with_visibility(
+            db,
+            flags,
+            rover_base::icons::RsIcons::MACRO2,
+        ),
         SyntaxKind::MOD_DECL_ITEM => psi.cast::<RsModDeclItem>()?.icon(db, flags),
         SyntaxKind::MOD_ITEM => psi.cast::<RsModItem>()?.icon(db, flags),
         SyntaxKind::NAMED_FIELD_DECL => psi.cast::<RsNamedFieldDecl>()?.icon(db, flags),

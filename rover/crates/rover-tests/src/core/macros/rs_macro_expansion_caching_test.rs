@@ -59,7 +59,13 @@ fn type_text(fixture: &mut TestFixture, text: &str) {
 
 /// `VfsUtil.saveText(file, VfsUtil.loadText(file).replace(find, replace))` for the project
 /// file at `path`.
-fn replace_in_file(fixture: &TestFixture, project: &TestProject, path: &str, find: &str, replace: &str) {
+fn replace_in_file(
+    fixture: &TestFixture,
+    project: &TestProject,
+    path: &str,
+    find: &str,
+    replace: &str,
+) {
     let db = fixture.db();
     let file = project.file(fixture.vfs(), path);
     let text = db.file_text(file).expect("the file has a text");
@@ -81,7 +87,9 @@ fn collect_macros(db: &RoverDb, file: &RsFile) -> Vec<PsiNode<RsMacroCall>> {
                     expansion
                         .elements()
                         .iter()
-                        .flat_map(|it| it.stub_descendants_of_type_or_self::<PsiNode<RsMacroCall>>(db))
+                        .flat_map(|it| {
+                            it.stub_descendants_of_type_or_self::<PsiNode<RsMacroCall>>(db)
+                        })
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
@@ -432,7 +440,10 @@ fn test_edit_save_reload_document(ctx: &MethodContext<'_>) {
             f.configure_by_text_named("main.rs", &saved);
 
             let file = open_file(f, f.file_id());
-            for call in file.psi_node().children_of_type::<PsiNode<RsMacroCall>>(&db) {
+            for call in file
+                .psi_node()
+                .children_of_type::<PsiNode<RsMacroCall>>(&db)
+            {
                 call.expansion(&db);
             }
         },
@@ -460,7 +471,12 @@ fn test_edit_save_reload_document(ctx: &MethodContext<'_>) {
 fn test_add_1st_macro_to_expansion(ctx: &MethodContext<'_>) {
     check_expansion_after_action(
         ctx,
-        |f| type_text(f, "\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}foo!{struct S;}"),
+        |f| {
+            type_text(
+                f,
+                "\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}foo!{struct S;}",
+            )
+        },
         r#"
         macro_rules! foo {
             ($($ i:item)*) => { $($ i)* };
@@ -540,7 +556,9 @@ fn test_macro_call_inside_an_impl_is_expanded_using_a_stub(ctx: &MethodContext<'
         };
         let parent = macro_call.parent(&db);
         assert!(
-            parent.as_ref().is_some_and(|it| it.kind() == SyntaxKind::MEMBERS),
+            parent
+                .as_ref()
+                .is_some_and(|it| it.kind() == SyntaxKind::MEMBERS),
             "{parent:?}"
         );
         let expansion = macro_call

@@ -15,8 +15,10 @@ use rustc_hash::FxHashSet;
 
 const CLASS: &str = "CargoFeaturesModificationTest";
 
+type TestFn = fn(&MethodContext<'_>);
+
 pub fn register(runner: &mut CorpusRunner) {
-    let tests: &[(&str, fn(&MethodContext<'_>))] = &[
+    let tests: &[(&str, TestFn)] = &[
         ("test independent features", test_independent_features),
         ("test 2 dependent features", test_2_dependent_features),
         ("test 3 dependent features", test_3_dependent_features),

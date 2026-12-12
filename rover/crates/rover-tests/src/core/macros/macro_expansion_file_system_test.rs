@@ -12,7 +12,11 @@ use rover_test_harness::register_ported;
 const CLASS: &str = "MacroExpansionFileSystemTest";
 
 pub fn register(runner: &mut CorpusRunner) {
-    register_ported!(runner, "MacroExpansionFileSystemTest", [test_simple, test_vfs_hash]);
+    register_ported!(
+        runner,
+        "MacroExpansionFileSystemTest",
+        [test_simple, test_vfs_hash]
+    );
     runner.register_dropped(
         CLASS,
         "test correct MUST_RELOAD_CONTENT value",
@@ -70,25 +74,39 @@ fn test_simple(ctx: &MethodContext<'_>) {
             batch.create_file("foo/baz.txt", "baz content", None);
         });
         let fs = MacroExpansionFileSystem::get_instance(db);
-        let foo = fs.get_directory("/foo").expect("File not found: /foo");
-        let bar = find_non_null_file_by_path(db, &fs, "/foo/bar.txt");
-        let baz = find_non_null_file_by_path(db, &fs, "/foo/baz.txt");
-        assert_eq!(load_text(db, bar), "bar content");
-        assert_eq!(load_text(db, baz), "baz content");
-        assert_eq!(fs.file("/foo/bar.txt").map(|it| it.name).as_deref(), Some("bar.txt"));
-        assert!(foo.find_child("bar.txt").is_some_and(|it| it.as_file().is_some()));
-        let children = foo.list();
+        let foo_dir = fs.get_directory("/foo").expect("File not found: /foo");
+        let bar_file = find_non_null_file_by_path(db, &fs, "/foo/bar.txt");
+        let baz_file = find_non_null_file_by_path(db, &fs, "/foo/baz.txt");
+        assert_eq!(load_text(db, bar_file), "bar content");
+        assert_eq!(load_text(db, baz_file), "baz content");
+        assert_eq!(
+            fs.file("/foo/bar.txt").map(|it| it.name).as_deref(),
+            Some("bar.txt")
+        );
+        assert!(
+            foo_dir
+                .find_child("bar.txt")
+                .is_some_and(|it| it.as_file().is_some())
+        );
+        let children = foo_dir.list();
         assert_eq!(children.len(), 2);
         assert!(children.iter().any(|it| it == "bar.txt"));
         assert!(children.iter().any(|it| it == "baz.txt"));
-        assert_eq!(fs.get_directory("/foo"), Some(foo.clone()));
-        assert_eq!(fs.get_directory("/foo/"), Some(foo.clone()));
+        assert_eq!(fs.get_directory("/foo"), Some(foo_dir.clone()));
+        assert_eq!(fs.get_directory("/foo/"), Some(foo_dir.clone()));
         let root = fs.get_directory("/").expect("the root exists");
-        assert_eq!(root.find_child("foo").and_then(|it| it.as_dir()), Some(&foo));
+        assert_eq!(
+            root.find_child("foo").and_then(|it| it.as_dir()),
+            Some(&foo_dir)
+        );
 
         batch(db, |batch| batch.delete_file("/foo/bar.txt"));
         assert!(!fs.exists("/foo/bar.txt"));
-        assert!(db.macro_overlay().file_id(db.vfs(), "/foo/bar.txt").is_none());
+        assert!(
+            db.macro_overlay()
+                .file_id(db.vfs(), "/foo/bar.txt")
+                .is_none()
+        );
         assert!(fs.exists("/foo/baz.txt"));
 
         batch(db, |batch| batch.delete_file("/foo"));
@@ -115,7 +133,9 @@ fn test_vfs_hash(ctx: &MethodContext<'_>) {
             VfsInternals::get_content_hash_if_stored(db, bar)
         );
 
-        batch(db, |batch| batch.write_file("/foo/bar.txt", "new bar content"));
+        batch(db, |batch| {
+            batch.write_file("/foo/bar.txt", "new bar content")
+        });
 
         assert!(VfsInternals::is_marked_for_content_reload(db, bar));
 

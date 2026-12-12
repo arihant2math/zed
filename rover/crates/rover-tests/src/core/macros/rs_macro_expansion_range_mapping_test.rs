@@ -170,9 +170,7 @@ fn check_fully_mapped(fixture: &mut TestFixture, code: &str) {
     let macro_calls: Vec<PsiNode<RsMetaItem>> = root
         .descendants()
         .skip(1)
-        .filter_map(|node| {
-            AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node)))
-        })
+        .filter_map(|node| AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node))))
         .filter_map(|owner| owner.proc_macro_attribute(db)?.attr().cloned())
         .collect();
     let [macro_call] = macro_calls.as_slice() else {

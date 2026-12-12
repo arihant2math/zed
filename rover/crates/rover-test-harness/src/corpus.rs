@@ -687,7 +687,7 @@ fn supervise(
                     });
                     record(entry);
                     let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
-                    if finished % 500 == 0 {
+                    if finished.is_multiple_of(500) {
                         eprintln!(
                             "{binary}: {finished}/{} done in {:.0?}",
                             pending.len(),

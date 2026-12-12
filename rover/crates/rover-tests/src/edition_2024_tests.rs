@@ -417,28 +417,32 @@ fn unknown_edition_and_resolver_in_cargo_toml() {
 
 #[test]
 fn resolver_value_completion() {
-    CargoTomlTestBase::new().hooks(engine()).do_single_completion(
-        r#"
+    CargoTomlTestBase::new()
+        .hooks(engine())
+        .do_single_completion(
+            r#"
         [workspace]
         resolver = 3<caret>
     "#,
-        r#"
+            r#"
         [workspace]
         resolver = "3<caret>"
     "#,
-    );
+        );
 }
 
 #[test]
 fn edition_2024_value_completion() {
-    CargoTomlTestBase::new().hooks(engine()).do_single_completion(
-        r#"
+    CargoTomlTestBase::new()
+        .hooks(engine())
+        .do_single_completion(
+            r#"
         [package]
         edition = "24<caret>"
     "#,
-        r#"
+            r#"
         [package]
         edition = "2024<caret>"
     "#,
-    );
+        );
 }

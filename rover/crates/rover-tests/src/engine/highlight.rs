@@ -27,8 +27,8 @@ use rover_ide::framework::{
 };
 use rover_ide::inspections::RsUnresolvedReferenceInspection;
 use rover_ide::inspections::import::RsReferenceImporter;
-use rover_ide::intentions::{RsElementBaseIntentionAction, RsShowMacroExpansionIntentionBase};
 use rover_ide::inspections::rs_local_inspection_tool::rs_annotation_session;
+use rover_ide::intentions::{RsElementBaseIntentionAction, RsShowMacroExpansionIntentionBase};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::parser::parse_file_with_origin;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
@@ -813,9 +813,7 @@ pub fn highlight_allowing_modifications(
     let actions: Vec<_> = annotations
         .iter()
         .filter(|it| !it.fixes.is_empty() && !it.range.contains_inclusive(caret))
-        .filter_map(|it| {
-            importer.compute_auto_import_at_offset(db, &file, it.range.start(), false)
-        })
+        .filter_map(|it| importer.compute_auto_import_at_offset(db, &file, it.range.start(), false))
         .collect();
     for action in actions {
         action(&mut ActionContext::new(db).with_editor(editor));

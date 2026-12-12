@@ -138,15 +138,16 @@ pub(crate) fn kind_of_psi_class(psi_class: &str) -> Option<SyntaxKind> {
 pub(crate) fn psi_class_matcher(
     psi_class: &str,
 ) -> HookResult<impl Fn(&PsiNode<RsNode>) -> bool + use<>> {
-    let kinds = match psi_class {
-        "RsFile" => vec![SyntaxKind::FILE],
-        "RsMod" => vec![SyntaxKind::FILE, SyntaxKind::MOD_ITEM],
-        "RsDocCodeFence" => vec![SyntaxKind::DOC_CODE_FENCE],
-        "RsFieldDecl" => vec![SyntaxKind::NAMED_FIELD_DECL, SyntaxKind::TUPLE_FIELD_DECL],
-        _ => vec![kind_of_psi_class(psi_class).ok_or_else(|| {
-            HookError::Unsupported(format!("unknown PSI class `{psi_class}`"))
-        })?],
-    };
+    let kinds =
+        match psi_class {
+            "RsFile" => vec![SyntaxKind::FILE],
+            "RsMod" => vec![SyntaxKind::FILE, SyntaxKind::MOD_ITEM],
+            "RsDocCodeFence" => vec![SyntaxKind::DOC_CODE_FENCE],
+            "RsFieldDecl" => vec![SyntaxKind::NAMED_FIELD_DECL, SyntaxKind::TUPLE_FIELD_DECL],
+            _ => vec![kind_of_psi_class(psi_class).ok_or_else(|| {
+                HookError::Unsupported(format!("unknown PSI class `{psi_class}`"))
+            })?],
+        };
     Ok(move |node: &PsiNode<RsNode>| kinds.contains(&node.kind()))
 }
 

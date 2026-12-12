@@ -7,6 +7,7 @@ use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
+use rover_base::vfs::VfsPath;
 use rover_cargo::project::settings::{
     RsExternalLinterProjectSettingsService, RustfmtProjectSettings, RustfmtProjectSettingsService,
 };
@@ -29,7 +30,6 @@ use rover_core::psi::ext::{
     AnyRsElement, AnyRsMacroDefinitionBase, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt,
     RsMacroDefinitionBaseExt, RsPossibleMacroCall, RsPossibleMacroCallExt,
 };
-use rover_base::vfs::VfsPath;
 use rover_db::{Change, RoverDb};
 use rover_ide::folding::RsCodeFoldingSettings;
 use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;

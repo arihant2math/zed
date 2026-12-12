@@ -55,8 +55,8 @@ use rover_test_harness::hooks::{
 };
 use rover_test_harness::markers::HintMarker;
 use rover_toml::toml::{
-    CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider,
-    CargoFeatureNavigationHandler, ToggleFeatureAction,
+    CargoCrateDocLineMarkerProvider, CargoFeatureLineMarkerProvider, CargoFeatureNavigationHandler,
+    ToggleFeatureAction,
 };
 
 use super::resolve::{
@@ -237,7 +237,10 @@ fn rust_line_markers(
     let mut markers = Vec::new();
     for element in &elements {
         if let Some(marker) = RsCrateDocLineMarkerProvider.get_line_marker_info(db, element) {
-            markers.push((marker.info, marker.nav_handler.map(NavigationHandler::Gutter)));
+            markers.push((
+                marker.info,
+                marker.nav_handler.map(NavigationHandler::Gutter),
+            ));
         }
         if let Some(marker) = trait_items.collect_navigation_markers(db, element) {
             markers.push((marker, None));
@@ -266,7 +269,10 @@ fn rust_line_markers(
         .into_iter()
         .chain(RsRecursiveCallLineMarkerProvider.collect_slow_line_markers(db, &elements))
     {
-        markers.push((marker.info, marker.nav_handler.map(NavigationHandler::Gutter)));
+        markers.push((
+            marker.info,
+            marker.nav_handler.map(NavigationHandler::Gutter),
+        ));
     }
     markers
 }

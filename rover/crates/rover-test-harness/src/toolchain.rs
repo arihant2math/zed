@@ -39,8 +39,8 @@ use crate::kotlin_dsl::file_tree_from_kotlin;
 use crate::markers::{
     HighlightCheck, HighlightMarker, STANDARD_HIGHLIGHT_TAGS, extract_carets, parse_highlighting,
 };
-use crate::util::trim_indent;
 use crate::stdlib_cache::{TestToolchain, test_toolchain};
+use crate::util::trim_indent;
 
 /// The toolchain tests run Cargo with, `RustupTestFixture.toolchain`.
 pub fn toolchain() -> Option<Arc<dyn RsToolchainBase>> {
@@ -543,7 +543,8 @@ impl ToolchainFixture {
         self.fixture.commit_editor();
         self.save_all_documents();
         if self.fixture.has_editor() {
-            self.fixture.with_editor(|db, editor| editor.sync_with_db(db));
+            self.fixture
+                .with_editor(|db, editor| editor.sync_with_db(db));
         }
     }
 }

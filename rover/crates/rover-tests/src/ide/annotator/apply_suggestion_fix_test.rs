@@ -4,8 +4,8 @@ use rover_cargo::project::settings::{
     RsExternalLinterProjectSettings, RsExternalLinterProjectSettingsService, SettingsRestoreGuard,
 };
 use rover_cargo::toolchain::ExternalLinter;
-use rover_ide::framework::action::{ActionContext, LocalQuickFix};
 use rover_ide::framework::HighlightSeverity;
+use rover_ide::framework::action::{ActionContext, LocalQuickFix};
 use rover_test_harness::file_tree::file_tree;
 use rover_test_harness::harness::HighlightFlags;
 use rover_test_harness::hooks::HighlightRequest;

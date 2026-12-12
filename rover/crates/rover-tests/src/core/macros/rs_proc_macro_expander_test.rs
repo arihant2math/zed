@@ -106,7 +106,10 @@ fn check_expansion(
             discard_subtree_ids(&expansion_tt_with_ids),
         )
     };
-    assert_eq!(expected_tt.to_debug_string(), expansion_tt.to_debug_string());
+    assert_eq!(
+        expected_tt.to_debug_string(),
+        expansion_tt.to_debug_string()
+    );
 }
 
 #[track_caller]

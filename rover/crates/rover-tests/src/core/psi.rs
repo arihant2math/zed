@@ -1,7 +1,7 @@
 mod proc_macro_attribute_test;
 mod rs_attribute_test;
-mod rs_code_status_test;
 mod rs_code_fragment_factory_test;
+mod rs_code_status_test;
 mod rs_is_under_cfg_test_test;
 mod rs_literal_offsets_test;
 mod rs_numeric_literal_value_test;

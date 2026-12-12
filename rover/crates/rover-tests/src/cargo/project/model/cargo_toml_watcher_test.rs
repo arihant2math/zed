@@ -17,8 +17,10 @@ const CLASS: &str = "CargoTomlWatcherTest";
 /// `CargoTomlWatcherTest::class.java`, a requestor of IDE changes.
 const REQUESTOR: bool = true;
 
+type TestFn = fn(&mut TestFixture);
+
 pub fn register(runner: &mut CorpusRunner) {
-    let tests: &[(&str, fn(&mut TestFixture))] = &[
+    let tests: &[(&str, TestFn)] = &[
         ("test toml modifications", test_toml_modifications),
         ("test lockfile modifications", test_lockfile_modifications),
         (

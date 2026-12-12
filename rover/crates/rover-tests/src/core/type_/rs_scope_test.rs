@@ -38,23 +38,18 @@ fn do_test(ctx: &DriverContext<'_>, code: &str) {
         fixture.inline_file(&text, "main.rs");
         let db = fixture.db();
 
-        let scopes = fixture
-            .find_markers("^")
-            .into_iter()
-            .map(|marker| {
-                assert!(marker.data.is_empty(), "Did not expect marker data");
-                let pat = find_element_at_offset::<RsPatBinding>(fixture, marker.offset);
-                let context_owner = pat
-                    .ancestor_or_self::<AnyRsInferenceContextOwner>(db)
-                    .expect("Cannot find pat owner");
-                let scope_tree = get_region_scope_tree(db, &context_owner);
-                let scope = scope_tree
-                    .get_variable_scope_rs_pat_binding(&pat)
-                    .unwrap_or_else(|| {
-                        panic!("Cannot infer scope of pat: `{}`", pat.text(db))
-                    });
-                (scope, scope_tree)
-            });
+        let scopes = fixture.find_markers("^").into_iter().map(|marker| {
+            assert!(marker.data.is_empty(), "Did not expect marker data");
+            let pat = find_element_at_offset::<RsPatBinding>(fixture, marker.offset);
+            let context_owner = pat
+                .ancestor_or_self::<AnyRsInferenceContextOwner>(db)
+                .expect("Cannot find pat owner");
+            let scope_tree = get_region_scope_tree(db, &context_owner);
+            let scope = scope_tree
+                .get_variable_scope_rs_pat_binding(&pat)
+                .unwrap_or_else(|| panic!("Cannot infer scope of pat: `{}`", pat.text(db)));
+            (scope, scope_tree)
+        });
         let (scope, _) = scopes
             .reduce(|(scope1, scope_tree1), (scope2, scope_tree2)| {
                 assert!(

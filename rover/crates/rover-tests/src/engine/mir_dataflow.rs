@@ -36,7 +36,8 @@ pub fn mir_dataflow_dump(
         MirDataflowAnalysis::Borrows => {
             let move_data = MoveData::gather_moves(db, &body);
             let locals_are_invalidated_at_exit = matches!(
-                body.source_element().ancestor_or_self::<AnyRsItemElement>(db),
+                body.source_element()
+                    .ancestor_or_self::<AnyRsItemElement>(db),
                 Some(AnyRsItemElement::Function(_))
             );
             let borrow_set = BorrowSet::build(&body, locals_are_invalidated_at_exit, &move_data);

@@ -57,6 +57,10 @@ fn test(_: &MethodContext<'_>) {
     do_test(number_offsets, NUMERIC_DATA);
 }
 
+pub fn register(runner: &mut CorpusRunner) {
+    register_ported!(runner, "RsNumericLiteralOffsetsTest", [test]);
+}
+
 #[cfg(test)]
 mod tests {
     use rover_syntax::generated::SyntaxKind::{
@@ -100,8 +104,4 @@ mod tests {
     fn raw_string_literal_offsets() {
         do_test(offsets_for_text, RAW_STRING_DATA);
     }
-}
-
-pub fn register(runner: &mut CorpusRunner) {
-    register_ported!(runner, "RsNumericLiteralOffsetsTest", [test]);
 }

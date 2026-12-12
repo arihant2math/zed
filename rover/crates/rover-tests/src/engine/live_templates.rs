@@ -904,12 +904,17 @@ impl TemplateRun<'_> {
             return Ok(());
         }
         let mut edit = TextEdit::builder();
-        for line in start_line + 1..=end_line {
+        for (line, &line_start) in line_starts
+            .iter()
+            .enumerate()
+            .take(end_line + 1)
+            .skip(start_line + 1)
+        {
             let insert = match selection {
                 Some((indent, first, last)) if line > first && line <= last => " ".repeat(indent),
                 _ => indent.to_owned(),
             };
-            edit.insert(TextSize::new(line_starts[line] as u32), insert);
+            edit.insert(TextSize::new(line_start as u32), insert);
         }
         let edit = edit.finish().map_err(edit_failed)?;
         self.editor.apply_edit(&edit).map_err(edit_failed)

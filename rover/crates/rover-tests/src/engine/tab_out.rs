@@ -173,11 +173,7 @@ fn after_change(db: &RoverDb, editor: &mut Editor, before: BeforeChange) {
 }
 
 /// Runs `f`, a modification of the document of `editor`, dropping the scopes it resets.
-pub fn track_changes<T>(
-    db: &RoverDb,
-    editor: &mut Editor,
-    f: impl FnOnce(&mut Editor) -> T,
-) -> T {
+pub fn track_changes<T>(db: &RoverDb, editor: &mut Editor, f: impl FnOnce(&mut Editor) -> T) -> T {
     let before = before_change(db, editor);
     let result = f(editor);
     if let Some(before) = before {

@@ -110,8 +110,8 @@ fn murmur(data: &str, seed: i32) -> i32 {
     let units: Vec<u16> = data.encode_utf16().collect();
     let length = units.len();
     let mut h = seed ^ length as i32;
-    let mut chunks = units.chunks_exact(4);
-    for chunk in &mut chunks {
+    let (chunks, rest) = units.as_chunks::<4>();
+    for chunk in chunks {
         let mut k = i32::from(chunk[3]);
         k = (k << 8) | i32::from(chunk[2] & 0xff);
         k = (k << 8) | i32::from(chunk[1] & 0xff);
@@ -122,7 +122,6 @@ fn murmur(data: &str, seed: i32) -> i32 {
         h = h.wrapping_mul(M);
         h ^= k;
     }
-    let rest = chunks.remainder();
     if !rest.is_empty() {
         if rest.len() >= 3 {
             h ^= i32::from(rest[2]) << 16;

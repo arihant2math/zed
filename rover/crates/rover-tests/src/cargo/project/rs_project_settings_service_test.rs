@@ -14,8 +14,10 @@ use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
 use rover_test_harness::util::trim_indent;
 use rover_test_harness::xml::{deserialize_bean, element_from_xml_string, serialize_bean};
 
+type TestFn = fn(&MethodContext<'_>);
+
 pub fn register(runner: &mut CorpusRunner) {
-    let tests: &[(&str, &str, fn(&MethodContext<'_>))] = &[
+    let tests: &[(&str, &str, TestFn)] = &[
         (
             "RsExternalLinterProjectSettingsServiceTest",
             "test serialization",
