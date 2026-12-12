@@ -216,6 +216,18 @@ pub trait EngineHooks: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The problems of the parts of a file around `edited`, the ranges edited since the
+    /// problems of the whole file were computed, with the ranges of these parts, which hold
+    /// the problems of the edits. `None` if the parts are not checked apart from the file.
+    fn edited_diagnostics(
+        &self,
+        db: &DbSnapshot<'_>,
+        file_id: FileId,
+        edited: &[TextRange],
+    ) -> Option<(Vec<TextRange>, Vec<Annotation>)> {
+        None
+    }
+
     fn completion(
         &self,
         db: &DbSnapshot<'_>,

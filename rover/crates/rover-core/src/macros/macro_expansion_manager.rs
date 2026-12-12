@@ -1548,31 +1548,30 @@ fn crate_and_expansion_name(path: &str) -> Option<(CratePersistentId, String)> {
 ///
 /// `None` if the file is not parsed: it is not worth parsing just for this.
 fn macros_fingerprint(db: &RoverDb, file: FileId) -> Option<u64> {
+    /// `in_proc_macro_call` tells whether `node` or one of its ancestors may be a procedural
+    /// macro call, if procedural macros are enabled.
     fn visit(
         db: &RoverDb,
         node: &SyntaxNode,
         text: &str,
-        proc_macros: bool,
+        in_proc_macro_call: Option<bool>,
         hasher: &mut DefaultHasher,
     ) -> Option<()> {
         for child in node.children() {
             let kind = SyntaxKind::from_raw(child.kind());
             let hash_whole = match kind {
                 Some(SyntaxKind::MACRO_CALL | SyntaxKind::MACRO | SyntaxKind::MACRO_2) => true,
-                _ => {
-                    proc_macros
-                        && AnyRsAttrProcMacroOwner::can_cast(child.kind())
-                        && RsProcMacroPsiUtil::can_be_in_proc_macro_call_body(
-                            db,
-                            &SyntaxElement::Node(child.clone()),
-                        )
-                }
+                _ => in_proc_macro_call.is_some_and(|in_call| {
+                    AnyRsAttrProcMacroOwner::can_cast(child.kind())
+                        && (in_call
+                            || RsProcMacroPsiUtil::may_be_proc_macro_call(db, child.clone()))
+                }),
             };
             if hash_whole {
                 child.kind().hash(hasher);
                 text.get(Range::from(child.text_range()))?.hash(hasher);
             } else if kind != Some(SyntaxKind::FUNCTION) {
-                visit(db, &child, text, proc_macros, hasher)?;
+                visit(db, &child, text, in_proc_macro_call, hasher)?;
             }
         }
         Some(())
@@ -1584,8 +1583,10 @@ fn macros_fingerprint(db: &RoverDb, file: FileId) -> Option<u64> {
     let root = db.rust_syntax(file)?;
     let text = db.file_text(file)?;
     let mut hasher = DefaultHasher::new();
-    let proc_macros = ProcMacroApplicationService::is_any_enabled();
-    visit(db, &root, &text, proc_macros, &mut hasher)?;
+    let in_proc_macro_call = ProcMacroApplicationService::is_any_enabled().then(|| {
+        RsProcMacroPsiUtil::can_be_in_proc_macro_call_body(db, &SyntaxElement::Node(root.clone()))
+    });
+    visit(db, &root, &text, in_proc_macro_call, &mut hasher)?;
     Some(hasher.finish())
 }
 

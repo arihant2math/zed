@@ -3,10 +3,10 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 
 use rover_base::ids::TreeId;
-use rover_base::text::TextRange;
+use rover_base::text::{TextRange, TextSize};
 
 use crate::ast_traits::AstNode;
-use crate::green::RawSyntaxKind;
+use crate::green::{GreenNode, RawSyntaxKind};
 use crate::red::SyntaxNode;
 
 /// A position independent of any particular red tree instance that identifies a node by its
@@ -44,6 +44,38 @@ impl SyntaxNodePtr {
         self.find_in(&root)
     }
 
+    /// The green node of the node the pointer resolves to in the tree of `root`, the same as
+    /// the one of [`SyntaxNodePtr::to_node`], found without creating the red nodes on the way.
+    pub fn to_green(self, root: &SyntaxNode) -> Option<GreenNode> {
+        let root = root.root();
+        let range = root.text_range();
+        if !range.contains_range(self.range) {
+            return None;
+        }
+        self.find_green_in(root.green(), range.start())
+    }
+
+    fn find_green_in(&self, node: &GreenNode, offset: TextSize) -> Option<GreenNode> {
+        if node.kind() == self.raw_kind && TextRange::at(offset, node.text_len()) == self.range {
+            return Some(node.clone());
+        }
+        let rel_range = self.range.checked_sub(offset)?;
+        let children = node.children();
+        let first = children.partition_point(|child| child.rel_range().end() < rel_range.end());
+        let count = children[first..]
+            .iter()
+            .take_while(|child| child.rel_offset <= rel_range.start())
+            .count();
+        children[first..first + count]
+            .iter()
+            .rev()
+            .filter(|child| child.rel_range().contains_range(rel_range))
+            .find_map(|child| {
+                let node = child.element.as_node()?;
+                self.find_green_in(node, offset + child.rel_offset)
+            })
+    }
+
     fn find_in(&self, node: &SyntaxNode) -> Option<SyntaxNode> {
         if node.kind() == self.raw_kind && node.text_range() == self.range {
             return Some(node.clone());
@@ -53,6 +85,59 @@ impl SyntaxNodePtr {
             let child = node.child_element(index)?.into_node()?;
             self.find_in(&child)
         })
+    }
+}
+
+/// Resolves pointers in one tree like [`SyntaxNodePtr::to_node`], keeping the path to the
+/// node resolved last: resolving pointers to nearby nodes one after another only creates the
+/// nodes below their common ancestor.
+pub struct PtrResolver {
+    root: SyntaxNode,
+    /// The nodes from the root to the node resolved last.
+    path: Vec<SyntaxNode>,
+}
+
+impl PtrResolver {
+    pub fn new(root: &SyntaxNode) -> PtrResolver {
+        let root = root.root();
+        PtrResolver {
+            path: vec![root.clone()],
+            root,
+        }
+    }
+
+    pub fn root(&self) -> &SyntaxNode {
+        &self.root
+    }
+
+    pub fn resolve(&mut self, ptr: SyntaxNodePtr) -> Option<SyntaxNode> {
+        // A non-empty range is inside at most one child of a node, so the path to its node
+        // is the same from any ancestor of the node
+        if ptr.range.is_empty() || !self.root.text_range().contains_range(ptr.range) {
+            return ptr.to_node(&self.root);
+        }
+        while self.path.len() > 1
+            && !self.path[self.path.len() - 1]
+                .text_range()
+                .contains_range(ptr.range)
+        {
+            self.path.pop();
+        }
+        let is_target =
+            |node: &SyntaxNode| node.kind() == ptr.raw_kind && node.text_range() == ptr.range;
+        if let Some(node) = self.path.iter().find(|node| is_target(node)) {
+            return Some(node.clone());
+        }
+        loop {
+            let node = &self.path[self.path.len() - 1];
+            let index = node.child_indices_covering(ptr.range).next()?;
+            let child = node.child_element(index)?.into_node()?;
+            let found = is_target(&child);
+            self.path.push(child);
+            if found {
+                return Some(self.path[self.path.len() - 1].clone());
+            }
+        }
     }
 }
 
@@ -207,5 +292,44 @@ mod tests {
             range: TextRange::at(TextSize::new(0), TextSize::new(2)),
         };
         assert_eq!(missing.to_node(&root), None);
+        let mut resolver = PtrResolver::new(&root);
+        assert_eq!(resolver.resolve(missing), None);
+        for node in root.descendants() {
+            let ptr = SyntaxNodePtr::new(&node);
+            assert_eq!(resolver.resolve(ptr), Some(node.clone()));
+            assert_eq!(ptr.to_green(&root).as_ref(), Some(node.green()));
+        }
+    }
+
+    #[test]
+    fn resolver_finds_the_nodes_of_to_node() {
+        let text = "\
+mod m {
+    impl S {
+        fn f(&self) -> i32 { let x = [1, 2]; x.len() as i32 + g(|y| y) }
+        fn h() {}
+    }
+}
+fn g(a: i32) -> i32 { a }
+";
+        let root = crate::parser::parse_file(text, FileId(1)).syntax_node();
+        let nodes: Vec<SyntaxNode> = root.descendants().collect();
+        let mut resolver = PtrResolver::new(&root);
+        let order = nodes
+            .iter()
+            .chain(nodes.iter().rev())
+            .chain(nodes.iter().step_by(3));
+        for node in order {
+            let ptr = SyntaxNodePtr::new(node);
+            assert_eq!(resolver.resolve(ptr), ptr.to_node(&root));
+            assert_eq!(resolver.resolve(ptr).as_ref(), Some(node));
+            assert_eq!(ptr.to_green(&root).as_ref(), Some(node.green()));
+        }
+        let elsewhere = SyntaxNodePtr {
+            raw_kind: nodes[3].kind(),
+            range: TextRange::at(TextSize::new(1), TextSize::new(1000)),
+        };
+        assert_eq!(resolver.resolve(elsewhere), None);
+        assert_eq!(elsewhere.to_green(&root), None);
     }
 }

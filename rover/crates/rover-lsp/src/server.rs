@@ -26,9 +26,10 @@ use parking_lot::{Condvar, Mutex};
 use rover_base::cancel::{CancellationSource, Cancelled};
 use rover_base::ids::FileId;
 use rover_base::mod_tracker::Revision;
-use rover_base::text::LineIndex;
+use rover_base::text::{LineIndex, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_db::{Change, RoverDb};
+use rover_ide::framework::Annotation;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
@@ -47,6 +48,7 @@ use crate::protocol::{
     ServerStatusNotification, ServerStatusParams, SuggestedRefactoringNotification,
     SuggestedRefactoringParams, TOGGLE_CARGO_FEATURE_COMMAND, UnusedImportsData,
 };
+use crate::published::{PublishedDiagnostics, RangedDiagnostic};
 use crate::sandbox::Sandbox;
 use crate::state::{SharedState, SuggestedRefactoring};
 use crate::transport::{
@@ -369,6 +371,10 @@ const INTERACTIVE_WORKERS: usize = 2;
 /// completion while typing, so as not to compete with them.
 const BACKGROUND_GRACE: Duration = Duration::from_millis(10);
 
+/// The grace period of the diagnostics of an edited document, which come first after the
+/// edited items are checked: long enough for the requests sent together with the change.
+const EDITED_DIAGNOSTICS_GRACE: Duration = Duration::from_millis(3);
+
 /// How long a background job waits at most for the requests in flight to be answered.
 const MAX_BACKGROUND_WAIT: Duration = Duration::from_millis(200);
 
@@ -387,6 +393,7 @@ struct WorkerPool {
 
 struct BackgroundJob {
     queued_at: Instant,
+    grace: Duration,
     job: Job,
 }
 
@@ -433,8 +440,15 @@ impl WorkerPool {
 
     /// Runs a job in the background, once requests are answered.
     fn spawn_background(&self, job: impl FnOnce() + Send + 'static) {
+        self.spawn_background_after(BACKGROUND_GRACE, job);
+    }
+
+    /// Runs a job in the background, once requests are answered, giving way to the requests
+    /// that come within `grace`.
+    fn spawn_background_after(&self, grace: Duration, job: impl FnOnce() + Send + 'static) {
         let job = BackgroundJob {
             queued_at: Instant::now(),
+            grace,
             job: Box::new(job),
         };
         if self.background.send(job).is_err() {
@@ -461,8 +475,12 @@ fn next_job(
     select_biased! {
         recv(interactive) -> job => job.ok(),
         recv(background) -> job => {
-            let BackgroundJob { queued_at, job } = job.ok()?;
-            requests.wait(queued_at);
+            let BackgroundJob {
+                queued_at,
+                grace,
+                job,
+            } = job.ok()?;
+            requests.wait(queued_at + grace);
             Some(job)
         }
     }
@@ -476,10 +494,9 @@ struct RequestsInFlight {
 }
 
 impl RequestsInFlight {
-    /// Waits for the grace period of a background job queued at `queued_at`, then for the
+    /// Waits for the grace period of a background job, until `grace_end`, then for the
     /// requests in flight to be answered, up to [`MAX_BACKGROUND_WAIT`].
-    fn wait(&self, queued_at: Instant) {
-        let grace_end = queued_at + BACKGROUND_GRACE;
+    fn wait(&self, grace_end: Instant) {
         let deadline = Instant::now() + MAX_BACKGROUND_WAIT;
         let mut count = self.count.lock();
         loop {
@@ -542,6 +559,9 @@ struct OpenDocument {
     version: i32,
     /// The computation of diagnostics not published yet.
     diagnostics: Option<PendingDiagnostics>,
+    /// The diagnostics of the whole document published last, followed through the edits
+    /// since.
+    published: Option<PublishedDiagnostics>,
 }
 
 struct PendingDiagnostics {
@@ -582,7 +602,10 @@ enum Task {
         generation: u64,
         uri: lsp::Url,
         version: i32,
-        diagnostics: Vec<lsp::Diagnostic>,
+        diagnostics: Vec<RangedDiagnostic>,
+        /// Whether only the edited parts of the document were checked, the others keeping
+        /// their published diagnostics.
+        partial: bool,
     },
     Status(ServerStatusParams),
     Refresh,
@@ -913,7 +936,8 @@ impl Server {
                 uri,
                 version,
                 diagnostics,
-            } => self.publish_diagnostics(generation, uri, version, diagnostics),
+                partial,
+            } => self.publish_diagnostics(generation, uri, version, diagnostics, partial),
             Task::Status(status) => {
                 if self.client.server_status_notification {
                     self.notify::<ServerStatusNotification>(status);
@@ -1351,6 +1375,7 @@ impl Server {
                 path,
                 version: document.version,
                 diagnostics: None,
+                published: None,
             },
         );
         self.update_document_diagnostics(&document.uri, structure_changed);
@@ -1372,6 +1397,9 @@ impl Server {
         let mut text: Option<String> = None;
         let mut line_index = self.db.line_index(file_id);
         let mut change = Change::new();
+        // The replaced range and the length of the new text of every change, `None` for
+        // changes replacing the whole text
+        let mut edits = Vec::new();
         for content_change in params.content_changes {
             match content_change.range {
                 Some(range) => {
@@ -1386,11 +1414,13 @@ impl Server {
                             return;
                         }
                     };
+                    edits.push(Some((range, TextSize::of(content_change.text.as_str()))));
                     let edit = TextEdit::replace(range, content_change.text);
                     text = Some(edit.apply(current));
                     change.edit_file(file_id, edit);
                 }
                 None => {
+                    edits.push(None);
                     line_index = None;
                     change.set_file_text(document.path.clone(), content_change.text.as_str());
                     text = Some(content_change.text);
@@ -1399,6 +1429,14 @@ impl Server {
         }
         if let Some(document) = self.documents.get_mut(&uri) {
             document.version = params.text_document.version;
+            for edit in edits {
+                match (edit, &mut document.published) {
+                    (Some((deleted, inserted)), Some(published)) => {
+                        published.edit(deleted, inserted)
+                    }
+                    _ => document.published = None,
+                }
+            }
         }
         let structure_changed = self.apply_change(change);
         self.update_document_diagnostics(&uri, structure_changed);
@@ -1546,48 +1584,80 @@ impl Server {
         });
         let file_id = document.file_id;
         let version = document.version;
+        let published = document
+            .published
+            .clone()
+            .filter(|published| !published.edited().is_empty());
         let revision = self.db.revisions().global_rev();
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
         let shared = self.shared.clone();
         let sender = self.task_sender.clone();
-        self.pool.spawn_background(move || {
+        let grace = if published.is_some() {
+            EDITED_DIAGNOSTICS_GRACE
+        } else {
+            BACKGROUND_GRACE
+        };
+        self.pool.spawn_background_after(grace, move || {
             if superseded.load(Ordering::Acquire) {
                 return;
             }
-            let diagnostics = execute(
-                &db,
-                &*hooks,
-                &client,
-                &shared,
-                revision,
-                "diagnostics",
-                |cx| {
-                    let line_index = cx.line_index(file_id)?;
-                    Ok(cx
-                        .hooks
-                        .diagnostics(cx.db, file_id)
-                        .iter()
-                        .filter_map(|annotation| convert::diagnostic(&line_index, annotation))
-                        .collect())
-                },
-            );
-            match diagnostics {
-                Ok(diagnostics) => {
-                    let _ = sender.send(Task::Diagnostics {
-                        generation,
-                        uri,
-                        version,
-                        diagnostics,
-                    });
-                }
-                Err(error) if error.code == error_code::REQUEST_CANCELLED => {
+            let send = |diagnostics, partial| {
+                let _ = sender.send(Task::Diagnostics {
+                    generation,
+                    uri: uri.clone(),
+                    version,
+                    diagnostics,
+                    partial,
+                });
+            };
+            let report = |error: ResponseError| {
+                if error.code == error_code::REQUEST_CANCELLED {
                     tracing::debug!("the diagnostics of {uri} were cancelled")
-                }
-                Err(error) => {
+                } else {
                     tracing::error!("failed to compute diagnostics of {uri}: {}", error.message)
                 }
+            };
+            let execute = |compute: &dyn Fn(&RequestContext<'_, '_>) -> anyhow::Result<_>| {
+                execute(
+                    &db,
+                    &*hooks,
+                    &client,
+                    &shared,
+                    revision,
+                    "diagnostics",
+                    compute,
+                )
+            };
+            if let Some(published) = &published {
+                let partial = execute(&|cx| {
+                    let line_index = cx.line_index(file_id)?;
+                    let edited = cx
+                        .hooks
+                        .edited_diagnostics(cx.db, file_id, published.edited());
+                    Ok(edited.map(|(checked, annotations)| {
+                        let fresh = ranged_diagnostics(&line_index, &annotations);
+                        published.merge(&line_index, &checked, fresh)
+                    }))
+                });
+                match partial {
+                    Ok(Some(diagnostics)) => send(diagnostics, true),
+                    Ok(None) => {}
+                    Err(error) if error.code == error_code::REQUEST_CANCELLED => {
+                        return report(error);
+                    }
+                    Err(error) => report(error),
+                }
+            }
+            let diagnostics = execute(&|cx| {
+                let line_index = cx.line_index(file_id)?;
+                let annotations = cx.hooks.diagnostics(cx.db, file_id);
+                Ok(Some(ranged_diagnostics(&line_index, &annotations)))
+            });
+            match diagnostics {
+                Ok(diagnostics) => send(diagnostics.unwrap_or_default(), false),
+                Err(error) => report(error),
             }
         });
     }
@@ -1599,7 +1669,8 @@ impl Server {
         generation: u64,
         uri: lsp::Url,
         version: i32,
-        mut diagnostics: Vec<lsp::Diagnostic>,
+        ranged: Vec<RangedDiagnostic>,
+        partial: bool,
     ) {
         let Some(document) = self.documents.get_mut(&uri) else {
             return;
@@ -1611,9 +1682,18 @@ impl Server {
         {
             return;
         }
-        document.diagnostics = None;
+        if !partial {
+            document.diagnostics = None;
+        }
         if document.version != version {
             return;
+        }
+        let mut diagnostics: Vec<lsp::Diagnostic> = ranged
+            .iter()
+            .map(|(_, diagnostic)| diagnostic.clone())
+            .collect();
+        if !partial {
+            document.published = Some(PublishedDiagnostics::new(ranged));
         }
         if let Some(flycheck) = self.flycheck_diagnostics.get(&uri) {
             let flycheck: Vec<lsp::Diagnostic> =
@@ -2038,6 +2118,16 @@ impl RequestDispatcher<'_> {
             }
         }
     }
+}
+
+/// The diagnostics of `annotations` with their ranges.
+fn ranged_diagnostics(line_index: &LineIndex, annotations: &[Annotation]) -> Vec<RangedDiagnostic> {
+    annotations
+        .iter()
+        .filter_map(|annotation| {
+            convert::diagnostic(line_index, annotation).map(|it| (annotation.range, it))
+        })
+        .collect()
 }
 
 /// The diagnostics of the linter that do not duplicate a diagnostic of the engine: one with

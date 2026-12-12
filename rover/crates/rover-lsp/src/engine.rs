@@ -143,6 +143,15 @@ impl EngineHooks for RoverEngine {
         diagnostics::annotations(db, file_id, Passes::ALL, None)
     }
 
+    fn edited_diagnostics(
+        &self,
+        db: &DbSnapshot<'_>,
+        file_id: FileId,
+        edited: &[TextRange],
+    ) -> Option<(Vec<TextRange>, Vec<Annotation>)> {
+        diagnostics::edited_item_annotations(db, file_id, edited)
+    }
+
     fn completion(
         &self,
         db: &DbSnapshot<'_>,

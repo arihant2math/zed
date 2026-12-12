@@ -15,7 +15,7 @@ use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_ide::annotator::{
     ALL_ANNOTATORS, AnnotatorBase, DIAGNOSTIC_ANNOTATORS, RsAttrErrorAnnotator, RsDoctestAnnotator,
     RsErrorAnnotator, RsExpressionAnnotator, RsLiteralAnnotator, RsMacroExpansionHighlightingPass,
-    RsSyntaxErrorsAnnotator, macro_expansion_problems,
+    RsSyntaxErrorsAnnotator, is_attribute_macro_call, macro_expansion_problems,
 };
 use rover_ide::framework::{
     Annotation, AnnotationSession, Annotator, FusedPass, HighlightSeverity, LocalInspection,
@@ -29,6 +29,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::doc_syntax::rs_doc_comment_element_type::RsDocCommentElementType;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::token_type::RS_ITEMS;
 use rustc_hash::FxHasher;
 use smol_str::SmolStr;
 
@@ -287,13 +288,7 @@ fn rust_annotations(
         return Vec::new();
     };
     let tools = Tools::new(passes);
-    // One mapper for all tools, so that whether the file is enabled by cfg is computed once
-    let mapper = Arc::new(RsMacroExpansionMapper::new(file_id));
-    let tree_id = root.tree_id();
-    let session = || AnnotationSession {
-        tree_id,
-        ..AnnotationSession::new(file_id).with_expansion_mapper(mapper.clone())
-    };
+    let session = session_factory(file_id, &root);
     if whole_file && passes == Passes::ALL {
         return cached_rust_annotations(db, file_id, &root, &tools, &session);
     }
@@ -303,6 +298,51 @@ fn rust_annotations(
     }
     uncached_rust_annotations(db, file_id, &root, &tools, &session, &mut annotations);
     annotations
+}
+
+/// Makes the sessions of the tools run on the tree `root` of `file_id`.
+fn session_factory(file_id: FileId, root: &SyntaxNode) -> impl Fn() -> AnnotationSession {
+    // One mapper for all tools, so that whether the file is enabled by cfg is computed once
+    let mapper = Arc::new(RsMacroExpansionMapper::new(file_id));
+    let tree_id = root.tree_id();
+    move || AnnotationSession {
+        tree_id,
+        ..AnnotationSession::new(file_id).with_expansion_mapper(mapper.clone())
+    }
+}
+
+/// The diagnostics of the items of a Rust file that intersect `ranges`, together with the
+/// ranges of these items, `None` if the file is not a Rust file.
+///
+/// These are the diagnostics [`annotations`] finds in the items, i.e. in the smallest parts
+/// of the file it checks one by one, except those of the file inspections and those reported
+/// on enclosing items. They come first after an edit: checking the edited items is enough
+/// to show the problems of the edit, while the whole file may take long to check after a
+/// change of the Rust structure.
+pub fn edited_item_annotations(
+    db: &RoverDb,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Option<(Vec<TextRange>, Vec<Annotation>)> {
+    if !is_rust_file(db, file_id) {
+        return None;
+    }
+    let root = rust_root(db, file_id)?;
+    let tools = Tools::new(Passes::ALL);
+    let session = session_factory(file_id, &root);
+    let mut walk = ItemWalk::new(db, file_id, &root, &tools, &session, Some(ranges));
+    walk.visit_items(&root);
+    let (found, covered) = walk.finish();
+    let file_results = tools
+        .file_inspections
+        .iter()
+        .map(|_| ToolAnnotations::default())
+        .collect();
+    let mut annotations = found.annotations(&tools, file_results);
+    for annotation in &mut annotations {
+        normalize_message(annotation);
+    }
+    Some((covered, annotations))
 }
 
 /// Runs all tools over the whole file in one traversal.
@@ -399,6 +439,8 @@ const ITEM_DIAGNOSTICS: CacheNs = CacheNs::new("org.rust.lsp.diagnostics.ITEM_DI
 /// annotations of every item are cached until the Rust structure or the Cargo project changes
 /// or an edit touches the item: typing in a function body checks only that function again,
 /// the root with the tokens between the items, and the whole file with the file inspections.
+/// Inline modules, impls, traits and extern blocks are checked member by member in the same
+/// way, so that typing in a method checks only the method and the impl without its members.
 fn cached_rust_annotations(
     db: &RoverDb,
     file_id: FileId,
@@ -406,56 +448,170 @@ fn cached_rust_annotations(
     tools: &Tools,
     session: &dyn Fn() -> AnnotationSession,
 ) -> Vec<Annotation> {
-    let injections = Injections::new(db, root);
     // The file inspections run first, as in a traversal of the whole file, where the unused
     // import inspection walks the whole module at its first `use` item
     let mut file_results = Vec::new();
     if !tools.file_inspections.is_empty() {
         let mut pass = FusedPass::new(db, &[], &tools.file_inspections, session);
-        injections.visit_subtree(&mut pass, root, Some(FILE_INSPECTION_KINDS));
+        Injections::new(db, root).visit_subtree(&mut pass, root, Some(FILE_INSPECTION_KINDS));
         file_results = pass.take();
     }
-    let tools_hash = tools.item_tools_hash();
-    let mut pass = FusedPass::new(db, tools.annotators, &tools.item_inspections, session);
-    let mut found = FileDiagnostics::new(tools.item_tool_count());
-    pass.visit(&SyntaxElement::Node(root.clone()));
-    for child in root.children_with_tokens() {
-        let node = match child {
-            SyntaxElement::Node(node) => node,
-            // The traversal replaces doc comments with their contents
-            SyntaxElement::Token(token) => {
-                match RsDocCommentElementType::contents(&token) {
-                    Some(contents) => injections.visit_subtree(&mut pass, &contents, None),
-                    None => pass.visit(&SyntaxElement::Token(token)),
-                }
+    let mut walk = ItemWalk::new(db, file_id, root, tools, session, None);
+    walk.pass.visit(&SyntaxElement::Node(root.clone()));
+    walk.visit_items(root);
+    let (found, _) = walk.finish();
+    found.annotations(tools, file_results)
+}
+
+/// The traversal of a file by [`cached_rust_annotations`], in the order of a traversal of the
+/// whole file, or of the items intersecting some ranges by [`edited_item_annotations`].
+struct ItemWalk<'a> {
+    db: &'a RoverDb,
+    file_id: FileId,
+    root: &'a SyntaxNode,
+    tools: &'a Tools,
+    tools_hash: u64,
+    injections: Injections<'a>,
+    pass: FusedPass<'a>,
+    found: FileDiagnostics,
+    /// The ranges of the items to check, all if `None`.
+    only: Option<&'a [TextRange]>,
+    /// The ranges of the checked items and of the checked elements between them, if `only`
+    /// is given.
+    covered: Vec<TextRange>,
+}
+
+impl<'a> ItemWalk<'a> {
+    fn new(
+        db: &'a RoverDb,
+        file_id: FileId,
+        root: &'a SyntaxNode,
+        tools: &'a Tools,
+        session: &dyn Fn() -> AnnotationSession,
+        only: Option<&'a [TextRange]>,
+    ) -> ItemWalk<'a> {
+        ItemWalk {
+            db,
+            file_id,
+            root,
+            tools,
+            tools_hash: tools.item_tools_hash(),
+            injections: Injections::new(db, root),
+            pass: FusedPass::new(db, tools.annotators, &tools.item_inspections, session),
+            found: FileDiagnostics::new(tools.item_tool_count()),
+            only,
+            covered: Vec::new(),
+        }
+    }
+
+    fn finish(mut self) -> (FileDiagnostics, Vec<TextRange>) {
+        self.found.merge(self.pass.take());
+        (self.found, self.covered)
+    }
+
+    /// Whether the element of `range` is checked.
+    fn includes(&self, range: TextRange) -> bool {
+        self.only
+            .is_none_or(|only| only.iter().any(|it| it.intersect(range).is_some()))
+    }
+
+    fn cover(&mut self, range: TextRange) {
+        if self.only.is_some() {
+            self.covered.push(range);
+        }
+    }
+
+    /// Visits the children of `parent`, the root of the file or an item whose members are
+    /// checked one by one.
+    fn visit_items(&mut self, parent: &SyntaxNode) {
+        for child in parent.children_with_tokens() {
+            if !self.includes(child.text_range()) {
                 continue;
             }
-        };
-        found.merge(pass.take());
-        let key = CacheKey::new(ITEM_DIAGNOSTICS, node.node_key()).with_discriminator(tools_hash);
-        let item = db.cached_relocatable(key, Deps::RUST_STRUCTURE | Deps::CARGO, || {
-            injections.visit_subtree(&mut pass, &node, None);
-            let expansions = if tools.annotators.is_empty() {
-                Some(Vec::new())
-            } else {
-                guarded("RsMacroExpansionHighlightingPass", || {
-                    macro_expansion_problems(db, file_id, root, &node)
-                })
+            let node = match child {
+                SyntaxElement::Node(node) => node,
+                // The traversal replaces doc comments with their contents
+                SyntaxElement::Token(token) => {
+                    self.cover(token.text_range());
+                    match RsDocCommentElementType::contents(&token) {
+                        Some(contents) => {
+                            self.injections
+                                .visit_subtree(&mut self.pass, &contents, None)
+                        }
+                        None => self.pass.visit(&SyntaxElement::Token(token)),
+                    }
+                    continue;
+                }
             };
-            ItemDiagnostics::new(syntax_errors(&node), pass.take(), expansions)
-        });
-        found.add(&item);
+            if self.has_members(&node) {
+                if self.only.is_none() {
+                    self.pass.visit(&SyntaxElement::Node(node.clone()));
+                }
+                self.visit_items(&node);
+                continue;
+            }
+            self.cover(node.text_range());
+            if parent == self.root || is_member(&node) {
+                self.visit_item(&node);
+            } else {
+                // The attributes and the header of the item, checked on every request
+                self.found.merge(self.pass.take());
+                let item = self.check(&node);
+                self.found.add(&item);
+            }
+        }
     }
-    found.merge(pass.take());
 
-    let mut annotations = found.syntax_errors;
-    // The macro calls of a file are highlighted from the last one
-    let expansions = found
-        .expansions
-        .map(|items| items.into_iter().rev().flatten().collect());
-    tools.collect(found.tools, file_results, expansions, &mut annotations);
-    annotations.retain(is_kept);
-    annotations
+    /// Whether the members of `node` are checked one by one: those of the inline modules, the
+    /// extern blocks, and the member lists of impls and traits, unless an attribute macro
+    /// expands the item, which makes its members depend on each other.
+    fn has_members(&self, node: &SyntaxNode) -> bool {
+        let kind = node.kind();
+        if kind == SyntaxKind::MEMBERS.raw() {
+            return true;
+        }
+        let is_container = [
+            SyntaxKind::MOD_ITEM,
+            SyntaxKind::FOREIGN_MOD_ITEM,
+            SyntaxKind::IMPL_ITEM,
+            SyntaxKind::TRAIT_ITEM,
+        ]
+        .iter()
+        .any(|it| it.raw() == kind);
+        is_container && !is_attribute_macro_call(self.db, node)
+    }
+
+    /// Adds the diagnostics of `node`, cached for the node.
+    fn visit_item(&mut self, node: &SyntaxNode) {
+        self.found.merge(self.pass.take());
+        let key =
+            CacheKey::new(ITEM_DIAGNOSTICS, node.node_key()).with_discriminator(self.tools_hash);
+        let db = self.db;
+        let item =
+            db.cached_relocatable(key, Deps::RUST_STRUCTURE | Deps::CARGO, || self.check(node));
+        self.found.add(&item);
+    }
+
+    /// Runs the item tools over the subtree of `node`.
+    fn check(&mut self, node: &SyntaxNode) -> ItemDiagnostics {
+        self.injections.visit_subtree(&mut self.pass, node, None);
+        let expansions = if self.tools.annotators.is_empty() {
+            Some(Vec::new())
+        } else {
+            guarded("RsMacroExpansionHighlightingPass", || {
+                macro_expansion_problems(self.db, self.file_id, self.root, node)
+            })
+        };
+        ItemDiagnostics::new(syntax_errors(node), self.pass.take(), expansions)
+    }
+}
+
+/// Whether `node`, a child of an item whose members are checked one by one, is a member.
+fn is_member(node: &SyntaxNode) -> bool {
+    let kind = node.kind();
+    RS_ITEMS.contains(kind)
+        || kind == SyntaxKind::MACRO_CALL.raw()
+        || kind == SyntaxKind::MACRO.raw()
 }
 
 /// The syntax errors of the nodes of the subtree of `node`.
@@ -482,6 +638,18 @@ struct FileDiagnostics {
 }
 
 impl FileDiagnostics {
+    /// The diagnostics found, followed by those of the file inspections, `file_results`.
+    fn annotations(self, tools: &Tools, file_results: Vec<ToolAnnotations>) -> Vec<Annotation> {
+        let mut annotations = self.syntax_errors;
+        // The macro calls of a file are highlighted from the last one
+        let expansions = self
+            .expansions
+            .map(|items| items.into_iter().rev().flatten().collect());
+        tools.collect(self.tools, file_results, expansions, &mut annotations);
+        annotations.retain(is_kept);
+        annotations
+    }
+
     fn new(tool_count: usize) -> FileDiagnostics {
         FileDiagnostics {
             syntax_errors: Vec::new(),
@@ -771,6 +939,47 @@ fn after() {
     let b = 0x;
     let c = --2;
 }
+
+mod inner {
+    struct Twice;
+    struct Twice;
+
+    fn in_module() -> i32 {
+        let m = 1;
+        --m
+    }
+}
+
+struct S;
+
+/// Impl docs.
+///
+/// ```
+/// let d = 1u99;
+/// ```
+impl S {
+    /// Method docs.
+    ///
+    /// ```
+    /// let e = 0x;
+    /// ```
+    fn method(&self) -> i32 {
+        let z = 3;
+        --z
+    }
+
+    fn other(&self) {
+        let q = 1u99;
+        id!(println!(\"{}\"));
+    }
+}
+
+trait T {
+    fn provided() -> i32 {
+        let t = 3;
+        --t
+    }
+}
 ";
 
     fn setup(text: &str) -> (Arc<RoverDb>, FileId) {
@@ -828,11 +1037,14 @@ fn after() {
         summary(&cached)
     }
 
+    /// Whether the diagnostics of the smallest item containing `prefix` are cached.
     fn is_cached(db: &RoverDb, file: FileId, prefix: &str) -> bool {
         let root = db.rust_syntax(file).unwrap();
         let item = root
-            .children()
-            .find(|child| child.text().to_string().contains(prefix))
+            .descendants()
+            .filter(|node| node.parent().is_some() && is_member(node))
+            .filter(|node| node.text().to_string().contains(prefix))
+            .min_by_key(|node| node.text_range().len())
             .unwrap();
         let tools_hash = Tools::new(Passes::ALL).item_tools_hash();
         let key = CacheKey::new(ITEM_DIAGNOSTICS, item.node_key()).with_discriminator(tools_hash);
@@ -899,6 +1111,75 @@ fn after() {
         assert!(!edit(&db, file, "let c = --2;", "let c = 2;"));
         let fixed = diagnostics(&db, file);
         assert!(fixed.len() < after.len());
+    }
+
+    #[test]
+    fn member_edits_recheck_only_the_edited_member() {
+        let (db, file) = setup(TEXT);
+        let before = diagnostics(&db, file);
+        let messages_before = messages(&before);
+        for expected in ["Twice", "pre-decrement", "u99", "expected"] {
+            assert!(
+                messages_before.iter().any(|it| it.contains(expected)),
+                "{expected}: {messages_before:?}"
+            );
+        }
+        let members = [
+            "fn in_module",
+            "fn method",
+            "fn other",
+            "fn provided",
+            "struct Twice",
+        ];
+        for member in members {
+            assert!(is_cached(&db, file, member), "{member}");
+        }
+
+        assert!(!edit(&db, file, "let z = 3;", "let z = 3 + 4;"));
+        assert!(!is_cached(&db, file, "fn method"));
+        for member in ["fn in_module", "fn other", "fn provided", "struct Twice"] {
+            assert!(is_cached(&db, file, member), "{member}");
+        }
+        let after = diagnostics(&db, file);
+        assert_eq!(messages(&before), messages(&after));
+
+        assert!(!edit(&db, file, "let m = 1;", "let m = 1u99;"));
+        assert!(!is_cached(&db, file, "fn in_module"));
+        assert!(is_cached(&db, file, "fn method"));
+        let invalid = diagnostics(&db, file);
+        assert_eq!(invalid.len(), after.len() + 1);
+
+        assert!(!edit(&db, file, "let q = 1u99;", "let q = 1;"));
+        let fixed = diagnostics(&db, file);
+        assert_eq!(fixed.len(), after.len());
+    }
+
+    #[test]
+    fn edited_items_have_the_diagnostics_of_the_file_in_them() {
+        let (db, file) = setup(TEXT);
+        diagnostics(&db, file);
+        let edits = [
+            ("let z = 3;", "let z = 3u99;"),
+            ("struct Twice;\n\n", "struct Twice;\n    struct Twice;\n\n"),
+            ("let b = 0x;", "let b = 0x1;"),
+        ];
+        for (from, to) in edits {
+            edit(&db, file, from, to);
+            let text = db.file_text(file).unwrap();
+            let offset = TextSize::new(text.find(to).unwrap() as u32);
+            let edited = [TextRange::at(offset, TextSize::of(to))];
+            let (checked, found) = edited_item_annotations(&db, file, &edited).unwrap();
+            assert!(checked.iter().all(|it| it.intersect(edited[0]).is_some()));
+            let start = checked.iter().map(|it| it.start()).min().unwrap();
+            let end = checked.iter().map(|it| it.end()).max().unwrap();
+            assert!(TextRange::new(start, end).contains_range(edited[0]));
+            let expected: Vec<Summary> = diagnostics(&db, file)
+                .into_iter()
+                .filter(|(range, ..)| checked.iter().any(|it| it.contains_range(*range)))
+                .collect();
+            assert!(!expected.is_empty(), "{to}");
+            assert_eq!(summary(&found), expected, "{to}");
+        }
     }
 
     #[test]

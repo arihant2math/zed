@@ -6,6 +6,7 @@ pub mod convert;
 pub mod engine;
 pub mod handlers;
 pub mod protocol;
+mod published;
 pub mod sandbox;
 pub mod server;
 pub mod state;

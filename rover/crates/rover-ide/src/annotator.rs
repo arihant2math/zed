@@ -309,6 +309,15 @@ fn macro_call_intersecting(
     nested_macro_call(db, node)
 }
 
+/// Whether an attribute macro expands the item `node`.
+pub fn is_attribute_macro_call(db: &RoverDb, node: &SyntaxNode) -> bool {
+    AnyRsAttrProcMacroOwner::can_cast(node.kind())
+        && matches!(
+            nested_macro_call(db, node),
+            Some(AnyRsPossibleMacroCall::MetaItem(_))
+        )
+}
+
 /// The macro call `node` is, or the attribute macro call of the item `node`.
 fn nested_macro_call(db: &RoverDb, node: &SyntaxNode) -> Option<AnyRsPossibleMacroCall> {
     let psi = PsiNode::new(RsNode::from(node.clone()));

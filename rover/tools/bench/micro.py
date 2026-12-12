@@ -10,6 +10,7 @@ Usage:
 
 Subcommands:
   edit-diag   1-char edit-to-diagnostics latency on the largest file + hover-after-edit scaling
+  edit-loop   the scoreboard's 200 one-character edits and seeded errors (edit-to-diagnostics)
   semtok      textDocument/semanticTokens/full latency on large / macro-heavy files
   docsym      textDocument/documentSymbol latency on macro-heavy files
   wsym        workspace/symbol latency over plan queries
@@ -47,6 +48,7 @@ ENTRIES = {
 
 DEFAULT_PROJECTS = {
     "edit-diag": "ripgrep",
+    "edit-loop": "clap",
     "semtok": "serde",
     "docsym": "serde",
     "wsym": "clap",
@@ -179,6 +181,66 @@ def cmd_edit_diag(args, plan):
             flush=True,
         )
     return results
+
+
+def cmd_edit_loop(args, plan):
+    """The scoreboard's edit-to-diagnostics workload: with `--open-count` documents open, insert and delete
+    a character every 50 ms and time every `edits / edit_samples`-th edit, then insert and remove every
+    seeded error."""
+    project = plan["project"]
+    site = plan["edit_site"]
+    abspath = lambda rel: os.path.realpath(os.path.join(project, rel))  # noqa: E731
+    edited = abspath(site["file"])
+    others = [abspath(f) for f in plan["open_files"] if f != site["file"]]
+    s = start_session(args.server, args.binary, plan, args.log_dir, "edit-loop")
+    opened = others[: args.open_count - 1] + [edited]
+    for fp in opened:
+        s.diagnostics_of(fp, s.open(fp), timeout=120)
+    s.pump(2)
+    print(f"edit-loop: editing {site['file']}", flush=True)
+
+    edit_ms = []
+    every = max(1, plan["edits"] // plan["edit_samples"])
+    pos = {"line": site["line"], "character": site["col16"]}
+    after = {"line": site["line"], "character": site["col16"] + 1}
+    for i in range(plan["edits"]):
+        version = s.change(edited, pos, pos, "x") if i % 2 == 0 else s.change(edited, pos, after, "")
+        if (i + 1) % every == 0:
+            latency, _ = s.diagnostics_of(edited, version, timeout=120)
+            if latency is not None:
+                edit_ms.append(latency * 1000)
+        else:
+            s.pump(0.05)
+    s.diagnostics_of(edited, s.versions[edited], timeout=120)
+    print("edit-loop: seeding errors", flush=True)
+
+    seed_ms = []
+    for seed in plan["seeds"]:
+        path = abspath(seed["file"])
+        if path not in s.versions:
+            s.diagnostics_of(path, s.open(path), timeout=120)
+        at = {"line": seed["after_line"], "character": seed["after_col16"]}
+        version = s.change(path, at, at, seed["text"])
+        latency, _ = s.diagnostics_of(path, version, timeout=120, settle=1.0)
+        if latency is not None:
+            seed_ms.append(latency * 1000)
+        end = {"line": seed["after_line"] + 1, "character": seed["stmt_end16"]}
+        s.diagnostics_of(path, s.change(path, at, end, ""), timeout=120)
+    s.client.shutdown()
+    res = {
+        "project": plan["name"],
+        "server": args.server,
+        "file": site["file"],
+        "edit_ms": summarize(edit_ms),
+        "seed_ms": summarize(seed_ms),
+    }
+    e, d = res["edit_ms"], res["seed_ms"]
+    print(
+        f"edit-loop {plan['name']}/{args.server}: edit p50={e['p50']}ms p95={e['p95']}ms max={e['max']}ms | "
+        f"seeded p50={d['p50']}ms p95={d['p95']}ms max={d['max']}ms (n={d['n']})",
+        flush=True,
+    )
+    return res
 
 
 def cmd_semtok(args, plan):
@@ -595,6 +657,7 @@ def main():
     plan = load_plan(args.workdir, args.project)
     handlers = {
         "edit-diag": cmd_edit_diag,
+        "edit-loop": cmd_edit_loop,
         "semtok": cmd_semtok,
         "docsym": cmd_docsym,
         "wsym": cmd_wsym,

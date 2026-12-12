@@ -14,12 +14,13 @@ use rayon::prelude::*;
 use rover_base::ids::{CratePersistentId, FileId, TreeId};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_base::stdext::{mark_stack, recursion_guard};
+use rover_base::text::TextSize;
 use rover_syntax::ptr::NodeKey;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use crate::db::RoverDb;
 use crate::preserved::PreservedCache;
-use crate::relocate::{Relocate, TreeRelocation};
+use crate::relocate::{Relocate, TreeRelocation, with_resolver};
 use crate::revision::DbRevisions;
 
 /// The namespace of a cached value, the equivalent of the `Key` a `CachedValue` is stored
@@ -637,11 +638,28 @@ impl CacheStorage {
             });
             (new_entry, entry.value)
         };
-        let entries: Vec<(CacheKey, CacheEntry)> = caches.entries.into_iter().collect();
+        let mut entries: Vec<(CacheKey, CacheEntry)> = caches.entries.into_iter().collect();
+        // Values of nearby nodes, relocated one after another, refer to nearby nodes
+        entries.sort_unstable_by_key(|(key, _)| match key.owner {
+            CacheOwner::Node(node) => node.ptr.range.start(),
+            _ => TextSize::ZERO,
+        });
+        let new_root = relocation.new_root();
+        let relocate_entries = |entries: Vec<(CacheKey, CacheEntry)>| {
+            with_resolver(new_root, || {
+                entries.into_iter().map(relocate_entry).collect::<Vec<_>>()
+            })
+        };
         let results: Vec<_> = if entries.len() < PARALLEL_RELOCATION_THRESHOLD {
-            entries.into_iter().map(relocate_entry).collect()
+            relocate_entries(entries)
         } else {
-            relocation_pool().install(|| entries.into_par_iter().map(relocate_entry).collect())
+            relocation_pool().install(|| {
+                entries
+                    .into_par_iter()
+                    .chunks(RELOCATION_CHUNK)
+                    .flat_map_iter(relocate_entries)
+                    .collect()
+            })
         };
         let mut relocated = FileCaches::default();
         let mut stale = Vec::with_capacity(results.len());
@@ -701,6 +719,9 @@ impl fmt::Debug for CacheStorage {
 
 /// The number of cached values of a tree from which on they are relocated in parallel.
 const PARALLEL_RELOCATION_THRESHOLD: usize = 256;
+
+/// The number of cached values relocated one after another on a thread.
+const RELOCATION_CHUNK: usize = 64;
 
 /// The threads relocating cached values while the writer that changed a file waits: apart
 /// from the global pool, which may be busy with long background work.

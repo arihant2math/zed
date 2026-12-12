@@ -8,6 +8,7 @@
 //! Values computed for a file can also be moved to a copy of the file, so that completion
 //! reuses them for the copy it runs on.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hash};
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use rover_base::ids::{FileId, TreeId};
 use rover_base::text::{TextRange, TextSize};
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
+use rover_syntax::ptr::{NodeKey, PtrResolver, SyntaxNodePtr};
 use rover_syntax::red::{SyntaxNode, TreeOrigin};
 use smol_str::SmolStr;
 
@@ -179,7 +180,7 @@ impl TreeRelocation {
                     raw_kind: ptr.raw_kind,
                     range: Self::relocate_range(changed, inserted, ptr.range)?,
                 };
-                ptr.to_node(&self.new_root)
+                resolve(&self.new_root, ptr)
             }
             RelocationKind::Copy { moved } => moved.get(&ptr).cloned(),
         }
@@ -232,7 +233,7 @@ impl TreeRelocation {
     /// The key of the node a value is cached for, if the change left the node and all of
     /// its contents untouched.
     pub(crate) fn relocate_owner(&self, key: NodeKey) -> Option<NodeKey> {
-        let RelocationKind::Edit { changed, .. } = self.kind else {
+        let RelocationKind::Edit { changed, inserted } = self.kind else {
             return None;
         };
         if key.tree_id != self.tree_id {
@@ -245,10 +246,36 @@ impl TreeRelocation {
         if self.is_invalidated(range) {
             return None;
         }
-        let old = key.ptr.to_node(&self.old_root)?;
-        let new = self.relocate_ptr(key.ptr)?;
-        (old.green() == new.green()).then(|| new.node_key())
+        let ptr = SyntaxNodePtr {
+            raw_kind: key.ptr.raw_kind,
+            range: Self::relocate_range(changed, inserted, range)?,
+        };
+        let old = key.ptr.to_green(&self.old_root)?;
+        let new = ptr.to_green(&self.new_root)?;
+        (old == new).then(|| NodeKey::new(self.new_root.tree_id(), ptr))
     }
+}
+
+thread_local! {
+    /// The resolver of the pointers of the tree values are relocated to on this thread, see
+    /// [`with_resolver`].
+    static RESOLVER: RefCell<Option<PtrResolver>> = const { RefCell::new(None) };
+}
+
+/// Runs `f`, which relocates values to the tree of `root`, resolving their pointers with one
+/// [`PtrResolver`]: the nodes of a value are mostly close to each other.
+pub(crate) fn with_resolver<T>(root: &SyntaxNode, f: impl FnOnce() -> T) -> T {
+    let previous = RESOLVER.replace(Some(PtrResolver::new(root)));
+    let result = f();
+    RESOLVER.set(previous);
+    result
+}
+
+fn resolve(root: &SyntaxNode, ptr: SyntaxNodePtr) -> Option<SyntaxNode> {
+    RESOLVER.with_borrow_mut(|resolver| match resolver {
+        Some(resolver) if resolver.root() == root => resolver.resolve(ptr),
+        _ => ptr.to_node(root),
+    })
 }
 
 /// A value that refers to syntax nodes and can follow them to the reparsed tree of an edited

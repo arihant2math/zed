@@ -7,17 +7,20 @@ use rover_core::macros::builtin::format_parser::{format_macro_captures, resolve_
 use rover_core::macros::decl::MACRO_DOLLAR_CRATE_IDENTIFIER;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsDocAndAttributeOwner, CfgUtilsExt as _, RsDocAndAttributeOwnerExt as _, RsElementExt as _,
-    RsItemsOwner, RsPathExt as _, RsReferenceElement, RsReferenceElementBase, RsUseSpeckExt as _,
+    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, CfgUtilsExt as _,
+    RsAttrProcMacroOwner as _, RsDocAndAttributeOwnerExt as _, RsElementExt as _, RsItemsOwner,
+    RsPathExt as _, RsReferenceElement, RsReferenceElementBase, RsUseSpeckExt as _,
 };
 use rover_core::psi::openapiext::{TreeStatus, process_elements_with_macros};
+use rover_core::psi::rs_psi_manager::rust_structure_or_any_psi_modification_tracker;
 use rover_core::types::extensions::ExtensionsPsiElementExt as _;
 use rover_core::types::infer::{RsInferenceData as _, type_inference::ResolvedPathKind};
-use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
+use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsMacroCall, RsMethodCall, RsPatIdent, RsPath, RsPathExpr, RsTraitItem, RsUseSpeck,
 };
+use rover_syntax::token_type::RS_ITEMS;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
@@ -51,6 +54,31 @@ impl PathUsageMap {
             self.trait_usages.extend(traits);
         }
     }
+
+    fn extend(&mut self, other: &PathUsageMap) {
+        for (name, items) in &other.path_usages {
+            self.path_usages
+                .entry(name.clone())
+                .or_default()
+                .extend(items.iter().cloned());
+        }
+        self.unresolved_paths
+            .extend(other.unresolved_paths.iter().cloned());
+        self.trait_usages.extend(other.trait_usages.iter().cloned());
+        self.unresolved_methods
+            .extend(other.unresolved_methods.iter().cloned());
+    }
+}
+
+impl Relocate for PathUsageMap {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<PathUsageMap> {
+        Some(PathUsageMap {
+            path_usages: self.path_usages.relocate(relocation)?,
+            unresolved_paths: self.unresolved_paths.clone(),
+            trait_usages: self.trait_usages.relocate(relocation)?,
+            unresolved_methods: self.unresolved_methods.clone(),
+        })
+    }
 }
 
 const PATH_USAGE_KEY: CacheNs = CacheNs::new("PATH_USAGE_KEY");
@@ -69,6 +97,8 @@ impl<T: RsItemsOwner> RsPathUsageAnalysisExt for T {
     }
 }
 
+const ITEM_PATH_USAGE_KEY: CacheNs = CacheNs::new("org.rust.lints.ITEM_PATH_USAGE");
+
 fn calculate_path_usages(db: &RoverDb, owner: &impl RsItemsOwner) -> PathUsageMap {
     let mut usage = PathUsageMapMutable::default();
 
@@ -77,20 +107,100 @@ fn calculate_path_usages(db: &RoverDb, owner: &impl RsItemsOwner) -> PathUsageMa
         return usage;
     }
 
-    handle_subtree(db, &owner.psi(), &mut usage, &crate_);
+    let root = owner.psi();
+    if !is_collected_by_items(db, &root) {
+        handle_subtree(db, &root, &root, &mut usage, &crate_);
+        return usage;
+    }
+    if !is_skipped(db, &root, &crate_) {
+        handle_element(db, &root, &mut usage);
+        handle_items(db, &root, &root, &mut usage, &crate_);
+    }
     usage
 }
 
-fn handle_subtree(
+/// Collects the usages in the children of `parent`, the module `root` or an item of it whose
+/// members are walked one by one, item by item: the usages of every item are cached until
+/// the Rust structure changes or an edit touches the item. The result is the same as the one
+/// of a walk of `parent`.
+fn handle_items(
     db: &RoverDb,
     root: &PsiNode<RsNode>,
+    parent: &PsiNode<RsNode>,
     usage: &mut PathUsageMapMutable,
     crate_: &CrateRef,
 ) {
-    process_elements_with_macros(db, root, |element: &PsiNode<RsNode>| {
-        let skip_self = AnyRsDocAndAttributeOwner::from_psi_node(element.clone())
-            .is_some_and(|owner| !owner.exists_after_expansion_self_with_crate(db, Some(crate_)));
-        if skip_self || (element.kind() == SyntaxKind::MOD_ITEM && element != root) {
+    for child in parent.syntax(db).children() {
+        let child = PsiNode::new(RsNode::from(child));
+        if has_members(db, &child) {
+            if !is_skipped(db, &child, crate_) {
+                handle_element(db, &child, usage);
+                handle_items(db, root, &child, usage, crate_);
+            }
+        } else if is_cached_item(&child) {
+            let deps = rust_structure_or_any_psi_modification_tracker(db, &child) | Deps::CARGO;
+            let key = CacheKey::new(ITEM_PATH_USAGE_KEY, child.node_key());
+            let item_usage = db.cached_relocatable(key, deps, || {
+                let mut item_usage = PathUsageMapMutable::default();
+                handle_subtree(db, root, &child, &mut item_usage, crate_);
+                Arc::new(item_usage)
+            });
+            usage.extend(&item_usage);
+        } else {
+            handle_subtree(db, root, &child, usage, crate_);
+        }
+    }
+}
+
+/// Whether the usages of a module are collected item by item, which is the same as walking
+/// the module unless an attribute macro expands the module.
+fn is_collected_by_items(db: &RoverDb, root: &PsiNode<RsNode>) -> bool {
+    root.tree_id().is_physical()
+        && matches!(root.kind(), SyntaxKind::FILE | SyntaxKind::MOD_ITEM)
+        && !is_attribute_macro_call(db, root)
+}
+
+/// Whether the members of `element` are walked one by one: those of the extern blocks and
+/// the member lists of impls and traits, unless an attribute macro expands the item.
+fn has_members(db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+    match element.kind() {
+        SyntaxKind::MEMBERS => true,
+        SyntaxKind::FOREIGN_MOD_ITEM | SyntaxKind::IMPL_ITEM | SyntaxKind::TRAIT_ITEM => {
+            !is_attribute_macro_call(db, element)
+        }
+        _ => false,
+    }
+}
+
+fn is_attribute_macro_call(db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
+    AnyRsAttrProcMacroOwner::from_psi_node(element.clone())
+        .is_some_and(|owner| owner.proc_macro_attribute_with_derives(db).is_some())
+}
+
+/// Whether the usages of the item `element` are cached: nested modules are not walked.
+fn is_cached_item(element: &PsiNode<RsNode>) -> bool {
+    let kind = element.kind();
+    kind != SyntaxKind::MOD_ITEM
+        && (RS_ITEMS.contains(kind.raw()) || kind == SyntaxKind::MACRO_CALL)
+}
+
+fn is_skipped(db: &RoverDb, element: &PsiNode<RsNode>, crate_: &CrateRef) -> bool {
+    AnyRsDocAndAttributeOwner::from_psi_node(element.clone())
+        .is_some_and(|owner| !owner.exists_after_expansion_self_with_crate(db, Some(crate_)))
+}
+
+/// Collects the usages in `start`, the items owner `root` or an element of it.
+fn handle_subtree(
+    db: &RoverDb,
+    root: &PsiNode<RsNode>,
+    start: &PsiNode<RsNode>,
+    usage: &mut PathUsageMapMutable,
+    crate_: &CrateRef,
+) {
+    process_elements_with_macros(db, start, |element: &PsiNode<RsNode>| {
+        if is_skipped(db, element, crate_)
+            || (element.kind() == SyntaxKind::MOD_ITEM && element != root)
+        {
             return TreeStatus::SkipChildren;
         }
         handle_element(db, element, usage);

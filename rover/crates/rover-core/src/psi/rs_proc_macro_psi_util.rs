@@ -32,10 +32,15 @@ impl RsProcMacroPsiUtil {
             SyntaxElement::Node(node) => Some(node.clone()),
             SyntaxElement::Token(token) => token.parent(),
         };
-        iter::successors(start, SyntaxNode::parent).any(|node| {
-            AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node)))
-                .is_some_and(|item| RsProcMacroPsiUtil::can_have_proc_macro_call(db, &item))
-        })
+        iter::successors(start, SyntaxNode::parent)
+            .any(|node| RsProcMacroPsiUtil::may_be_proc_macro_call(db, node))
+    }
+
+    /// Whether `node` is an item that may be the call of an attribute or derive procedural
+    /// macro, ignoring whether procedural macros are enabled.
+    pub fn may_be_proc_macro_call(db: &RoverDb, node: SyntaxNode) -> bool {
+        AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node)))
+            .is_some_and(|item| RsProcMacroPsiUtil::can_have_proc_macro_call(db, &item))
     }
 
     fn can_have_proc_macro_call(db: &RoverDb, item: &impl RsAttrProcMacroOwner) -> bool {
