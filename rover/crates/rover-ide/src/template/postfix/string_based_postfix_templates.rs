@@ -18,10 +18,9 @@ use rover_syntax::parser::parse_file;
 use rover_syntax::text_edit::{Indel, TextEdit, TextEditError};
 use smol_str::{SmolStr, format_smolstr};
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{Editor, InlineTemplate, RangeMarker, TemplateSegment};
-use crate::framework::{ActionContext, CommonCodeStyleSettings, TemplateExpression, format_ranges};
+use crate::framework::{ActionContext, TemplateExpression, format_ranges};
 use crate::template::postfix::editable::TemplateImpl;
 use crate::template::postfix::{
     PostfixTemplateExpressionSelector, PostfixTemplateWithExpressionSelector,
@@ -803,10 +802,7 @@ fn start_template(
 /// Reformats the whitespace touching `range`, applying only the characters that change so that
 /// markers inside the whitespace survive.
 fn reformat(editor: &mut Editor, range: TextRange) -> Result<(), TextEditError> {
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let root = parse_file(editor.text(), editor.file_id()).syntax_node();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, editor.text(), &[range], settings.common_settings());

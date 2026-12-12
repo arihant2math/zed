@@ -8,14 +8,13 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::resolve::known_items::KnownItemsRsElementExt;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
-use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsFunction;
-use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::syntax::line_indent;
 
 /// Adds `#[async_recursion]` to a recursive async function and imports the attribute.
 #[derive(Debug, Clone)]
@@ -96,16 +95,5 @@ impl RsQuickFixBase for AddAsyncRecursionAttributeFix {
         if let Err(error) = ctx.add_syntax_edit(editor) {
             tracing::error!("cannot add the `async_recursion` attribute: {error}");
         }
-    }
-}
-
-/// The indentation of the line `node` starts on, if it is the first thing on the line.
-fn line_indent(node: &rover_syntax::red::SyntaxNode) -> String {
-    match node.prev_sibling_or_token() {
-        Some(SyntaxElement::Token(token)) if token.kind() == SyntaxKind::WHITE_SPACE.raw() => token
-            .text()
-            .rsplit_once('\n')
-            .map_or(String::new(), |(_, indent)| indent.to_owned()),
-        _ => String::new(),
     }
 }

@@ -24,6 +24,7 @@ use crate::intentions::visibility::find_insertion_anchor;
 use crate::refactoring::change_signature::{Parameter, RsChangeFunctionSignatureConfig};
 use crate::refactoring::extraxt_expression_utils::ExtraxtExpressionUtilsExt;
 use crate::utils::import::import_candidates;
+use crate::utils::syntax::is_whitespace;
 
 /// A usage of the function whose signature is changed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -673,10 +674,6 @@ fn import_type_references(
 
 fn detached_copy(node: &SyntaxNode) -> SyntaxNode {
     SyntaxNode::new_detached(node.green().clone())
-}
-
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
 }
 
 fn insert_keyword_before(

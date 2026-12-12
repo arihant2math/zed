@@ -6,6 +6,7 @@ use rover_base::text::TextSize;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
     PsiElementExt, PsiElementSyntaxElementExt, RsElementExt, RsUseGroupExt,
+    is_whitespace_or_comment,
 };
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -13,7 +14,6 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsUseGroup, RsUseItem, RsUseSpeck};
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -147,10 +147,6 @@ fn delete_with_surrounding_trivia(db: &RoverDb, element: &AnyRsElement, editor: 
         editor.delete(whitespace);
     }
     element.delete_with_surrounding_comma(db, editor);
-}
-
-fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw() || RS_COMMENTS.contains(element.kind())
 }
 
 /// The use group starting at `offset` of the current text of `file_id`.

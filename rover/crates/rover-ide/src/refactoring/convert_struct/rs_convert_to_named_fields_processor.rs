@@ -21,6 +21,7 @@ use rover_syntax::red::SyntaxNode;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::add_remaining_arms_fix::{add_reformat_edit, inserted_ranges};
+use crate::framework::refactoring::editor_for;
 
 /// A usage of the converted struct or of one of its fields. `field_name` is the new name of the
 /// field for field usages, and `None` for usages of the struct itself.
@@ -332,22 +333,6 @@ impl RsConvertToNamedFieldsProcessor {
     pub fn get_refactoring_id(&self) -> &'static str {
         "refactoring.convertToNamedFields"
     }
-}
-
-/// The editor of the file containing `node`, created on first use.
-fn editor_for<'a>(
-    editors: &'a mut Vec<(FileId, SyntaxEditor)>,
-    node: &SyntaxNode,
-) -> Option<&'a mut SyntaxEditor> {
-    let file_id = node.file_id()?;
-    let index = match editors.iter().position(|(id, _)| *id == file_id) {
-        Some(index) => index,
-        None => {
-            editors.push((file_id, SyntaxEditor::new(node.root())));
-            editors.len() - 1
-        }
-    };
-    Some(&mut editors[index].1)
 }
 
 #[cfg(test)]

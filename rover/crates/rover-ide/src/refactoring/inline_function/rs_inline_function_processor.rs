@@ -46,12 +46,11 @@ use rover_syntax::text_edit::{Indel, TextEdit};
 use rustc_hash::FxHashSet;
 
 use crate::fixes::delete_use_speck;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::ActionContext;
+use crate::framework::format_ranges;
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::RsInlineUsageViewDescriptor;
 use crate::refactoring::freshen_name;
 use crate::refactoring::inline_type_alias::fill_path_with_actual_type;
@@ -2260,10 +2259,7 @@ fn reformat_ranges(root: &SyntaxNode, ranges: &[TextRange]) -> TextEdit {
             formatted.push(TextRange::new(start, range.end()));
         }
     }
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(root, &settings);
     let format_edit = format_ranges(&*model, &text, &formatted, settings.common_settings());
 

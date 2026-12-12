@@ -31,13 +31,12 @@ use crate::completion::rs_common_completion_provider::edited_range;
 use crate::completion::rs_completion_provider::RsCompletionProvider;
 use crate::completion::rs_lookup_element::RsLookupElementProperties;
 use crate::formatter::code_style_manager::reformat_editor;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::completion::{
     CompletionParameters, CompletionProvider, CompletionResultSet, InsertionContext, LookupElement,
 };
 use crate::framework::editor::{Editor, RangeMarkerId};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 use crate::refactoring::implement_members::MembersGenerator;
 use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::template::EditorExtExt;
@@ -489,12 +488,8 @@ fn reformat(editor: &mut Editor, db: &RoverDb, element: &AnyRsElement) -> Option
 }
 
 fn code_style_settings(db: &RoverDb) -> Arc<CodeStyleSettings> {
-    db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
-        Arc::new(CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        ))
-    })
+    db.try_service::<CodeStyleSettings>()
+        .unwrap_or_else(|| Arc::new(CodeStyleSettings::default()))
 }
 
 /// Runs a template with a single segment over `element`.

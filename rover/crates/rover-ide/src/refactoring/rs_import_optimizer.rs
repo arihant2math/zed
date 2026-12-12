@@ -17,7 +17,7 @@ use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, R
 use rover_core::psi::ext::{
     AnyRsAttrProcMacroOwner, AnyRsItemsOwner, AnyRsPossibleMacroCall, RsAttrProcMacroOwner,
     RsNamedElement, RsPossibleMacroCallExt, RsReferenceElement, RsTraitOrImplExt, RsUseGroupExt,
-    RsUseSpeckExt,
+    RsUseSpeckExt, is_whitespace_or_comment,
 };
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -34,7 +34,6 @@ use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
-use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
@@ -46,6 +45,7 @@ use crate::inspections::lints::{
 use crate::refactoring::rustfmt_import_style::{
     GroupImports, ImportGroup, RustfmtImportStyle, UseTreeKey,
 };
+use crate::utils::syntax::is_whitespace;
 
 /// "Optimize imports": removes unused imports, sorts `use` items and the specks of use groups,
 /// removes braces around single specks, and sorts `extern crate` items.
@@ -1473,14 +1473,6 @@ fn is_closing_delimiter(element: &SyntaxElement) -> bool {
     [SyntaxKind::RBRACE, SyntaxKind::RPAREN, SyntaxKind::RBRACK]
         .iter()
         .any(|kind| element.kind() == kind.raw())
-}
-
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
-}
-
-fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
-    is_whitespace(element) || RS_COMMENTS.contains(element.kind())
 }
 
 #[cfg(test)]

@@ -4,14 +4,14 @@ use rover_base::bundle::RsBundle;
 use rover_base::text::TextRange;
 use rover_core::check_match::check_match_utils::CheckMatchUtilsRsMatchExprExt as _;
 use rover_core::psi::element::PsiNode;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, Severity};
+use rover_core::utils::rs_diagnostic::RsDiagnostic;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMatchExpr;
 use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::add_remaining_arms_fix::{AddRemainingArmsFix, AddWildcardArmFix};
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType, RsProblemsHolder};
+use crate::framework::annotator::{HighlightSeverity, RsProblemsHolder, problem_highlight_type};
 use crate::inspections::RsLocalInspectionTool;
 use crate::inspections::lints::rs_lint_inspection::node_of;
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
@@ -32,12 +32,7 @@ impl RsNonExhaustiveMatchInspection {
         let diagnostic =
             RsDiagnostic::non_exhaustive_match(db, match_expr.clone(), patterns.clone());
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
 
         let mut fixes: Vec<Box<dyn LocalQuickFix>> = Vec::new();
         if !patterns.is_empty() {

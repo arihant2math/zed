@@ -8,12 +8,11 @@ use rover_core::psi::ext::{
     AnyRsAbstractable, PsiElementExt, RsElementExt, RsFunctionExt, RsImplItemExt,
     RsNameIdentifierOwner, RsNamedElement, RsTraitRefExt,
 };
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsSelfParameter};
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::SyntaxElement;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
@@ -21,7 +20,9 @@ use crate::fixes::add_definition_to_trait_fix::AddDefinitionToTraitFix;
 use crate::fixes::add_self_fix::{AddSelfFix, SelfType};
 use crate::fixes::remove_self_fix::RemoveSelfFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType, shift_into_element};
+use crate::framework::annotator::{
+    HighlightSeverity, problem_highlight_type, shift_into_element, token_key,
+};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 use crate::refactoring::implement_members::implement_members_fix::ImplementMembersFix;
@@ -183,16 +184,6 @@ impl Visitor<'_, '_> {
     }
 }
 
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
-}
-
 /// Reports `diagnostic` on a range inside `owner`, with `fixes` computed from the code.
 fn add_to_holder(
     db: &RoverDb,
@@ -202,12 +193,7 @@ fn add_to_holder(
     fixes: Vec<Box<dyn LocalQuickFix>>,
 ) {
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     let Some(range) = shift_into_element(diagnostic.text_range(), owner) else {
         return;
     };

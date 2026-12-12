@@ -20,7 +20,7 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::stubs::common::RsMetaItemPsiOrStub;
 use rover_core::types::ty::ty::TyInteger;
 use rover_core::utils::rs_diagnostic::{
-    FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind, RsDiagnosticRsElementExt, Severity,
+    FixDescriptor, RsDiagnostic, RsDiagnosticKind, RsDiagnosticRsElementExt,
 };
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -29,7 +29,6 @@ use rover_syntax::generated::nodes::{RsEnumItem, RsInnerAttr, RsMetaItem, RsPath
 use rover_syntax::literal::{RsLitExprExt as RsSyntaxLitExprExt, RsLiteralKindKind};
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
 use rover_syntax::pattern::ProcessingContext;
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
@@ -46,7 +45,7 @@ use crate::fixes::remove_repr_value_fix::RemoveReprValueFix;
 use crate::fixes::substitute_text_fix::SubstituteTextFix;
 use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{
-    AnnotationHolder, HighlightSeverity, ProblemHighlightType, RsAnnotationHolder,
+    AnnotationHolder, RsAnnotationHolder, add_to_holder, ide_fix, token_key,
 };
 
 /// Reports malformed and misused built-in attributes: `deprecated`, `feature`, `cfg`,
@@ -114,94 +113,6 @@ impl AnnotatorBase for RsAttrErrorAnnotator {
     }
 }
 
-/// A quick fix shared by the diagnostic that carries it as a [`FixDescriptor`] and the
-/// annotation created from the diagnostic.
-struct SharedFix(Arc<dyn LocalQuickFix>);
-
-impl LocalQuickFix for SharedFix {
-    fn name(&self) -> String {
-        self.0.name()
-    }
-
-    fn family_name(&self) -> String {
-        self.0.family_name()
-    }
-
-    fn apply(&self, ctx: &mut crate::framework::action::ActionContext<'_>) {
-        self.0.apply(ctx)
-    }
-
-    fn starts_in_write_action(&self) -> bool {
-        self.0.starts_in_write_action()
-    }
-
-    fn available_in_batch_mode(&self) -> bool {
-        self.0.available_in_batch_mode()
-    }
-
-    fn supports_macros(&self) -> bool {
-        self.0.supports_macros()
-    }
-}
-
-fn ide_fix(fix: impl LocalQuickFix + 'static) -> FixDescriptor {
-    FixDescriptor::Ide(IdeFix(Arc::new(SharedFix(Arc::new(fix)))))
-}
-
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
-}
-
-/// Annotates the range of `diagnostic` with its message, severity and fixes. `extra_fixes` are
-/// the fixes of the diagnostic that are computed from the code.
-fn add_to_holder(
-    db: &RoverDb,
-    holder: &mut AnnotationHolder,
-    diagnostic: RsDiagnostic,
-    extra_fixes: Vec<Box<dyn LocalQuickFix>>,
-) {
-    let prepared = diagnostic.prepare(db);
-    let (severity, highlight_type) = match prepared.severity {
-        Severity::Info => (
-            HighlightSeverity::Information,
-            ProblemHighlightType::Information,
-        ),
-        Severity::Warn => (HighlightSeverity::Warning, ProblemHighlightType::Warning),
-        Severity::Error => (HighlightSeverity::Error, ProblemHighlightType::GenericError),
-        Severity::UnknownSymbol => (
-            HighlightSeverity::Error,
-            ProblemHighlightType::LikeUnknownSymbol,
-        ),
-    };
-
-    let mut builder = holder
-        .new_annotation(severity, prepared.message())
-        .tooltip(prepared.full_description())
-        .range(diagnostic.text_range())
-        .highlight_type(highlight_type);
-    if let Some(text_attributes) = prepared.text_attributes {
-        builder = builder.text_attributes(text_attributes);
-    }
-    for quick_fix in &prepared.fixes {
-        let FixDescriptor::Ide(IdeFix(fix)) = &quick_fix.fix else {
-            continue;
-        };
-        if let Some(SharedFix(fix)) = fix.downcast_ref::<SharedFix>() {
-            builder = builder.with_fix(Box::new(SharedFix(Arc::clone(fix))));
-        }
-    }
-    for fix in extra_fixes {
-        builder = builder.with_fix(fix);
-    }
-    builder.create();
-}
-
 /// Like [`add_to_holder`], skipping diagnostics of `element` if it does not exist after
 /// expansion and `check_exists_after_expansion` is set.
 fn add_to_rs_holder(
@@ -213,7 +124,7 @@ fn add_to_rs_holder(
     check_exists_after_expansion: bool,
 ) {
     if !check_exists_after_expansion || element.exists_after_expansion(db) {
-        add_to_holder(db, holder.holder, diagnostic, extra_fixes);
+        add_to_holder(db, holder.holder, &diagnostic, extra_fixes);
     }
 }
 
@@ -250,7 +161,7 @@ fn check_deprecated_attr(
         add_to_holder(
             db,
             holder,
-            RsDiagnostic::new(arg.node_key(), kind),
+            &RsDiagnostic::new(arg.node_key(), kind),
             Vec::new(),
         );
     }
@@ -308,7 +219,7 @@ fn check_rs_doc_and_attribute_owner(
 
             AttributeDuplicates::FutureWarnPreceding => unused_attribute(db, last, first, true),
         };
-        add_to_holder(db, holder, diagnostic, Vec::new());
+        add_to_holder(db, holder, &diagnostic, Vec::new());
     }
 }
 
@@ -396,7 +307,7 @@ fn check_literal_suffix(
         add_to_holder(
             db,
             holder,
-            RsDiagnostic::new(expr.node_key(), kind),
+            &RsDiagnostic::new(expr.node_key(), kind),
             Vec::new(),
         );
     }
@@ -446,7 +357,7 @@ fn check_unsafe_attribute(
             .path(db)
             .map_or_else(|| meta_item.node_key(), |path| path.node_key());
         let kind = RsDiagnosticKind::UnsafeAttributeWithoutUnsafe { fix: ide_fix(fix) };
-        add_to_holder(db, holder, RsDiagnostic::new(target, kind), Vec::new());
+        add_to_holder(db, holder, &RsDiagnostic::new(target, kind), Vec::new());
         return;
     };
 
@@ -476,7 +387,7 @@ fn check_unsafe_attribute(
     add_to_holder(
         db,
         holder,
-        RsDiagnostic::new(token_key(&keyword), kind),
+        &RsDiagnostic::new(token_key(&keyword), kind),
         Vec::new(),
     );
 }
@@ -546,7 +457,7 @@ fn emit_malformed_attribute(
     add_to_holder(
         db,
         holder,
-        RsDiagnostic::new(meta_item.node_key(), kind),
+        &RsDiagnostic::new(meta_item.node_key(), kind),
         Vec::new(),
     );
 }
@@ -643,7 +554,7 @@ fn check_meta_bad_delim(
         Some(token_key(closing_delim)),
         RsDiagnosticKind::WrongMetaDelimiters { fix: ide_fix(fix) },
     );
-    add_to_holder(db, holder, diagnostic, Vec::new());
+    add_to_holder(db, holder, &diagnostic, Vec::new());
 }
 
 fn check_feature_attribute(

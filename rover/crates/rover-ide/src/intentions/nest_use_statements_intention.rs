@@ -17,11 +17,10 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::token_type::RS_COMMENTS;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 use crate::intentions::RsElementBaseIntentionAction;
 
 /// Merges use items or use specks sharing the first path segment into a group:
@@ -213,10 +212,7 @@ fn reformat(
 ) -> Option<TextSize> {
     let db = ctx.db;
     let root = db.rust_syntax(file_id)?;
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, &root.text(), &[range], settings.common_settings());
     let caret = edit.apply_to_offset(offset);

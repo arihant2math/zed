@@ -82,8 +82,6 @@ use crate::completion::rs_lookup_element::{ElementKind, RsLookupElementPropertie
 use crate::completion::rs_macro_completion_provider::FORCE_OUT_OF_SCOPE_COMPLETION;
 use crate::formatter::CodeStyleSettings;
 use crate::formatter::code_style_manager::reformat_editor;
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::framework::CommonCodeStyleSettings;
 use crate::framework::completion::{
     CompletionParameters, CompletionProvider, CompletionResultSet, InsertHandler, InsertionContext,
     LookupElement, OffsetKey,
@@ -1460,12 +1458,9 @@ fn import_at_inserted_element(context: &mut InsertionContext<'_>, candidate: &Im
     if context.editor.injection_host().is_some() {
         return;
     }
-    let settings = db.try_service::<CodeStyleSettings>().unwrap_or_else(|| {
-        Arc::new(CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        ))
-    });
+    let settings = db
+        .try_service::<CodeStyleSettings>()
+        .unwrap_or_else(|| Arc::new(CodeStyleSettings::default()));
     if let Err(error) = reformat_editor(context.editor, Some(range), &settings) {
         tracing::error!("failed to reformat the import: {error}");
     }

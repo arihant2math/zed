@@ -4,12 +4,12 @@ use rover_base::bundle::RsBundle;
 use rover_core::lang_core::compiler_feature::{CompilerFeature, FeatureAvailability};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{RsConstContextKind, RsConstantExt, RsExprExt, RsReferenceElement};
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsConstant, RsExpr, RsPath, RsPathExpr, RsPathType};
 use rover_syntax::red::SyntaxElement;
 
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -97,12 +97,7 @@ fn check_path_in_const_context(
         },
     );
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     holder.register_problem_with_highlight_type(
         db,
         path,

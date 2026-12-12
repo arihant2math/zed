@@ -12,9 +12,8 @@ use crate::formatter::RsFormattingModelBuilder;
 use crate::framework::editor::Editor;
 use crate::framework::{FormattingModel, IndentData, IndentOptions};
 use crate::typing::assist::FixEnterProcessor;
-use crate::typing::assist::rs_smart_enter_processor::{
-    code_style_settings, commit_editor, shift_backward, shift_forward, text_offset,
-};
+use crate::typing::assist::rs_smart_enter_processor::{code_style_settings, commit_editor};
+use crate::utils::text::{BLANKS, shift_backward, shift_forward, text_size};
 
 pub struct AfterFunctionOrStructEnterProcessor;
 
@@ -69,16 +68,16 @@ fn try_enter(db: &RoverDb, editor: &mut Editor) -> Result<(), TextEditError> {
     let braces = braces_around(db, editor, caret);
     let line_start = match braces {
         Some((open, close)) => {
-            let range = TextRange::new(text_offset(open + 1), text_offset(close));
+            let range = TextRange::new(text_size(open + 1), text_size(close));
             editor.replace_string(range, "\n\n")?;
             open + 2
         }
         None => {
-            editor.insert_string(text_offset(caret), "\n")?;
+            editor.insert_string(text_size(caret), "\n")?;
             caret + 1
         }
     };
-    editor.move_caret_to_offset(text_offset(line_start));
+    editor.move_caret_to_offset(text_size(line_start));
     if let Err(error) = editor.commit(db) {
         tracing::error!("cannot commit the document: {error}");
         return Ok(());
@@ -90,8 +89,8 @@ fn try_enter(db: &RoverDb, editor: &mut Editor) -> Result<(), TextEditError> {
 /// caret and them and they are not in the same token, IntelliJ's `EnterBetweenBracesHandler`.
 fn braces_around(db: &RoverDb, editor: &Editor, caret: usize) -> Option<(usize, usize)> {
     let text = editor.text();
-    let open = shift_backward(text, caret.checked_sub(1)?)?;
-    let close = shift_forward(text, caret);
+    let open = shift_backward(text, caret.checked_sub(1)?, BLANKS)?;
+    let close = shift_forward(text, caret, BLANKS);
     let bytes = text.as_bytes();
     let is_pair = matches!(
         (bytes[open], bytes.get(close)?),
@@ -101,7 +100,7 @@ fn braces_around(db: &RoverDb, editor: &Editor, caret: usize) -> Option<(usize, 
         return None;
     }
     let root = db.rust_syntax(editor.file_id())?;
-    let token_at = |offset| root.token_at_offset(text_offset(offset)).right_biased();
+    let token_at = |offset| root.token_at_offset(text_size(offset)).right_biased();
     (token_at(open) != token_at(close)).then_some((open, close))
 }
 
@@ -131,13 +130,13 @@ fn adjust_line_indents(
         .map(|&start| line_indent(&model, &root, &text, start, options))
         .collect();
     for (&start, indent) in starts.iter().zip(&indents).rev() {
-        let end = shift_forward(&text, start);
+        let end = shift_forward(&text, start, BLANKS);
         if text[start..end] != **indent {
-            let range = TextRange::new(text_offset(start), text_offset(end));
+            let range = TextRange::new(text_size(start), text_size(end));
             editor.replace_string(range, indent)?;
         }
     }
-    editor.move_caret_to_offset(text_offset(line_start + indents[0].len()));
+    editor.move_caret_to_offset(text_size(line_start + indents[0].len()));
     if let Err(error) = editor.commit(db) {
         tracing::error!("cannot commit the document: {error}");
     }
@@ -151,12 +150,9 @@ fn line_indent(
     line_start: usize,
     options: &IndentOptions,
 ) -> String {
-    let first = shift_forward(text, line_start);
+    let first = shift_forward(text, line_start, BLANKS);
     closing_bracket_indent(root, text, first).unwrap_or_else(|| {
-        render_indent(
-            options,
-            model.indent_for_new_line_at(text_offset(line_start)),
-        )
+        render_indent(options, model.indent_for_new_line_at(text_size(line_start)))
     })
 }
 
@@ -166,7 +162,7 @@ fn closing_bracket_indent(root: &SyntaxNode, text: &str, offset: usize) -> Optio
     if !matches!(text.as_bytes().get(offset)?, b'}' | b')' | b']') {
         return None;
     }
-    let token = root.token_at_offset(text_offset(offset)).right_biased()?;
+    let token = root.token_at_offset(text_size(offset)).right_biased()?;
     if token.text().len() != 1 {
         return None;
     }
@@ -175,7 +171,7 @@ fn closing_bracket_indent(root: &SyntaxNode, text: &str, offset: usize) -> Optio
     let line_start = text[..opener_start]
         .rfind('\n')
         .map_or(0, |index| index + 1);
-    Some(text[line_start..shift_forward(text, line_start)].to_owned())
+    Some(text[line_start..shift_forward(text, line_start, BLANKS)].to_owned())
 }
 
 fn render_indent(options: &IndentOptions, indent: IndentData) -> String {

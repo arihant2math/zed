@@ -14,7 +14,6 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ExtensionsRsExprExt;
 use rover_core::utils::RsBooleanExpUtilsPsiElementExt;
 use rover_db::RoverDb;
-use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsBlock, RsCondition, RsExpr, RsExprStmt, RsIfExpr};
@@ -22,15 +21,14 @@ use rover_syntax::red::{Direction, SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::token_type::RS_COMMENTS;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_range;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::intentions::demorgans_law_intention::{
     DemorgansLawIntention, DemorgansLawIntentionContext,
 };
+use crate::utils::syntax::is_whitespace;
 
 /// Negates the condition of an `if` and swaps its branches. Without an `else` branch, the code
 /// following the `if` becomes its new body if either part diverges.
@@ -582,7 +580,7 @@ fn apply_edit(
     }
     let if_expr = find_if_expr(db, file_id, if_offset)?;
     let range = changed_range(&if_expr.syntax_node(db), to_block_end);
-    if let Err(error) = reformat(ctx, file_id, range) {
+    if let Err(error) = reformat_range(ctx, file_id, range) {
         tracing::error!("cannot reformat the inverted `if`: {error}");
     }
     find_if_expr(db, file_id, if_offset)
@@ -612,25 +610,6 @@ fn changed_range(if_expr: &RsIfExpr, to_block_end: bool) -> TextRange {
         Some(rbrace) => TextRange::new(if_stmt.text_range().start(), rbrace.text_range().end()),
         None => range,
     }
-}
-
-fn reformat(
-    ctx: &mut ActionContext<'_>,
-    file_id: FileId,
-    range: TextRange,
-) -> Result<(), PsiTransactionError> {
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
 }
 
 /// Puts a semicolon after a trailing `return`, `continue` or `break` in `stmts`.
@@ -708,10 +687,6 @@ fn is_diverges(db: &RoverDb, element: &SyntaxElement) -> bool {
         None => RsExpr::cast(node.clone()),
     };
     expr.is_some_and(|expr| PsiNode::new(expr).type_(db).is_never())
-}
-
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
 }
 
 /// Whether `stmts` contain anything but whitespace and comments.

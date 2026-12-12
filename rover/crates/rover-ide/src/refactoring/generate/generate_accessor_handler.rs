@@ -16,10 +16,8 @@ use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsMembers, RsStruct
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
 use crate::framework::refactoring::RefactoringContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::generate::base_generate_handler::BaseGenerateHandler;
 use crate::refactoring::generate::struct_member::StructMember;
 
@@ -150,14 +148,7 @@ pub(crate) fn insert_accessors(
 }
 
 fn format_range(ctx: &mut RefactoringContext<'_>, file_id: FileId, range: TextRange) -> Option<()> {
-    let db: &RoverDb = ctx.db;
-    let text = db.file_text(file_id)?;
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&db.rust_syntax(file_id)?, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
+    let edit = reformat_edit(ctx.db, file_id, &[range])?;
     commit(ctx, file_id, edit)
 }
 

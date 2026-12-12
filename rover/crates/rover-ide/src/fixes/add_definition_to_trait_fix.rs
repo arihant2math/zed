@@ -15,6 +15,7 @@ use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 use crate::refactoring::extract_trait::rs_extract_trait_processor::make_abstract;
 use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::syntax::leading_line_indent;
 
 const INDENT: &str = "    ";
 
@@ -197,7 +198,7 @@ impl RsQuickFixBase for AddDefinitionToTraitFix {
         };
 
         let trait_syntax = trait_.syntax(db);
-        let base_indent = line_indent(&trait_syntax.clone().into()).unwrap_or_default();
+        let base_indent = leading_line_indent(&trait_syntax.clone().into()).unwrap_or_default();
         let anchor: SyntaxElement = match self.find_anchor(db, &impl_, &trait_, element) {
             Some(anchor) => anchor.syntax(db).into(),
             None => {
@@ -213,7 +214,7 @@ impl RsQuickFixBase for AddDefinitionToTraitFix {
         let indent = if anchor.kind() == SyntaxKind::LBRACE.raw() {
             format!("{base_indent}{INDENT}")
         } else {
-            line_indent(&anchor).unwrap_or_else(|| format!("{base_indent}{INDENT}"))
+            leading_line_indent(&anchor).unwrap_or_else(|| format!("{base_indent}{INDENT}"))
         };
 
         let mut editor = SyntaxEditor::new(trait_syntax);
@@ -280,16 +281,5 @@ fn abstract_copy(
             tracing::error!("cannot make the member abstract: {error}");
             None
         }
-    }
-}
-
-/// The indentation of `element` if it is the first thing on its line.
-fn line_indent(element: &SyntaxElement) -> Option<String> {
-    match element.prev_sibling_or_token()? {
-        SyntaxElement::Token(token) if token.kind() == SyntaxKind::WHITE_SPACE.raw() => token
-            .text()
-            .rsplit_once('\n')
-            .map(|(_, indent)| indent.to_owned()),
-        _ => None,
     }
 }

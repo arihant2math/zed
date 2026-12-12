@@ -23,12 +23,11 @@ use rover_syntax::generated::SyntaxKind;
 
 use super::rs_intention_inside_macro_expansion_context::RsIntentionInsideMacroExpansionContext;
 use super::rs_intention_inside_macro_expansion_editor::RsIntentionInsideMacroExpansionEditor;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::find_element_at;
 use crate::framework::editor::{Editor, RangeMarkerId};
 use crate::framework::editor_ext::EditorExt;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 
 thread_local! {
     static MUTABLE_EXPANSION_FILE_COPY: RefCell<Option<RsFile>> = const { RefCell::new(None) };
@@ -589,10 +588,7 @@ impl IntentionInMacroUtil {
             .collect();
         ranges.sort_by_key(|range| range.start());
 
-        let settings = CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        );
+        let settings = CodeStyleSettings::default();
         let model = RsFormattingModelBuilder.create_model(&root, &settings);
         let edit = format_ranges(
             &*model,

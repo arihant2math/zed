@@ -3,14 +3,14 @@
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt};
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsMetaItem;
 use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::add_attr_parentheses_fix::AddAttrParenthesesFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -80,12 +80,7 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
                 },
             );
             let prepared = diagnostic.prepare(db);
-            let highlight_type = match prepared.severity {
-                Severity::Info => ProblemHighlightType::Information,
-                Severity::Warn => ProblemHighlightType::Warning,
-                Severity::Error => ProblemHighlightType::GenericError,
-                Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-            };
+            let highlight_type = problem_highlight_type(prepared.severity);
             let fix = AddAttrParenthesesFix::new(meta_item.clone(), name.to_string());
             self.holder.register_problem_with_highlight_type(
                 db,

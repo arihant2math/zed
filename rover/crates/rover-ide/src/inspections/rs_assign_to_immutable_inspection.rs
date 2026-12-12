@@ -5,7 +5,7 @@ use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{RsExprExt, RsUnaryExprExt, unwrap_paren_exprs};
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::ty::TyKind;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsBinaryExpr, RsDotExpr, RsExpr, RsIndexExpr, RsUnaryExpr};
@@ -13,7 +13,7 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::add_mutable_fix::AddMutableFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -143,12 +143,7 @@ fn register_problem(
         },
     );
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     let fixes: Vec<Box<dyn LocalQuickFix>> = fix
         .into_iter()
         .map(|it| Box::new(it) as Box<dyn LocalQuickFix>)

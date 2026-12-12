@@ -5,17 +5,18 @@ use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{RsFunctionExt, RsNamedElement};
 use rover_core::psi::hardcoded_proc_macro_properties::KnownProcMacroKind;
 use rover_core::psi::proc_macro_attribute::ProcMacroAttribute;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsFunction;
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::add_tokio_main_fix::AddTokioMainFix;
 use crate::fixes::remove_element_fix::RemoveElementFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType, shift_into_element};
+use crate::framework::annotator::{
+    HighlightSeverity, problem_highlight_type, shift_into_element, token_key,
+};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -86,12 +87,7 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
             },
         );
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         let Some(range) = shift_into_element(async_.text_range(), &function) else {
             return;
         };
@@ -111,14 +107,4 @@ fn function_proc_macro_kinds(
     function: &PsiNode<RsFunction>,
 ) -> Vec<KnownProcMacroKind> {
     ProcMacroAttribute::get_hardcoded_proc_macro_attributes(db, function)
-}
-
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
 }

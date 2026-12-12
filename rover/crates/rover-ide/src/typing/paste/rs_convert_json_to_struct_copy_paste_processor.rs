@@ -30,11 +30,10 @@ use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::find_element_at;
 use crate::framework::editor::{InlineTemplate, TemplateExpression, TemplateSegment};
-use crate::framework::{CommonCodeStyleSettings, Editor, RangeMarkerId, format_ranges};
+use crate::framework::{Editor, RangeMarkerId, format_ranges};
 use crate::inspections::lints::RsNamingInspectionStringExt;
 use crate::typing::paste::{
     CopyPastePostProcessor, DataType, DataTypeVisitor, Struct, Transferable,
@@ -463,10 +462,7 @@ fn reformat_range(db: &RoverDb, editor: &mut Editor, range: TextRange) {
     let Some(root) = db.rust_syntax(editor.file_id()) else {
         return;
     };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, editor.text(), &[range], settings.common_settings());
     apply_and_commit(db, editor, &edit);

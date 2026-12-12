@@ -8,7 +8,7 @@ use rover_core::psi::ext::{
     AnyRsGenericDeclaration, AnyRsMethodOrPath, RsGenericDeclarationExt, RsMethodOrPath, RsPathExt,
     RsReferenceElement, RsTypeArgumentListExt,
 };
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
@@ -18,7 +18,7 @@ use rover_syntax::red::SyntaxElement;
 use crate::fixes::add_generic_arguments::AddGenericArguments;
 use crate::fixes::remove_generic_arguments::RemoveGenericArguments;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::HighlightSeverity;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -108,7 +108,7 @@ impl RsWrongGenericArgumentsNumberInspection {
                 fixes: Vec::new(),
             },
         );
-        add_to_holder(db, holder, element, &diagnostic, fixes);
+        holder.register_diagnostic(db, element, &diagnostic, fixes);
     }
 }
 
@@ -207,27 +207,4 @@ pub fn get_type_arguments_and_declaration(
     };
     let declaration = resolved?.cast::<AnyRsGenericDeclaration>()?;
     Some((arguments, declaration))
-}
-
-fn add_to_holder(
-    db: &RoverDb,
-    holder: &mut RsProblemsHolder<'_>,
-    element: &impl PsiElement,
-    diagnostic: &RsDiagnostic,
-    fixes: Vec<Box<dyn LocalQuickFix>>,
-) {
-    let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
-    holder.register_problem_with_highlight_type(
-        db,
-        element,
-        prepared.full_description(),
-        highlight_type,
-        fixes,
-    );
 }

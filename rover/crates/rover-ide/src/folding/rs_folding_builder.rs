@@ -26,6 +26,7 @@ use std::iter;
 use crate::folding::custom_folding::CustomFoldingBuilder;
 use crate::folding::rs_code_folding_settings::RsCodeFoldingSettings;
 use crate::framework::{CommonCodeStyleSettings, FoldingDescriptor};
+use crate::utils::syntax::is_whitespace;
 
 const COLLAPSED_BY_DEFAULT: TokenSet = token_set_of(&[SyntaxKind::LBRACE, SyntaxKind::RBRACE]);
 const ONE_LINER_PLACEHOLDERS_EXTRA_LENGTH: u32 = 4;
@@ -646,10 +647,6 @@ impl<'a> FoldingVisitor<'a> {
         let offset = text_offset(element);
         ranges.iter().any(|range| range.contains(offset))
     }
-}
-
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
 }
 
 /// The offset IntelliJ reports as the text offset of an element: the name identifier of named

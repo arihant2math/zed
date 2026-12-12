@@ -7,15 +7,14 @@ use rover_core::psi::ext::{
     AnyRsGenericDeclaration, AnyRsGenericParameter, RsAbstractable, RsAbstractableExt,
     RsGenericDeclaration, RsGenericDeclarationExt,
 };
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsFunction, RsTypeAlias};
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::SyntaxElement;
 
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type, token_key};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -100,12 +99,7 @@ impl RsWrongGenericParametersNumberInspection {
             },
         );
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         holder.register_problem_with_highlight_type_and_range(
             db,
             &to_highlight,
@@ -183,14 +177,4 @@ fn pluralize(word: &str, count: usize) -> String {
     } else {
         format!("{word}s")
     }
-}
-
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
 }

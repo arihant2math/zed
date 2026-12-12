@@ -5,6 +5,7 @@
 pub mod action;
 pub mod annotator;
 pub mod completion;
+pub(crate) mod editing;
 pub mod editor;
 pub mod editor_ext;
 pub mod formatting;

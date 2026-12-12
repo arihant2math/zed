@@ -13,10 +13,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxToken};
 
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
-use crate::framework::refactoring::{
-    RefactoringConflict, RefactoringContext, RefactoringPrepareData, RefactoringUi,
-    RefactoringUserInput,
-};
+use crate::framework::refactoring::{NoRefactoringUi, RefactoringContext, RefactoringUi};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::refactoring::introduce_variable::extract_expression;
 use crate::utils::PsiModificationUtil;
@@ -111,17 +108,4 @@ fn is_value_position(element: &SyntaxElement) -> bool {
         || RsExprStmt::can_cast(parent.kind())
         || RsMatchArm::cast(parent.clone()).is_some_and(|arm| is_body(arm.expr()))
         || RsLambdaExpr::cast(parent).is_some_and(|lambda| is_body(lambda.expr()))
-}
-
-/// The user interface of an intention invoked without one: every question is cancelled.
-struct NoRefactoringUi;
-
-impl RefactoringUi for NoRefactoringUi {
-    fn request(&mut self, _data: RefactoringPrepareData) -> Option<RefactoringUserInput> {
-        None
-    }
-
-    fn confirm_conflicts(&mut self, _conflicts: &[RefactoringConflict]) -> bool {
-        false
-    }
 }

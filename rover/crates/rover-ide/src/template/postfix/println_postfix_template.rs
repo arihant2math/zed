@@ -21,9 +21,8 @@ use rover_syntax::parser::parse_file;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::text_edit::{Indel, TextEdit, TextEditError};
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
-use crate::framework::{ActionContext, CommonCodeStyleSettings, Editor, format_ranges};
+use crate::framework::{ActionContext, Editor, format_ranges};
 use crate::template::postfix::{
     PostfixTemplateExpressionSelector, PostfixTemplateWithExpressionSelector, RsExprParentsSelector,
 };
@@ -391,10 +390,7 @@ pub(crate) fn reformat_editor_range(
     editor: &mut Editor,
     range: TextRange,
 ) -> Result<(), TextEditError> {
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let root = parse_file(editor.text(), editor.file_id()).syntax_node();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, editor.text(), &[range], settings.common_settings());

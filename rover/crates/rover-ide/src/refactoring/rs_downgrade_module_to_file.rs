@@ -1,11 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/RsDowngradeModuleToFile.kt
 
-use rover_base::constants::MOD_RS_FILE;
-use rover_base::vfs::{VfsPath, VirtualFile};
+use rover_base::constants::{MOD_RS_FILE, is_rust_file};
+use rover_base::vfs::VfsPath;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_db::edit::{FileSystemEdit, PsiTransaction};
-use rover_db::files::FileKind;
 use rover_syntax::red::SyntaxToken;
 
 use crate::framework::action::ActionContext;
@@ -96,18 +95,13 @@ fn is_directory_mod(db: &RoverDb, element: &VfsPath) -> bool {
         let [child] = children.as_slice() else {
             return false;
         };
-        return child.name() == MOD_RS_FILE && is_rust_file(db, child);
+        return child.name() == MOD_RS_FILE && is_rust_file(&child.path());
     }
     file.name() == MOD_RS_FILE
-        && is_rust_file(db, &file)
+        && is_rust_file(&file.path())
         && file
             .parent()
             .is_some_and(|directory| directory.children().len() == 1)
-}
-
-fn is_rust_file(db: &RoverDb, file: &VirtualFile<'_>) -> bool {
-    db.file_data(file.file_id())
-        .is_some_and(|data| data.kind() == FileKind::Rust)
 }
 
 fn file_path(db: &RoverDb, file: &RsFileBase) -> Option<VfsPath> {

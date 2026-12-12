@@ -10,17 +10,18 @@ use rover_core::psi::ext::{
     AnyRsMod, CfgUtilsExt, PathResolveStatus, RsElementExt, RsPathExt, RsPossibleMacroCallExt,
     RsReferenceElement, RsReferenceElementBase,
 };
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
     RsEnumItem, RsExternCrateItem, RsMetaItem, RsMethodCall, RsPath,
 };
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::qualify_path_fix::QualifyPathFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{
+    HighlightSeverity, ProblemHighlightType, problem_highlight_type, token_key,
+};
 use crate::inspections::import::auto_import_fix::{
     AutoImportFix, Context as AutoImportFixContext, Type as AutoImportFixType,
 };
@@ -241,12 +242,7 @@ impl Visitor<'_, '_> {
             RsDiagnosticKind::CrateNotFoundError { crate_name },
         );
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         let range_in_element = name_element
             .text_range()
             .relative_to(extern_crate.text_range())
@@ -260,16 +256,6 @@ impl Visitor<'_, '_> {
             Vec::new(),
         );
     }
-}
-
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
 }
 
 /// Whether name resolution of `element` somehow depends on type information, e.g. on type

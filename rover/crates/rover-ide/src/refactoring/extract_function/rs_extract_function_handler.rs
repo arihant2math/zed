@@ -30,11 +30,9 @@ use super::rs_extract_function_config::{
     ControlFlowElements, ReturnKind, RsExtractFunctionConfig, find_control_flow_elements,
 };
 use super::ui::extract_function_dialog;
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::{RefactoringContext, RefactoringHandler};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::rs_rename_processor::{RenameTarget, RsRenameProcessor, UsageInfo};
 use crate::surround_with::utils::UtilsExt;
 use crate::utils::extract_utils::GenericConstraints;
@@ -108,7 +106,7 @@ impl RsExtractFunctionHandler {
             return;
         }
 
-        let reformat = reformat_ranges(db, file_id, &changed_ranges);
+        let reformat = reformat_edit(db, file_id, &changed_ranges).unwrap_or_default();
         if !reformat.is_empty() {
             function_offset = reformat
                 .apply_to_offset(function_offset)
@@ -652,23 +650,6 @@ fn inserted_ranges(edit: &TextEdit) -> Vec<TextRange> {
         delta += len - i64::from(u32::from(indel.delete.len()));
     }
     ranges
-}
-
-/// The edit reformatting `ranges` of the current text of `file_id`.
-fn reformat_ranges(
-    db: &RoverDb,
-    file_id: rover_base::ids::FileId,
-    ranges: &[TextRange],
-) -> TextEdit {
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return TextEdit::default();
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    format_ranges(&*model, &text, ranges, settings.common_settings())
 }
 
 /// The function of the current tree of `file_id` that starts at `offset`.

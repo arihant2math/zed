@@ -13,9 +13,8 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
-use crate::framework::{ActionContext, CommonCodeStyleSettings, Surrounder, format_ranges};
+use crate::formatter::code_style_manager::reformat_range;
+use crate::framework::{ActionContext, Surrounder};
 
 /// A [`Surrounder`] that wraps the selected expression into the template expression of
 /// type [`Self::Expr`]. The expression is moved to the place returned by
@@ -71,7 +70,7 @@ impl<T: RsExpressionSurrounderBase> Surrounder for T {
 
         let new_expression = restore_node::<T::Expr>(db, file_id, start)?;
         let range = with_adjacent_whitespace(&new_expression);
-        if let Err(error) = reformat(ctx, file_id, range) {
+        if let Err(error) = reformat_range(ctx, file_id, range) {
             tracing::error!("cannot reformat the surrounded expression: {error}");
         }
         let new_expression = restore_node::<T::Expr>(db, file_id, start)?;
@@ -117,29 +116,10 @@ pub(super) fn force_psi_postprocess_and_restore_element<N: AstNode>(
     let db = ctx.db;
     let file_id = expression.file_id()?;
     let range = expression.text_range();
-    if let Err(error) = reformat(ctx, file_id, range) {
+    if let Err(error) = reformat_range(ctx, file_id, range) {
         tracing::error!("cannot reformat the surrounded expression: {error}");
     }
     restore_node::<N>(db, file_id, range.start()).and_then(N::cast)
-}
-
-fn reformat(
-    ctx: &mut ActionContext<'_>,
-    file_id: FileId,
-    range: TextRange,
-) -> Result<(), PsiTransactionError> {
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
 }
 
 /// Deletes the text of `range`, through the editor if there is one.

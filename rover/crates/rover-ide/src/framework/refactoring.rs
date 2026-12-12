@@ -7,13 +7,15 @@ use std::collections::VecDeque;
 use std::fmt;
 
 use rover_base::icons::IconKind;
+use rover_base::ids::FileId;
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_core::psi::element::AnyRsItemElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_db::edit::{FileSystemEdit, PsiTransaction, PsiTransactionError, WorkspaceEdit};
-use rover_syntax::red::SyntaxToken;
+use rover_syntax::red::{SyntaxNode, SyntaxToken};
+use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEditError;
 use serde::{Deserialize, Serialize};
 
@@ -593,6 +595,37 @@ pub trait RefactoringUi {
 
     /// Whether to apply a refactoring despite `conflicts`.
     fn confirm_conflicts(&mut self, conflicts: &[RefactoringConflict]) -> bool;
+}
+
+/// The user interface of a refactoring run without one: every question is cancelled and every
+/// conflict refused.
+pub struct NoRefactoringUi;
+
+impl RefactoringUi for NoRefactoringUi {
+    fn request(&mut self, _data: RefactoringPrepareData) -> Option<RefactoringUserInput> {
+        None
+    }
+
+    fn confirm_conflicts(&mut self, _conflicts: &[RefactoringConflict]) -> bool {
+        false
+    }
+}
+
+/// The editor of the file containing `node` among `editors`, created on first use. `None` for
+/// trees that are not files.
+pub(crate) fn editor_for<'a>(
+    editors: &'a mut Vec<(FileId, SyntaxEditor)>,
+    node: &SyntaxNode,
+) -> Option<&'a mut SyntaxEditor> {
+    let file_id = node.file_id()?;
+    let index = match editors.iter().position(|(id, _)| *id == file_id) {
+        Some(index) => index,
+        None => {
+            editors.push((file_id, SyntaxEditor::new(node.root())));
+            editors.len() - 1
+        }
+    };
+    Some(&mut editors[index].1)
 }
 
 fn mismatched_input(data_kind: &str, input: &RefactoringUserInput) {

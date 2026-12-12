@@ -1,23 +1,19 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/WrapLambdaExprIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::RsBlockExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
-use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsBlockExpr, RsExpr, RsLambdaExpr};
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_range;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::utils::PsiModificationUtil;
 
@@ -79,7 +75,7 @@ impl RsElementBaseIntentionAction for WrapLambdaExprIntention {
             return;
         };
 
-        if let Err(error) = reformat(ctx, file_id, range) {
+        if let Err(error) = reformat_range(ctx, file_id, range) {
             tracing::error!("cannot reformat the lambda body: {error}");
         }
         let tail_start = ctx
@@ -97,23 +93,4 @@ impl RsElementBaseIntentionAction for WrapLambdaExprIntention {
             editor.move_caret_to_offset(TextSize::new(offset));
         }
     }
-}
-
-fn reformat(
-    ctx: &mut ActionContext<'_>,
-    file_id: FileId,
-    range: TextRange,
-) -> Result<(), PsiTransactionError> {
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
 }

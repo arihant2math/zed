@@ -1,24 +1,20 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/MergeIfsIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_base::ids::FileId;
 use rover_base::text::TextRange;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{BinaryOperator, BoolOp, LogicOp, RsBlockExt, RsExprRsBinaryExprExt};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
-use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsBinaryExpr, RsBlock, RsExpr, RsIfExpr};
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_range;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::utils::PsiModificationUtil;
 
@@ -152,7 +148,8 @@ impl RsElementBaseIntentionAction for MergeIfsIntention {
         let Ok(end) = u32::try_from(end) else {
             return;
         };
-        if let Err(error) = reformat(ctx, file_id, TextRange::new(range.start(), end.into())) {
+        if let Err(error) = reformat_range(ctx, file_id, TextRange::new(range.start(), end.into()))
+        {
             tracing::error!("cannot reformat the merged `if`: {error}");
         }
     }
@@ -188,23 +185,4 @@ fn contains_let_expr(expr: &RsExpr) -> bool {
     expr.syntax()
         .descendants()
         .any(|node| node.kind() == SyntaxKind::LET_EXPR.raw())
-}
-
-fn reformat(
-    ctx: &mut ActionContext<'_>,
-    file_id: FileId,
-    range: TextRange,
-) -> Result<(), PsiTransactionError> {
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
 }

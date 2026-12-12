@@ -10,9 +10,7 @@ use rover_core::psi::ext::{
 };
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::resolve::ref_::RsPathReferenceImplExt as _;
-use rover_core::utils::rs_diagnostic::{
-    FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind, Severity,
-};
+use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode as _;
 use rover_syntax::generated::nodes::{RsPathType, RsTraitItem, RsTraitType, RsTypeReference};
@@ -20,7 +18,7 @@ use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType, RsProblemsHolder};
+use crate::framework::annotator::{HighlightSeverity, RsProblemsHolder, problem_highlight_type};
 use crate::inspections::RsLocalInspectionTool;
 use crate::inspections::lints::rs_lint::RsLint;
 use crate::inspections::lints::rs_lint_inspection::{RsLintInspection, node_of};
@@ -77,12 +75,7 @@ impl RsBareTraitObjectsInspection {
             },
         );
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         holder.register_problem_with_highlight_type(
             db,
             type_reference,

@@ -1,14 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/annotator/format/RsFormatMacroAnnotator.kt
 
-use std::any::Any;
-use std::sync::Arc;
-
 use rover_base::openapiext::utils::is_unit_test_mode;
 use rover_core::injected::rs_doctest_language_injector::RsDoctestLanguageInjectorRsElementExt;
 use rover_core::macros::macro_expansion_manager::{MacroExpansionMode, macro_expansion_manager};
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{CfgUtilsExt, RsNamedElement, RsReferenceElement};
-use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, Severity};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsFormatMacroArg, RsMacro, RsMacroCall};
@@ -21,8 +17,7 @@ use crate::annotator::format::{
     highlight_parameters_outside, parse_parameters,
 };
 use crate::fixes::AddFormatStringFix;
-use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::annotator::{AnnotationHolder, HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{AnnotationHolder, HighlightSeverity, add_to_holder};
 
 /// Checks the format strings and the arguments of the standard library format macros
 /// (`format!`, `println!`, `write!`, ...) and highlights the format parameters.
@@ -135,7 +130,7 @@ impl RsFormatMacroAnnotator {
         _call: &PsiNode<RsMacroCall>,
     ) {
         match &error.diagnostic {
-            Some(diagnostic) => add_diagnostic_to_holder(db, holder, diagnostic),
+            Some(diagnostic) => add_to_holder(db, holder, diagnostic, Vec::new()),
             None => holder
                 .new_annotation(HighlightSeverity::Error, error.error.clone())
                 .range(error.range)
@@ -186,81 +181,5 @@ impl RsFormatMacroAnnotator {
             .range(range)
             .with_fix(Box::new(fix))
             .create();
-    }
-}
-
-/// Adds `diagnostic` to `holder` with the quick fixes the format annotator attached to it,
-/// IntelliJ-Rust's `RsDiagnostic.addToHolder(AnnotationHolder)`.
-fn add_diagnostic_to_holder(
-    db: &RoverDb,
-    holder: &mut AnnotationHolder,
-    diagnostic: &RsDiagnostic,
-) {
-    let prepared = diagnostic.prepare(db);
-    let (severity, highlight_type) = match prepared.severity {
-        Severity::Info => (
-            HighlightSeverity::Information,
-            ProblemHighlightType::Information,
-        ),
-        Severity::Warn => (HighlightSeverity::Warning, ProblemHighlightType::Warning),
-        Severity::Error => (HighlightSeverity::Error, ProblemHighlightType::GenericError),
-        Severity::UnknownSymbol => (
-            HighlightSeverity::Error,
-            ProblemHighlightType::LikeUnknownSymbol,
-        ),
-    };
-    let mut builder = holder
-        .new_annotation(severity, prepared.message())
-        .tooltip(prepared.full_description())
-        .range(diagnostic.text_range())
-        .highlight_type(highlight_type);
-    if let Some(text_attributes) = prepared.text_attributes {
-        builder = builder.text_attributes(text_attributes);
-    }
-    for fix in &prepared.fixes {
-        if let FixDescriptor::Ide(IdeFix(fix)) = &fix.fix
-            && let Some(fix) = SharedFix::new(fix)
-        {
-            builder = builder.with_fix(Box::new(fix));
-        }
-    }
-    builder.create();
-}
-
-/// A quick fix held by a diagnostic.
-struct SharedFix(Arc<Box<dyn LocalQuickFix>>);
-
-impl SharedFix {
-    fn new(fix: &Arc<dyn Any + Send + Sync>) -> Option<SharedFix> {
-        Arc::clone(fix)
-            .downcast::<Box<dyn LocalQuickFix>>()
-            .ok()
-            .map(SharedFix)
-    }
-}
-
-impl LocalQuickFix for SharedFix {
-    fn name(&self) -> String {
-        self.0.name()
-    }
-
-    fn family_name(&self) -> String {
-        self.0.family_name()
-    }
-
-    fn apply(&self, ctx: &mut ActionContext<'_>) {
-        self.0.apply(ctx)
-    }
-
-    fn starts_in_write_action(&self) -> bool {
-        self.0.starts_in_write_action()
-    }
-
-    fn available_in_batch_mode(&self) -> bool {
-        self.0.available_in_batch_mode()
-    }
-
-    fn supports_macros(&self) -> bool {
-        self.0.supports_macros()
     }
 }

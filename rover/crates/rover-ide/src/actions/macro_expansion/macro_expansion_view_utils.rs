@@ -15,11 +15,9 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 
-use crate::formatter::{
-    CodeStyleSettings, RsFormattingModelBuilder, settings::RsCodeStyleSettings,
-};
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_file};
+use crate::framework::format_file;
 
 /// Title and expansions of a macro to show them in the view.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -148,10 +146,7 @@ fn reformat_macro_expansion(
 }
 
 fn format_text(db: &RoverDb, text: &str) -> String {
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let file = RsPsiFactory::new().create_file(text);
     let root = RsFormattingModelBuilder.create_model(file.syntax_node(db).syntax(), &settings);
     format_file(root.as_ref(), text, settings.common_settings()).apply(text)

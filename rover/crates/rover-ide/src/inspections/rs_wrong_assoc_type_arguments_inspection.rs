@@ -7,7 +7,7 @@ use rover_core::psi::ext::{
     RsAbstractableExt, RsAbstractableOwner, RsNamedElement, RsPathExt, RsReferenceElement,
     RsReferenceElementBase, RsTraitOrImpl, RsTraitTypeExt,
 };
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
@@ -21,7 +21,7 @@ use crate::completion::lookup_elements::LookupElementsRsElementExt;
 use crate::fixes::add_assoc_type_bindings_fix::AddAssocTypeBindingsFix;
 use crate::fixes::remove_assoc_type_binding_fix::RemoveAssocTypeBindingFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::HighlightSeverity;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -169,7 +169,7 @@ fn check_unknown_assoc_types(
         );
         let fixes: Vec<Box<dyn LocalQuickFix>> =
             vec![Box::new(RemoveAssocTypeBindingFix::new(argument.upcast()))];
-        add_to_holder(db, holder, argument, &diagnostic, fixes);
+        holder.register_diagnostic(db, argument, &diagnostic, fixes);
     }
 }
 
@@ -212,7 +212,7 @@ fn check_missing_assoc_types(
             missing_types,
         },
     );
-    add_to_holder(db, holder, element, &diagnostic, fixes);
+    holder.register_diagnostic(db, element, &diagnostic, fixes);
 }
 
 /// Whether `element` is the trait reference of an `impl Trait` type, as in
@@ -232,27 +232,4 @@ fn is_impl_trait(db: &RoverDb, element: &AnyRsElement) -> bool {
         .parent(db)
         .and_then(|parent| parent.cast::<RsTraitType>())
         .is_some_and(|trait_type| trait_type.is_impl(db))
-}
-
-fn add_to_holder(
-    db: &RoverDb,
-    holder: &mut RsProblemsHolder<'_>,
-    element: &impl PsiElement,
-    diagnostic: &RsDiagnostic,
-    fixes: Vec<Box<dyn LocalQuickFix>>,
-) {
-    let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
-    holder.register_problem_with_highlight_type(
-        db,
-        element,
-        prepared.full_description(),
-        highlight_type,
-        fixes,
-    );
 }

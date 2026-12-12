@@ -10,7 +10,7 @@ use super::settings::RsCodeStyleSettings;
 
 /// The code style settings of a project: the language-independent ones for Rust and the
 /// Rust-specific ones.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct CodeStyleSettings {
     common_settings: CommonCodeStyleSettings,
     rust: RsCodeStyleSettings,

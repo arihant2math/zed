@@ -7,7 +7,7 @@ use rover_core::psi::ext::{
     RsTypeArgumentListExt,
 };
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsLifetime, RsMethodCall, RsPath, RsTypeReference};
@@ -16,7 +16,7 @@ use rover_syntax::red::SyntaxElement;
 use crate::fixes::convert_to_ty_fix::replace_node;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::HighlightSeverity;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 use crate::inspections::rs_wrong_generic_arguments_number_inspection::get_type_arguments_and_declaration;
@@ -132,7 +132,7 @@ impl RsWrongGenericArgumentsOrderInspection {
                     fixes: Vec::new(),
                 },
             );
-            add_to_holder(db, holder, &arg, &diagnostic, fixes);
+            holder.register_diagnostic(db, &arg, &diagnostic, fixes);
         }
     }
 }
@@ -220,27 +220,4 @@ impl RsQuickFixBase for EncloseInBracesFix {
         let enclosed = RsPsiFactory::new().create_expression(&format!("{{ {} }}", syntax.text()));
         replace_node(ctx, syntax, enclosed.syntax().clone());
     }
-}
-
-fn add_to_holder(
-    db: &RoverDb,
-    holder: &mut RsProblemsHolder<'_>,
-    element: &impl PsiElement,
-    diagnostic: &RsDiagnostic,
-    fixes: Vec<Box<dyn LocalQuickFix>>,
-) {
-    let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
-    holder.register_problem_with_highlight_type(
-        db,
-        element,
-        prepared.full_description(),
-        highlight_type,
-        fixes,
-    );
 }

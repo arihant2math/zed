@@ -32,6 +32,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::intentions::util::macros::intention_in_macro_util::IntentionInMacroUtil;
 use crate::refactoring::rs_import_optimizer::RsImportOptimizer;
+use crate::utils::syntax::line_indent;
 
 pub use rover_core::import::IGNORE_PRIVATE_IMPORT_IN_PARENT_MOD;
 
@@ -789,17 +790,6 @@ fn blank_lines_after_lbrace(node: &SyntaxNode) -> Option<SyntaxToken> {
         && lbrace.kind() == SyntaxKind::LBRACE.raw()
         && whitespace.text().matches('\n').count() > 1)
         .then_some(whitespace)
-}
-
-/// The indentation of the line `node` starts on, empty if it isn't the first thing on the line.
-fn line_indent(node: &SyntaxNode) -> String {
-    match node.prev_sibling_or_token() {
-        Some(SyntaxElement::Token(token)) if token.kind() == SyntaxKind::WHITE_SPACE.raw() => token
-            .text()
-            .rsplit_once('\n')
-            .map_or(String::new(), |(_, indent)| indent.to_owned()),
-        _ => String::new(),
-    }
 }
 
 fn insert_extern_crate_item(

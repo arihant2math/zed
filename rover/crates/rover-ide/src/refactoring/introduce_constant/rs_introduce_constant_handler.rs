@@ -21,12 +21,11 @@ use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
 use crate::fixes::add_remaining_arms_fix::inserted_ranges;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{Editor, InlineTemplate, TemplateExpression, TemplateSegment};
 use crate::framework::editor_ext::EditorExt;
+use crate::framework::format_ranges;
 use crate::framework::refactoring::{RefactoringContext, RefactoringHandler};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::introduce_constant::ui::{InsertionCandidate, show_insertion_chooser};
 use crate::refactoring::{
     RsNameSuggestionsRsExprExt, find_candidate_expressions_to_extract, find_occurrences,
@@ -329,10 +328,7 @@ fn reformat(
     let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
         return Some((name_offset, usages));
     };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, &text, ranges, settings.common_settings());
     if edit.is_empty() {

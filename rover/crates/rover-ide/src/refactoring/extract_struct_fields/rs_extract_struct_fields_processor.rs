@@ -33,11 +33,10 @@ use rover_syntax::text_edit::TextEdit;
 use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::FxHashSet;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{InlineTemplate, TemplateExpression, TemplateSegment};
-use crate::framework::refactoring::RefactoringContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
+use crate::framework::refactoring::{RefactoringContext, editor_for};
 use crate::inspections::lints::rs_naming_inspection::RsNamingInspectionStringExt;
 use crate::refactoring::extract_struct_fields::RsExtractStructFieldsContext;
 use crate::refactoring::extract_subset_utils::find_transitive_attributes;
@@ -45,6 +44,7 @@ use crate::refactoring::generate::StructMember;
 use crate::refactoring::rs_name_suggestions::RsNameSuggestionsRsExprExt;
 use crate::utils::extract_utils::GenericConstraints;
 use crate::utils::import::ImportUtilsImportCandidateExt;
+use crate::utils::text::line_indent_at;
 
 const TRANSITIVE_ATTRIBUTES: &[&str] = &["derive", "repr"];
 
@@ -296,23 +296,6 @@ impl Shift {
     }
 }
 
-/// The editor of the tree of `node`, `None` for trees that are not files.
-fn editor_for<'a>(
-    editors: &'a mut Vec<(FileId, SyntaxEditor)>,
-    node: &SyntaxNode,
-) -> Option<&'a mut SyntaxEditor> {
-    let root = node.root();
-    let file_id = root.file_id()?;
-    let index = match editors.iter().position(|(id, _)| *id == file_id) {
-        Some(index) => index,
-        None => {
-            editors.push((file_id, SyntaxEditor::new(root)));
-            editors.len() - 1
-        }
-    };
-    Some(&mut editors[index].1)
-}
-
 fn finish_editors(editors: Vec<(FileId, SyntaxEditor)>) -> Vec<(FileId, TextEdit)> {
     editors
         .into_iter()
@@ -375,10 +358,7 @@ fn map_range(edit: &TextEdit, range: TextRange) -> TextRange {
 /// Reformats the changed ranges of the files, IntelliJ's reformatting of modified PSI.
 fn reformat(rcx: &mut RefactoringContext<'_>, files: &[(FileId, Vec<TextRange>)]) {
     let db = rcx.db;
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let mut edits = Vec::new();
     for (file_id, ranges) in files {
         let (Some(root), Some(text)) = (db.rust_syntax(*file_id), db.file_text(*file_id)) else {
@@ -492,12 +472,7 @@ fn line_indent(db: &RoverDb, element: &impl PsiElement) -> String {
     let Some(text) = element.psi().file_id().and_then(|id| db.file_text(id)) else {
         return String::new();
     };
-    let start = usize::from(element.text_range().start());
-    let line_start = text[..start].rfind('\n').map_or(0, |index| index + 1);
-    text[line_start..]
-        .chars()
-        .take_while(|c| matches!(c, ' ' | '\t'))
-        .collect()
+    line_indent_at(&text, usize::from(element.text_range().start())).to_owned()
 }
 
 /// Moves the lines of `text` indented by `from` to the indentation `to`; the first line is

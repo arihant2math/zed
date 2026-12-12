@@ -12,7 +12,7 @@ use rover_core::psi::ext::{
 use rover_core::types::consts::const_::{AssignmentOp, BinaryOperator};
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::{AnyRsStructOrEnumItemElement, TyKind};
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
@@ -26,7 +26,7 @@ use crate::fixes::add_unsafe_fix::AddUnsafeFix;
 use crate::fixes::surround_with_unsafe_fix::SurroundWithUnsafeFix;
 use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{
-    AnnotationHolder, HighlightSeverity, ProblemHighlightType, RsAnnotationHolder,
+    AnnotationHolder, HighlightSeverity, RsAnnotationHolder, diagnostic_highlight,
 };
 
 const UNSAFE_MACRO_LIST: &[&str] = &["asm"];
@@ -411,18 +411,7 @@ fn add_unsafe_error(
         },
     );
     let prepared = diagnostic.prepare(db);
-    let (severity, highlight_type) = match prepared.severity {
-        Severity::Info => (
-            HighlightSeverity::Information,
-            ProblemHighlightType::Information,
-        ),
-        Severity::Warn => (HighlightSeverity::Warning, ProblemHighlightType::Warning),
-        Severity::Error => (HighlightSeverity::Error, ProblemHighlightType::GenericError),
-        Severity::UnknownSymbol => (
-            HighlightSeverity::Error,
-            ProblemHighlightType::LikeUnknownSymbol,
-        ),
-    };
+    let (severity, highlight_type) = diagnostic_highlight(prepared.severity);
     let mut fixes: Vec<Box<dyn LocalQuickFix>> =
         vec![Box::new(SurroundWithUnsafeFix::new(expr.clone()))];
     if let Some(fix) = AddUnsafeFix::create(db, &expr.upcast()) {

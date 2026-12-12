@@ -5,12 +5,12 @@ use std::iter;
 use rover_base::bundle::RsBundle;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::ext::is_whitespace_or_comment;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsElseBranch;
 use rover_syntax::red::SyntaxElement;
-use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::fixes::substitute_text_fix::SubstituteTextFix;
 use crate::framework::action::LocalQuickFix;
@@ -121,9 +121,4 @@ fn right_siblings(element: &SyntaxElement) -> impl Iterator<Item = SyntaxElement
         element.next_sibling_or_token(),
         SyntaxElement::next_sibling_or_token,
     )
-}
-
-fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
-    let kind = element.kind();
-    kind == SyntaxKind::WHITE_SPACE.raw() || RS_COMMENTS.contains(kind)
 }

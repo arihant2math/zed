@@ -9,7 +9,6 @@ use rover_core::psi::ext::{
 };
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
-use rover_db::edit::PsiTransactionError;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsTypeParameterList, RsWhereClause};
@@ -17,12 +16,10 @@ use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::{Direction, SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_range;
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::framework::editor_ext::EditorExt;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::intentions::RsElementBaseIntentionAction;
 
 /// Moves the bounds of generic parameters to a `where` clause.
@@ -127,7 +124,7 @@ impl RsElementBaseIntentionAction for MoveTypeConstraintToWhereClauseIntention {
                         .nth(count - 1)
                         .map_or(range.start(), |it| it.syntax().text_range().end()),
                 };
-                reformat(ctx, file_id, TextRange::new(start, range.end()))
+                reformat_range(ctx, file_id, TextRange::new(start, range.end()))
             });
         if let Err(error) = result {
             tracing::error!("cannot move type constraints to the where clause: {error}");
@@ -242,23 +239,4 @@ fn find_where_clause(
         .find(|node| node.kind() == kind && node.text_range().start() == start)?
         .children()
         .find_map(RsWhereClause::cast)
-}
-
-fn reformat(
-    ctx: &mut ActionContext<'_>,
-    file_id: FileId,
-    range: TextRange,
-) -> Result<(), PsiTransactionError> {
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
 }

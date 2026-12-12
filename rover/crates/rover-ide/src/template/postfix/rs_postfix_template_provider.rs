@@ -14,10 +14,7 @@ use rover_syntax::generated::nodes::RsExpr;
 use rustc_hash::FxHashSet;
 
 use crate::framework::editor::ErrorHint;
-use crate::framework::refactoring::{
-    RefactoringConflict, RefactoringContext, RefactoringPrepareData, RefactoringUi,
-    RefactoringUserInput,
-};
+use crate::framework::refactoring::{NoRefactoringUi, RefactoringContext, RefactoringUi};
 use crate::framework::{ActionContext, Editor};
 use crate::refactoring::introduce_variable::extract_expression;
 use crate::template::postfix::editable::{
@@ -575,19 +572,6 @@ impl PostfixTemplateWithExpressionSelector for LetPostfixTemplate {
             &RsBundle::message("command.name.postfix.let.template", &[]),
         );
         ctx.transaction = refactoring_ctx.transaction;
-    }
-}
-
-/// The user interface of a template expanded without one: every question is cancelled.
-struct NoRefactoringUi;
-
-impl RefactoringUi for NoRefactoringUi {
-    fn request(&mut self, _data: RefactoringPrepareData) -> Option<RefactoringUserInput> {
-        None
-    }
-
-    fn confirm_conflicts(&mut self, _conflicts: &[RefactoringConflict]) -> bool {
-        false
     }
 }
 

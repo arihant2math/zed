@@ -8,6 +8,8 @@ use rover_syntax::doc_syntax::RsDocKind;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::SyntaxToken;
 
+use crate::utils::text::{shift_backward, shift_forward, text_size};
+
 const LINE_COMMENT_PREFIX: &str = "//";
 const BLOCK_COMMENT_PREFIX: &str = "/*";
 const BLOCK_COMMENT_SUFFIX: &str = "*/";
@@ -18,24 +20,6 @@ fn line_prefixes() -> [&'static str; 3] {
         RsDocKind::InnerEol.prefix(),
         LINE_COMMENT_PREFIX,
     ]
-}
-
-fn shift_forward(text: &str, offset: usize, chars: &[u8]) -> usize {
-    text.as_bytes()[offset.min(text.len())..]
-        .iter()
-        .position(|b| !chars.contains(b))
-        .map_or(text.len(), |i| offset + i)
-}
-
-/// Returns the index of the last byte at or before `offset` that is not in `chars`, or `None`.
-fn shift_backward(text: &str, offset: usize, chars: &[u8]) -> Option<usize> {
-    text.as_bytes()[..(offset + 1).min(text.len())]
-        .iter()
-        .rposition(|b| !chars.contains(b))
-}
-
-fn offset(index: usize) -> TextSize {
-    TextSize::try_from(index).expect("invariant: document offsets fit in u32")
 }
 
 fn block_comment_range_in(
@@ -58,7 +42,7 @@ fn block_comment_range_in(
     let matches =
         |offset: usize, s: &str| text.get(offset..).is_some_and(|rest| rest.starts_with(s));
     (matches(suffix_start, suffix) && matches(start, prefix))
-        .then(|| TextRange::new(offset(start), offset(end)))
+        .then(|| TextRange::new(text_size(start), text_size(end)))
 }
 
 fn region_matches(document: &Document, offset: TextSize, prefix: &str) -> bool {

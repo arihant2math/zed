@@ -1,6 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/generate/constructor/GenerateConstructorHandler.kt
 
-use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::{RsNamedElement, RsStructItemExt};
@@ -10,12 +9,9 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsStructItem};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEdit;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
 use crate::framework::refactoring::RefactoringContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::generate::{BaseGenerateAction, BaseGenerateHandler, StructMember};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -97,7 +93,8 @@ impl BaseGenerateHandler for GenerateConstructorHandler {
             return;
         }
 
-        let reformat = reformat_range(db, file_id, TextRange::at(offset, inserted_len));
+        let reformat =
+            reformat_edit(db, file_id, &[TextRange::at(offset, inserted_len)]).unwrap_or_default();
         let mut start = offset;
         let mut end = offset + inserted_len;
         if !reformat.is_empty() {
@@ -174,16 +171,4 @@ fn is_suitable_for_constructor(db: &RoverDb, impl_: &PsiNode<RsImplItem>) -> boo
                 .iter()
                 .any(|function| function.name(db).as_deref() == Some("new"))
         })
-}
-
-fn reformat_range(db: &RoverDb, file_id: FileId, range: TextRange) -> TextEdit {
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return TextEdit::default();
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    format_ranges(&*model, &text, &[range], settings.common_settings())
 }

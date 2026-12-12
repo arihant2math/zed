@@ -7,8 +7,7 @@ use rover_syntax::red::SyntaxToken;
 use crate::framework::action::{ActionContext, IntentionContext};
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::{
-    RefactoringConflict, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
-    RefactoringUi, RefactoringUserInput,
+    NoRefactoringUi, RefactoringContext, RefactoringHandler, RefactoringUi,
 };
 
 /// An intention that runs an editor refactoring at the caret.
@@ -54,19 +53,6 @@ pub trait RsRefactoringAdaptorIntention: Send + Sync {
 
 fn containing_file(element: &SyntaxToken) -> Option<RsFileBase> {
     RsFileBase::from_root(&element.parent()?.root())
-}
-
-/// The UI of a context without one: the user cancels every step and refuses every conflict.
-struct NoRefactoringUi;
-
-impl RefactoringUi for NoRefactoringUi {
-    fn request(&mut self, _data: RefactoringPrepareData) -> Option<RefactoringUserInput> {
-        None
-    }
-
-    fn confirm_conflicts(&mut self, _conflicts: &[RefactoringConflict]) -> bool {
-        false
-    }
 }
 
 /// The context of `intention` at `element`: the element itself if the refactoring is available.

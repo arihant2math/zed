@@ -18,15 +18,15 @@ use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::text_edit::TextEditError;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 use crate::typing::assist::after_function_or_struct_enter_processor::enter;
 use crate::typing::assist::{
     AfterFunctionOrStructEnterProcessor, AfterSemicolonEnterProcessor, CommaFixer,
     FunctionOrStructFixer, MethodCallFixer, SemicolonFixer,
 };
+use crate::utils::text::{BLANKS, shift_backward, shift_forward, text_size};
 
 /// A fix of the code at the caret that `P` applies one element after another until the code is
 /// complete, IntelliJ's `SmartEnterProcessorWithFixers.Fixer`.
@@ -65,7 +65,7 @@ pub fn plain_enter(db: &RoverDb, editor: &mut Editor) {
     let line_end = text[caret..]
         .find('\n')
         .map_or(text.len(), |newline| caret + newline);
-    editor.move_caret_to_offset(text_offset(line_end));
+    editor.move_caret_to_offset(text_size(line_end));
     enter(db, editor);
 }
 
@@ -343,10 +343,10 @@ fn statement_at_caret(db: &RoverDb, editor: &Editor, file: &RsFile) -> Option<Sy
     let caret = u32::from(editor.caret_offset()) as usize;
     let mut offset = match caret {
         0 => 0,
-        _ => shift_backward(text, caret - 1).unwrap_or(0),
+        _ => shift_backward(text, caret - 1, BLANKS).unwrap_or(0),
     };
     if text.as_bytes()[offset..caret].contains(&b'\n') {
-        offset = shift_forward(text, caret);
+        offset = shift_forward(text, caret, BLANKS);
     }
     if offset >= text.len() {
         return None;
@@ -354,39 +354,13 @@ fn statement_at_caret(db: &RoverDb, editor: &Editor, file: &RsFile) -> Option<Sy
     let root = file.syntax_node(db);
     let token = root
         .syntax()
-        .token_at_offset(text_offset(offset))
+        .token_at_offset(text_size(offset))
         .right_biased()?;
     Some(SyntaxElement::Token(token))
 }
 
-/// The largest offset up to `offset` of a character that is not a space or a tab, IntelliJ's
-/// `CharArrayUtil.shiftBackward(text, offset, " \t")`.
-pub(super) fn shift_backward(text: &str, offset: usize) -> Option<usize> {
-    text.as_bytes()[..=offset]
-        .iter()
-        .rposition(|byte| !matches!(byte, b' ' | b'\t'))
-}
-
-/// The offset of the first character from `offset` on that is not a space or a tab, or the end
-/// of the text, IntelliJ's `CharArrayUtil.shiftForward(text, offset, " \t")`.
-pub(super) fn shift_forward(text: &str, offset: usize) -> usize {
-    let rest = &text.as_bytes()[offset..];
-    offset
-        + rest
-            .iter()
-            .take_while(|byte| matches!(byte, b' ' | b'\t'))
-            .count()
-}
-
-pub(super) fn text_offset(offset: usize) -> TextSize {
-    TextSize::new(u32::try_from(offset).expect("invariant: documents are smaller than 4 GiB"))
-}
-
 pub(super) fn code_style_settings() -> CodeStyleSettings {
-    CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    )
+    CodeStyleSettings::default()
 }
 
 /// Commits the modifications of the document of `editor` to its file.
@@ -448,7 +422,7 @@ mod tests {
         .unwrap();
         let file_id = db.vfs().file_id(&path).unwrap();
         let mut editor = Editor::for_file(&db, file_id).unwrap();
-        editor.move_caret_to_offset(text_offset(offset));
+        editor.move_caret_to_offset(text_size(offset));
         let file = RsFile::from_file_id(&db, file_id).unwrap();
         RsSmartEnterProcessor::new().process(&db, &mut editor, &file);
         let mut result = editor.text().to_owned();

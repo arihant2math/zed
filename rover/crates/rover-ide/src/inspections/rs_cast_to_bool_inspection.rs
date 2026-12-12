@@ -4,14 +4,14 @@ use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_core::types::extensions::{ExtensionsRsExprExt, ExtensionsRsTypeReferenceExt};
 use rover_core::types::ty::TyKind;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsCastExpr;
 use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::compare_with_zero_fix::CompareWithZeroFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -74,12 +74,7 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
                 },
             );
             let prepared = diagnostic.prepare(db);
-            let highlight_type = match prepared.severity {
-                Severity::Info => ProblemHighlightType::Information,
-                Severity::Warn => ProblemHighlightType::Warning,
-                Severity::Error => ProblemHighlightType::GenericError,
-                Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-            };
+            let highlight_type = problem_highlight_type(prepared.severity);
             let fixes: Vec<Box<dyn LocalQuickFix>> =
                 CompareWithZeroFix::create_if_compatible(db, &cast_expr)
                     .into_iter()

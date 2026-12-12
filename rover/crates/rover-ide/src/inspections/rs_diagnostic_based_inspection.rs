@@ -13,7 +13,7 @@ use rover_core::types::extensions::{
 use rover_core::types::infer::FoldExt;
 use rover_core::types::ty::{Mutability, Ty, TyKind, TyReference};
 use rover_core::utils::rs_diagnostic::{
-    FixDescriptor, RsDiagnostic, RsDiagnosticInspectionClass, RsDiagnosticKind, Severity, TypeError,
+    FixDescriptor, RsDiagnostic, RsDiagnosticInspectionClass, RsDiagnosticKind, TypeError,
 };
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsExpr, RsLetDecl, RsPat, RsUnaryExpr};
@@ -45,7 +45,7 @@ use crate::fixes::remove_element_fix::RemoveElementFix;
 use crate::fixes::remove_struct_literal_field_fix::RemoveStructLiteralFieldFix;
 use crate::fixes::rs_convert_block_to_loop_fix::RsConvertBlockToLoopFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -182,12 +182,7 @@ fn add_to_holder(
         return;
     };
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     let mut fixes: Vec<Box<dyn LocalQuickFix>> = prepared
         .fixes
         .iter()

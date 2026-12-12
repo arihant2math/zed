@@ -23,10 +23,9 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 
 use crate::fixes::substitute_text_fix::SubstituteTextFix;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -387,10 +386,7 @@ fn reformat(
     let Some(root) = db.rust_syntax(file_id) else {
         return Ok(None);
     };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, &root.text(), &[range], settings.common_settings());
     ctx.transaction.add_file_edit(file_id, edit.clone())?;

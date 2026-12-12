@@ -16,9 +16,10 @@ use rover_base::text::{TextRange, TextSize};
 use rover_base::user_data::UserDataMap;
 use rover_core::injected::{InjectedFile, injected_files};
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, Severity};
 use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
-use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rustc_hash::FxHasher;
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
@@ -35,6 +36,113 @@ pub enum HighlightSeverity {
     WeakWarning,
     Warning,
     Error,
+}
+
+/// The severity and the highlight type of an annotation reporting a diagnostic of `severity`.
+pub(crate) fn diagnostic_highlight(
+    severity: Severity,
+) -> (HighlightSeverity, ProblemHighlightType) {
+    let highlight_severity = match severity {
+        Severity::Info => HighlightSeverity::Information,
+        Severity::Warn => HighlightSeverity::Warning,
+        Severity::Error | Severity::UnknownSymbol => HighlightSeverity::Error,
+    };
+    (highlight_severity, problem_highlight_type(severity))
+}
+
+/// The highlight type of a problem reporting a diagnostic of `severity`.
+pub(crate) fn problem_highlight_type(severity: Severity) -> ProblemHighlightType {
+    match severity {
+        Severity::Info => ProblemHighlightType::Information,
+        Severity::Warn => ProblemHighlightType::Warning,
+        Severity::Error => ProblemHighlightType::GenericError,
+        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
+    }
+}
+
+/// The key of `token` in its tree.
+pub(crate) fn token_key(token: &SyntaxToken) -> NodeKey {
+    NodeKey::new(
+        token.tree_id(),
+        SyntaxNodePtr {
+            raw_kind: token.kind(),
+            range: token.text_range(),
+        },
+    )
+}
+
+/// A quick fix shared by several annotations, or by a diagnostic carrying it as an [`IdeFix`]
+/// and the annotation the diagnostic is reported with.
+#[derive(Clone)]
+pub(crate) struct SharedFix(pub(crate) Arc<dyn LocalQuickFix>);
+
+impl SharedFix {
+    /// `fix` carried through an [`RsDiagnostic`].
+    pub(crate) fn descriptor(fix: Arc<dyn LocalQuickFix>) -> FixDescriptor {
+        FixDescriptor::Ide(IdeFix(Arc::new(SharedFix(fix))))
+    }
+}
+
+impl LocalQuickFix for SharedFix {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+
+    fn family_name(&self) -> String {
+        self.0.family_name()
+    }
+
+    fn apply(&self, ctx: &mut ActionContext<'_>) {
+        self.0.apply(ctx)
+    }
+
+    fn starts_in_write_action(&self) -> bool {
+        self.0.starts_in_write_action()
+    }
+
+    fn available_in_batch_mode(&self) -> bool {
+        self.0.available_in_batch_mode()
+    }
+
+    fn supports_macros(&self) -> bool {
+        self.0.supports_macros()
+    }
+}
+
+/// `fix` carried through an [`RsDiagnostic`] as a [`SharedFix`].
+pub(crate) fn ide_fix(fix: impl LocalQuickFix + 'static) -> FixDescriptor {
+    SharedFix::descriptor(Arc::new(fix))
+}
+
+/// Adds `diagnostic` to `holder` with the [`SharedFix`]es it carries, followed by `extra_fixes`,
+/// IntelliJ-Rust's `RsDiagnostic.addToHolder(AnnotationHolder)`.
+pub(crate) fn add_to_holder(
+    db: &RoverDb,
+    holder: &mut AnnotationHolder,
+    diagnostic: &RsDiagnostic,
+    extra_fixes: Vec<Box<dyn LocalQuickFix>>,
+) {
+    let prepared = diagnostic.prepare(db);
+    let (severity, highlight_type) = diagnostic_highlight(prepared.severity);
+    let mut builder = holder
+        .new_annotation(severity, prepared.message())
+        .tooltip(prepared.full_description())
+        .range(diagnostic.text_range())
+        .highlight_type(highlight_type);
+    if let Some(text_attributes) = prepared.text_attributes {
+        builder = builder.text_attributes(text_attributes);
+    }
+    for quick_fix in &prepared.fixes {
+        if let FixDescriptor::Ide(IdeFix(fix)) = &quick_fix.fix
+            && let Some(fix) = fix.downcast_ref::<SharedFix>()
+        {
+            builder = builder.with_fix(Box::new(fix.clone()));
+        }
+    }
+    for fix in extra_fixes {
+        builder = builder.with_fix(fix);
+    }
+    builder.create();
 }
 
 /// How a problem is highlighted, IntelliJ's `ProblemHighlightType`.
@@ -680,6 +788,25 @@ impl<'h> RsProblemsHolder<'h> {
         );
     }
 
+    /// Registers the problem `diagnostic` reports on `element`, IntelliJ-Rust's
+    /// `RsDiagnostic.addToHolder(RsProblemsHolder)`.
+    pub fn register_diagnostic(
+        &mut self,
+        db: &RoverDb,
+        element: &impl PsiElement,
+        diagnostic: &RsDiagnostic,
+        fixes: Vec<Box<dyn LocalQuickFix>>,
+    ) {
+        let prepared = diagnostic.prepare(db);
+        self.register_problem_with_highlight_type(
+            db,
+            element,
+            prepared.full_description(),
+            problem_highlight_type(prepared.severity),
+            fixes,
+        );
+    }
+
     pub fn register_problem_with_highlight_type(
         &mut self,
         db: &RoverDb,
@@ -1012,35 +1139,6 @@ fn patch_injected_annotation(
             }
         })
         .collect()
-}
-
-/// A fix offered by several annotations.
-struct SharedFix(Arc<dyn LocalQuickFix>);
-
-impl LocalQuickFix for SharedFix {
-    fn name(&self) -> String {
-        self.0.name()
-    }
-
-    fn family_name(&self) -> String {
-        self.0.family_name()
-    }
-
-    fn apply(&self, ctx: &mut ActionContext<'_>) {
-        self.0.apply(ctx)
-    }
-
-    fn starts_in_write_action(&self) -> bool {
-        self.0.starts_in_write_action()
-    }
-
-    fn available_in_batch_mode(&self) -> bool {
-        self.0.available_in_batch_mode()
-    }
-
-    fn supports_macros(&self) -> bool {
-        self.0.supports_macros()
-    }
 }
 
 /// A range colored by the annotator number `annotator` of a list of annotators.

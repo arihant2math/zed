@@ -22,6 +22,7 @@ use rustc_hash::FxHashSet;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
+use crate::framework::editing::{commit_edit, indel_delta, inserted_range};
 use crate::refactoring::implement_members::generate_missing_trait_members;
 use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::{GenericConstraints, PsiInsertionPlace};
@@ -236,7 +237,7 @@ fn implement_trait(
     };
     let mut ref_range = (super_trait_ref.file_id() == Some(file_id))
         .then(|| shift_range(&edit, super_trait_ref.text_range()));
-    if commit(ctx, file_id, edit).is_none() {
+    if commit_edit(ctx, file_id, edit, "implement a supertrait").is_none() {
         return;
     }
 
@@ -246,7 +247,7 @@ fn implement_trait(
     let edit = spacing_edit(&file_text, range);
     range = shift_range(&edit, range);
     ref_range = ref_range.map(|it| shift_range(&edit, it));
-    if commit(ctx, file_id, edit).is_none() {
+    if commit_edit(ctx, file_id, edit, "implement a supertrait").is_none() {
         return;
     }
 
@@ -271,7 +272,7 @@ fn implement_trait(
         };
         range = shift_range(&edit, range);
         ref_range = ref_range.map(|it| shift_range(&edit, it));
-        if commit(ctx, file_id, edit).is_none() {
+        if commit_edit(ctx, file_id, edit, "implement a supertrait").is_none() {
             return;
         }
         let Some(relocated) = find_node::<RsImplItem>(db, file_id, range) else {
@@ -286,22 +287,6 @@ fn implement_trait(
     generate_missing_trait_members(ctx, &inserted, &super_trait_ref);
 }
 
-fn commit(ctx: &mut ActionContext<'_>, file_id: FileId, edit: TextEdit) -> Option<()> {
-    if edit.is_empty() {
-        return Some(());
-    }
-    let result = ctx
-        .transaction
-        .add_file_edit(file_id, edit)
-        .map_err(Into::into)
-        .and_then(|()| ctx.commit());
-    if let Err(error) = result {
-        tracing::error!("cannot implement a supertrait: {error}");
-        return None;
-    }
-    Some(())
-}
-
 /// The node of type `N` at `range` in the current version of `file_id`.
 fn find_node<N: AstNode>(db: &RoverDb, file_id: FileId, range: TextRange) -> Option<PsiNode<N>> {
     let root = db.rust_syntax(file_id)?;
@@ -311,26 +296,6 @@ fn find_node<N: AstNode>(db: &RoverDb, file_id: FileId, range: TextRange) -> Opt
         .map(PsiNode::new)
 }
 
-fn len_delta(indel: &Indel) -> i64 {
-    i64::from(u32::from(TextSize::of(&indel.insert))) - i64::from(u32::from(indel.delete.len()))
-}
-
-/// Where `text` ends up after applying `edit`, if it is a part of the text inserted by `edit`.
-fn inserted_range(edit: &TextEdit, text: &str) -> Option<TextRange> {
-    let mut shift = 0i64;
-    for indel in edit {
-        if let Some(position) = indel.insert.find(text) {
-            let start = i64::from(u32::from(indel.delete.start())) + shift + position as i64;
-            return Some(TextRange::at(
-                TextSize::new(u32::try_from(start).ok()?),
-                TextSize::of(text),
-            ));
-        }
-        shift += len_delta(indel);
-    }
-    None
-}
-
 /// Where `range` ends up after applying `edit`, which does not replace the text at the bounds
 /// of the range, but may insert text before it and change whitespace around and inside of it.
 fn shift_range(edit: &TextEdit, range: TextRange) -> TextRange {
@@ -338,9 +303,9 @@ fn shift_range(edit: &TextEdit, range: TextRange) -> TextRange {
     let mut len = i64::from(u32::from(range.len()));
     for indel in edit {
         if indel.delete.end() <= range.start() {
-            start += len_delta(indel);
+            start += indel_delta(indel);
         } else if indel.delete.start() >= range.start() && indel.delete.start() < range.end() {
-            len += len_delta(indel);
+            len += indel_delta(indel);
         }
     }
     TextRange::at(

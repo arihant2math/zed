@@ -18,11 +18,9 @@ use rover_syntax::generated::nodes::RsExprStmt;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_range;
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::{ProblemHighlightType, RsProblemsHolder};
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::inspections::lints::rs_lint::RsLint;
 use crate::inspections::lints::rs_lint_highlighting_type::RsLintHighlightingType;
 use crate::inspections::lints::rs_lint_level::RsLintLevel;
@@ -284,18 +282,7 @@ fn reformat(
     range: TextRange,
 ) -> Result<(), PsiTransactionError> {
     ctx.commit()?;
-    let db = ctx.db;
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return Ok(());
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
-    ctx.transaction.add_file_edit(file_id, edit)?;
-    ctx.commit()
+    reformat_range(ctx, file_id, range)
 }
 
 fn suppress_fix_for(

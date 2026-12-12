@@ -19,10 +19,9 @@ use rover_syntax::text_edit::{Indel, TextEdit};
 
 use crate::fixes::add_remaining_arms_fix::inserted_ranges;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
 use crate::framework::action::ActionContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::editing::{commit_edit, inserted_range, shift_range};
 use crate::refactoring::implement_members::generate_missing_trait_members;
 use crate::utils::PsiInsertionPlace;
 use crate::utils::import::ImportUtilsImportCandidateExt;
@@ -121,7 +120,7 @@ impl RsQuickFixBase for ImplementDisplayFix {
             .into_iter()
             .filter(|it| it.intersect(range).is_none())
             .collect();
-        if commit(ctx, file_id, edit).is_none() {
+        if commit_edit(ctx, file_id, edit, "implement `Display`").is_none() {
             return;
         }
 
@@ -133,25 +132,16 @@ impl RsQuickFixBase for ImplementDisplayFix {
         };
         let imports: Vec<TextRange> = imports.iter().map(|&it| shift_range(&edit, it)).collect();
         let range = shift_range(&edit, range);
-        if commit(ctx, file_id, edit).is_none() {
+        if commit_edit(ctx, file_id, edit, "implement `Display`").is_none() {
             return;
         }
 
-        let Some(text) = db.file_text(file_id) else {
-            return;
-        };
-        let Some(root) = db.rust_syntax(file_id) else {
-            return;
-        };
-        let settings = CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        );
-        let model = RsFormattingModelBuilder.create_model(&root, &settings);
         let ranges: Vec<TextRange> = imports.into_iter().chain([range]).collect();
-        let edit = format_ranges(&*model, &text, &ranges, settings.common_settings());
+        let Some(edit) = reformat_edit(db, file_id, &ranges) else {
+            return;
+        };
         let range = shift_range(&edit, range);
-        if commit(ctx, file_id, edit).is_none() {
+        if commit_edit(ctx, file_id, edit, "implement `Display`").is_none() {
             return;
         }
 
@@ -173,63 +163,6 @@ fn find_impl(db: &RoverDb, file_id: FileId, range: TextRange) -> Option<PsiNode<
         .take_while(|it| it.text_range() == range)
         .find_map(RsImplItem::cast)
         .map(PsiNode::new)
-}
-
-fn commit(ctx: &mut ActionContext<'_>, file_id: FileId, edit: TextEdit) -> Option<()> {
-    if edit.is_empty() {
-        return Some(());
-    }
-    let result = ctx
-        .transaction
-        .add_file_edit(file_id, edit)
-        .map_err(Into::into)
-        .and_then(|()| ctx.commit());
-    if let Err(error) = result {
-        tracing::error!("cannot implement `Display`: {error}");
-        return None;
-    }
-    Some(())
-}
-
-/// Where `text` ends up after applying `edit`, if it is a part of the text inserted by `edit`.
-fn inserted_range(edit: &TextEdit, text: &str) -> Option<TextRange> {
-    let mut shift = 0i64;
-    for indel in edit {
-        if let Some(position) = indel.insert.find(text) {
-            let start = i64::from(u32::from(indel.delete.start())) + shift + position as i64;
-            return Some(TextRange::at(
-                TextSize::new(u32::try_from(start).ok()?),
-                TextSize::of(text),
-            ));
-        }
-        shift += i64::from(u32::from(TextSize::of(&indel.insert)))
-            - i64::from(u32::from(indel.delete.len()));
-    }
-    None
-}
-
-/// Where `range` ends up after applying `edit` which does not replace the text at its bounds,
-/// but may insert text before the range and change whitespace around it and inside of it.
-fn shift_range(edit: &TextEdit, range: TextRange) -> TextRange {
-    let delta = |indel: &Indel| {
-        i64::from(u32::from(TextSize::of(&indel.insert))) - i64::from(u32::from(indel.delete.len()))
-    };
-    let mut start = i64::from(u32::from(range.start()));
-    let mut len = i64::from(u32::from(range.len()));
-    for indel in edit {
-        if indel.delete.end() <= range.start() {
-            start += delta(indel);
-        } else if indel.delete.start() >= range.start()
-            && indel.delete.start() < range.end()
-            && indel.delete.end() <= range.end()
-        {
-            len += delta(indel);
-        }
-    }
-    TextRange::at(
-        TextSize::new(u32::try_from(start).unwrap_or_default()),
-        TextSize::new(u32::try_from(len).unwrap_or_default()),
-    )
 }
 
 /// Separates the item at `range` from the neighbouring items with blank lines.

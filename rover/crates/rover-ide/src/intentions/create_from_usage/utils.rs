@@ -12,9 +12,9 @@ use rover_syntax::generated::nodes::{RsImplItem, RsPath};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::{Indel, TextEdit};
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
-use crate::framework::{ActionContext, CommonCodeStyleSettings, format_ranges};
+use crate::formatter::code_style_manager::reformat_edit;
+use crate::framework::ActionContext;
+use crate::framework::editing::{commit_edit, indel_delta, shift_range};
 use crate::utils::import::ImportUtilsImportCandidateExt;
 
 /// The visibility an item created in `target` needs to be accessible from `source`.
@@ -93,28 +93,8 @@ impl TrackedRange {
         if file_id != self.file_id {
             return;
         }
-        let range = self.range;
-        let mut start = i64::from(u32::from(range.start()));
-        let mut len = i64::from(u32::from(range.len()));
-        for indel in edit {
-            if indel.delete.end() <= range.start() {
-                start += indel_delta(indel);
-            } else if indel.delete.start() >= range.start()
-                && indel.delete.start() < range.end()
-                && indel.delete.end() <= range.end()
-            {
-                len += indel_delta(indel);
-            }
-        }
-        self.range = TextRange::at(
-            TextSize::new(u32::try_from(start).unwrap_or_default()),
-            TextSize::new(u32::try_from(len).unwrap_or_default()),
-        );
+        self.range = shift_range(edit, self.range);
     }
-}
-
-fn indel_delta(indel: &Indel) -> i64 {
-    i64::from(u32::from(TextSize::of(&indel.insert))) - i64::from(u32::from(indel.delete.len()))
 }
 
 /// Identifies a range of a [`Tracker`].
@@ -144,18 +124,7 @@ impl Tracker {
         file_id: FileId,
         edit: TextEdit,
     ) -> Option<()> {
-        if edit.is_empty() {
-            return Some(());
-        }
-        let result = ctx
-            .transaction
-            .add_file_edit(file_id, edit.clone())
-            .map_err(Into::into)
-            .and_then(|()| ctx.commit());
-        if let Err(error) = result {
-            tracing::error!("cannot apply the edit of an intention: {error}");
-            return None;
-        }
+        commit_edit(ctx, file_id, edit.clone(), "apply the edit of an intention")?;
         for range in &mut self.ranges {
             range.follow(file_id, &edit);
         }
@@ -215,13 +184,7 @@ impl Tracker {
     pub fn format(&mut self, ctx: &mut ActionContext<'_>, id: TrackedId) -> Option<()> {
         let db = ctx.db;
         let TrackedRange { file_id, range } = self.get(id);
-        let text = db.file_text(file_id)?;
-        let settings = CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        );
-        let model = RsFormattingModelBuilder.create_model(&db.rust_syntax(file_id)?, &settings);
-        let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
+        let edit = reformat_edit(db, file_id, &[range])?;
         self.commit(ctx, file_id, edit)
     }
 

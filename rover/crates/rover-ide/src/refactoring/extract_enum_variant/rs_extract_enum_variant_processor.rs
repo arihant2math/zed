@@ -27,12 +27,11 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashSet;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{InlineTemplate, RangeMarker, TemplateExpression, TemplateSegment};
+use crate::framework::format_ranges;
 use crate::framework::hints::UsageInfo;
 use crate::framework::refactoring::RefactoringContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::extract_subset_utils::find_transitive_attributes;
 use crate::utils::extract_utils::GenericConstraints;
 use crate::utils::import::import_utils::ImportUtilsImportCandidateExt;
@@ -329,10 +328,7 @@ impl Applier<'_, '_> {
         let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
             return true;
         };
-        let settings = CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        );
+        let settings = CodeStyleSettings::default();
         let model = RsFormattingModelBuilder.create_model(&root, &settings);
         let edit = format_ranges(&*model, &text, ranges, settings.common_settings());
         self.apply(file_id, edit)

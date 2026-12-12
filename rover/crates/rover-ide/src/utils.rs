@@ -19,4 +19,6 @@ pub mod search_by_offset;
 pub use self::search_by_offset::*;
 pub mod struct_fields_expander;
 pub use self::struct_fields_expander::*;
+pub(crate) mod syntax;
 pub mod template;
+pub(crate) mod text;

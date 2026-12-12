@@ -13,11 +13,11 @@ use rover_syntax::red::{SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::{Indel, TextEdit};
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
+use crate::framework::EditorExt;
 use crate::framework::action::ActionContext;
+use crate::framework::editing::{commit_edit, inserted_range, shift_range};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, EditorExt, format_ranges};
 use crate::intentions::RsElementBaseIntentionAction;
 use crate::utils::PsiInsertionPlace;
 
@@ -104,7 +104,7 @@ pub(crate) fn insert_impl(
         }
     };
     let range = inserted_range(&edit, &impl_.text())?;
-    commit(ctx, file_id, edit)?;
+    commit_edit(ctx, file_id, edit, "insert an impl")?;
 
     let range = separate_and_format(ctx, file_id, range)?;
     impl_at(db, file_id, range)
@@ -121,17 +121,11 @@ fn separate_and_format(
     let text = db.file_text(file_id)?;
     let edit = spacing_edit(&text, range);
     let range = shift_range(&edit, range);
-    commit(ctx, file_id, edit)?;
+    commit_edit(ctx, file_id, edit, "insert an impl")?;
 
-    let text = db.file_text(file_id)?;
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&db.rust_syntax(file_id)?, &settings);
-    let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
+    let edit = reformat_edit(db, file_id, &[range])?;
     let range = shift_range(&edit, range);
-    commit(ctx, file_id, edit)?;
+    commit_edit(ctx, file_id, edit, "insert an impl")?;
     Some(range)
 }
 
@@ -143,63 +137,6 @@ fn impl_at(db: &RoverDb, file_id: FileId, range: TextRange) -> Option<PsiNode<Rs
         .find(|it| it.text_range() == range)
         .and_then(RsImplItem::cast)
         .map(PsiNode::new)
-}
-
-fn commit(ctx: &mut ActionContext<'_>, file_id: FileId, edit: TextEdit) -> Option<()> {
-    if edit.is_empty() {
-        return Some(());
-    }
-    let result = ctx
-        .transaction
-        .add_file_edit(file_id, edit)
-        .map_err(Into::into)
-        .and_then(|()| ctx.commit());
-    if let Err(error) = result {
-        tracing::error!("cannot insert an impl: {error}");
-        return None;
-    }
-    Some(())
-}
-
-/// Where `text` ends up after applying `edit`, if it is a part of the text inserted by `edit`.
-fn inserted_range(edit: &TextEdit, text: &str) -> Option<TextRange> {
-    let mut shift = 0i64;
-    for indel in edit {
-        if let Some(position) = indel.insert.find(text) {
-            let start = i64::from(u32::from(indel.delete.start())) + shift + position as i64;
-            return Some(TextRange::at(
-                TextSize::new(u32::try_from(start).ok()?),
-                TextSize::of(text),
-            ));
-        }
-        shift += i64::from(u32::from(TextSize::of(&indel.insert)))
-            - i64::from(u32::from(indel.delete.len()));
-    }
-    None
-}
-
-/// Where `range` ends up after applying `edit` which does not replace the text at its bounds,
-/// but may insert text before the range and change whitespace around it and inside of it.
-fn shift_range(edit: &TextEdit, range: TextRange) -> TextRange {
-    let delta = |indel: &Indel| {
-        i64::from(u32::from(TextSize::of(&indel.insert))) - i64::from(u32::from(indel.delete.len()))
-    };
-    let mut start = i64::from(u32::from(range.start()));
-    let mut len = i64::from(u32::from(range.len()));
-    for indel in edit {
-        if indel.delete.end() <= range.start() {
-            start += delta(indel);
-        } else if indel.delete.start() >= range.start()
-            && indel.delete.start() < range.end()
-            && indel.delete.end() <= range.end()
-        {
-            len += delta(indel);
-        }
-    }
-    TextRange::at(
-        TextSize::new(u32::try_from(start).unwrap_or_default()),
-        TextSize::new(u32::try_from(len).unwrap_or_default()),
-    )
 }
 
 /// Separates the item at `range` from the neighbouring items with blank lines. The end of the

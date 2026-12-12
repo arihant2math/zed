@@ -12,6 +12,7 @@ use rover_syntax::token_type::RS_DOC_COMMENTS;
 use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
 use crate::typing::utils::EnterHandlerResult;
+use crate::utils::text::{BLANKS, shift_forward, text_size};
 
 /// Continues a line comment or an end-of-line doc comment on the next line when Enter is
 /// pressed inside it.
@@ -48,7 +49,7 @@ impl RsEnterInLineCommentHandler {
         let text = editor.text();
 
         // skip following spaces and tabs
-        let offset = shift_forward(text, caret, b" \t");
+        let offset = text_size(shift_forward(text, usize::from(caret), BLANKS));
 
         // figure out if the caret is at the end of the line
         let is_eol = text.as_bytes().get(usize::from(offset)) == Some(&b'\n');
@@ -155,16 +156,6 @@ fn is_eol_whitespace(element: &SyntaxElement, caret_offset: TextSize) -> bool {
         None => true,
         Some(pos) => caret_offset <= element.text_range().start() + TextSize::new(pos as u32),
     }
-}
-
-/// The index of the first byte of `text` at or after `offset` that is not one of `skipped`.
-fn shift_forward(text: &str, offset: TextSize, skipped: &[u8]) -> TextSize {
-    let start = usize::from(offset);
-    let len = text.as_bytes()[start.min(text.len())..]
-        .iter()
-        .take_while(|byte| skipped.contains(byte))
-        .count();
-    TextSize::try_from(start + len).expect("invariant: the offset is within the text")
 }
 
 fn prev_sibling(element: &SyntaxElement) -> Option<SyntaxElement> {

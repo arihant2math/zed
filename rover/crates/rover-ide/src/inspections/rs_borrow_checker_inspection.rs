@@ -13,7 +13,7 @@ use rover_core::psi::ext::{
 use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_core::types::extensions::{ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt};
 use rover_core::types::ty::TyKind;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
     RsAsmMacroArgument, RsDotExpr, RsExpr, RsFunction, RsMethodCall, RsUnaryExpr,
@@ -24,7 +24,7 @@ use crate::fixes::add_mutable_fix::AddMutableFix;
 use crate::fixes::derive_copy_fix::DeriveCopyFix;
 use crate::fixes::initialize_with_default_value_fix::InitializeWithDefaultValueFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -302,12 +302,7 @@ fn register_diagnostic(
     fixes: Vec<Box<dyn LocalQuickFix>>,
 ) {
     let prepared = RsDiagnostic::new(element.node_key(), kind).prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     holder.register_problem_with_highlight_type(
         db,
         element,

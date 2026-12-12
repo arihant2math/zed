@@ -39,8 +39,10 @@ use crate::annotator::rs_edition2018_keywords_annotator::RsEdition2018KeywordsAn
 use crate::annotator::rs_error_annotator::RsErrorAnnotator;
 use crate::annotator::rs_highlighting_mutable_annotator::RsHighlightingMutableAnnotator;
 use crate::annotator::rs_unsafe_expression_annotator::RsUnsafeExpressionAnnotator;
-use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::annotator::{Annotation, AnnotationHolder, AnnotationSession, Annotator};
+use crate::framework::action::LocalQuickFix;
+use crate::framework::annotator::{
+    Annotation, AnnotationHolder, AnnotationSession, Annotator, SharedFix,
+};
 
 /// The registry key switching the highlighting of macro call bodies by their expansions.
 pub const MACRO_HIGHLIGHTING_ENABLED_KEY: &str = "org.rust.lang.highlight.macro.body";
@@ -502,33 +504,4 @@ fn nested_macro_call(db: &RoverDb, node: &SyntaxNode) -> Option<AnyRsPossibleMac
     let owner = AnyRsAttrProcMacroOwner::from_psi_node(psi)?;
     let attr = owner.proc_macro_attribute(db)?.attr()?.clone();
     Some(AnyRsPossibleMacroCall::MetaItem(attr))
-}
-
-/// A quick fix shared by the annotations of all the ranges its annotation is mapped to.
-struct SharedFix(Arc<dyn LocalQuickFix>);
-
-impl LocalQuickFix for SharedFix {
-    fn name(&self) -> String {
-        self.0.name()
-    }
-
-    fn family_name(&self) -> String {
-        self.0.family_name()
-    }
-
-    fn apply(&self, ctx: &mut ActionContext<'_>) {
-        self.0.apply(ctx);
-    }
-
-    fn starts_in_write_action(&self) -> bool {
-        self.0.starts_in_write_action()
-    }
-
-    fn available_in_batch_mode(&self) -> bool {
-        self.0.available_in_batch_mode()
-    }
-
-    fn supports_macros(&self) -> bool {
-        self.0.supports_macros()
-    }
 }

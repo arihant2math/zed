@@ -1,7 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/annotator/RsSyntaxErrorsAnnotator.kt
 
-use std::sync::Arc;
-
 use rover_base::bundle::RsBundle;
 use rover_base::stdext::UtilsStrExt;
 use rover_base::text::TextRange;
@@ -23,9 +21,7 @@ use rover_core::psi::ext::{
 use rover_core::types::consts::const_::BinaryOperator;
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::Mutability;
-use rover_core::utils::rs_diagnostic::{
-    FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind, Severity,
-};
+use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstNode, support};
 use rover_syntax::generated::SyntaxKind;
@@ -42,7 +38,7 @@ use rover_syntax::generated::nodes::{
 };
 use rover_syntax::literal::{RsLitExprExt, RsLiteralKindKind};
 use rover_syntax::names_validator::RsNamesValidator;
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
+use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use semver::Version;
 
@@ -52,8 +48,10 @@ use crate::fixes::{
     RemoveElementFix, RemovePolyBoundFix, RemoveStructLiteralFieldFix, ReplaceIncDecOperatorFix,
     RsAddLabelFix, RsConvertBlockToLoopFix, SubstituteTextFix,
 };
-use crate::framework::action::{ActionContext, LocalQuickFix};
-use crate::framework::annotator::{AnnotationHolder, HighlightSeverity, ProblemHighlightType};
+use crate::framework::action::LocalQuickFix;
+use crate::framework::annotator::{
+    AnnotationHolder, HighlightSeverity, SharedFix, diagnostic_highlight, ide_fix, token_key,
+};
 
 /// The Rust version deprecating `where` clauses of type aliases placed before `=`.
 const DEPRECATED_WHERE_CLAUSE_LOCATION_VERSION: Version = Version::new(1, 61, 0);
@@ -1844,16 +1842,6 @@ fn first_lower(text: &str) -> String {
     }
 }
 
-fn token_key(token: &SyntaxToken) -> NodeKey {
-    NodeKey::new(
-        token.tree_id(),
-        SyntaxNodePtr {
-            raw_kind: token.kind(),
-            range: token.text_range(),
-        },
-    )
-}
-
 /// Adds `diagnostic` to `holder` with its quick fixes, IntelliJ-Rust's
 /// `RsDiagnostic.addToHolder(AnnotationHolder)`. `context` is a node of the tree of the
 /// diagnostic, used to find the elements its fixes refer to.
@@ -1876,18 +1864,7 @@ fn add_diagnostic(
         fixes.push(Box::new(fix));
     }
 
-    let (severity, highlight_type) = match prepared.severity {
-        Severity::Info => (
-            HighlightSeverity::Information,
-            ProblemHighlightType::Information,
-        ),
-        Severity::Warn => (HighlightSeverity::Warning, ProblemHighlightType::Warning),
-        Severity::Error => (HighlightSeverity::Error, ProblemHighlightType::GenericError),
-        Severity::UnknownSymbol => (
-            HighlightSeverity::Error,
-            ProblemHighlightType::LikeUnknownSymbol,
-        ),
-    };
+    let (severity, highlight_type) = diagnostic_highlight(prepared.severity);
     let mut builder = holder
         .new_annotation(severity, prepared.message())
         .tooltip(prepared.full_description())
@@ -1903,12 +1880,6 @@ fn add_diagnostic(
         builder = builder.with_fix(fix);
     }
     builder.create();
-}
-
-/// Passes a quick fix created here through an [`RsDiagnostic`].
-fn ide_fix(fix: impl LocalQuickFix + 'static) -> FixDescriptor {
-    let fix: Arc<dyn LocalQuickFix> = Arc::new(fix);
-    FixDescriptor::Ide(IdeFix(Arc::new(fix)))
 }
 
 /// The quick fix `fix` describes.
@@ -1956,9 +1927,7 @@ fn quick_fix(
         FixDescriptor::ConvertBlockToLoop { element } => {
             Box::new(RsConvertBlockToLoopFix::new(element.clone()))
         }
-        FixDescriptor::Ide(IdeFix(fix)) => Box::new(SharedFix(
-            fix.downcast_ref::<Arc<dyn LocalQuickFix>>()?.clone(),
-        )),
+        FixDescriptor::Ide(IdeFix(fix)) => Box::new(fix.downcast_ref::<SharedFix>()?.clone()),
     })
 }
 
@@ -1974,35 +1943,6 @@ fn resolve_key(context: &SyntaxNode, key: NodeKey) -> Option<SyntaxElement> {
             return Some(element);
         }
         element = SyntaxElement::Node(element.parent()?);
-    }
-}
-
-/// A quick fix shared between a diagnostic and the annotation it is reported with.
-struct SharedFix(Arc<dyn LocalQuickFix>);
-
-impl LocalQuickFix for SharedFix {
-    fn name(&self) -> String {
-        self.0.name()
-    }
-
-    fn family_name(&self) -> String {
-        self.0.family_name()
-    }
-
-    fn apply(&self, ctx: &mut ActionContext<'_>) {
-        self.0.apply(ctx)
-    }
-
-    fn starts_in_write_action(&self) -> bool {
-        self.0.starts_in_write_action()
-    }
-
-    fn available_in_batch_mode(&self) -> bool {
-        self.0.available_in_batch_mode()
-    }
-
-    fn supports_macros(&self) -> bool {
-        self.0.supports_macros()
     }
 }
 

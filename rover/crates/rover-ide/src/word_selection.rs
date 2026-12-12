@@ -8,6 +8,8 @@ use rover_syntax::lexer::{Lexer, RsEscapesLexer, RsHighlightingLexer, TokenType}
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_type::RS_COMMENTS;
 
+use crate::utils::text::{BLANKS, shift_backward, shift_forward, text_size};
+
 pub mod comment_selectioners;
 pub use self::comment_selectioners::*;
 pub mod rs_block_selection_handler;
@@ -164,7 +166,7 @@ fn expand_to_whitespace(element: &SyntaxElement, cursor_offset: TextSize) -> Opt
     if start == cursor && end == cursor {
         return None;
     }
-    Some(TextRange::new(offset(start), offset(end)))
+    Some(TextRange::new(text_size(start), text_size(end)))
 }
 
 /// `SelectWordUtil.isExpandableWhiteSpace`.
@@ -197,13 +199,15 @@ fn expanded_range(text: &str, range: TextRange, is_symmetric: bool) -> Option<Te
     let text_length = bytes.len();
     let mut start_offset = usize::from(range.start());
     let mut end_offset = usize::from(range.end());
-    let index1 = shift_backward(bytes, start_offset as isize - 1);
+    let index1 = start_offset
+        .checked_sub(1)
+        .and_then(|offset| shift_backward(text, offset, BLANKS));
     if end_offset > start_offset && bytes[end_offset - 1] == b'\n' {
         end_offset -= 1;
     }
-    let index2 = shift_forward(bytes, end_offset);
+    let index2 = shift_forward(text, end_offset, BLANKS);
 
-    let starts_line = index1 < 0 || bytes[index1 as usize] == b'\n';
+    let starts_line = index1.is_none_or(|index1| bytes[index1] == b'\n');
     let ends_line = index2 == text_length || bytes[index2] == b'\n';
     if !starts_line && !ends_line {
         return None;
@@ -212,7 +216,7 @@ fn expanded_range(text: &str, range: TextRange, is_symmetric: bool) -> Option<Te
         return None;
     }
     if starts_line {
-        start_offset = (index1 + 1) as usize;
+        start_offset = index1.map_or(0, |index1| index1 + 1);
     }
     if ends_line {
         end_offset = index2;
@@ -220,29 +224,10 @@ fn expanded_range(text: &str, range: TextRange, is_symmetric: bool) -> Option<Te
             end_offset += 1;
         }
     }
-    Some(TextRange::new(offset(start_offset), offset(end_offset)))
-}
-
-/// `CharArrayUtil.shiftBackward(text, offset, " \t")`: the offset of the last non-blank
-/// character at or before `offset`, `-1` if there is none.
-fn shift_backward(bytes: &[u8], mut offset: isize) -> isize {
-    while offset >= 0 && is_expandable_whitespace(bytes[offset as usize]) {
-        offset -= 1;
-    }
-    offset
-}
-
-/// `CharArrayUtil.shiftForward(text, offset, " \t")`: the offset of the first non-blank
-/// character at or after `offset`, the text length if there is none.
-fn shift_forward(bytes: &[u8], mut offset: usize) -> usize {
-    while offset < bytes.len() && is_expandable_whitespace(bytes[offset]) {
-        offset += 1;
-    }
-    offset
-}
-
-fn offset(offset: usize) -> TextSize {
-    TextSize::new(offset as u32)
+    Some(TextRange::new(
+        text_size(start_offset),
+        text_size(end_offset),
+    ))
 }
 
 /// `ExtendWordSelectionHandlerBase.expandToWholeLine(text, range)`.
@@ -317,7 +302,7 @@ fn word_range(
     {
         end += c.len_utf8();
     }
-    Some(TextRange::new(offset(start), offset(end)))
+    Some(TextRange::new(text_size(start), text_size(end)))
 }
 
 /// The starts and types of the editor highlighter's tokens, up to the first one starting after
@@ -419,7 +404,7 @@ impl SelectWordUtil {
         let cursor = usize::from(cursor_offset);
         while let Some(token_type) = lexer.token_type() {
             let token_range =
-                TextRange::new(offset(lexer.token_start()), offset(lexer.token_end()));
+                TextRange::new(text_size(lexer.token_start()), text_size(lexer.token_end()));
             if lexer.token_start() <= cursor && cursor < lexer.token_end() {
                 if matches!(token_type, TokenType::Rust(_)) {
                     if let Some(word) =

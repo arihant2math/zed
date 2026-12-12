@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/generate/BaseGenerateHandler.kt
 
 use rover_base::ids::FileId;
-use rover_base::text::{TextRange, TextSize};
+use rover_base::text::TextSize;
 use rover_core::psi::element::{AnyRsItemElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::*;
 use rover_core::psi::rs_file::RsFileBase;
@@ -14,16 +14,13 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsImplItem, RsPathType, RsStructItem};
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::text_edit::TextEdit;
 
-use crate::formatter::settings::RsCodeStyleSettings;
-use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
+use crate::formatter::code_style_manager::reformat_edit;
 use crate::framework::action::find_element_at;
 use crate::framework::editor::Editor;
 use crate::framework::refactoring::{
     RefactoringContext, RefactoringHandler, RefactoringUi, StructMemberChooserUi,
 };
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::generate::struct_member::StructMember;
 use crate::refactoring::generate::ui::show_struct_member_chooser_dialog;
 
@@ -262,7 +259,8 @@ fn insert_impl_after(
         tracing::error!("cannot find the created impl block");
         return PsiNode::new(impl_);
     };
-    let reformat = reformat_range(db, file_id, inserted.syntax().text_range());
+    let reformat =
+        reformat_edit(db, file_id, &[inserted.syntax().text_range()]).unwrap_or_default();
     if !reformat.is_empty() {
         let result = ctx
             .transaction
@@ -289,18 +287,6 @@ fn find_impl_after_struct(
                 && node.text_range().start() == struct_start
         })
         .and_then(|node| RsImplItem::cast(node.next_sibling()?))
-}
-
-fn reformat_range(db: &RoverDb, file_id: FileId, range: TextRange) -> TextEdit {
-    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
-        return TextEdit::default();
-    };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
-    let model = RsFormattingModelBuilder.create_model(&root, &settings);
-    format_ranges(&*model, &text, &[range], settings.common_settings())
 }
 
 /// The whitespace between the start of the line and `node`.

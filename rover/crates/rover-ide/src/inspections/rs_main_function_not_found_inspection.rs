@@ -8,14 +8,14 @@ use rover_core::psi::ext::{
     RsDocAndAttributeOwnerExt, RsElementExt, RsItemsOwnerExt, RsMod, RsNamedElement,
 };
 use rover_core::psi::rs_file::RsFile;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::AddMainFnFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 
 /// Detects crate roots of binary crates without a `main` function (E0601).
@@ -86,12 +86,7 @@ fn visit_file(db: &RoverDb, file: &RsFile, holder: &mut RsProblemsHolder<'_>) {
         },
     );
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     holder.register_problem_with_highlight_type(
         db,
         file,

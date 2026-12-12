@@ -18,10 +18,9 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, FileSyntaxEdit, file_syntax_edit};
-use crate::framework::{CommonCodeStyleSettings, format_document_ranges};
+use crate::framework::format_document_ranges;
 use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::psi_insertion_place::PsiInsertionPlace;
 
@@ -352,10 +351,7 @@ pub(crate) fn reformat_edit(
     ranges: &[TextRange],
 ) -> Option<TextEdit> {
     let root = db.rust_syntax(file_id)?;
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     Some(format_document_ranges(
         &*model,

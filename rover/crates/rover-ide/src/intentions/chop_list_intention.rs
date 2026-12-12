@@ -16,11 +16,10 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::text_edit::TextEdit;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, InvokeInside, find_element_at};
 use crate::framework::editor::Editor;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::framework::format_ranges;
 use crate::intentions::{ListIntentionBase, RsElementBaseIntentionAction};
 use crate::utils::PsiModificationUtil;
 
@@ -116,10 +115,7 @@ fn adjust_line_indent(
     let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
         return Ok(());
     };
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let formatting = format_ranges(&*model, &text, &[range], settings.common_settings());
     let mut builder = TextEdit::builder();

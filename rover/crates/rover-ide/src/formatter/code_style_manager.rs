@@ -2,8 +2,10 @@
 //! formatter: the pre-format processors, the formatting model and the post-format processors,
 //! each working on the text left by the previous step.
 
+use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::parser::parse_file;
 use rover_syntax::text_edit::{Indel, TextEdit, TextEditError};
 
@@ -11,9 +13,9 @@ use crate::formatter::processors::{
     RsMatchArmCommaFormatProcessor, RsStatementSemicolonFormatProcessor,
     RsTrailingCommaFormatProcessor,
 };
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, CodeStyleSettingsExt, RsFormattingModelBuilder};
-use crate::framework::{CommonCodeStyleSettings, Editor, format_ranges};
+use crate::framework::action::ActionContext;
+use crate::framework::{Editor, format_ranges};
 
 /// Reformats `range` of the editor text (the whole text if `None`). Edits only touch the
 /// characters that change, so the caret and markers in unchanged text stay in place.
@@ -86,6 +88,39 @@ fn apply_minimized(editor: &mut Editor, edit: &TextEdit) -> Result<(), TextEditE
     editor.apply_edit(&builder.finish()?)
 }
 
+/// The edit reformatting `ranges` of the file `file_id` as committed to `db` with the default
+/// code style, `None` if the file has no Rust syntax tree.
+pub(crate) fn reformat_edit(
+    db: &RoverDb,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Option<TextEdit> {
+    let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
+        return None;
+    };
+    let settings = CodeStyleSettings::default();
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    Some(format_ranges(
+        &*model,
+        &text,
+        ranges,
+        settings.common_settings(),
+    ))
+}
+
+/// Reformats `range` of the file `file_id` and commits the result.
+pub(crate) fn reformat_range(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    range: TextRange,
+) -> Result<(), PsiTransactionError> {
+    let Some(edit) = reformat_edit(ctx.db, file_id, &[range]) else {
+        return Ok(());
+    };
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()
+}
+
 /// Reindents the line containing `offset` according to the code style, leaving the rest of the
 /// text alone, IntelliJ's `CodeStyleManager.adjustLineIndent`.
 pub fn adjust_line_indent(
@@ -108,10 +143,7 @@ pub fn adjust_line_indent(
         TextSize::new(indent_end.max(offset) as u32),
     );
 
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let edit = format_ranges(&*model, text, &[line_range], settings.common_settings());
     let indent_range = TextRange::new(line_range.start(), TextSize::new(indent_end as u32));

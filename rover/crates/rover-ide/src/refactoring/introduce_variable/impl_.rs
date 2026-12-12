@@ -18,11 +18,10 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::TextEdit;
 use smol_str::SmolStr;
 
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::editor::{InlineTemplate, RangeMarker, TemplateExpression, TemplateSegment};
+use crate::framework::format_ranges;
 use crate::framework::refactoring::RefactoringContext;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::{
     RsNameSuggestionsRsExprExt, SuggestedNames, find_occurrences, move_editor_to_name_element,
     show_occurrences_chooser,
@@ -301,10 +300,7 @@ impl<'a, 'ctx> ExpressionReplacer<'a, 'ctx> {
         let (Some(root), Some(text)) = (db.rust_syntax(file_id), db.file_text(file_id)) else {
             return Ok(TextEdit::default());
         };
-        let settings = CodeStyleSettings::new(
-            CommonCodeStyleSettings::default(),
-            RsCodeStyleSettings::default(),
-        );
+        let settings = CodeStyleSettings::default();
         let model = RsFormattingModelBuilder.create_model(&root, &settings);
         let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
         self.ctx.transaction.add_file_edit(file_id, edit.clone())?;

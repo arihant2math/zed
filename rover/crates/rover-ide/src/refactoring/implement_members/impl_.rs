@@ -36,15 +36,16 @@ use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 
 use crate::fixes::add_remaining_arms_fix::add_reformat_edit;
-use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::{ActionContext, flush_and_commit};
 use crate::framework::editor::{Editor, ErrorHint};
+use crate::framework::format_ranges;
 use crate::framework::refactoring::TraitMemberChooserUi;
-use crate::framework::{CommonCodeStyleSettings, format_ranges};
 use crate::refactoring::implement_members::ui::show_trait_member_chooser;
 use crate::utils::import::import_candidates;
 use crate::utils::rs_default_value_builder::RsDefaultValueBuilder;
+use crate::utils::syntax::is_whitespace;
+use crate::utils::text::line_indent_at;
 
 /// Lets the user choose the missing members of the trait implemented by `impl_` and inserts
 /// them. Shows a hint in `editor` if there is nothing to implement.
@@ -415,10 +416,6 @@ fn is_member_or_macro_call(kind: RawSyntaxKind) -> bool {
     is_abstractable(kind) || kind == SyntaxKind::MACRO_CALL.raw()
 }
 
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
-}
-
 /// The index of the first trait member of the same type and name as `member`, `-1` if there is
 /// none.
 fn position_in_trait(
@@ -451,13 +448,7 @@ fn anchor_of(
 
 /// The indentation of the line `node` starts at.
 fn line_indent(node: &SyntaxNode) -> String {
-    let text = node.root().text();
-    let start = usize::from(node.text_range().start()).min(text.len());
-    let line_start = text[..start].rfind('\n').map_or(0, |it| it + 1);
-    text[line_start..]
-        .chars()
-        .take_while(|it| *it == ' ' || *it == '\t')
-        .collect()
+    line_indent_at(&node.root().text(), usize::from(node.text_range().start())).to_owned()
 }
 
 /// Members rendered with the indentation of a top-level impl, moved to `indent`.
@@ -552,10 +543,7 @@ fn reformat_members(factory: &RsPsiFactory, template: &RsMembers) -> RsMembers {
         .filter(|it| is_abstractable(it.kind()))
         .map(|it| it.text_range())
         .collect();
-    let settings = CodeStyleSettings::new(
-        CommonCodeStyleSettings::default(),
-        RsCodeStyleSettings::default(),
-    );
+    let settings = CodeStyleSettings::default();
     let model = RsFormattingModelBuilder.create_model(&root, &settings);
     let text = root.text();
     let edit = format_ranges(&*model, &text, &ranges, settings.common_settings());

@@ -8,7 +8,7 @@ use rover_core::psi::ext::{RsElementExt, RsLitExprExt, RsReferenceElement};
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::{Ty, TyInteger, TyKind};
 use rover_core::utils::evaluation::ConstExprEvaluatorTyIntegerExt;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
@@ -19,7 +19,7 @@ use rustc_hash::FxHashSet;
 
 use crate::fixes::convert_type_reference_fix::ConvertTypeReferenceFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -100,12 +100,7 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
             },
         );
         let prepared = diagnostic.prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         self.holder.register_problem_with_highlight_type(
             db,
             &expr,

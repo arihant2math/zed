@@ -4,7 +4,7 @@ use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::RsExprExt;
 use rover_core::types::extensions::ExtensionsRsExprExt;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
@@ -13,7 +13,7 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::add_mutable_fix::AddMutableFix;
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 
@@ -95,12 +95,7 @@ fn register_problem(
         RsDiagnosticKind::CannotReassignToImmutable { fix: None },
     );
     let prepared = diagnostic.prepare(db);
-    let highlight_type = match prepared.severity {
-        Severity::Info => ProblemHighlightType::Information,
-        Severity::Warn => ProblemHighlightType::Warning,
-        Severity::Error => ProblemHighlightType::GenericError,
-        Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-    };
+    let highlight_type = problem_highlight_type(prepared.severity);
     holder.register_problem_with_highlight_type(
         db,
         expr,

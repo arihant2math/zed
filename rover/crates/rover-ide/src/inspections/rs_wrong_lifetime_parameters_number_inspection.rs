@@ -8,16 +8,15 @@ use rover_core::psi::ext::{
     RsReferenceElement,
 };
 use rover_core::types::extensions::ExtensionsRsTypeReferenceExt;
-use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind, Severity};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsFnPointerType, RsFunction, RsPath, RsPathType, RsRefLikeType, RsTypeReference,
 };
-use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
+use crate::framework::annotator::{HighlightSeverity, problem_highlight_type, token_key};
 use crate::inspections::lints::rs_needless_lifetimes_inspection::RsNeedlessLifetimesInspectionRsFunctionExt;
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
@@ -155,13 +154,7 @@ impl Visitor<'_, '_> {
     ) {
         let (key, range_in_element) = match token {
             Some(token) => (
-                NodeKey::new(
-                    token.tree_id(),
-                    SyntaxNodePtr {
-                        raw_kind: token.kind(),
-                        range: token.text_range(),
-                    },
-                ),
+                token_key(token),
                 token
                     .text_range()
                     .relative_to(owner.text_range())
@@ -170,12 +163,7 @@ impl Visitor<'_, '_> {
             None => (owner.node_key(), TextRange::up_to(owner.text_range().len())),
         };
         let prepared = RsDiagnostic::new(key, kind).prepare(db);
-        let highlight_type = match prepared.severity {
-            Severity::Info => ProblemHighlightType::Information,
-            Severity::Warn => ProblemHighlightType::Warning,
-            Severity::Error => ProblemHighlightType::GenericError,
-            Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
-        };
+        let highlight_type = problem_highlight_type(prepared.severity);
         self.holder.register_problem_with_highlight_type_and_range(
             db,
             owner,

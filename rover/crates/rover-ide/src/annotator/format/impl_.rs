@@ -16,7 +16,7 @@ use rover_core::resolve::KnownItemsRsElementExt;
 use rover_core::types::infer::FoldExt;
 use rover_core::types::ty::{AnyRsStructOrEnumItemElement, Ty, TyInteger, TyKind};
 use rover_core::types::{ExtensionsRsElementExt, ExtensionsRsExprExt, TraitRef};
-use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, RsDiagnosticKind};
+use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsExpr, RsFormatMacroArg, RsMacro, RsMacroCall};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -27,7 +27,7 @@ use crate::fixes::{
     DeriveDebugAndChangeFormatToDebugFix, DeriveTraitsFix, ImplementDisplayFix, SubstituteTextFix,
 };
 use crate::framework::action::LocalQuickFix;
-use crate::framework::annotator::{AnnotationHolder, HighlightSeverity};
+use crate::framework::annotator::{AnnotationHolder, HighlightSeverity, SharedFix};
 
 pub use super::format_parser::{
     ErrorAnnotation, FormatParameter, FormatParameterKind, FormatTraitType,
@@ -257,7 +257,7 @@ fn check_parameter_trait_match(
                 description: error.clone(),
                 fixes: fixes
                     .into_iter()
-                    .map(|fix| FixDescriptor::Ide(IdeFix(Arc::new(fix))))
+                    .map(|fix| SharedFix::descriptor(Arc::from(fix)))
                     .collect(),
             },
         )

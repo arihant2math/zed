@@ -27,6 +27,7 @@ use crate::framework::refactoring::{
     InlineData, InlineMode, InlineSymbolKind, InlineUi, RefactoringContext,
 };
 use crate::refactoring::inline_value::rs_inline_value_processor::RsInlineValueProcessor;
+use crate::utils::syntax::is_whitespace;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RsInlineValueHandler;
@@ -339,10 +340,6 @@ impl From<InlineMode> for InlineValueMode {
             InlineMode::InlineAllAndRemove => InlineValueMode::InlineAllAndRemoveOriginal,
         }
     }
-}
-
-fn is_whitespace(element: &SyntaxElement) -> bool {
-    element.kind() == SyntaxKind::WHITE_SPACE.raw()
 }
 
 fn show_error_hint(editor: &mut Editor, message: String) {
