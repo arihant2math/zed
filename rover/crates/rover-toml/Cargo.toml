@@ -15,27 +15,19 @@ rover-cargo.workspace = true
 rover-db.workspace = true
 rover-core.workspace = true
 rover-ide.workspace = true
-anyhow.workspace = true
 bitflags.workspace = true
 camino.workspace = true
-dashmap.workspace = true
 indexmap.workspace = true
-md-5.workspace = true
 parking_lot.workspace = true
 regex.workspace = true
 rustc-hash.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-smallvec.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 toml.workspace = true
-toml_edit.workspace = true
 tracing.workspace = true
-triomphe.workspace = true
-walkdir.workspace = true
 inventory = "0.3.21"
 
 [dev-dependencies]

@@ -17,8 +17,6 @@ rover-core.workspace = true
 rover-ide.workspace = true
 rover-toml.workspace = true
 rover-test-harness.workspace = true
-anyhow.workspace = true
-bitflags.workspace = true
 camino.workspace = true
 indexmap.workspace = true
 parking_lot.workspace = true
@@ -26,12 +24,9 @@ regex.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-smallvec.workspace = true
 smol_str.workspace = true
 tempfile.workspace = true
-thiserror.workspace = true
 tracing.workspace = true
-triomphe.workspace = true
 walkdir.workspace = true
 
 [[test]]

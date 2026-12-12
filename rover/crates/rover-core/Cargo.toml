@@ -19,7 +19,6 @@ camino.workspace = true
 crossbeam-channel.workspace = true
 dashmap.workspace = true
 indexmap.workspace = true
-md-5.workspace = true
 parking_lot.workspace = true
 pulldown-cmark.workspace = true
 rayon.workspace = true
@@ -28,13 +27,11 @@ rustc-hash.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 smallvec.workspace = true
 smol_str.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 triomphe.workspace = true
-unicode-ident.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -10,7 +10,6 @@ publish = false
 
 [workspace.dependencies]
 rover-base = { path = "crates/rover-base" }
-rover-grammar-gen = { path = "crates/rover-grammar-gen" }
 rover-syntax = { path = "crates/rover-syntax" }
 rover-cargo = { path = "crates/rover-cargo" }
 rover-db = { path = "crates/rover-db" }
@@ -18,8 +17,6 @@ rover-core = { path = "crates/rover-core" }
 rover-ide = { path = "crates/rover-ide" }
 rover-toml = { path = "crates/rover-toml" }
 rover-test-harness = { path = "crates/rover-test-harness" }
-rover-tests = { path = "crates/rover-tests" }
-rover-lsp = { path = "crates/rover-lsp" }
 
 smol_str = "0.3.6"
 rustc-hash = "2.1.3"
@@ -47,8 +44,6 @@ tempfile = "3.27.0"
 walkdir = "2.5.0"
 toml = { version = "0.9.8", default-features = false, features = ["std", "serde", "parse", "display"] }
 toml_edit = { version = "0.22.27", default-features = false, features = ["parse", "display"] }
-md-5 = "0.10.6"
-sha2 = "0.10.9"
 tikv-jemallocator = "0.7.0"
 
 [workspace.lints.cargo]
