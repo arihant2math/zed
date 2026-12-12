@@ -1,0 +1,27 @@
+corpus run took 229s
+area                          pass        fail       panic     timeout unsupported     ignored    total
+-------------------------------------------------------------------------------------------------------
+cargo                          191           0           0           0           0          29      220
+copyright                        0           0           0           0           0           2        2
+coverage                         0           0           0           0           0           8        8
+debugger                         0           0           0           0           0          82       82
+duplicates                       0           0           0           0           0          11       11
+grazie                           0           0           0           0           0           8        8
+ide                           6522          17           0           0           0          20     6559
+intelliLang                      0           0           0           0           0          10       10
+lang                            32           0           0           0           0           0       32
+lang/core                     4046           6           0           0           0          14     4066
+ml-completion                    0           0           0           0           0          15       15
+rustPerformanceTests            16           0           0           0           0          30       46
+rustSlowTests                  141           3           0           0           0          27      171
+stdext                           1           0           0           0           0           0        1
+toml                           307           0           0           0           0           0      307
+-------------------------------------------------------------------------------------------------------
+total                        11256          26           0           0           0         256    11538
+
+top fail categories:
+     13  text differs
+     10  the engine has no `_` code style option: `_` is always true
+      2  Could not find the test
+      1  assertion `_` failed
+

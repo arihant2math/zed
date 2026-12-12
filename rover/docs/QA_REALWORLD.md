@@ -1224,3 +1224,205 @@ python3 rover/tools/qa/panics.py /tmp/qa/bench-full/logs           # panic signa
 Raw per-server runs (all positions, hover texts, definitions, reference locations, seeded-error messages, false-error
 examples, RSS timelines) stay in `/tmp/qa/bench-{full,quick}/`; server logs in `logs/`. Compare runs from the same
 session or ratios to rust-analyzer, not absolute numbers from a loaded host.
+
+
+# Scoreboard final (2026-12-12)
+
+The Scoreboard v1 benchmark rerun at the end of the port, together with the full ported intellij-rust corpus. Nothing
+was fixed during this run; it is a measurement. Results: `rover/tools/bench/results/2026-12-12.{json,md}` (complete
+per-project tables with a winner per metric in the markdown) and `2026-12-12-corpus.txt` (corpus outcome table).
+
+Setup: release `rover-lsp` of worktree HEAD `47a7488cfe` against rust-analyzer 1.100.1 (`20ddd01 2026-11-25`), rustc
+1.100.1, same projects and commits as v1 (ripgrep `3e85c6c`, serde `0233d417`, tokio `b1ad4297`, clap `275db34e`,
+rustlings-sol `e636ebe`), same method as SB1.1, default settings for both servers, 96 CPUs, load average 0.2 at the end of the
+run. Command: `rover/tools/bench/scoreboard.sh --replan` (full, 5 projects, about 45 min); the corpus with
+`rover/tools/corpus.sh REPORT` (4 min).
+
+Two environment notes for reproducing it:
+
+- The plans in `/tmp/qa/bench-full` left over from an earlier attempt that day were degraded (ripgrep's precision set
+  had 1 file, clap's and rustlings-sol's 0, few or no seeded-error sites, no edit site for clap and
+  rustlings-sol), so a first run with them is not comparable with v1 (it is not kept). `--replan` is needed after the
+  `cargo check` output changes; the replanned precision set is again 583 files and 182,625 lines (v1: 182,186
+  lines).
+- ripgrep's `globset` and `ignore` benches use `#![feature]`, so `cargo check --workspace --all-targets` fails on
+  stable and stops early; the plan then lacks most ripgrep files. I ran `RUSTC_BOOTSTRAP=1 cargo check --workspace
+  --all-targets --keep-going` in `/tmp/qa/ripgrep` (target `/tmp/qa/target-ripgrep`) before planning. `scoreboard.sh` itself
+  still prints the (ignored) cargo error for ripgrep. Cargo 1.100 stores dep-info under `target/debug/build/*/*/out/`;
+  `compiled_files` finds it there.
+
+## SBF.1 Headline
+
+Wins over the 58 aggregate metrics: **rover 27, rust-analyzer 12, ties 19** (v1: rover 16, rust-analyzer 28, ties 14).
+All 16 metrics that rover won in v1 it still wins; it gained 11: time to ready, time to diagnostics of the loaded project,
+CPU until ready, peak RSS, completion p50/p95/max, find references p95/max, document symbols p95/max. Tied or
+better than v1 on all quality metrics except the false-error rates, which fell from 653 to 7 errors. No crash, no request error
+(v1: 6 cancelled completions). Rover still loses on edit-to-diagnostics (all six metrics), semantic tokens (three), hover p95,
+RSS growth over edits and the panic count; they are the remaining gaps in SBF.4.
+
+## SBF.2 Every metric: Scoreboard v1 vs final
+
+Aggregate over the five projects as in SB1.2 (geometric mean over projects for startup and memory, pooled samples otherwise).
+Winners use the tolerances of SB1.1 (tie within 5% or 50 ms for startup, 2 ms for latencies, 20 MiB, 1 point for rates).
+
+| Metric | v1 rover | v1 rust-analyzer | v1 winner | final rover | final rust-analyzer | final winner |
+|---|---:|---:|---|---:|---:|---|
+| time to first diagnostics (s) | 0.06 | 0.03 | tie | 0.05 | 0.03 | tie |
+| time to quiescent/ready (s) | 3.79 | 3.27 | RA | 1.11 | 3.32 | **rover** |
+| time to diagnostics of the loaded project (s) | 8.82 | 3.63 | RA | 2.74 | 3.68 | **rover** |
+| CPU time until ready (s) | 9.11 | 6.40 | RA | 2.21 | 6.57 | **rover** |
+| peak RSS (MiB) | 4,346 | 1,983 | RA | 1,618 | 1,976 | **rover** |
+| RSS after opening all sampled files (MiB) | 3,768 | 1,468 | RA | 1,443 | 1,472 | tie |
+| RSS growth after 200 one-character edits (MiB) | 16 | 16 | tie | 44 | 17 | RA |
+| completion p50 (ms) | 200 | 37.7 | RA | 30.1 | 37.7 | **rover** |
+| completion p95 (ms) | 496 | 169 | RA | 106 | 167 | **rover** |
+| completion max (ms) | 1,372 | 651 | RA | 378 | 649 | **rover** |
+| hover p50 (ms) | 1.00 | 1.10 | tie | 1.40 | 1.10 | tie |
+| hover p95 (ms) | 2.60 | 1.90 | tie | 4.80 | 1.80 | RA |
+| hover max (ms) | 5.80 | 107 | **rover** | 24.3 | 108 | **rover** |
+| go-to-definition p50 (ms) | 0.90 | 0.90 | tie | 1.10 | 1.00 | tie |
+| go-to-definition p95 (ms) | 1.10 | 1.10 | tie | 1.40 | 1.20 | tie |
+| go-to-definition max (ms) | 2.40 | 1.50 | tie | 3.20 | 1.40 | tie |
+| find references p50 (ms) | 1.20 | 1.00 | tie | 1.40 | 1.00 | tie |
+| find references p95 (ms) | 21.6 | 12.6 | RA | 5.10 | 12.7 | **rover** |
+| find references max (ms) | 5,368 | 176 | RA | 58.3 | 175 | **rover** |
+| document symbols p50 (ms) | 1.90 | 1.60 | tie | 1.40 | 1.60 | tie |
+| document symbols p95 (ms) | 12.0 | 5.60 | RA | 3.40 | 6.10 | **rover** |
+| document symbols max (ms) | 114 | 15.6 | RA | 14.0 | 16.7 | **rover** |
+| workspace symbol search p50 (ms) | 9.80 | 2.60 | RA | 2.10 | 2.70 | tie |
+| workspace symbol search p95 (ms) | 36.6 | 237 | **rover** | 7.30 | 228 | **rover** |
+| workspace symbol search max (ms) | 48.0 | 508 | **rover** | 12.2 | 508 | **rover** |
+| semantic tokens (full) p50 (ms) | 43.0 | 6.80 | RA | 17.3 | 7.10 | RA |
+| semantic tokens (full) p95 (ms) | 529 | 63.8 | RA | 438 | 70.6 | RA |
+| semantic tokens (full) max (ms) | 1,408 | 147 | RA | 1,115 | 158 | RA |
+| inlay hints (whole file) p50 (ms) | 6.50 | 3.90 | RA | 5.90 | 4.40 | tie |
+| inlay hints (whole file) p95 (ms) | 46.4 | 33.1 | RA | 34.0 | 32.9 | tie |
+| inlay hints (whole file) max (ms) | 83.4 | 89.1 | **rover** | 60.8 | 89.0 | **rover** |
+| signature help p50 (ms) | 0.80 | 0.90 | tie | 1.10 | 0.90 | tie |
+| signature help p95 (ms) | 1.00 | 1.10 | tie | 1.20 | 1.10 | tie |
+| signature help max (ms) | 1.10 | 1.30 | tie | 1.30 | 1.20 | tie |
+| edit-to-diagnostics, 1-char edit in a large file p50 (ms) | 3,092 | 31.0 | RA | 599 | 30.3 | RA |
+| edit-to-diagnostics, 1-char edit in a large file p95 (ms) | 3,607 | 107 | RA | 1,923 | 109 | RA |
+| edit-to-diagnostics, 1-char edit in a large file max (ms) | 3,685 | 109 | RA | 1,939 | 113 | RA |
+| edit-to-diagnostics, seeded error p50 (ms) | 667 | 21.8 | RA | 75.7 | 21.6 | RA |
+| edit-to-diagnostics, seeded error p95 (ms) | 3,460 | 129 | RA | 1,010 | 116 | RA |
+| edit-to-diagnostics, seeded error max (ms) | 5,596 | 246 | RA | 1,617 | 247 | RA |
+| request errors and timeouts | 6 | 0 | RA | 0 | 0 | tie |
+| completion recall: expected item offered (%) | 93.1% | 86.3% | **rover** | 94.0% | 86.3% | **rover** |
+| completion ranking: expected item first (1 char typed) (%) | 58.1% | 56.5% | **rover** | 58.5% | 56.5% | **rover** |
+| completion ranking: expected item in top 5 (1 char typed) (%) | 84.7% | 81.9% | **rover** | 85.1% | 81.9% | **rover** |
+| completion ranking: mean reciprocal rank (1 char typed) | 0.70 | 0.67 | **rover** | 0.70 | 0.67 | **rover** |
+| go-to-definition: a target returned (%) | 93.7% | 88.6% | **rover** | 93.7% | 88.6% | **rover** |
+| go-to-definition accuracy vs unique-name grep truth (%) | 94.4% | 88.9% | **rover** | 94.4% | 88.9% | **rover** |
+| hover shows a type (code block, no unknown) (%) | 93.3% | 89.8% | **rover** | 93.3% | 89.8% | **rover** |
+| signature help present at method calls (%) | 92.9% | 92.9% | tie | 92.9% | 92.9% | tie |
+| find references: recall vs grep count (unique names) (%) | 96.9% | 94.2% | **rover** | 96.9% | 94.2% | **rover** |
+| find references: count equals grep count (%) | 94.7% | 90.7% | **rover** | 94.7% | 90.7% | **rover** |
+| workspace symbol: definition found (type names) (%) | 98.0% | 90.0% | **rover** | 98.0% | 90.0% | **rover** |
+| false errors per 1k lines on compiling code | 3.58 | 0.00 | RA | 0.04 | 0.00 | tie |
+| files with a false error (%) | 14.6% | 0.0% | RA | 0.7% | 0.0% | tie |
+| seeded errors reported at the right range (%) | 76.0% | 60.0% | **rover** | 78.0% | 60.0% | **rover** |
+| seeded errors reported overlapping rustc's primary span (%) | 56.0% | 40.0% | **rover** | 58.0% | 40.0% | **rover** |
+| server crashed | 0 | 0 | tie | 0 | 0 | tie |
+| panics logged by the server | 277 | 0 | RA | 16 | 0 | RA |
+
+Rover / rust-analyzer ratios of the final run that matter most (all lower is better for rover): ready 0.33×, loaded-project
+diagnostics 0.74×, CPU until ready 0.34×, peak RSS 0.82×, completion p50/p95/max 0.80× / 0.64× / 0.58×, find references
+p95/max 0.40× / 0.33×, workspace symbol p95/max 0.03× / 0.02×; hover p95 2.7×, semantic tokens p50/p95/max 2.4× / 6.2× / 7.1×,
+edit-to-diagnostics p50/p95/max 19.8× / 17.6× / 17.1×, after a seeded error 3.5× / 8.7× / 6.6×.
+
+Agreement (no winner): go-to-definition targets agree on 96.0% of the 225 positions both servers answer, reference counts
+on 92.0% of 75 symbols (both unchanged). Seeded errors by kind (rover / rust-analyzer, of 10 each): type mismatch 10/10,
+unresolved name 9/0, wrong argument count 10/10, missing field 10/10, borrow error (E0502) 0/0 (v1: unresolved name 8/0).
+
+### Per project (rover / rust-analyzer)
+
+| | ripgrep | serde | tokio | clap | rustlings-sol |
+|---|---|---|---|---|---|
+| ready (s) | **0.61** / 3.00 | **1.64** / 2.92 | **1.95** / 4.95 | **2.09** / 3.43 | **0.42** / 2.73 |
+| diagnostics of the loaded project (s) | **2.15** / 3.72 | **2.52** / 2.94 | **5.00** / 6.03 | 4.21 / **3.71** | **1.34** / 2.76 |
+| CPU until ready (s) | **1.35** / 5.83 | **2.64** / 5.78 | **4.08** / 10.6 | **3.84** / 7.70 | **0.94** / 4.47 |
+| peak RSS (MiB) | **1,326** / 1,972 | **1,784** / 2,081 | **2,220** / 2,728 | 2,908 / **2,364** | **725** / 1,138 |
+| RSS after opening all files (MiB) | **1,176** / 1,362 | 1,501 / 1,525 | **2,027** / 2,151 | 2,634 / **1,651** | **664** / 938 |
+| completion p50 (ms) | **29.6** / 37.4 | **30.5** / 67.0 | **41.3** / 47.9 | 38.3 / 35.6 | **14.3** / 16.7 |
+| edit-to-diagnostics p50 (ms) | 162 / **105** | 1,154 / **66.7** | 599 / **28.3** | 1,914 / **30.3** | 35.2 / **8.9** |
+| edit-to-diagnostics after a seeded error p95 (ms) | 1,010 / **113** | 1,617 / **247** | 219 / **35.3** | 407 / **96.7** | 47.2 / **9.8** |
+| semantic tokens p95 (ms) | 156 / **45.6** | 769 / **111** | 310 / **51.4** | 709 / **149** | 6.9 / **4.6** |
+| false errors (errors in files) | 0 | 3 in 1 | 2 in 2 | 2 in 1 | 0 |
+| panics logged | 1 | 0 | 15 | 0 | 0 |
+
+(v1 edit-to-diagnostics p50: 3,092 / 3,511 / 1,390 / 3,265 / 89 ms; v1 peak RSS 3,111 / 5,969 / 6,302 / 6,165 / 2,150 MiB; v1
+clap ready 20.3 s, CPU until ready 46.3 s.)
+
+## SBF.3 Corpus
+
+`rover/tools/corpus.sh` on the full ported intellij-rust test suite (`ROVER_CORPUS_REPORT` of 11,538 test methods), 229 s:
+
+| Outcome | Tests |
+|---|---:|
+| pass | **11,256** |
+| fail | 26 |
+| panic | 0 |
+| timeout | 0 |
+| unsupported (no driver) | 0 |
+| ignored | 256 (dropped by design: debugger 82, ML completion 15, build-sync UI 12, duplicates 11, IntelliLang 10, spellchecker, Grazie, coverage, RunAnything ..., plus 15 profiling loops) |
+| total | 11,538 |
+
+By test binary: syntax 122/122 pass; cargo 191 pass, 29 ignored; core 3,957 pass, 6 fail, 14 ignored; ide 6,679 pass,
+20 fail, 213 ignored; toml 307/307 pass. 97.6% of all test methods pass and 99.8% of those that are not ignored by design (11,256 of
+11,282).
+
+The 26 failures, by cause:
+
+| Tests | Count | What |
+|---|---:|---|
+| `RsCommenterTest` | 10 | the engine has no `LINE_COMMENT_ADD_SPACE` code style option (`CommentHolder::use_space_after_line_comment_token` always true) |
+| `RsAutoIndentMacrosTest` | 7 | enter handling in a macro call or definition when a token follows on the same line (`text differs`: the continuation line gets a different indent than expected) |
+| `RsCompletionTabOutTest` | 6 | `text differs` after completing a function, function with a variable, macro, generic struct and enum with block or tuple fields (the expected text has the caret after the inserted `)`/`>`/`}`) |
+| `CargoTestRunnerTest` | 3 | test-tree for a tests source root (1) and doctest locations (2, "Could not find the test") |
+
+All 26 are in `lang/core` (6), `ide` (17) and `rustSlowTests` (3) and none panics or times out.
+
+## SBF.4 Remaining gaps, ranked
+
+By how much rover loses on the final scoreboard and how visible it is in the editor (largest first):
+
+1. **Edit-to-diagnostics, 1-character edit in a large file: 17–20× slower (599 ms p50, 1.9 s p95 vs 30 / 109 ms).**
+   v1: 3.1 s (100×). Per edit site (file, lines): clap `command.rs` (5,293) 1.9 s, serde `private/de.rs` (3,499) 1.15 s,
+   tokio `net/udp.rs` (2,359) 0.6 s, ripgrep `flags/defs.rs` (8,154) 0.16 s (v1 3.1 s), rustlings `iterators5.rs` (169) 35 ms;
+   rust-analyzer 9–105 ms. The cost is not proportional to file size. Still the biggest gap and the one a user feels while typing.
+2. **Edit-to-diagnostics after a seeded error: 3.5× p50, 8.7× p95, 6.6× max** (76 / 1,010 / 1,617 ms vs 22 / 116 / 247 ms;
+   v1 667 / 3,460 / 5,596 ms). Same cause as 1 (a full diagnostics pass of the edited file after every change).
+3. **Panics: 16 vs 0** (v1: 277). 15 on tokio and 1 on ripgrep, all in the MIR builder via the borrow checker inspection
+   (`mir_place.rs:73` "deref projection of non-dereferenceable ty" ×15, `mir_place.rs:80` "index projection of non-indexable ty" ×1; Q3 problem 5).
+   The 134 stale-PSI panics on serde of v1 are gone. No crash; the diagnostics of the affected function are lost.
+4. **Semantic tokens: 2.4× p50, 6.2× p95, 7.1× max** (17 / 438 / 1,115 ms vs 7 / 71 / 158 ms; v1 43 / 529 / 1,408 ms).
+   serde (p95 769 ms, max 1.1 s) and clap (709 ms) have the long tail, the median is slower on every project except rustlings-sol.
+5. **Hover p95: 2.7×** (4.8 vs 1.8 ms; p50 1.4 vs 1.1 ms is a tie). Rover's hover, go-to-definition and signature help
+   medians are 0.2–0.4 ms slower than in v1 (hover p50 1.0 → 1.4 ms, p95 2.6 → 4.8 ms; go-to-definition p50 0.9 → 1.1; signature
+   help 0.8 → 1.1), still ties except hover p95. Hover max is 24 ms on one serde position (rust-analyzer 1.6 ms), though rover's max is 4.5× better overall.
+6. **RSS growth over 200 edits: +44 vs +17 MiB** (v1 tie at 16). clap +165 MiB (rust-analyzer +6) and tokio +25 (+1); ripgrep +18
+   (rust-analyzer +59). Not a leak that was shown to be linear, but worth a longer edit run.
+7. **clap is the remaining heavy project:** peak RSS 2,908 vs 2,364 MiB, steady state 2,634 vs 1,651 MiB (1.6×), diagnostics of
+   the loaded project 4.2 vs 3.7 s, completion p50 38 vs 36 ms, find references 58 ms vs 1 ms on one symbol. All other projects
+   are smaller than rust-analyzer in memory and startup.
+8. **Remaining false errors: 7 (0.04 per 1k lines, 0.7% of files; v1 653 / 3.58 / 14.6%)**, counted as a tie by the 1-point
+   rule but not zero: serde `test_suite/tests/test_annotations.rs` 3× `Unresolved reference: TestTagged`, tokio `macros_test.rs`
+   `Unresolved reference: test` and `rt_blocking_thread_exhaust.rs` `rlimit`, clap `clap_bench/benches/ripgrep.rs` 2× `Use of moved value`.
+9. **Smaller quality gaps**: signature help present at method calls on ripgrep, serde and tokio (94 / 94 / 76% vs 100 / 100 / 82%, aggregate tie at 92.9%);
+   hover shows a type on serde 88.2% vs 92.2%; completion recall on serde 90% vs 92%, top-5 on serde and rustlings-sol; find references exact count on ripgrep 86.7% vs 93.3%.
+   Neither server reports the seeded E0502 borrow error (0/10 both).
+10. **Ties by tolerance that are still slower in absolute terms:** inlay hints p50 1.3×, go-to-definition max 3.2 vs 1.4 ms, time to
+    first diagnostics 0.05 vs 0.03 s, find references p50 1.4 vs 1.0 ms.
+11. **Corpus: 26 failing tests** in four classes (SBF.3): `LINE_COMMENT_ADD_SPACE` option (10), macro auto-indent (7), completion tab-out (6), cargo test runner (3).
+
+Compared with SB1.3, gaps 2 (requests queue behind diagnostics of all open documents; completion p50 is now 0.8× rust-analyzer's), 3 (find references max),
+5 (document symbols), 8 (memory) and 9 (startup) of v1 are closed; gaps 1 (edit latency), 4 (semantic tokens) and 6 (panics) are smaller but open, and 7
+(false errors) is down by 99%.
+
+## SBF.5 Repeating the final run
+
+```
+rover/tools/bench/scoreboard.sh --replan            # full, ~45 min; see the environment notes above for ripgrep
+rover/tools/corpus.sh /tmp/corpus.jsonl             # full corpus, ~4 min; summary in 2026-12-12-corpus.txt
+```
