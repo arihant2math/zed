@@ -232,6 +232,11 @@ struct FileCaches {
 #[derive(Default)]
 pub struct CacheStorage {
     trees: DashMap<TreeId, FileCaches, FxBuildHasher>,
+    /// The ephemeral trees made from nodes of a tree, like the files injected into its doc
+    /// comments or the expansions of its macro calls, by the tree and the node: they are made
+    /// anew for every change of the tree, so their values go with the values of the tree, and
+    /// with those of the tree made from the same node before.
+    derived_trees: DashMap<TreeId, FxHashMap<NodeKey, TreeId>, FxBuildHasher>,
     global: DashMap<CacheKey, CacheEntry, FxBuildHasher>,
     /// The number of partitions of ephemeral trees, see [`CacheConfig::max_ephemeral_trees`].
     ephemeral_trees: AtomicUsize,
@@ -485,6 +490,7 @@ impl CacheStorage {
                 self.remove_ephemeral_tree();
             }
             evicted.push(caches);
+            self.drop_derived_trees(*tree_id);
         }
         drop_in_background(evicted);
     }
@@ -515,14 +521,43 @@ impl CacheStorage {
         }
         self.ephemeral_trees
             .store(accesses.len() - excess, Ordering::Relaxed);
+        for (_, tree_id) in &accesses[..excess] {
+            self.drop_derived_trees(*tree_id);
+        }
     }
 
     fn tick(&self) -> u64 {
         self.clock.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// Drops all values owned by nodes of `tree_id` or by the tree itself.
+    /// Records that the ephemeral tree `derived` is made from the node `owner`, so that its
+    /// values are dropped with the values of the tree of `owner` (by
+    /// [`CacheStorage::drop_tree`], [`CacheStorage::relocate_tree`] or an eviction). The values
+    /// of the tree made from `owner` before are dropped now.
+    pub fn add_derived_tree(&self, owner: NodeKey, derived: TreeId) {
+        debug_assert!(!derived.is_physical());
+        let replaced = self
+            .derived_trees
+            .entry(owner.tree_id)
+            .or_default()
+            .insert(owner, derived);
+        if let Some(replaced) = replaced.filter(|it| *it != derived) {
+            self.drop_tree(replaced);
+        }
+    }
+
+    fn drop_derived_trees(&self, tree_id: TreeId) {
+        if let Some((_, derived)) = self.derived_trees.remove(&tree_id) {
+            for tree_id in derived.into_values() {
+                self.drop_tree(tree_id);
+            }
+        }
+    }
+
+    /// Drops all values owned by nodes of `tree_id` or by the tree itself, and those of the
+    /// trees derived from it.
     pub fn drop_tree(&self, tree_id: TreeId) {
+        self.drop_derived_trees(tree_id);
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
             return;
         };
@@ -537,7 +572,7 @@ impl CacheStorage {
     /// for the valid relocatable values cached for nodes the change of the tree left
     /// untouched, which are moved to the new tree. The relocated values stay valid across the
     /// revision changes described by `shift`, and only as long as their other dependencies
-    /// stay the same.
+    /// stay the same. The values of the trees derived from the tree are dropped.
     pub fn relocate_tree(
         &self,
         revisions: &DbRevisions,
@@ -545,6 +580,7 @@ impl CacheStorage {
         shift: &RelocationShift,
     ) {
         let tree_id = relocation.tree_id();
+        self.drop_derived_trees(tree_id);
         let Some((_, caches)) = self.trees.remove(&tree_id) else {
             return;
         };
@@ -598,6 +634,7 @@ impl CacheStorage {
 
     pub fn clear(&self) {
         self.trees.clear();
+        self.derived_trees.clear();
         self.global.clear();
         self.preserved.clear();
         self.ephemeral_trees.store(0, Ordering::Relaxed);
@@ -1004,6 +1041,50 @@ mod tests {
             storage.get_or_compute(&revisions, key(tree_id), Deps::NONE, || 0);
         }
         assert_eq!(storage.ephemeral_tree_count(), 8);
+    }
+
+    #[test]
+    fn derived_trees_go_with_their_owners() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let owned = |tree_id: TreeId| {
+            let key = CacheKey::new(NS, tree_id);
+            storage.get_or_compute(&revisions, key, Deps::NONE, || 1);
+            tree_id
+        };
+        let has_values = |tree_id: TreeId| storage.tree_entry_count(tree_id) > 0;
+        let host = TreeId::from_file(FileId(1));
+        let a = node(1, 0);
+        let b = node(1, 10);
+        storage.get_or_compute(&revisions, CacheKey::new(NS, a), Deps::NONE, || 0);
+        let from_a = owned(TreeId::next_ephemeral());
+        let from_b = owned(TreeId::next_ephemeral());
+        let nested = owned(TreeId::next_ephemeral());
+        storage.add_derived_tree(a, from_a);
+        storage.add_derived_tree(b, from_b);
+        storage.add_derived_tree(
+            NodeKey::new(
+                from_a,
+                SyntaxNodePtr {
+                    raw_kind: RawSyntaxKind(1),
+                    range: TextRange::default(),
+                },
+            ),
+            nested,
+        );
+
+        storage.add_derived_tree(a, from_a);
+        assert!(has_values(from_a) && has_values(nested));
+        let again_from_a = owned(TreeId::next_ephemeral());
+        storage.add_derived_tree(a, again_from_a);
+        assert!(!has_values(from_a) && !has_values(nested));
+        assert!(has_values(again_from_a) && has_values(from_b));
+        assert_eq!(storage.ephemeral_tree_count(), 2);
+
+        storage.drop_tree(host);
+        assert!(!has_values(again_from_a) && !has_values(from_b));
+        assert_eq!(storage.ephemeral_tree_count(), 0);
+        assert_eq!(storage.ephemeral_trees.load(Ordering::Relaxed), 0);
     }
 
     #[test]

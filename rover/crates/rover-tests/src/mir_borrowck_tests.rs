@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rover_base::openapiext::set_unit_test_mode;
 use rover_test_harness::descriptors::ProjectDescriptor;
-use rover_test_harness::harness::RsInspectionsTestBase;
+use rover_test_harness::harness::{MirBuildTestBase, RsInspectionsTestBase};
 
 use crate::engine::RoverEngine;
 
@@ -558,3 +558,97 @@ fn destructuring_assignment_initializes_declared_local() {
     "#,
     );
 }
+
+#[test]
+fn copy_field_through_overloaded_deref() {
+    check(
+        r#"
+        use std::sync::Arc;
+        pub struct Tail { pub rx: usize, pub name: String }
+        fn take(a: usize) -> usize { a }
+        fn shared(a: Arc<Tail>) -> usize { take(a.rx) + take(a.rx) }
+        fn nested(a: Arc<Arc<Tail>>) -> usize { take(a.rx) + a.name.len() }
+    "#,
+    );
+}
+
+#[test]
+fn copy_field_of_overloaded_index() {
+    check(
+        r#"
+        pub struct P { pub a: usize }
+        fn take(a: usize) -> usize { a }
+        fn first(v: Vec<P>) -> usize { take(v[0].a) + take(v[1].a) }
+        fn nested(v: Vec<Vec<P>>, i: usize) -> usize { take(v[i][0].a) }
+        fn assign(mut v: Vec<P>) -> usize { v[0].a = 1; take(v[0].a) }
+    "#,
+    );
+}
+
+#[test]
+fn use_of_moved_value_through_overloaded_deref_and_index() {
+    check(
+        r#"
+        use std::sync::Arc;
+        pub struct Tail { pub rx: usize }
+        fn take(a: usize) -> usize { a }
+        fn deref(a: Arc<Tail>) -> usize {
+            drop(a);
+            take(<error descr="Use of moved value [E0382]">a</error>.rx)
+        }
+        fn index(v: Vec<usize>) -> usize {
+            drop(v);
+            take(<error descr="Use of moved value [E0382]">v</error>[0])
+        }
+    "#,
+    );
+}
+
+#[test]
+fn overloaded_deref_adjustment_mir() {
+    MirBuildTestBase::new()
+        .hooks(Arc::new(RoverEngine::new()))
+        .check(
+            r#"
+        use std::rc::Rc;
+        struct S { a: i32 }
+        fn foo(s: Rc<S>) {
+            let a = s.a;
+        }
+    "#,
+            OVERLOADED_DEREF_ADJUSTMENT_MIR,
+        );
+}
+
+const OVERLOADED_DEREF_ADJUSTMENT_MIR: &str = r#"fn foo(_1: Rc<S>) -> () {
+    debug s => _1;                       // in scope 0 at src/main.rs:4:16: 4:17
+    let mut _0: ();                      // return place in scope 0 at src/main.rs:4:26: 4:26
+    let _2: i32;                         // in scope 0 at src/main.rs:5:17: 5:18
+    let mut _3: &S;                      // in scope 0 at src/main.rs:5:21: 5:22
+    let mut _4: &Rc<S>;                  // in scope 0 at src/main.rs:5:21: 5:22
+    scope 1 {
+        debug a => _2;                   // in scope 1 at src/main.rs:5:17: 5:18
+    }
+
+    bb0: {
+        StorageLive(_2);                 // scope 0 at src/main.rs:5:17: 5:18
+        StorageLive(_3);                 // scope 0 at src/main.rs:5:21: 5:22
+        StorageLive(_4);                 // scope 0 at src/main.rs:5:21: 5:22
+        _4 = &_1;                        // scope 0 at src/main.rs:5:21: 5:22
+        _3 = deref(move _4) -> [return: bb1, unwind: bb2]; // scope 0 at src/main.rs:5:21: 5:22
+    }
+
+    bb1: {
+        StorageDead(_4);                 // scope 0 at src/main.rs:5:21: 5:22
+        _2 = ((*_3).0: i32);             // scope 0 at src/main.rs:5:21: 5:24
+        FakeRead(ForLet(None), _2);      // scope 0 at src/main.rs:5:17: 5:18
+        StorageDead(_3);                 // scope 0 at src/main.rs:5:24: 5:25
+        _0 = const ();                   // scope 0 at src/main.rs:4:26: 6:10
+        StorageDead(_2);                 // scope 0 at src/main.rs:6:9: 6:10
+        return;                          // scope 0 at src/main.rs:6:10: 6:10
+    }
+
+    bb2 (cleanup): {
+        resume;                          // scope 0 at src/main.rs:4:9: 6:10
+    }
+}"#;

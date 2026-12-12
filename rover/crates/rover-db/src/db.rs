@@ -1494,6 +1494,13 @@ impl RoverDb {
         self.caches.drop_tree(tree_id);
     }
 
+    /// Ties the cached values of the ephemeral tree `derived`, made from the node `owner`, to
+    /// the values of the tree of `owner`: they are dropped when that tree changes, or when
+    /// another tree is made from `owner`.
+    pub fn add_derived_tree(&self, owner: NodeKey, derived: TreeId) {
+        self.caches.add_derived_tree(owner, derived);
+    }
+
     pub fn set_cache_config(&self, config: CacheConfig) {
         self.caches.set_config(config);
     }

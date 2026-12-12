@@ -18,6 +18,8 @@ Subcommands:
   completion  textDocument/completion latency with N open files + cancellation count
   startup     time to ready, time to loaded-project diagnostics, CPU until ready, RSS at ready
   memory      RSS at ready, steady-state RSS after opening sampled files, peak VmHWM
+  edit-memory RSS growth over the scoreboard's 1-char edit loop on the plan's edit site
+  hover       textDocument/hover latency over the plan positions in an idle server
 """
 
 import argparse
@@ -53,6 +55,8 @@ DEFAULT_PROJECTS = {
     "completion": "serde",
     "startup": "clap",
     "memory": "ripgrep",
+    "edit-memory": "clap",
+    "hover": "serde",
 }
 
 
@@ -488,6 +492,84 @@ def cmd_memory(args, plan):
     return res
 
 
+def cmd_edit_memory(args, plan):
+    """The edit loop of `bench.py run`: `--edits` alternating insertions and deletions of one
+    character, diagnostics awaited after every tenth edit, RSS sampled at those points."""
+    project = plan["project"]
+    site = plan["edit_site"]
+    edited = os.path.realpath(os.path.join(project, site["file"]))
+    others = [os.path.realpath(os.path.join(project, f)) for f in plan["open_files"] if f != site["file"]]
+    at = {"line": site["line"], "character": site["col16"]}
+    after = {"line": site["line"], "character": site["col16"] + 1}
+    s = start_session(args.server, args.binary, plan, args.log_dir, "edit-memory")
+    pid = s.client.proc.pid
+    for fp in others[: args.open_count - 1] + [edited]:
+        s.diagnostics_of(fp, s.open(fp), timeout=120)
+    s.pump(2)
+    before = tree_rss_kb(pid) // 1024
+    timeline = [before]
+    every = 10
+    diag_ms = []
+    for i in range(args.edits):
+        version = s.change(edited, at, at, "x") if i % 2 == 0 else s.change(edited, at, after, "")
+        if (i + 1) % every == 0:
+            latency, _ = s.diagnostics_of(edited, version, timeout=120)
+            if latency is not None:
+                diag_ms.append(latency * 1000)
+            timeline.append(tree_rss_kb(pid) // 1024)
+        else:
+            s.pump(0.05)
+    s.diagnostics_of(edited, s.versions[edited], timeout=120)
+    s.pump(2)
+    final = tree_rss_kb(pid) // 1024
+    s.client.shutdown()
+    res = {
+        "project": plan["name"],
+        "server": args.server,
+        "file": site["file"],
+        "edits": args.edits,
+        "rss_before_mib": before,
+        "rss_after_mib": final,
+        "growth_mib": final - before,
+        "timeline_mib": timeline,
+        "diag_ms": summarize(diag_ms),
+    }
+    print(
+        f"edit-memory {plan['name']}/{args.server} ({args.edits} edits): rss {before} -> {final} MiB "
+        f"(+{final - before}), diag p50={res['diag_ms']['p50']}ms | timeline {timeline}",
+        flush=True,
+    )
+    return res
+
+
+def cmd_hover(args, plan):
+    project = plan["project"]
+    s = start_session(args.server, args.binary, plan, args.log_dir, "hover")
+    warm_entry(s, plan)
+    opened = set()
+    samples = []
+    for _ in range(args.reps):
+        for p in plan["positions"]:
+            path = os.path.realpath(os.path.join(project, p["file"]))
+            if path not in opened:
+                s.diagnostics_of(path, s.open(path), timeout=120)
+                opened.add(path)
+            mid = {"line": p["line"], "character": (p["col16"] + p["end16"]) // 2}
+            lat, _, err = s.request(
+                "textDocument/hover", {"textDocument": {"uri": path_to_uri(path)}, "position": mid}, 60
+            )
+            if err is None and lat is not None:
+                samples.append((lat * 1000, p["file"], p["line"], p["name"]))
+    s.client.shutdown()
+    res = {"project": plan["name"], "server": args.server, "hover_ms": summarize([x[0] for x in samples])}
+    res["slowest"] = sorted(samples, reverse=True)[:10]
+    h = res["hover_ms"]
+    print(f"hover {plan['name']}/{args.server}: n={h['n']} p50={h['p50']}ms p95={h['p95']}ms max={h['max']}ms", flush=True)
+    for ms, f, line, name in res["slowest"]:
+        print(f"  {ms:7.1f} ms  {f}:{line + 1} {name}", flush=True)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=list(DEFAULT_PROJECTS.keys()))
@@ -521,6 +603,8 @@ def main():
         "completion": cmd_completion,
         "startup": cmd_startup,
         "memory": cmd_memory,
+        "edit-memory": cmd_edit_memory,
+        "hover": cmd_hover,
     }
     res = handlers[args.cmd](args, plan)
     if args.json:

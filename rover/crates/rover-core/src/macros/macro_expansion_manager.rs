@@ -2280,7 +2280,13 @@ fn do_expand_macro_to_memory_file(
     };
     let Some(content) = preserved_expansion_content(db, &def, call, &crate_, store_range_map)
     else {
-        return expand();
+        let expansion = expand()?;
+        // A call of an ephemeral tree is expanded anew for every new tree, so the values of
+        // the expansion go with those of the tree of the call
+        if !call.tree_id().is_physical() && expansion.file.file_id().is_none() {
+            db.add_derived_tree(call.node_key(), expansion.file.syntax(db).tree_id());
+        }
+        return Ok(expansion);
     };
     db.preserved(
         PRESERVED_MEMORY_EXPANSIONS,

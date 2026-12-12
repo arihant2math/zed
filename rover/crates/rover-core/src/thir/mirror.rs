@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use rover_base::cancel::check_canceled_current;
 use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::util::AutoInjectedCrates;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::{AstChildren, AstNode};
 use rover_syntax::generated::nodes::{
@@ -292,13 +293,11 @@ impl<'db> MirrorContext<'db> {
                         )
                     }
                     op @ (UnaryOperator::Ref | UnaryOperator::RefMut) => {
-                        let kind = if op == UnaryOperator::Ref {
-                            MirBorrowKind::Shared
+                        let kind = borrow_kind(if op == UnaryOperator::Ref {
+                            Mutability::Immutable
                         } else {
-                            MirBorrowKind::Mut {
-                                allow_two_phase_borrow: false,
-                            }
-                        };
+                            Mutability::Mutable
+                        });
                         let arg =
                             self.mirror_operand(operand.as_ref(), "Could not get expr of borrow")?;
                         ThirExpr::new(
@@ -791,14 +790,38 @@ impl<'db> MirrorContext<'db> {
                 let lhs = self.mirror_expr(&container, container.as_span())?;
                 let index =
                     self.mirror_operand(index_expr.index_expr(db).as_ref(), "Could not get index")?;
-                ThirExpr::new(
-                    ThirExprKind::Index {
-                        lhs: Box::new(lhs),
-                        index: Box::new(index),
-                    },
-                    ty,
-                    span,
-                )
+                if self.inference_result.is_overloaded_operator(expr) {
+                    // The container is already borrowed by its adjustments.
+                    let mutability = match lhs.ty.kind() {
+                        TyKind::Reference(reference) => reference.mutability,
+                        _ => Mutability::Immutable,
+                    };
+                    let fn_ty = match mutability {
+                        Mutability::Mutable => {
+                            self.operator_method_ty(&index_expr, "index_mut", "index_mut")
+                        }
+                        Mutability::Immutable => {
+                            self.operator_method_ty(&index_expr, "index", "index")
+                        }
+                    };
+                    overloaded_place(
+                        fn_ty,
+                        ty,
+                        mutability,
+                        vec![lhs, index],
+                        span,
+                        temp_lifetime.clone(),
+                    )
+                } else {
+                    ThirExpr::new(
+                        ThirExprKind::Index {
+                            lhs: Box::new(lhs),
+                            index: Box::new(index),
+                        },
+                        ty,
+                        span,
+                    )
+                }
             }
 
             RsExpr::RangeExpr(range) => {
@@ -1221,10 +1244,26 @@ impl<'db> MirrorContext<'db> {
             .collect()
     }
 
+    /// The type of the method `name` of the operator trait with the lang item `lang_item`.
+    fn operator_method_ty(&self, context: &impl RsElement, lang_item: &str, name: &str) -> Ty {
+        let db = self.db;
+        context
+            .known_items(db)
+            .find_lang_item::<PsiNode<RsTraitItem>>(db, lang_item, AutoInjectedCrates::CORE)
+            .and_then(|trait_| {
+                trait_
+                    .expanded_members(db)
+                    .functions()
+                    .into_iter()
+                    .find(|function| function.name(db).as_deref() == Some(name))
+            })
+            .map_or_else(Ty::unknown, |function| Ty::from(function.type_(db)))
+    }
+
     // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_build/src/thir/cx/expr.rs#L99
     fn apply_adjustment(
         &self,
-        _psi_expr: &AnyRsElement,
+        psi_expr: &AnyRsElement,
         thir_expr: ThirExpr,
         adjustment: &Adjustment,
         span: MirSpan,
@@ -1247,7 +1286,35 @@ impl<'db> MirrorContext<'db> {
                 target,
                 span,
             ),
-            AdjustmentKind::Deref { .. } => ThirExpr::new(
+            AdjustmentKind::Deref {
+                overloaded: Some(mutability),
+            } => {
+                let borrowed = TyReference::new(thir_expr.ty.clone(), *mutability);
+                let borrow = ThirExpr::new(
+                    ThirExprKind::Borrow {
+                        kind: borrow_kind(*mutability),
+                        arg: Box::new(thir_expr),
+                    },
+                    Ty::from(borrowed),
+                    span.clone(),
+                )
+                .with_lifetime(temp_lifetime.clone());
+                let fn_ty = match mutability {
+                    Mutability::Mutable => {
+                        self.operator_method_ty(psi_expr, "deref_mut", "deref_mut")
+                    }
+                    Mutability::Immutable => self.operator_method_ty(psi_expr, "deref", "deref"),
+                };
+                overloaded_place(
+                    fn_ty,
+                    target,
+                    *mutability,
+                    vec![borrow],
+                    span,
+                    temp_lifetime.clone(),
+                )
+            }
+            AdjustmentKind::Deref { overloaded: None } => ThirExpr::new(
                 ThirExprKind::Deref {
                     arg: Box::new(thir_expr),
                 },
@@ -1615,6 +1682,51 @@ fn overloaded_call_borrow_kind(
 
 fn malformed(message: &str) -> ThirError {
     ThirError::Malformed(message.to_owned())
+}
+
+/// `*Deref::deref(args)` or `*Index::index(args)` (or their `mut` versions): the place of type
+/// `place_ty` that an overloaded dereference or indexing denotes, through the reference returned
+/// by the operator method of type `fn_ty`.
+// https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_build/src/thir/cx/expr.rs#L986
+fn overloaded_place(
+    fn_ty: Ty,
+    place_ty: Ty,
+    mutability: Mutability,
+    args: Vec<ThirExpr>,
+    span: MirSpan,
+    temp_lifetime: Option<Scope>,
+) -> ThirExpr {
+    let ref_ty = Ty::from(TyReference::new(place_ty.clone(), mutability));
+    let callee = ThirExpr::new(ThirExprKind::ZstLiteral, fn_ty.clone(), span.clone())
+        .with_lifetime(temp_lifetime.clone());
+    let call = ThirExpr::new(
+        ThirExprKind::Call {
+            fn_ty,
+            callee: Box::new(callee),
+            args,
+            from_call: false,
+        },
+        ref_ty,
+        span.clone(),
+    )
+    .with_lifetime(temp_lifetime.clone());
+    ThirExpr::new(
+        ThirExprKind::Deref {
+            arg: Box::new(call),
+        },
+        place_ty,
+        span,
+    )
+    .with_lifetime(temp_lifetime)
+}
+
+fn borrow_kind(mutability: Mutability) -> MirBorrowKind {
+    match mutability {
+        Mutability::Mutable => MirBorrowKind::Mut {
+            allow_two_phase_borrow: false,
+        },
+        Mutability::Immutable => MirBorrowKind::Shared,
+    }
 }
 
 fn unsupported(message: impl Into<String>) -> ThirError {

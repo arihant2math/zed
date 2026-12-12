@@ -365,6 +365,9 @@ fn compute_injected_files(db: &RoverDb, host_file: FileId, root: &SyntaxNode) ->
                 .map(|injection| InjectedFile::new(host_file, host.clone(), injection)),
         );
     }
+    for file in &result {
+        db.add_derived_tree(file.data.host.node_key(), file.root.tree_id());
+    }
     result
 }
 

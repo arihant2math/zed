@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
-use rover_db::cache::{CacheKey, CacheNs, Deps};
+use rover_db::cache::{CacheNs, Deps};
 use rover_syntax::generated::nodes::RsMetaItem;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
-use crate::crate_::Crate;
+use crate::crate_::{Crate, crate_cache_key};
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{
     RsDocAndAttributeOwner, RsDocAndAttributeOwnerCfgEvaluatorExt, RsMetaItemRsMetaItemPsiOrStubExt,
@@ -45,7 +45,7 @@ impl CustomAttributes {
     /// The custom attributes of `crate_`, cached until the next Rust structure change of the
     /// crate.
     pub fn from_crate(db: &RoverDb, crate_: &dyn Crate) -> Arc<CustomAttributes> {
-        let Some(id) = crate_.id() else {
+        let Some(key) = crate_cache_key(db, CUSTOM_ATTRIBUTES_KEY, crate_) else {
             return Arc::new(CustomAttributes::do_get_from_crate(db, crate_));
         };
         let deps = if crate_.origin() == PackageOrigin::Workspace {
@@ -53,7 +53,7 @@ impl CustomAttributes {
         } else {
             Deps::DEPS_STRUCTURE
         };
-        db.cached(CacheKey::new(CUSTOM_ATTRIBUTES_KEY, id), deps, || {
+        db.cached(key, deps, || {
             Arc::new(CustomAttributes::do_get_from_crate(db, crate_))
         })
     }

@@ -11,10 +11,10 @@ use rover_base::stdext::HashCode;
 use rover_cargo::cargo::CfgOptions;
 use rover_cargo::project::workspace::{FeatureState, PackageOrigin};
 use rover_db::RoverDb;
-use rover_db::cache::{CacheKey, CacheNs, Deps};
+use rover_db::cache::{CacheNs, Deps};
 use rustc_hash::FxHashMap;
 
-use crate::crate_::Crate;
+use crate::crate_::{Crate, crate_cache_key};
 use crate::psi::ext::RsMetaItemRsMetaItemPsiOrStubExt;
 use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub};
 use crate::stubs::index::RsCfgNotTestIndex;
@@ -283,12 +283,10 @@ impl CfgEvaluator {
 
     /// The evaluator of the crate's own configuration, cached until the Rust structure changes.
     pub fn for_crate(db: &RoverDb, crate_: &dyn Crate) -> Arc<CfgEvaluator> {
-        match crate_.id() {
-            Some(id) => db.cached(
-                CacheKey::new(CRATE_CFG_EVALUATOR_KEY, id),
-                Deps::RUST_STRUCTURE,
-                || Arc::new(CfgEvaluator::for_crate_inner(db, crate_)),
-            ),
+        match crate_cache_key(db, CRATE_CFG_EVALUATOR_KEY, crate_) {
+            Some(key) => db.cached(key, Deps::RUST_STRUCTURE, || {
+                Arc::new(CfgEvaluator::for_crate_inner(db, crate_))
+            }),
             None => Arc::new(CfgEvaluator::for_crate_inner(db, crate_)),
         }
     }

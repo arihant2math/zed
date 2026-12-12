@@ -13,9 +13,11 @@ use rover_cargo::project::workspace::{
     CargoWorkspace, Edition, FeatureState, PackageOrigin, ProcMacroArtifact, Target, TargetKind,
 };
 use rover_db::RoverDb;
+use rover_db::cache::{CacheKey, CacheNs};
 use rustc_hash::FxHashMap;
 
 use crate::crate_::crate_persistent_id::CratePersistentId;
+use crate::psi::element::PsiElement;
 use crate::psi::rs_file::RsFile;
 
 /// A shared handle to a [`Crate`]. Two handles are equal if they refer to the same crate, even
@@ -114,6 +116,19 @@ pub trait Crate: Send + Sync {
     fn is_fake(&self) -> bool {
         false
     }
+}
+
+/// The key of the value of `ns` cached for `crate_`, `None` for crates without an id. A doctest
+/// crate is made anew, with a new id, for every version of its doctest, so its values belong to
+/// the tree of the doctest and go with it.
+pub fn crate_cache_key(db: &RoverDb, ns: CacheNs, crate_: &dyn Crate) -> Option<CacheKey> {
+    let id = crate_.id()?;
+    if crate_.root_mod_file().is_none()
+        && let Some(root_mod) = crate_.root_mod(db)
+    {
+        return Some(CacheKey::new(ns, root_mod.tree_id()));
+    }
+    Some(CacheKey::new(ns, id))
 }
 
 impl PartialEq for dyn Crate + '_ {

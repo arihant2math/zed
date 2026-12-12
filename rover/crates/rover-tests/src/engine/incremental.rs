@@ -4,10 +4,14 @@ use std::sync::Arc;
 
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
-use rover_core::psi::element::PsiElement;
-use rover_core::psi::ext::RsReferenceElement;
+use rover_core::injected::injected_file::injected_files;
+use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::ext::{AnyRsInferenceContextOwner, RsReferenceElement};
+use rover_core::types::extensions::self_inference_result;
 use rover_db::{Change, RoverDb};
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsFunction;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::text_edit::TextEdit;
 use rover_test_harness::file_tree::file_tree_from_text;
@@ -97,5 +101,44 @@ fn body_edits_do_not_leave_stale_nodes_in_caches() {
 
         edit(&db, main, TextEdit::insert(call.start(), "identity"));
         check();
+    });
+}
+
+/// The values cached for the files injected into doc comments, and for the expansions of the
+/// macro calls in them, go with the version of the host file they were made for.
+#[test]
+fn values_of_injected_files_do_not_outlive_their_host() {
+    RsTestBase::new().run_with_hooks(Arc::new(RoverEngine::new()), |fixture| {
+        fixture.create_file_tree(&file_tree_from_text(
+            "
+            //- lib.rs
+            /// ```
+            /// fn one() -> u32 { 1 }
+            /// macro_rules! one { () => { one() } }
+            /// let a = one!() + one!();
+            /// ```
+            pub fn documented() -> u32 { 1 }
+            ",
+        ));
+        let db = fixture.db().clone();
+        let lib = fixture.find_file_in_temp_dir("lib.rs").unwrap();
+        let analyze = || {
+            let root = db.rust_syntax(lib).unwrap();
+            let files = injected_files(&db, &root);
+            assert_eq!(files.len(), 1);
+            for function in files[0].root().descendants().filter_map(RsFunction::cast) {
+                let function = AnyRsInferenceContextOwner::from(PsiNode::new(function));
+                self_inference_result(&db, &function);
+            }
+            db.caches().ephemeral_tree_count()
+        };
+        let trees = analyze();
+        assert!(trees >= 3, "{trees} trees with values");
+
+        let body = TextRange::at(offset_of(&db, lib, "{ 1 }", 0) + TextSize::new(2), 1.into());
+        for text in ["2", "1", "3"] {
+            edit(&db, lib, TextEdit::replace(body, text));
+            assert_eq!(analyze(), trees);
+        }
     });
 }
