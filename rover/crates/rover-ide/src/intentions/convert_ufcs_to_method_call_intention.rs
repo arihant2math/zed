@@ -88,9 +88,7 @@ impl RsElementBaseIntentionAction for ConvertUFCSToMethodCallIntention {
         let Some(argument_list) = applicable.call_expr.syntax_node(db).value_argument_list() else {
             return;
         };
-        let mut arguments = argument_list
-            .expr_list()
-            .map(|argument| PsiNode::new(argument));
+        let mut arguments = argument_list.expr_list().map(PsiNode::new);
         let Some(self_argument) = arguments.next() else {
             return;
         };

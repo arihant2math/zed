@@ -8,6 +8,7 @@ use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::pattern::ProcessingContext;
 
+use crate::completion::ALL_COMPLETION_PROVIDERS;
 use crate::completion::lint::{RsClippyLintCompletionProvider, RsRustcLintCompletionProvider};
 use crate::completion::rs_attribute_completion_provider::RsAttributeCompletionProvider;
 use crate::completion::rs_await_completion_provider::RsAwaitCompletionProvider;
@@ -42,13 +43,12 @@ use crate::completion::rs_visibility_completion_provider::RsVisibilityCompletion
 use crate::completion::sort::{
     RS_COMPLETION_WEIGHERS, RsCompletionWeigher, RsCompletionWeigherEntry, RsCompletionWeight,
 };
-use crate::completion::ALL_COMPLETION_PROVIDERS;
 use crate::framework::action::find_element_at;
 use crate::framework::completion::{
     CompletionContributor, CompletionInitializationContext, CompletionParameters,
-    CompletionProvider, CompletionProviders, CompletionResultSet, CompletionSorter,
-    CompletionType, DUMMY_IDENTIFIER_TRIMMED, LookupElement, LookupElementWeigher,
-    collect_completions, find_prefix,
+    CompletionProvider, CompletionProviders, CompletionResultSet, CompletionSorter, CompletionType,
+    DUMMY_IDENTIFIER_TRIMMED, LookupElement, LookupElementWeigher, collect_completions,
+    find_prefix,
 };
 use crate::framework::prefix_matcher::CamelHumpMatcher;
 
@@ -108,14 +108,18 @@ impl RsCompletionContributor {
         );
         contributor.providers.extend(
             basic,
-            RsPsiPattern::declaration_pattern().or(RsPsiPattern::inherent_impl_declaration_pattern()),
+            RsPsiPattern::declaration_pattern()
+                .or(RsPsiPattern::inherent_impl_declaration_pattern()),
             Arc::new(RsVisibilityCompletionProvider),
         );
         contributor.extend(basic, Arc::new(RsReprCompletionProvider));
         contributor.extend(basic, Arc::new(RsCrateTypeAttrCompletionProvider));
         contributor.extend(basic, Arc::new(RsExternAbiCompletionProvider));
         contributor.extend(basic, Arc::new(RsStaticLifetimeCompletionProvider));
-        contributor.extend(basic, Arc::new(RsBuildScriptCargoInstructionCompletionProvider));
+        contributor.extend(
+            basic,
+            Arc::new(RsBuildScriptCargoInstructionCompletionProvider),
+        );
         contributor.extend(basic, Arc::new(RsChronoFormatCompletionProvider));
         contributor
     }
@@ -265,7 +269,10 @@ fn split_into_groups() -> Vec<AnchoredWeigherGroup> {
             }
             RsCompletionWeigherEntry::Weigher(weigher) => {
                 if !weigher_ids.insert(weigher.id()) {
-                    tracing::error!("found a `RsCompletionWeigher::id` duplicate: `{}`", weigher.id());
+                    tracing::error!(
+                        "found a `RsCompletionWeigher::id` duplicate: `{}`",
+                        weigher.id()
+                    );
                     continue;
                 }
                 current_weighers.push(Arc::new(RsCompletionWeigherAsLookupElementWeigher {
@@ -318,6 +325,13 @@ mod tests {
         let sorter = CompletionSorter::default_sorter()
             .weigh_after(groups[0].anchor, groups[0].weighers.clone());
         let ids: Vec<_> = sorter.weigher_ids().collect();
-        assert_eq!(&ids[..3], ["middleMatching", "priority", "rust-impl-member-full-line-completion"]);
+        assert_eq!(
+            &ids[..3],
+            [
+                "middleMatching",
+                "priority",
+                "rust-impl-member-full-line-completion"
+            ]
+        );
     }
 }

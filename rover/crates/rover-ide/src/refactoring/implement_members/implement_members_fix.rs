@@ -2,7 +2,6 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
-use rover_core::psi::generated_accessors::*;
 use rover_syntax::generated::nodes::RsImplItem;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};

@@ -485,10 +485,10 @@ fn macro_call_intersecting(
         if !argument_range.intersects(restricted_range) {
             return None;
         }
-    } else if AnyRsAttrProcMacroOwner::can_cast(kind) {
-        if !node.text_range().intersects(restricted_range) {
-            return None;
-        }
+    } else if AnyRsAttrProcMacroOwner::can_cast(kind)
+        && !node.text_range().intersects(restricted_range)
+    {
+        return None;
     }
     nested_macro_call(db, node)
 }

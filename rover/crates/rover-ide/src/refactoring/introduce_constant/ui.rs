@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/introduceConstant/ui.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::psi::ext::{RsFunctionExt, RsNamedElement};
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;

@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ChangeTryMacroToTryOperator.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::RsMacroCallExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_syntax::generated::nodes::{RsExpr, RsMacroCall};

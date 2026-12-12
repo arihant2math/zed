@@ -6,17 +6,17 @@ use rover_base::text::TextSize;
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_db::RoverDb;
 use rover_db::edit::Document;
-use rover_syntax::generated::nodes::{RsExpr, RsExprStmt};
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::{RsExpr, RsExprStmt};
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
 use crate::framework::TemplateExpression;
-use crate::template::postfix::{
-    PostfixTemplateExpressionSelectorBase, PostfixTemplateProvider, RsExprParentsSelector,
-};
 use crate::template::postfix::editable::rs_postfix_template_expression_condition::{
     PostfixTemplateExpressionCondition, RsPostfixTemplateExpressionCondition,
+};
+use crate::template::postfix::{
+    PostfixTemplateExpressionSelectorBase, PostfixTemplateProvider, RsExprParentsSelector,
 };
 
 /// A variable of a [`TemplateImpl`].

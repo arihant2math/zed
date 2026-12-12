@@ -45,7 +45,7 @@ impl RsWhileTrueLoopInspection {
         let Some(while_token) = while_expr.while_() else {
             return;
         };
-        if literal.syntax().text().to_string() != "true" {
+        if literal.syntax().text() != "true" {
             return;
         }
         let start = while_token.text_range().start() - while_expr.syntax().text_range().start();

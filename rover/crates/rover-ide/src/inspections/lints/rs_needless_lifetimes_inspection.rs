@@ -10,7 +10,6 @@ use rover_core::psi::ext::{
     RsReferenceElement, RsSelfParameterExt, RsTypeParameterExt,
 };
 use rover_core::psi::rs_recursive_visitor::RsRecursiveVisitor;
-use rover_core::resolve::ref_::rs_reference::RsReference;
 use rover_core::types::extensions::ExtensionsRsTypeReferenceExt;
 use rover_core::types::regions::Region;
 use rover_core::types::ty::TyKind;
@@ -252,13 +251,13 @@ impl<'db> LifetimesCollector<'db> {
     fn visit_type_reference(&mut self, type_reference: &SyntaxNode) {
         if let Some(syntax) = RsTypeReference::cast(type_reference.clone()) {
             let ty = PsiNode::new(syntax).raw_type(self.db);
-            if let TyKind::TraitObject(trait_object) = ty.kind() {
-                if matches!(
+            if let TyKind::TraitObject(trait_object) = ty.kind()
+                && matches!(
                     trait_object.region,
                     Region::ReEarlyBound(_) | Region::ReStatic
-                ) {
-                    self.abort = true;
-                }
+                )
+            {
+                self.abort = true;
             }
         }
         self.visit_node_children(type_reference);
@@ -606,8 +605,7 @@ impl RsNeedlessLifetimesInspectionRsFunctionExt for PsiNode<RsFunction> {
         };
         output_lifetimes
             .lifetimes
-            .iter()
-            .any(|lifetime| *lifetime == ReferenceLifetime::Unnamed)
+            .contains(&ReferenceLifetime::Unnamed)
             && input_lifetimes.lifetimes.len() != 1
     }
 }

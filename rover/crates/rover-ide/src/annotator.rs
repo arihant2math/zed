@@ -78,18 +78,36 @@ use crate::framework::annotator::{
 pub static ALL_ANNOTATORS: &[(&str, &dyn Annotator)] = &[
     (RsDoctestAnnotator::NAME, &RsDoctestAnnotator),
     (RsAttrErrorAnnotator::NAME, &RsAttrErrorAnnotator),
-    (RsDocHighlightingAnnotator::NAME, &RsDocHighlightingAnnotator),
+    (
+        RsDocHighlightingAnnotator::NAME,
+        &RsDocHighlightingAnnotator,
+    ),
     (RsSyntaxErrorsAnnotator::NAME, &RsSyntaxErrorsAnnotator),
-    (RsEdition2018KeywordsAnnotator::NAME, &RsEdition2018KeywordsAnnotator),
+    (
+        RsEdition2018KeywordsAnnotator::NAME,
+        &RsEdition2018KeywordsAnnotator,
+    ),
     (RsLiteralAnnotator::NAME, &RsLiteralAnnotator),
     (RsFormatMacroAnnotator::NAME, &RsFormatMacroAnnotator),
-    (RsAttrHighlightingAnnotator::NAME, &RsAttrHighlightingAnnotator),
+    (
+        RsAttrHighlightingAnnotator::NAME,
+        &RsAttrHighlightingAnnotator,
+    ),
     (RsHighlightingAnnotator::NAME, &RsHighlightingAnnotator),
-    (RsHighlightingMutableAnnotator::NAME, &RsHighlightingMutableAnnotator),
+    (
+        RsHighlightingMutableAnnotator::NAME,
+        &RsHighlightingMutableAnnotator,
+    ),
     (RsExpressionAnnotator::NAME, &RsExpressionAnnotator),
     (RsErrorAnnotator::NAME, &RsErrorAnnotator),
-    (RsUnsafeExpressionAnnotator::NAME, &RsUnsafeExpressionAnnotator),
-    (RsCfgDisabledCodeAnnotator::NAME, &RsCfgDisabledCodeAnnotator),
+    (
+        RsUnsafeExpressionAnnotator::NAME,
+        &RsUnsafeExpressionAnnotator,
+    ),
+    (
+        RsCfgDisabledCodeAnnotator::NAME,
+        &RsCfgDisabledCodeAnnotator,
+    ),
 ];
 
 /// The annotators of [`ALL_ANNOTATORS`] that can report problems, in the same order. The others
@@ -98,13 +116,22 @@ pub static ALL_ANNOTATORS: &[(&str, &dyn Annotator)] = &[
 pub static DIAGNOSTIC_ANNOTATORS: &[(&str, &dyn Annotator)] = &[
     (RsAttrErrorAnnotator::NAME, &RsAttrErrorAnnotator),
     (RsSyntaxErrorsAnnotator::NAME, &RsSyntaxErrorsAnnotator),
-    (RsEdition2018KeywordsAnnotator::NAME, &RsEdition2018KeywordsAnnotator),
+    (
+        RsEdition2018KeywordsAnnotator::NAME,
+        &RsEdition2018KeywordsAnnotator,
+    ),
     (RsLiteralAnnotator::NAME, &RsLiteralAnnotator),
     (RsFormatMacroAnnotator::NAME, &RsFormatMacroAnnotator),
     (RsExpressionAnnotator::NAME, &RsExpressionAnnotator),
     (RsErrorAnnotator::NAME, &RsErrorAnnotator),
-    (RsUnsafeExpressionAnnotator::NAME, &RsUnsafeExpressionAnnotator),
-    (RsCfgDisabledCodeAnnotator::NAME, &RsCfgDisabledCodeAnnotator),
+    (
+        RsUnsafeExpressionAnnotator::NAME,
+        &RsUnsafeExpressionAnnotator,
+    ),
+    (
+        RsCfgDisabledCodeAnnotator::NAME,
+        &RsCfgDisabledCodeAnnotator,
+    ),
 ];
 
 /// The annotators [`RsMacroExpansionHighlightingPass`] runs on the expansions of declarative
@@ -160,8 +187,7 @@ pub fn macro_expansion_problems(
         };
         let mut cfg_disabled_elements = Vec::new();
         for element in macro_.elements_for_highlighting(db) {
-            if RsCfgDisabledCodeAnnotator::should_highlight_as_cfs_disabled(db, &element, &holder)
-            {
+            if RsCfgDisabledCodeAnnotator::should_highlight_as_cfs_disabled(db, &element, &holder) {
                 cfg_disabled_elements.push(element.clone());
             }
             holder.set_current_element(element.text_range());

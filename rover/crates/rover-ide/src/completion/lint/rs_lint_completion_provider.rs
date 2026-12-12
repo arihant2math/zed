@@ -29,7 +29,7 @@ pub trait RsLintCompletionProvider {
         &self,
         db: &RoverDb,
         parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
         let Some(path) = position_path(parameters) else {

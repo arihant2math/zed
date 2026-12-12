@@ -198,11 +198,10 @@ impl InvertIfIntention {
             // usual statement
             let block = RsBlock::cast(stmt.syntax().parent()?)?;
             (parent, block)
-        } else if let Some(block) = RsBlock::cast(parent) {
-            // tail expr
-            (if_syntax, block)
         } else {
-            return None;
+            // tail expr
+            let block = RsBlock::cast(parent)?;
+            (if_syntax, block)
         };
         let next_stmts = siblings_until(if_stmt.next_sibling_or_token(), block.rbrace().as_ref());
 

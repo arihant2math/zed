@@ -319,8 +319,6 @@ fn convert_severity(severity: HighlightSeverity) -> ProblemHighlightType {
     }
 }
 
-const RUST_EXTERNAL_LINTER_ID: &str = "RsExternalLinterOptions";
-
 /// The compiler messages of an external linter run, with the duration of the run in
 /// milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq)]

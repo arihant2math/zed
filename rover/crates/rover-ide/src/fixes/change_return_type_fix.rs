@@ -125,9 +125,7 @@ impl ChangeReturnTypeFix {
                 .and_then(|block| block.expanded_tail_expr(db))
                 .map(|expr| expr.node_key()),
             Some(AnyRsFunctionOrLambda::LambdaExpr(lambda)) => {
-                if lambda.ret_type(db).is_none() {
-                    return None;
-                }
+                lambda.ret_type(db)?;
                 lambda
                     .syntax_node(db)
                     .expr()

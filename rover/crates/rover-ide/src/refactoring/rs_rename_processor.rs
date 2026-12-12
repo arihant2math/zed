@@ -265,11 +265,10 @@ impl RsRenameProcessor {
                                 path.syntax().node_key() == usage_element.node_key()
                             })
                     )
+                    && let Some(editor) = editors.editor_for(field_syntax.syntax())
                 {
-                    if let Some(editor) = editors.editor_for(field_syntax.syntax()) {
-                        delete_field_initializer(editor, field_syntax.syntax());
-                        expanded_usages[index] = true;
-                    }
+                    delete_field_initializer(editor, field_syntax.syntax());
+                    expanded_usages[index] = true;
                 }
             }
         }
@@ -929,7 +928,7 @@ mod tests {
         let result = rename(
             "fn f() { let x = 1; S { foo: x }; }",
             |_, root| RenameTarget::Element(node::<RsPatBinding>(root).into()),
-            |db, root| {
+            |_, root| {
                 let path = PsiNode::new(
                     root.descendants()
                         .filter_map(RsPath::cast)

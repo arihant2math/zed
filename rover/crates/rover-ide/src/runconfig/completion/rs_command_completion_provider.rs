@@ -42,8 +42,8 @@ pub trait RsCommandCompletionProvider: Send + Sync {
     fn add_completion_variants(
         &self,
         text: &str,
-        offset: TextSize,
-        prefix: &str,
+        _offset: TextSize,
+        _prefix: &str,
         result: &mut CompletionResultSet,
     ) {
         let (ctx, _) = self.split_context_prefix(text);
@@ -55,7 +55,10 @@ pub trait RsCommandCompletionProvider: Send + Sync {
         let mut context_end = 0;
         while lexer.next_token() {
             if lexer.token_end() == text.len() {
-                return (text[..context_end].to_owned(), lexer.current_token().to_owned());
+                return (
+                    text[..context_end].to_owned(),
+                    lexer.current_token().to_owned(),
+                );
             }
             context_end = lexer.token_end();
         }

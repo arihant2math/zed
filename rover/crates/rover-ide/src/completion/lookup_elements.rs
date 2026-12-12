@@ -14,14 +14,16 @@ use rover_core::presentation::{
     RsPsiRendererRsValueParameterListExt, TypeRenderingExt,
 };
 use rover_core::psi::element::{
-    AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement,
-    PsiNode, RsElement, RsNode,
+    AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
+    RsElement, RsNode,
 };
 use rover_core::psi::ext::*;
-use rover_core::resolve::ref_::{AnyDotExprResolveVariant, FieldResolveVariant, MethodResolveVariant};
+use rover_core::resolve::ref_::{
+    AnyDotExprResolveVariant, FieldResolveVariant, MethodResolveVariant,
+};
 use rover_core::resolve::{
-    AnyScopeEntry, AssocItemScopeEntry, ImplLookup, KnownItems, KnownItemsRsElementExt,
-    KnownMacro, Namespaces, ScopeEntry, SimpleScopeEntry, TraitImplSource,
+    AnyScopeEntry, AssocItemScopeEntry, ImplLookup, KnownItems, KnownItemsRsElementExt, KnownMacro,
+    Namespaces, ScopeEntry, SimpleScopeEntry, TraitImplSource,
 };
 use rover_core::types::Substitution;
 use rover_core::types::extensions::{
@@ -52,8 +54,6 @@ use crate::completion::rs_lookup_element::{
 };
 use crate::framework::action::find_element_at;
 use crate::framework::completion::{InsertHandler, InsertionContext, LookupElement};
-
-pub const DEFAULT_PRIORITY: f64 = 0.0;
 
 /// Something that can be turned into a completion item.
 pub trait CompletionEntity {
@@ -213,9 +213,7 @@ impl CompletionEntity for ScopedBaseCompletionEntity {
                 SyntaxKind::NAMED_FIELD_DECL | SyntaxKind::TUPLE_FIELD_DECL => {
                     ElementKind::FieldDecl
                 }
-                SyntaxKind::FUNCTION
-                    if function.as_ref().is_some_and(|it| it.is_assoc_fn(db)) =>
-                {
+                SyntaxKind::FUNCTION if function.as_ref().is_some_and(|it| it.is_assoc_fn(db)) => {
                     ElementKind::AssocFn
                 }
                 _ => ElementKind::Default,
@@ -285,8 +283,12 @@ fn assoc_item_source(scope_entry: &CompletionScopeEntry) -> Option<&TraitImplSou
 }
 
 fn is_deprecated(db: &RoverDb, element: &AnyRsElement) -> bool {
-    AnyRsDocAndAttributeOwner::from_psi_node(element.psi())
-        .is_some_and(|owner| owner.query_attributes(db).deprecated_attribute(db).is_some())
+    AnyRsDocAndAttributeOwner::from_psi_node(element.psi()).is_some_and(|owner| {
+        owner
+            .query_attributes(db)
+            .deprecated_attribute(db)
+            .is_some()
+    })
 }
 
 fn is_mutable_method_on_const_reference(
@@ -399,9 +401,7 @@ fn scope_entry_substitution<'db>(
 ) -> Substitution {
     let owner_substitution = match scope_entry {
         CompletionScopeEntry::Scope(AnyScopeEntry::AssocItem(entry)) => ctx
-            .instantiate_method_owner_substitution_assoc_item_scope_entry_base(
-                lookup, entry, None,
-            ),
+            .instantiate_method_owner_substitution_assoc_item_scope_entry_base(lookup, entry, None),
         CompletionScopeEntry::DotExpr(AnyDotExprResolveVariant::Method(entry)) => {
             let entry = AssocItemScopeEntry::new(
                 entry.name.clone(),
@@ -600,9 +600,10 @@ fn get_lookup_element_builder(
                         || "()".to_owned(),
                         |it| it.get_stub_only_text(db, subst, true, true),
                     );
-                let tail_text = function
-                    .value_parameter_list(db)
-                    .map_or_else(|| "()".to_owned(), |it| it.get_stub_only_text(db, subst, true));
+                let tail_text = function.value_parameter_list(db).map_or_else(
+                    || "()".to_owned(),
+                    |it| it.get_stub_only_text(db, subst, true),
+                );
                 let base = base
                     .with_type_text(type_text)
                     .with_tail_text(tail_text, false);
@@ -710,7 +711,11 @@ fn element_icon(db: &RoverDb, psi: &PsiNode<RsNode>) -> Option<RsIcon> {
     Some(icon)
 }
 
-fn get_fields_owner_tail_text(db: &RoverDb, owner: &AnyRsFieldsOwner, subst: &Substitution) -> String {
+fn get_fields_owner_tail_text(
+    db: &RoverDb,
+    owner: &AnyRsFieldsOwner,
+    subst: &Substitution,
+) -> String {
     if owner.block_fields(db).is_some() {
         " { ... }".to_owned()
     } else if owner.tuple_fields(db).is_some() {
@@ -775,7 +780,10 @@ impl RsDefaultInsertHandler {
             add_generic_type_completion(&declaration, context);
         }
 
-        if context.get_element_of_type::<RsDocPathLinkParent>(false).is_some() {
+        if context
+            .get_element_of_type::<RsDocPathLinkParent>(false)
+            .is_some()
+        {
             return;
         }
 
@@ -913,7 +921,10 @@ fn append_semicolon(context: &mut InsertionContext<'_>, cur_use_item: Option<&Ps
     }
 }
 
-fn add_generic_type_completion(element: &AnyRsGenericDeclaration, context: &mut InsertionContext<'_>) {
+fn add_generic_type_completion(
+    element: &AnyRsGenericDeclaration,
+    context: &mut InsertionContext<'_>,
+) {
     let db = context.db;
     // complete only types that have at least one generic parameter without a default
     if element
@@ -990,7 +1001,8 @@ impl LookupElementsInsertionContextExt for InsertionContext<'_> {
     }
 
     fn next_char_is(&self, c: char) -> bool {
-        index_of_skipping_space(self.document().text(), c, usize::from(self.tail_offset())).is_some()
+        index_of_skipping_space(self.document().text(), c, usize::from(self.tail_offset()))
+            .is_some()
     }
 }
 
@@ -1062,7 +1074,11 @@ impl<T: RsElement + ?Sized> LookupElementsRsElementExt for T {
 }
 
 /// ` of Trait` for the methods of trait impls.
-fn get_extra_tail_text(db: &RoverDb, function: &PsiNode<RsFunction>, subst: &Substitution) -> String {
+fn get_extra_tail_text(
+    db: &RoverDb,
+    function: &PsiNode<RsFunction>,
+    subst: &Substitution,
+) -> String {
     let Some(trait_ref) = function
         .stub_ancestor_strict::<PsiNode<RsImplItem>>(db)
         .and_then(|impl_| impl_.trait_ref(db))
@@ -1201,7 +1217,11 @@ mod tests {
         )
         .unwrap();
         let caret = usize::from(editor.caret_offset());
-        format!("{}/*caret*/{}", &editor.text()[..caret], &editor.text()[caret..])
+        format!(
+            "{}/*caret*/{}",
+            &editor.text()[..caret],
+            &editor.text()[caret..]
+        )
     }
 
     #[test]

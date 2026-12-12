@@ -333,7 +333,8 @@ fn fill_path_with_actual_type_text(
         let replacement = type_as_path.syntax().clone();
         editor.replace(path.syntax(db), replacement.clone());
         replacement
-    } else if let Some(parent) = parent.cast::<RsPath>() {
+    } else {
+        let parent = parent.cast::<RsPath>()?;
         // Consider `type Foo = [i32];`
         // Replace `Foo::is_empty(x)` to `<[i32]>::is_empty(x)`
         let parent_name = RsReferenceElementBase::reference_name(&parent, db)?;
@@ -347,8 +348,6 @@ fn fill_path_with_actual_type_text(
         let replacement = parent_new.syntax().clone();
         editor.replace(parent.syntax(db), replacement.clone());
         replacement
-    } else {
-        return None;
     };
     Some(replacement)
 }

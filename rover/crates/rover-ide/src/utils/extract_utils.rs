@@ -13,7 +13,7 @@ use rover_core::psi::ext::{
 use rover_core::psi::rs_recursive_visitor::RsRecursiveVisitor;
 use rover_core::types::ExtensionsRsTypeReferenceExt;
 use rover_core::types::consts::const_::{Const, ConstKind};
-use rover_core::types::ty::{Ty, TyKind, TypeFlags, TypeParameter, TypeVisitable, TypeVisitor};
+use rover_core::types::ty::{Ty, TyKind, TypeFlags, TypeVisitable, TypeVisitor};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
     RsConstParameter, RsLifetime, RsLifetimeParamBounds, RsLifetimeParameter, RsTypeParameter,

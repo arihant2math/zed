@@ -45,9 +45,7 @@ impl IndentExt for RsFmtBlock {
             || RsStructLiteral::can_cast(parent_kind)
         {
             Some(Indent::none())
-        } else if RsExpr::can_cast(parent_kind) {
-            Some(Indent::continuation_without_first())
-        } else if child_kind == WHERE_PRED.raw() {
+        } else if RsExpr::can_cast(parent_kind) || child_kind == WHERE_PRED.raw() {
             Some(Indent::continuation_without_first())
         } else if child_kind == DOC_GAP.raw() && child.text().starts_with('*') {
             Some(Indent::spaces(1))

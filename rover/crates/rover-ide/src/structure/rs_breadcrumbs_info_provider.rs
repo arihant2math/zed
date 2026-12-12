@@ -67,11 +67,9 @@ impl RsElementHandler for RsNamedHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        let name = e
-            .cast::<AnyRsNamedElement>()
+        e.cast::<AnyRsNamedElement>()
             .and_then(|e| e.name(db))
-            .map_or_else(|| "null".to_owned(), |name| name.to_string());
-        name
+            .map_or_else(|| "null".to_owned(), |name| name.to_string())
     }
 }
 

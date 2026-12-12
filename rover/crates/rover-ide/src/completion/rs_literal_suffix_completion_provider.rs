@@ -65,7 +65,6 @@ impl RsCompletionProvider for RsLiteralSuffixCompletionProvider {
                 })
             },
         )
-        .into()
     }
 }
 
@@ -83,10 +82,7 @@ fn get_valid_suffixes(literal: &str) -> Vec<&'static str> {
     if literal.starts_with("0b") || literal.starts_with("0o") {
         return TyInteger::NAMES.to_vec();
     }
-    TyInteger::NAMES
-        .into_iter()
-        .chain(TyFloat::NAMES)
-        .collect()
+    TyInteger::NAMES.into_iter().chain(TyFloat::NAMES).collect()
 }
 
 /// In `1i3/*caret*/`, `i32` is the suffix to complete: the common part `i3` is removed from the

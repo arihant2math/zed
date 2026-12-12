@@ -12,7 +12,6 @@ use rover_core::psi::ext::{
     RsElementExt, RsPathExt, RsReferenceElement, RsReferenceElementBase,
 };
 use rover_core::resolve::NamespaceRsNamedElementExt;
-use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsPath, RsUseItem};

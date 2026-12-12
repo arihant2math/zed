@@ -50,6 +50,7 @@ const TRANSITIVE_ATTRIBUTES: &[&str] = &["derive", "repr"];
 
 const INDENT_UNIT: &str = "    ";
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RsStructUsage {
     LiteralUsage {

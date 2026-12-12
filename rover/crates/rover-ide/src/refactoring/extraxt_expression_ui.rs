@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/extraxtExpressionUi.kt
 
-use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::element::PsiNode;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsExpr;
 

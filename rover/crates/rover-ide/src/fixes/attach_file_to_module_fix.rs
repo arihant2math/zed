@@ -88,7 +88,7 @@ impl AttachFileToModuleFix {
         let parent_directory = directory.parent();
 
         let mut modules = Vec::new();
-        let mut crate_roots_in = |modules: &mut Vec<RsFile>, directory: Option<&VfsPath>| {
+        let crate_roots_in = |modules: &mut Vec<RsFile>, directory: Option<&VfsPath>| {
             for target in pkg.targets() {
                 let crate_root = target.crate_root();
                 if crate_root.parent().as_ref() == directory {
@@ -280,7 +280,9 @@ fn insert_mod_item(
         let text = text.as_deref().unwrap_or_default();
         let ends_with_inner_attr = root
             .children_with_tokens()
-            .filter(|element| !SyntaxKind::from_raw(element.kind()).is_some_and(SyntaxKind::is_trivia))
+            .filter(|element| {
+                !SyntaxKind::from_raw(element.kind()).is_some_and(SyntaxKind::is_trivia)
+            })
             .last()
             .is_some_and(|element| element.kind() == SyntaxKind::INNER_ATTR.raw());
         let needed_line_breaks = if ends_with_inner_attr { 2 } else { 1 };

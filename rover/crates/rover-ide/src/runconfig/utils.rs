@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use camino::{Utf8Path, Utf8PathBuf};
-use rover_base::bundle::RsBundle;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::CargoProject;
 use rover_cargo::project::settings::RustProjectSettingsService;
@@ -12,9 +11,6 @@ use rover_cargo::toolchain::{BacktraceMode, CargoCommandLine, RustChannel};
 use rover_db::RoverDb;
 
 use crate::runconfig::command::CargoCommandConfiguration;
-use crate::runconfig::filters::{
-    Filter, RsBacktraceFilter, RsConsoleFilter, RsDbgFilter, RsExplainFilter, RsPanicFilter,
-};
 
 pub trait UtilsCargoCommandLineExt {
     fn merge_with_default(&self, default: &CargoCommandConfiguration) -> CargoCommandLine;
@@ -80,20 +76,6 @@ pub fn build_project(db: &RoverDb) -> Vec<(Arc<CargoProject>, CargoCommandLine)>
         .collect()
 }
 
-/// The commands that clean every Cargo project of `db`, to be run in the given project.
-pub fn clean_project(db: &RoverDb) -> Vec<(Arc<CargoProject>, CargoCommandLine)> {
-    all_cargo_projects(db)
-        .into_iter()
-        .map(|cargo_project| {
-            let command_line = CargoCommandLine {
-                emulate_terminal: false,
-                ..CargoCommandLine::new("clean", cargo_project.working_directory())
-            };
-            (cargo_project, command_line)
-        })
-        .collect()
-}
-
 fn all_cargo_projects(db: &RoverDb) -> Vec<Arc<CargoProject>> {
     db.cargo_projects()
         .map(|projects| projects.all_projects())
@@ -118,21 +100,6 @@ pub fn get_appropriate_cargo_project(
     }
 
     selected_cargo_project.or_else(|| all_projects.first().cloned())
-}
-
-pub fn create_filters(cargo_project: Option<&CargoProject>) -> Vec<Box<dyn Filter>> {
-    let mut filters: Vec<Box<dyn Filter>> = vec![Box::new(RsExplainFilter)];
-    let dir = cargo_project.and_then(|it| it.workspace_root_dir().or_else(|| it.root_dir()));
-    if let (Some(cargo_project), Some(dir)) = (cargo_project, dir) {
-        filters.push(Box::new(RsConsoleFilter::new(dir.clone())));
-        filters.push(Box::new(RsDbgFilter::new(dir.clone())));
-        filters.push(Box::new(RsPanicFilter::new(dir.clone())));
-        filters.push(Box::new(RsBacktraceFilter::new(
-            Some(dir),
-            cargo_project.workspace().cloned(),
-        )));
-    }
-    filters
 }
 
 /// Makes `additional_arguments` request `format` for `format_option`, e.g. `--format=json`.
@@ -162,95 +129,6 @@ pub fn add_format_json_option(
         additional_arguments[index] = format_json_option;
     } else {
         additional_arguments.insert(0, format_json_option);
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum BuildResult {
-    Binaries(Vec<String>),
-    ToolchainError(ToolchainError),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ToolchainError {
-    pub message: String,
-    pub kind: ToolchainErrorKind,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ToolchainErrorKind {
-    UnsupportedMsvc,
-    UnsupportedGnu,
-    UnsupportedWsl,
-    MsvcWithRustGnu,
-    GnuWithRustMsvc,
-    WslWithNonWsl,
-    NonWslWithWsl,
-    Other,
-}
-
-impl ToolchainError {
-    pub fn unsupported_msvc() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::UnsupportedMsvc,
-            "dialog.message.msvc.toolchain.not.supported.please.use.gnu.toolchain",
-        )
-    }
-
-    pub fn unsupported_gnu() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::UnsupportedGnu,
-            "dialog.message.gnu.toolchain.not.supported.please.use.msvc.toolchain",
-        )
-    }
-
-    pub fn unsupported_wsl() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::UnsupportedWsl,
-            "dialog.message.wsl.toolchain.not.supported",
-        )
-    }
-
-    pub fn msvc_with_rust_gnu() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::MsvcWithRustGnu,
-            "dialog.message.msvc.debugger.cannot.be.used.with.gnu.rust.toolchain",
-        )
-    }
-
-    pub fn gnu_with_rust_msvc() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::GnuWithRustMsvc,
-            "dialog.message.gnu.debugger.cannot.be.used.with.msvc.rust.toolchain",
-        )
-    }
-
-    pub fn wsl_with_non_wsl() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::WslWithNonWsl,
-            "dialog.message.html.local.debugger.cannot.be.used.with.wsl.br.use.href.https.www.jetbrains.com.help.clion.how.to.use.wsl.development.environment.in.product.html.instructions.to.configure.wsl.toolchain.html",
-        )
-    }
-
-    pub fn non_wsl_with_wsl() -> ToolchainError {
-        ToolchainError::bundled(
-            ToolchainErrorKind::NonWslWithWsl,
-            "dialog.message.wsl.debugger.cannot.be.used.with.non.wsl.rust.toolchain",
-        )
-    }
-
-    pub fn other(message: impl Into<String>) -> ToolchainError {
-        ToolchainError {
-            message: message.into(),
-            kind: ToolchainErrorKind::Other,
-        }
-    }
-
-    fn bundled(kind: ToolchainErrorKind, key: &str) -> ToolchainError {
-        ToolchainError {
-            message: RsBundle::message(key, &[]),
-            kind,
-        }
     }
 }
 
@@ -462,12 +340,5 @@ mod tests {
             );
         }
         assert_eq!(element.read_path("missing"), None);
-    }
-
-    #[test]
-    fn toolchain_error_messages() {
-        let error = ToolchainError::unsupported_wsl();
-        assert_eq!(error.kind, ToolchainErrorKind::UnsupportedWsl);
-        assert_eq!(error.message, "WSL toolchain is not supported.");
     }
 }

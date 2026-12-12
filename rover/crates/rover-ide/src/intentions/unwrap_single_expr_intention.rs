@@ -57,7 +57,7 @@ impl RsElementBaseIntentionAction for UnwrapSingleExprIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<UnwrapSingleExprIntentionContext> {
         let block_expr = PsiNode::new(element.parent_ancestors().find_map(RsBlockExpr::cast)?);

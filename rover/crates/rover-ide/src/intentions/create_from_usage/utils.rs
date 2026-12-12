@@ -194,7 +194,7 @@ impl Tracker {
         let before = text[..usize::from(range.start())].trim_end_matches(WHITESPACE);
         let after = text[usize::from(range.end())..].trim_start_matches(WHITESPACE);
         let before_range = TextRange::new(TextSize::of(before), range.start());
-        let after_range = TextRange::new(range.end(), TextSize::of(&*text) - TextSize::of(after));
+        let after_range = TextRange::new(range.end(), TextSize::of(&text) - TextSize::of(after));
         let in_empty_braces = before.ends_with('{')
             && after.starts_with('}')
             && !text[before_range].contains('\n')

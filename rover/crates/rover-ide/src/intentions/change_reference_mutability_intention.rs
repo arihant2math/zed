@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/ChangeReferenceMutabilityIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::RsRefLikeTypeExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ty::Mutability;
@@ -23,7 +23,7 @@ pub trait ChangeReferenceMutabilityIntention: Send + Sync {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<ChangeReferenceMutabilityIntentionContext> {
         let ref_type = element.parent_ancestors().find_map(RsRefLikeType::cast)?;

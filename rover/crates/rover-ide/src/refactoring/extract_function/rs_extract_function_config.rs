@@ -587,7 +587,9 @@ impl RsExtractFunctionConfig {
             .filter_map(|it| it.as_node())
             .map(|it| PsiNode::new(RsNode::from(it.clone())))
             .collect();
-        let last = last.as_node().map(|it| PsiNode::new(RsNode::from(it.clone())));
+        let last = last
+            .as_node()
+            .map(|it| PsiNode::new(RsNode::from(it.clone())));
 
         let let_bindings: Vec<PsiNode<RsPatBinding>> = function
             .descendants_of_type::<PsiNode<RsPatBinding>>(db)
@@ -631,7 +633,7 @@ impl RsExtractFunctionConfig {
                 let tail_expr = last.as_ref().and_then(|last| {
                     last.cast::<RsExpr>().or_else(|| {
                         last.cast::<RsExprStmt>()
-                        .filter(|it| it.is_tail_stmt(db))
+                            .filter(|it| it.is_tail_stmt(db))
                             .and_then(|it| it.expr(db))
                     })
                 });
@@ -655,8 +657,10 @@ impl RsExtractFunctionConfig {
             }
         }
 
-        let is_async =
-            function.is_async(db) && element_nodes.iter().any(|it| contains_await(db, &it.syntax(db)));
+        let is_async = function.is_async(db)
+            && element_nodes
+                .iter()
+                .any(|it| contains_await(db, &it.syntax(db)));
 
         let control_flow = RsExtractFunctionConfig::extract_control_flow(db, &element_nodes);
         let return_kind = RsExtractFunctionConfig::determine_return_kind(

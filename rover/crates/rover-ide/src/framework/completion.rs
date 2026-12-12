@@ -109,9 +109,12 @@ fn is_identifier_part(c: char) -> bool {
 /// Whether `token` is in a TOML tree, whose raw kinds must not be read as Rust ones. Only TOML
 /// trees are rooted at a token-sized kind: the roots of Rust trees are nodes.
 fn is_toml_tree(token: &SyntaxToken) -> bool {
-    token
-        .parent()
-        .is_some_and(|parent| parent.ancestors().last().is_some_and(|root| root.kind() == TomlSyntaxKind::TOML_FILE.raw()))
+    token.parent().is_some_and(|parent| {
+        parent
+            .ancestors()
+            .last()
+            .is_some_and(|root| root.kind() == TomlSyntaxKind::TOML_FILE.raw())
+    })
 }
 
 /// The prefix before `offset` in `position`, IntelliJ's `CompletionData.findPrefixStatic`.

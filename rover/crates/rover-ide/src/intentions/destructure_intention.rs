@@ -425,9 +425,9 @@ fn allocate_struct_field_names(
             continue;
         };
         let name = unescape_identifier(identifier.text());
-        let new_name = allocated_names.get(&*name).map_or(&*name, String::as_str);
+        let new_name = allocated_names.get(name).map_or(name, String::as_str);
         if name != new_name {
-            let pat_field = factory.create_pat_field_full(&name, new_name);
+            let pat_field = factory.create_pat_field_full(name, new_name);
             editor.replace(binding.syntax().clone(), pat_field.syntax().clone());
         }
     }

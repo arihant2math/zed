@@ -24,7 +24,10 @@ pub struct LineRange {
 
 impl LineRange {
     pub fn new(start_line: u32, end_line: u32) -> LineRange {
-        debug_assert!(start_line <= end_line, "start > end: start={start_line}; end={end_line}");
+        debug_assert!(
+            start_line <= end_line,
+            "start > end: start={start_line}; end={end_line}"
+        );
         LineRange {
             start_line,
             end_line,
@@ -107,31 +110,17 @@ pub trait StatementUpDownMover: Send + Sync {
         down: bool,
     ) -> bool;
 
-    fn before_move(&self, db: &RoverDb, editor: &mut Editor, info: &mut MoveInfo, down: bool) {}
+    fn before_move(&self, _db: &RoverDb, _editor: &mut Editor, _info: &mut MoveInfo, _down: bool) {}
 
     fn after_move(
         &self,
-        db: &RoverDb,
-        editor: &mut Editor,
-        file: &RsFileBase,
-        info: &mut MoveInfo,
-        down: bool,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _file: &RsFileBase,
+        _info: &mut MoveInfo,
+        _down: bool,
     ) {
     }
-}
-
-/// The offset of the start of `line`, or the end of the document for the line after the last.
-pub fn get_line_start_safe_offset(document: &mut Document, line: u32) -> TextSize {
-    if line == document.line_count() {
-        document.len()
-    } else {
-        document.line_start_offset(line).unwrap_or_else(|| document.len())
-    }
-}
-
-/// The lines covered by the selection of the editor, or the caret line if there is none.
-pub fn get_line_range_from_selection(editor: &mut Editor) -> LineRange {
-    line_range_from_selection(editor, &LineIndex::new(editor.text()))
 }
 
 fn line_range_from_selection(editor: &Editor, line_index: &LineIndex) -> LineRange {
@@ -211,17 +200,6 @@ fn leaf_at_offset(root: &SyntaxNode, offset: TextSize) -> Option<SyntaxElement> 
         .map(SyntaxElement::from)
 }
 
-/// The element covering the leaf at `offset`, or its neighbour in the `look_right` direction
-/// if that leaf is whitespace.
-pub fn first_non_white_element_at_offset(
-    db: &RoverDb,
-    file: &RsFileBase,
-    offset: TextSize,
-    look_right: bool,
-) -> Option<SyntaxElement> {
-    first_non_white_element(leaf_at_offset(&file.syntax(db), offset), look_right)
-}
-
 pub fn first_non_white_element(
     element: Option<SyntaxElement>,
     look_right: bool,
@@ -256,25 +234,25 @@ pub trait RsLineMover: Send + Sync {
 
     fn find_target_element(&self, sibling: &SyntaxElement, down: bool) -> Option<SyntaxElement>;
 
-    fn fixup_sibling(&self, sibling: &SyntaxElement, down: bool) -> Option<SyntaxElement> {
+    fn fixup_sibling(&self, sibling: &SyntaxElement, _down: bool) -> Option<SyntaxElement> {
         Some(sibling.clone())
     }
 
     fn can_apply(
         &self,
-        first_movable_element: &SyntaxElement,
-        second_movable_element: &SyntaxElement,
+        _first_movable_element: &SyntaxElement,
+        _second_movable_element: &SyntaxElement,
     ) -> bool {
         true
     }
 
     /// In some cases (e.g. [`RsStatementUpDownMover`](super::RsStatementUpDownMover)) the mover
     /// must not jump over whitespace.
-    fn find_target_whitespace(&self, sibling: &SyntaxElement, down: bool) -> Option<SyntaxToken> {
+    fn find_target_whitespace(&self, _sibling: &SyntaxElement, _down: bool) -> Option<SyntaxToken> {
         None
     }
 
-    fn before_move(&self, db: &RoverDb, editor: &mut Editor, info: &mut MoveInfo, down: bool) {}
+    fn before_move(&self, _db: &RoverDb, _editor: &mut Editor, _info: &mut MoveInfo, _down: bool) {}
 }
 
 impl<T: RsLineMover> StatementUpDownMover for T {
@@ -384,22 +362,44 @@ fn check_line_mover_available(
         return false;
     }
 
-    let near_line = if down { range.end_line } else { range.start_line - 1 };
+    let near_line = if down {
+        range.end_line
+    } else {
+        range.start_line - 1
+    };
     info.to_move = Some(range);
     info.to_move2 = Some(LineRange::new(near_line, near_line + 1));
     true
 }
 
 pub fn is_moving_out_of_brace_block(sibling: &SyntaxElement, down: bool) -> bool {
-    sibling.kind() == if down { SyntaxKind::RBRACE } else { SyntaxKind::LBRACE }.raw()
+    sibling.kind()
+        == if down {
+            SyntaxKind::RBRACE
+        } else {
+            SyntaxKind::LBRACE
+        }
+        .raw()
 }
 
 pub fn is_moving_out_of_paren_block(sibling: &SyntaxElement, down: bool) -> bool {
-    sibling.kind() == if down { SyntaxKind::RPAREN } else { SyntaxKind::LPAREN }.raw()
+    sibling.kind()
+        == if down {
+            SyntaxKind::RPAREN
+        } else {
+            SyntaxKind::LPAREN
+        }
+        .raw()
 }
 
 pub fn is_moving_out_of_bracket_block(sibling: &SyntaxElement, down: bool) -> bool {
-    sibling.kind() == if down { SyntaxKind::RBRACK } else { SyntaxKind::LBRACK }.raw()
+    sibling.kind()
+        == if down {
+            SyntaxKind::RBRACK
+        } else {
+            SyntaxKind::LBRACK
+        }
+        .raw()
 }
 
 pub fn is_moving_out_of_function_body(sibling: &SyntaxElement, down: bool) -> bool {
@@ -423,10 +423,10 @@ pub fn is_moving_out_of_block_expr_inside_arg_list(sibling: &SyntaxElement, down
     if !is_moving_out_of_brace_block(sibling, down) {
         return false;
     }
-    let Some(block_expr) = sibling
-        .parent()
-        .and_then(|it| it.ancestors().find(|it| it.kind() == SyntaxKind::BLOCK_EXPR.raw()))
-    else {
+    let Some(block_expr) = sibling.parent().and_then(|it| {
+        it.ancestors()
+            .find(|it| it.kind() == SyntaxKind::BLOCK_EXPR.raw())
+    }) else {
         return false;
     };
     block_expr

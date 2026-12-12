@@ -50,10 +50,7 @@ impl RsQuickFixBase for RemoveCastFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsCastExpr>) {
-        let Some(expr) = element
-            .try_syntax_node(ctx.db)
-            .and_then(|cast| cast.expr())
-        else {
+        let Some(expr) = element.try_syntax_node(ctx.db).and_then(|cast| cast.expr()) else {
             return;
         };
         let mut editor = SyntaxEditor::new(element.syntax(ctx.db));

@@ -2,7 +2,7 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::text::TextRange;
-use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::types::extensions::{ExtensionsRsExprExt as _, ExtensionsRsTypeReferenceExt as _};
 use rover_core::types::infer::FoldExt as _;
 use rover_core::types::ty::{Ty, TyKind, TypeVisitable as _, TypeVisitor};

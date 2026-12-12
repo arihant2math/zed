@@ -42,7 +42,10 @@ impl RsTraitMemberChooserMember {
     }
 
     pub fn text(&self, db: &RoverDb) -> String {
-        self.member.name(db).map(|name| name.to_string()).unwrap_or_default()
+        self.member
+            .name(db)
+            .map(|name| name.to_string())
+            .unwrap_or_default()
     }
 
     pub fn formatted_text(&self) -> &str {

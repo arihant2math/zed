@@ -19,7 +19,10 @@ impl Fixer<RsSmartEnterProcessor> for MethodCallFixer {
         _processor: &RsSmartEnterProcessor,
         element: &SyntaxElement,
     ) -> Result<(), TextEditError> {
-        let Some(call) = element.as_node().and_then(|node| RsCallExpr::cast(node.clone())) else {
+        let Some(call) = element
+            .as_node()
+            .and_then(|node| RsCallExpr::cast(node.clone()))
+        else {
             return Ok(());
         };
         let Some(arg_list) = call.value_argument_list() else {

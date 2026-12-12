@@ -87,7 +87,7 @@ impl BaseGenerateHandler for GenerateConstructorHandler {
             }
         };
         let inserted_len = TextSize::of(
-            &*edit
+            &edit
                 .iter()
                 .map(|indel| indel.insert.as_str())
                 .collect::<String>(),

@@ -178,11 +178,23 @@ impl AssertPostfixTemplate {
     }
 }
 
+impl Default for AssertPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct DebugAssertPostfixTemplate(AssertPostfixTemplateBase);
 
 impl DebugAssertPostfixTemplate {
     pub fn new() -> DebugAssertPostfixTemplate {
         DebugAssertPostfixTemplate(AssertPostfixTemplateBase::new("debug_assert"))
+    }
+}
+
+impl Default for DebugAssertPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -287,11 +299,23 @@ impl LambdaPostfixTemplate {
     }
 }
 
+impl Default for LambdaPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct NotPostfixTemplate(SimplePostfixTemplate);
 
 impl NotPostfixTemplate {
     pub fn new() -> NotPostfixTemplate {
         NotPostfixTemplate(expr_template("not", "!expr"))
+    }
+}
+
+impl Default for NotPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -303,11 +327,23 @@ impl RefExprPostfixTemplate {
     }
 }
 
+impl Default for RefExprPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct RefmExprPostfixTemplate(SimplePostfixTemplate);
 
 impl RefmExprPostfixTemplate {
     pub fn new() -> RefmExprPostfixTemplate {
         RefmExprPostfixTemplate(expr_template("refm", "&mut expr"))
+    }
+}
+
+impl Default for RefmExprPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -319,11 +355,23 @@ impl RefTypePostfixTemplate {
     }
 }
 
+impl Default for RefTypePostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct RefmTypePostfixTemplate(SimplePostfixTemplate);
 
 impl RefmTypePostfixTemplate {
     pub fn new() -> RefmTypePostfixTemplate {
         RefmTypePostfixTemplate(type_template("refm", "&mut type"))
+    }
+}
+
+impl Default for RefmTypePostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -340,11 +388,23 @@ impl DerefPostfixTemplate {
     }
 }
 
+impl Default for DerefPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct DbgPostfixTemplate(SimplePostfixTemplate);
 
 impl DbgPostfixTemplate {
     pub fn new() -> DbgPostfixTemplate {
         DbgPostfixTemplate(expr_template("dbg", "dbg!(expr)"))
+    }
+}
+
+impl Default for DbgPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -356,11 +416,23 @@ impl DbgrPostfixTemplate {
     }
 }
 
+impl Default for DbgrPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct SomePostfixTemplate(SimplePostfixTemplate);
 
 impl SomePostfixTemplate {
     pub fn new() -> SomePostfixTemplate {
         SomePostfixTemplate(expr_template("some", "Some(expr)"))
+    }
+}
+
+impl Default for SomePostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -372,11 +444,23 @@ impl OkPostfixTemplate {
     }
 }
 
+impl Default for OkPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct ErrPostfixTemplate(SimplePostfixTemplate);
 
 impl ErrPostfixTemplate {
     pub fn new() -> ErrPostfixTemplate {
         ErrPostfixTemplate(expr_template("err", "Err(expr)"))
+    }
+}
+
+impl Default for ErrPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

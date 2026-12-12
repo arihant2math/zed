@@ -69,15 +69,13 @@ pub trait RsNamingInspection: RsLintInspection {
         };
 
         let mut fixes: Vec<Box<dyn LocalQuickFix>> = Vec::new();
-        if fix {
-            if let Some(named) = AnyRsNamedElement::from_psi_node(parent.clone()) {
-                let fix_name = RenameFix::default_fix_name(&suggested_name);
-                fixes.push(Box::new(RenameFix::new(
-                    named,
-                    suggested_name.clone(),
-                    fix_name,
-                )));
-            }
+        if fix && let Some(named) = AnyRsNamedElement::from_psi_node(parent.clone()) {
+            let fix_name = RenameFix::default_fix_name(&suggested_name);
+            fixes.push(Box::new(RenameFix::new(
+                named,
+                suggested_name.clone(),
+                fix_name,
+            )));
         }
 
         let Some(range_in_element) = id.text_range().relative_to(parent.text_range()) else {
@@ -104,6 +102,7 @@ pub trait RsNamingInspection: RsLintInspection {
     }
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NamingStyle {
     CamelCase,

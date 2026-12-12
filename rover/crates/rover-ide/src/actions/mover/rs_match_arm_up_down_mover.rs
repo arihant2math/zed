@@ -62,15 +62,19 @@ impl RsLineMover for RsMatchArmUpDownMover {
 
     fn before_move(&self, db: &RoverDb, editor: &mut Editor, info: &mut MoveInfo, _down: bool) {
         let elements = [
-            info.to_move.as_ref().and_then(|it| it.first_element.clone()),
+            info.to_move
+                .as_ref()
+                .and_then(|it| it.first_element.clone()),
             info.to_move.as_ref().and_then(|it| it.last_element.clone()),
-            info.to_move2.as_ref().and_then(|it| it.first_element.clone()),
+            info.to_move2
+                .as_ref()
+                .and_then(|it| it.first_element.clone()),
         ];
         let comma_offsets: BTreeSet<_> = elements
             .into_iter()
             .flatten()
             .filter_map(|element| RsMatchArm::cast(element.into_node()?))
-            .filter(|arm| needs_comma(arm))
+            .filter(needs_comma)
             .map(|arm| arm.syntax().text_range().end())
             .collect();
         if comma_offsets.is_empty() {
@@ -84,7 +88,12 @@ impl RsLineMover for RsMatchArmUpDownMover {
             .finish()
             .map_err(|error| error.to_string())
             .and_then(|edit| editor.apply_edit(&edit).map_err(|error| error.to_string()))
-            .and_then(|()| editor.commit(db).map(drop).map_err(|error| error.to_string()));
+            .and_then(|()| {
+                editor
+                    .commit(db)
+                    .map(drop)
+                    .map_err(|error| error.to_string())
+            });
         if let Err(error) = applied {
             tracing::error!("cannot add commas after match arms: {error}");
         }

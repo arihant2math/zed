@@ -6,8 +6,7 @@ use rover_syntax::red::SyntaxElement;
 use crate::formatter::blocks::RsFmtBlock;
 use crate::formatter::impl_::{FN_DECLS, SPECIAL_MACRO_ARGS, UtilsAstNodeExt};
 use crate::formatter::{
-    NullStrategy, RsAlignmentStrategy, alignment_strategy_shared,
-    alignment_strategy_wrap,
+    NullStrategy, RsAlignmentStrategy, alignment_strategy_shared, alignment_strategy_wrap,
 };
 use crate::framework::Alignment;
 

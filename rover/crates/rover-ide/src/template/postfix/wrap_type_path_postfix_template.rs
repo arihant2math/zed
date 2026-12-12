@@ -27,6 +27,12 @@ impl WrapTypePathPostfixTemplate {
     }
 }
 
+impl Default for WrapTypePathPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PostfixTemplateWithExpressionSelector for WrapTypePathPostfixTemplate {
     fn presentable_name(&self) -> &str {
         "wrap"

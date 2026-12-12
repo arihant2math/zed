@@ -144,7 +144,7 @@ impl RsBraceMatcher {
         &self,
         left: bool,
         iterator: &HighlighterIterator<'_>,
-        file_text: &str,
+        _file_text: &str,
     ) -> Option<BracePair> {
         let token_type = iterator.syntax_kind()?;
         self.pairs().iter().copied().find(|pair| {
@@ -173,7 +173,11 @@ impl RsBraceMatcher {
         self.is_brace(iterator, file_text, false)
     }
 
-    pub fn is_structural_brace(&self, iterator: &HighlighterIterator<'_>, file_text: &str) -> bool {
+    pub fn is_structural_brace(
+        &self,
+        iterator: &HighlighterIterator<'_>,
+        _file_text: &str,
+    ) -> bool {
         let Some(token_type) = iterator.syntax_kind() else {
             return false;
         };

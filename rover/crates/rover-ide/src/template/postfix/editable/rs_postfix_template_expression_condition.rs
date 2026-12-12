@@ -9,8 +9,8 @@ use rover_core::psi::ext::{RsElementExt, RsNamedElement, RsQualifiedNamedElement
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::{AnyRsStructOrEnumItemElement, TyKind};
 use rover_db::RoverDb;
-use rustc_hash::FxHashSet;
 use rover_syntax::generated::nodes::RsExpr;
+use rustc_hash::FxHashSet;
 
 /// The serialized form of a template setting, IntelliJ's JDOM `Element`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -192,7 +192,11 @@ impl RsPostfixTemplateExpressionCondition {
                 true,
                 true,
             );
-            type_name == rendered.chars().filter(|it| !it.is_whitespace()).collect::<String>()
+            type_name
+                == rendered
+                    .chars()
+                    .filter(|it| !it.is_whitespace())
+                    .collect::<String>()
         }
     }
 }

@@ -61,10 +61,10 @@ impl RsUnresolvedReferenceInspection {
         path.reference(db)?;
 
         let root_path_parent = path.root_path(db).parent(db);
-        if let Some(meta_item) = root_path_parent.and_then(|parent| parent.cast::<RsMetaItem>()) {
-            if !meta_item.is_macro_call(db) || !ProcMacroApplicationService::is_fully_enabled() {
-                return None;
-            }
+        if let Some(meta_item) = root_path_parent.and_then(|parent| parent.cast::<RsMetaItem>())
+            && (!meta_item.is_macro_call(db) || !ProcMacroApplicationService::is_fully_enabled())
+        {
+            return None;
         }
 
         if path.is_inside_doc_link(db) {
@@ -337,13 +337,14 @@ fn create_quick_fixes(
             fixes.push(Box::new(AutoImportFix::new(any_element, context.clone())));
         }
 
-        if context.type_ == AutoImportFixType::GeneralPath && candidates.len() == 1 {
-            if let Some(path) = element.psi().cast::<RsPath>() {
-                fixes.push(Box::new(QualifyPathFix::new(
-                    path,
-                    candidates[0].info.clone(),
-                )));
-            }
+        if context.type_ == AutoImportFixType::GeneralPath
+            && candidates.len() == 1
+            && let Some(path) = element.psi().cast::<RsPath>()
+        {
+            fixes.push(Box::new(QualifyPathFix::new(
+                path,
+                candidates[0].info.clone(),
+            )));
         }
     }
     fixes

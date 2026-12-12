@@ -52,15 +52,15 @@ impl RsWithMacrosInspectionVisitor for Visitor<'_, '_> {
             if let (Some(const_context), Some(path)) = (const_context, path_expr.path(db)) {
                 check_path_in_const_context(db, self.holder, &path, const_context);
             }
-        } else if let Some(path_type) = PsiNode::<RsPathType>::from_psi_node(psi) {
-            if let Some(path) = path_type.path(db) {
-                check_path_in_const_context(
-                    db,
-                    self.holder,
-                    &path,
-                    RsConstContextKind::ConstGenericArgument,
-                );
-            }
+        } else if let Some(path_type) = PsiNode::<RsPathType>::from_psi_node(psi)
+            && let Some(path) = path_type.path(db)
+        {
+            check_path_in_const_context(
+                db,
+                self.holder,
+                &path,
+                RsConstContextKind::ConstGenericArgument,
+            );
         }
     }
 }

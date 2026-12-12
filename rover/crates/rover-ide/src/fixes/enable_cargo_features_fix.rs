@@ -34,7 +34,11 @@ impl LocalQuickFix for EnableCargoFeaturesFix {
 
     fn apply(&self, ctx: &mut ActionContext<'_>) {
         if let Some(cargo_projects) = ctx.db.cargo_projects() {
-            cargo_projects.modify_features(&self.cargo_project, &self.features, FeatureState::Enabled);
+            cargo_projects.modify_features(
+                &self.cargo_project,
+                &self.features,
+                FeatureState::Enabled,
+            );
         }
     }
 }

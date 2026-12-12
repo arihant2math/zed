@@ -1,7 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/formatter/blocks/RsFmtBlock.kt
 
 use std::fmt;
-use std::sync::{Arc, OnceLock};
+use std::rc::Rc;
+use std::sync::OnceLock;
 
 use rover_base::text::TextRange;
 use rover_syntax::ast_traits::AstNode;
@@ -10,10 +11,10 @@ use rover_syntax::generated::nodes::RsExpr;
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxElement;
 
+use crate::formatter::RsFmtContext;
 use crate::formatter::blocks::{SharedBlock, SyntheticRsFmtBlock};
 use crate::formatter::impl_::*;
 use crate::formatter::{ASTBlock, RsFormattingModelBuilder};
-use crate::formatter::RsFmtContext;
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
 pub struct RsFmtBlock {
@@ -22,7 +23,7 @@ pub struct RsFmtBlock {
     indent: Option<Indent>,
     wrap: Option<Wrap>,
     pub ctx: RsFmtContext,
-    sub_blocks: OnceLock<Vec<Arc<dyn Block>>>,
+    sub_blocks: OnceLock<Vec<Rc<dyn Block>>>,
     is_incomplete: OnceLock<bool>,
 }
 
@@ -49,11 +50,11 @@ impl RsFmtBlock {
         &self.node
     }
 
-    fn cached_sub_blocks(&self) -> &[Arc<dyn Block>] {
+    fn cached_sub_blocks(&self) -> &[Rc<dyn Block>] {
         self.sub_blocks.get_or_init(|| self.build_children())
     }
 
-    fn build_children(&self) -> Vec<Arc<dyn Block>> {
+    fn build_children(&self) -> Vec<Rc<dyn Block>> {
         let node_kind = self.node.kind();
         let parent_node = self.node.as_node();
         let shared_alignment = if FN_DECLS.contains(node_kind) {
@@ -85,7 +86,7 @@ impl RsFmtBlock {
             None => Vec::new(),
         };
 
-        let children: Vec<Arc<dyn Block>> = children_nodes
+        let children: Vec<Rc<dyn Block>> = children_nodes
             .into_iter()
             .map(|child| {
                 if is_flat_block && child.is_block_delim(Some(&self.node)) {
@@ -103,8 +104,8 @@ impl RsFmtBlock {
                     None,
                     child_ctx,
                 );
-                let block: Arc<dyn ASTBlock> = Arc::from(block);
-                block as Arc<dyn Block>
+                let block: Rc<dyn ASTBlock> = Rc::from(block);
+                block as Rc<dyn Block>
             })
             .collect();
 
@@ -126,7 +127,7 @@ impl RsFmtBlock {
                 self.ctx.clone(),
             );
             let mut blocks = children[..dot_index].to_vec();
-            blocks.push(Arc::new(synthetic));
+            blocks.push(Rc::new(synthetic));
             return blocks;
         }
 
@@ -229,7 +230,9 @@ impl Block for RsFmtBlock {
     }
 
     fn is_incomplete(&self) -> bool {
-        *self.is_incomplete.get_or_init(|| is_incomplete_node(&self.node))
+        *self
+            .is_incomplete
+            .get_or_init(|| is_incomplete_node(&self.node))
     }
 
     fn is_leaf(&self) -> bool {

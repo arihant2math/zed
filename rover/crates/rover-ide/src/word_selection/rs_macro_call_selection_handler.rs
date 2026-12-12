@@ -32,7 +32,7 @@ impl ExtendWordSelectionHandler for RsMacroCallSelectionHandler {
         &self,
         db: &RoverDb,
         e: &SyntaxElement,
-        editor_text: &str,
+        _editor_text: &str,
         cursor_offset: TextSize,
     ) -> Option<Vec<TextRange>> {
         let element_in_expansion = match e {

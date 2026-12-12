@@ -43,9 +43,7 @@ impl RsCompletionProvider for RsSelfParameterCompletionProvider {
     fn element_pattern(&self) -> DbPsiPattern {
         let first_param = || {
             psi_element_of::<RsValueParameter>().with("isImplFirstParam", |element| {
-                element
-                    .as_node()
-                    .is_some_and(|param| is_first_param_without_self(param))
+                element.as_node().is_some_and(is_first_param_without_self)
             })
         };
         let pattern = RsPsiPattern::simple_path_pattern().with_parent(

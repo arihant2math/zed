@@ -75,7 +75,11 @@ impl EditorExtExt for Editor {
         match self.macro_expansion_context() {
             Some(context) => {
                 file_id == self.file_id()
-                    || Some(file_id) == context.original_file.as_file().and_then(|file| file.file_id())
+                    || Some(file_id)
+                        == context
+                            .original_file
+                            .as_file()
+                            .and_then(|file| file.file_id())
             }
             None => file_id == self.file_id(),
         }

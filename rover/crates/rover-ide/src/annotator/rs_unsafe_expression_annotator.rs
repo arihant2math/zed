@@ -9,7 +9,6 @@ use rover_core::psi::ext::{
     RsFunctionExt, RsMacroCallExt, RsMacroDefinitionBase, RsMethodCallExt, RsPathExt,
     RsReferenceElement, RsStructItemExt, RsStructKind, RsUnaryExprExt,
 };
-use rover_core::resolve::ref_::RsReference;
 use rover_core::types::consts::const_::{AssignmentOp, BinaryOperator};
 use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::ty::{AnyRsStructOrEnumItemElement, TyKind};
@@ -228,10 +227,10 @@ impl RsUnsafeExpressionAnnotator {
             return;
         };
 
-        if function.is_unsafe_to_call_from(db, element) {
-            if let Some(rs_expr) = element.cast::<RsExpr>() {
-                self.annotate_unsafe_call(db, &rs_expr, holder);
-            }
+        if function.is_unsafe_to_call_from(db, element)
+            && let Some(rs_expr) = element.cast::<RsExpr>()
+        {
+            self.annotate_unsafe_call(db, &rs_expr, holder);
         }
     }
 
@@ -429,8 +428,7 @@ fn add_unsafe_error(
     if let Some(fix) = AddUnsafeFix::create(db, &expr.upcast()) {
         fixes.push(Box::new(fix));
     }
-    let Some(builder) =
-        holder.new_annotation(db, expr, severity, Some(prepared.message()), fixes)
+    let Some(builder) = holder.new_annotation(db, expr, severity, Some(prepared.message()), fixes)
     else {
         return;
     };

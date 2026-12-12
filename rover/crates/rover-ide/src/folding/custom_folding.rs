@@ -211,12 +211,9 @@ impl CustomFoldingBuilder {
 
     fn default_provider(&mut self, text: &str) -> Option<CustomFoldingProvider> {
         if self.default_provider.is_none() {
-            self.default_provider = CustomFoldingProvider::ALL
-                .into_iter()
-                .filter(|provider| {
-                    provider.is_custom_region_start(text) || provider.is_custom_region_end(text)
-                })
-                .last();
+            self.default_provider = CustomFoldingProvider::ALL.into_iter().rfind(|provider| {
+                provider.is_custom_region_start(text) || provider.is_custom_region_end(text)
+            });
         }
         self.default_provider
     }

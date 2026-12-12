@@ -24,7 +24,9 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::annotator::rs_expression_annotator::calculate_missing_fields;
-use crate::fixes::add_remaining_arms_fix::{apply_and_reformat, commit_syntax_edit, reformat_ranges};
+use crate::fixes::add_remaining_arms_fix::{
+    apply_and_reformat, commit_syntax_edit, reformat_ranges,
+};
 use crate::framework::action::ActionContext;
 use crate::utils::rs_default_value_builder::RsDefaultValueBuilder;
 use crate::utils::template::EditorExtExt;
@@ -425,9 +427,7 @@ fn resolve_fields_owner(db: &RoverDb, path: Option<RsPath>) -> Option<AnyRsField
 fn field_name(db: &RoverDb, field: &AnyRsFieldDecl) -> Option<SmolStr> {
     match field {
         AnyRsFieldDecl::NamedFieldDecl(field) => RsNamedElement::name(field, db),
-        AnyRsFieldDecl::TupleFieldDecl(field) => {
-            RsTupleFieldDeclExt::name(field, db).map(SmolStr::from)
-        }
+        AnyRsFieldDecl::TupleFieldDecl(field) => RsTupleFieldDeclExt::name(field, db),
     }
 }
 
@@ -460,12 +460,15 @@ fn iter_siblings(
     first: SyntaxElement,
     next: fn(&SyntaxElement) -> Option<SyntaxElement>,
 ) -> impl Iterator<Item = SyntaxElement> {
-    std::iter::successors(Some(first), move |element| next(element))
+    std::iter::successors(Some(first), next)
 }
 
 /// The node of type `N` starting at `start` in the current tree of the file.
 fn node_at<N: AstNode>(db: &RoverDb, file_id: FileId, start: TextSize) -> Option<N> {
-    let token = db.rust_syntax(file_id)?.token_at_offset(start).right_biased()?;
+    let token = db
+        .rust_syntax(file_id)?
+        .token_at_offset(start)
+        .right_biased()?;
     token
         .parent_ancestors()
         .filter(|node| node.text_range().start() == start)

@@ -4,7 +4,7 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::bundle::RsBundle;
 use rover_core::lang_core::rs_psi_pattern::RsPsiPattern;
-use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::psi::ext::RsLitExprExt as _;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;

@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/AddStructFieldsLiteralIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::PsiElementSyntaxElementExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
@@ -41,7 +41,7 @@ impl RsElementBaseIntentionAction for AddStructFieldsLiteralIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<AddStructFieldsLiteralIntentionContext> {
         if element.kind() != SyntaxKind::DOTDOT.raw() {

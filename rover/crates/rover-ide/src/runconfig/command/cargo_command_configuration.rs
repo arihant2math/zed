@@ -179,8 +179,6 @@ impl CargoCommandConfiguration {
             CleanConfiguration::Err(error) => return Err(error.into()),
         };
 
-        // TODO: remove when `ElevationService` supports error stream redirection
-        // https://github.com/intellij-rust/intellij-rust/issues/7320
         if self.with_sudo && self.show_test_tool_window(db, &config.cmd) {
             let key = if cfg!(windows) {
                 "notification.run.tests.as.root.windows"
@@ -200,21 +198,14 @@ impl CargoCommandConfiguration {
         _db: &RoverDb,
         command_line: &CargoCommandLine,
     ) -> bool {
-        if !CargoTestRunState::is_test_tool_window_enabled() {
-            false
-        } else if !matches!(command_line.command.as_str(), "test" | "bench") {
-            false
-        } else if command_line
-            .additional_arguments
-            .iter()
-            .any(|it| it == "--nocapture")
-        {
-            false
-        } else if TEST_NOCAPTURE_ENABLED.load(Ordering::Relaxed) {
-            false
-        } else {
-            !self.has_remote_target()
-        }
+        CargoTestRunState::is_test_tool_window_enabled()
+            && matches!(command_line.command.as_str(), "test" | "bench")
+            && !command_line
+                .additional_arguments
+                .iter()
+                .any(|it| it == "--nocapture")
+            && !TEST_NOCAPTURE_ENABLED.load(Ordering::Relaxed)
+            && !self.has_remote_target()
     }
 
     pub fn clean(&self, db: &RoverDb) -> CleanConfiguration {

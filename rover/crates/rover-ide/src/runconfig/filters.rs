@@ -24,12 +24,7 @@ use rover_db::RoverDb;
 pub trait Filter: Send + Sync {
     /// `line` includes its line separator, `entire_length` is the length of the console text up to
     /// and including `line`.
-    fn apply_filter(
-        &self,
-        db: &RoverDb,
-        line: &str,
-        entire_length: usize,
-    ) -> Option<FilterResult>;
+    fn apply_filter(&self, db: &RoverDb, line: &str, entire_length: usize) -> Option<FilterResult>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -20,6 +20,7 @@ impl RsEnterHandler {
     /// Whether Enter at the caret of `editor` may be handled in the file of `editor` by the next
     /// handler of the chain.
     pub fn is_enabled_for_caret(&self, db: &RoverDb, editor: &Editor) -> bool {
-        !RsFile::from_file_id(db, editor.file_id()).is_some_and(|file| file.is_doctest_injection(db))
+        !RsFile::from_file_id(db, editor.file_id())
+            .is_some_and(|file| file.is_doctest_injection(db))
     }
 }

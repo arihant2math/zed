@@ -163,7 +163,7 @@ impl RsCommenter {
         selection_start: TextSize,
         selection_end: TextSize,
         document: &Document,
-        data: &CommentHolder,
+        _data: &CommentHolder,
     ) -> Option<TextRange> {
         block_comment_range_in(
             document.text(),
@@ -179,7 +179,7 @@ impl RsCommenter {
         start_offset: TextSize,
         end_offset: TextSize,
         document: &mut Document,
-        data: Option<&CommentHolder>,
+        _data: Option<&CommentHolder>,
     ) -> TextRange {
         let prefix = self.block_comment_prefix();
         let suffix = self.block_comment_suffix();
@@ -200,7 +200,7 @@ impl RsCommenter {
         start_offset: TextSize,
         end_offset: TextSize,
         document: &mut Document,
-        data: Option<&CommentHolder>,
+        _data: Option<&CommentHolder>,
     ) {
         let prefix = self.block_comment_prefix();
         let suffix = self.block_comment_suffix();

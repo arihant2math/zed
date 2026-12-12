@@ -122,7 +122,7 @@ impl RsElementBaseIntentionAction for FlattenUseStatementsIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<FlattenUseStatementsIntentionContext> {
         let use_group_on_cursor = element.parent_ancestors().find_map(RsUseGroup::cast)?;

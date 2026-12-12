@@ -3,8 +3,8 @@
 use rover_core::macros::rs_expanded_element::RsExpandedElement;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
 use rover_core::psi::ext::{
-    RsAbstractableExt, RsAbstractableOwner, RsFunctionExt, RsGenericDeclarationExt,
-    RsNamedElement, RsUnsafetyOwner, RsVisibilityOwner,
+    RsAbstractableExt, RsAbstractableOwner, RsFunctionExt, RsGenericDeclarationExt, RsNamedElement,
+    RsUnsafetyOwner, RsVisibilityOwner,
 };
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ExtensionsRsTypeReferenceExt;

@@ -22,12 +22,7 @@ impl RsDbgFilter {
 }
 
 impl Filter for RsDbgFilter {
-    fn apply_filter(
-        &self,
-        db: &RoverDb,
-        line: &str,
-        entire_length: usize,
-    ) -> Option<FilterResult> {
+    fn apply_filter(&self, db: &RoverDb, line: &str, entire_length: usize) -> Option<FilterResult> {
         self.inner.apply_filter(db, line, entire_length)
     }
 }

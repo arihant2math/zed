@@ -106,6 +106,11 @@ impl RsChainMethodTypeHintsProvider {
     }
 }
 
+type LookupAndIteratorTrait<'db> = (
+    Option<ImplLookup<'db>>,
+    Option<BoundElement<PsiNode<RsTraitItem>>>,
+);
+
 /// Collects the method chain hints of one file, element by element.
 pub struct RsChainMethodTypeHintsCollector<'db> {
     db: &'db RoverDb,
@@ -114,10 +119,7 @@ pub struct RsChainMethodTypeHintsCollector<'db> {
     settings: RsChainMethodTypeHintsProviderSettings,
     type_hints_factory: RsTypeHintsPresentationFactory<'db>,
     /// The lookup and the `Iterator` trait of the file, computed on the first method chain.
-    lookup_and_iterator_trait: OnceCell<(
-        Option<ImplLookup<'db>>,
-        Option<BoundElement<PsiNode<RsTraitItem>>>,
-    )>,
+    lookup_and_iterator_trait: OnceCell<LookupAndIteratorTrait<'db>>,
     sink: Vec<InlayHint>,
 }
 

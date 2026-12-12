@@ -152,8 +152,12 @@ fn line_indent(
     options: &IndentOptions,
 ) -> String {
     let first = shift_forward(text, line_start);
-    closing_bracket_indent(root, text, first)
-        .unwrap_or_else(|| render_indent(options, model.indent_for_new_line_at(text_offset(line_start))))
+    closing_bracket_indent(root, text, first).unwrap_or_else(|| {
+        render_indent(
+            options,
+            model.indent_for_new_line_at(text_offset(line_start)),
+        )
+    })
 }
 
 /// The indent of the line a closing bracket at `offset` starts the line with: the one of the
@@ -168,7 +172,9 @@ fn closing_bracket_indent(root: &SyntaxNode, text: &str, offset: usize) -> Optio
     }
     let opener = token.parent()?.first_token()?;
     let opener_start = u32::from(opener.text_range().start()) as usize;
-    let line_start = text[..opener_start].rfind('\n').map_or(0, |index| index + 1);
+    let line_start = text[..opener_start]
+        .rfind('\n')
+        .map_or(0, |index| index + 1);
     Some(text[line_start..shift_forward(text, line_start)].to_owned())
 }
 
@@ -176,7 +182,10 @@ fn render_indent(options: &IndentOptions, indent: IndentData) -> String {
     let indent_spaces = indent.indent_spaces.max(0);
     let (tabs, spaces) = if options.use_tab_character {
         let tab_size = options.tab_size.max(1) as i32;
-        (indent_spaces / tab_size, indent_spaces % tab_size + indent.spaces)
+        (
+            indent_spaces / tab_size,
+            indent_spaces % tab_size + indent.spaces,
+        )
     } else {
         (0, indent_spaces + indent.spaces)
     };

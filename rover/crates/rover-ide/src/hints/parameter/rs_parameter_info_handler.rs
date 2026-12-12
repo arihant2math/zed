@@ -46,7 +46,7 @@ impl RsAsyncParameterInfoHandler for RsParameterInfoHandler {
         db: &RoverDb,
         parameter_owner: &PsiNode<RsValueArgumentList>,
         offset: TextSize,
-        objects_to_view: &[RsArgumentsDescription],
+        _objects_to_view: &[RsArgumentsDescription],
     ) -> Option<usize> {
         if parameter_owner.start_offset() == offset {
             None

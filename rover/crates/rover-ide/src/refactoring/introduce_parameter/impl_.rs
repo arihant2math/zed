@@ -29,9 +29,8 @@ use super::ui::show_enclosing_functions_chooser;
 use crate::framework::editor::{InlineTemplate, RangeMarker, TemplateExpression, TemplateSegment};
 use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::{
-    ExtraxtExpressionUtilsExt, RsNameSuggestionsRsExprExt, find_occurrences_with_parent,
-    move_editor_to_name_element, show_error_message_for_extract_parameter,
-    show_occurrences_chooser,
+    RsNameSuggestionsRsExprExt, find_occurrences_with_parent, move_editor_to_name_element,
+    show_error_message_for_extract_parameter, show_occurrences_chooser,
 };
 
 const NEW_PARAMETER_VARIABLE: &str = "PARAMETER";

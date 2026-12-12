@@ -148,10 +148,10 @@ impl RsTrailingCommaFormatProcessor {
             }
             let offset = element.text_range().end();
             if !line_breaks.contains_line_break(element.text_range()) {
-                if remove_trailing_comma_in_single_line_list(&comma_list, &element, &mut editor) {
+                if remove_trailing_comma_in_single_line_list(comma_list, &element, &mut editor) {
                     helper.update_result_range(offset, 1, 0);
                 }
-            } else if add_trailing_comma_in_multiline_list(&comma_list, &element, &mut editor) {
+            } else if add_trailing_comma_in_multiline_list(comma_list, &element, &mut editor) {
                 helper.update_result_range(offset, 0, 1);
             }
         }

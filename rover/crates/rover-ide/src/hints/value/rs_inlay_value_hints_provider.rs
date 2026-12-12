@@ -114,12 +114,11 @@ impl RsInlayValueHintsProvider {
             .filter(intersects)
             .collect();
         while let Some(node) = pending.pop() {
-            let visit_children = match AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(
-                node.clone(),
-            ))) {
-                Some(element) => self.collect_element(db, &element, settings, &mut hints),
-                None => true,
-            };
+            let visit_children =
+                match AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(node.clone()))) {
+                    Some(element) => self.collect_element(db, &element, settings, &mut hints),
+                    None => true,
+                };
             if visit_children {
                 let children: Vec<_> = node.children().filter(intersects).collect();
                 pending.extend(children.into_iter().rev());

@@ -1,9 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/docs/RsDocumentationProvider.kt
 
 use std::cell::RefCell;
-use std::sync::LazyLock;
 
-use parking_lot::RwLock;
 use rover_base::openapiext::Testmark;
 use rover_base::openapiext::utils::UtilsStringExt;
 use rover_base::stdext::collections::CollectionsIteratorExt;
@@ -504,28 +502,18 @@ impl RsDocumentationProviderTestmarks {
     pub const NON_DEPENDENCY: Testmark = Testmark::new("NonDependency");
 }
 
-pub const EXTERNAL_DOCUMENTATION_URL_SETTING_KEY: &str = "org.rust.external.doc.url";
-
 const DEFAULT_EXTERNAL_DOCUMENTATION_URL: &str = "https://docs.rs/";
-
-static EXTERNAL_DOCUMENTATION_URL: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(DEFAULT_EXTERNAL_DOCUMENTATION_URL.to_owned()));
 
 thread_local! {
     static EXTERNAL_DOCUMENTATION_URL_OVERRIDE: RefCell<Option<String>> =
         const { RefCell::new(None) };
 }
 
-/// Sets the advanced setting [`EXTERNAL_DOCUMENTATION_URL_SETTING_KEY`].
-pub fn set_external_documentation_url(url: String) {
-    *EXTERNAL_DOCUMENTATION_URL.write() = url;
-}
-
 /// Returns the base URL used for creating external code and crate documentation links.
 pub fn get_external_documentation_base_url() -> String {
     let url = EXTERNAL_DOCUMENTATION_URL_OVERRIDE
         .with_borrow(Clone::clone)
-        .unwrap_or_else(|| EXTERNAL_DOCUMENTATION_URL.read().clone());
+        .unwrap_or_else(|| DEFAULT_EXTERNAL_DOCUMENTATION_URL.to_owned());
     if url.ends_with('/') {
         url
     } else {
@@ -779,13 +767,12 @@ fn documentation_text(db: &RoverDb, where_preds: &[PsiNode<RsWherePred>]) -> Vec
             if let Some(bounds) = predicate.syntax_node(db).lifetime_param_bounds() {
                 PsiNode::new(bounds).generate(db, &mut buffer);
             }
-        } else if let Some(type_reference) = predicate.type_reference(db) {
+        } else {
+            let type_reference = predicate.type_reference(db)?;
             type_reference.generate(db, &mut buffer);
             if let Some(bounds) = predicate.type_param_bounds(db) {
                 bounds.generate(db, &mut buffer);
             }
-        } else {
-            return None;
         }
         Some(format!("&nbsp;&nbsp;&nbsp;&nbsp;{buffer},"))
     });

@@ -26,7 +26,7 @@ impl RsReadWriteAccessDetector {
     pub fn get_reference_access(
         &self,
         db: &RoverDb,
-        referenced_element: &PsiNode<RsNode>,
+        _referenced_element: &PsiNode<RsNode>,
         reference: &dyn RsReference,
     ) -> ReadWriteAccess {
         self.get_expression_access(db, &reference.element().psi())
@@ -82,7 +82,7 @@ impl RsReadWriteAccessDetector {
         }
     }
 
-    pub fn is_declaration_write_access(&self, element: &PsiNode<RsNode>) -> bool {
+    pub fn is_declaration_write_access(&self, _element: &PsiNode<RsNode>) -> bool {
         false
     }
 }

@@ -25,7 +25,6 @@ use crate::utils::template::EditorExtExt;
 /// user edit them.
 #[derive(Debug, Clone)]
 pub struct AddGenericArguments {
-    declaration: AnyRsGenericDeclaration,
     element: AnyRsMethodOrPath,
     arguments_name: &'static str,
 }
@@ -38,7 +37,6 @@ impl AddGenericArguments {
     ) -> AddGenericArguments {
         let arguments_name = AddGenericArguments::arguments_name(db, &declaration);
         AddGenericArguments {
-            declaration,
             element,
             arguments_name,
         }

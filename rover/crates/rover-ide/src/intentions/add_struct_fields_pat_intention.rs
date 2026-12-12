@@ -38,7 +38,7 @@ impl RsElementBaseIntentionAction for AddStructFieldsPatIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<AddStructFieldsPatIntentionContext> {
         if element.kind() != SyntaxKind::DOTDOT.raw() {

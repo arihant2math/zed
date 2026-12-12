@@ -1012,6 +1012,7 @@ fn filter_assoc_types<'a>(
 
 /// Filters the associated items by the trait bounds of their impls, evaluated for the receiver
 /// type.
+#[allow(clippy::mutable_key_type)]
 fn filter_path_completion_variants_by_trait_bounds<'a, 'db: 'a>(
     processor: Box<RsResolveProcessor<'a>>,
     lookup: &ImplLookup<'db>,
@@ -1040,6 +1041,7 @@ fn filter_path_completion_variants_by_trait_bounds<'a, 'db: 'a>(
     })
 }
 
+#[allow(clippy::mutable_key_type)]
 fn filter_method_completion_variants_by_trait_bounds<'a, 'db: 'a>(
     lookup: &ImplLookup<'db>,
     receiver: &Ty,
@@ -1405,13 +1407,13 @@ impl InsertHandler for EnumVariantInsertHandler {
         );
 
         // Escape the enum name if needed
-        if !RsNamesValidator::is_identifier(&self.enum_name) && can_be_escaped(&self.enum_name) {
-            if let Err(error) = context
+        if !RsNamesValidator::is_identifier(&self.enum_name)
+            && can_be_escaped(&self.enum_name)
+            && let Err(error) = context
                 .editor
                 .insert_string(enum_start_offset, RS_RAW_PREFIX)
-            {
-                tracing::error!("failed to escape the enum name: {error}");
-            }
+        {
+            tracing::error!("failed to escape the enum name: {error}");
         }
 
         if let Some(candidate) = &self.candidate {

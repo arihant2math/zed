@@ -48,7 +48,7 @@ impl RsFmtContext {
 
     pub fn create(settings: &CodeStyleSettings) -> RsFmtContext {
         let common_settings = settings.common_settings().clone();
-        let rust_settings = settings.rust().clone();
+        let rust_settings = *settings.rust();
         let spacing_builder = create_spacing_builder(&common_settings, &rust_settings);
         RsFmtContext::new(
             common_settings,

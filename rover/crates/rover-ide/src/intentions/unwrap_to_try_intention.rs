@@ -33,7 +33,7 @@ impl RsElementBaseIntentionAction for UnwrapToTryIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<PsiNode<RsMethodCall>> {
         let method_call = PsiNode::new(element.parent_ancestors().find_map(RsMethodCall::cast)?);

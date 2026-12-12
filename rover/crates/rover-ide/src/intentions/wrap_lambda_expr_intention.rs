@@ -44,7 +44,7 @@ impl RsElementBaseIntentionAction for WrapLambdaExprIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<PsiNode<RsExpr>> {
         let lambda_expr = element.parent_ancestors().find_map(RsLambdaExpr::cast)?;

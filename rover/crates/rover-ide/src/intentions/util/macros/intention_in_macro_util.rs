@@ -378,20 +378,21 @@ impl IntentionInMacroUtil {
         let broken = session
             .as_ref()
             .is_none_or(|session| session.context.broken);
-        if action_result && !broken {
-            if let Some(session) = &mut session {
-                let state = match &editors {
-                    OriginalEditor::Copy(editor) => Some(CopyEditorState::of(&editor.editor)),
-                    OriginalEditor::Headless(_) => None,
-                };
-                Self::finish_context(
-                    db,
-                    &mut session.context,
-                    session.initial_mapped_offset,
-                    state,
-                    editors.original_mut(),
-                );
-            }
+        if action_result
+            && !broken
+            && let Some(session) = &mut session
+        {
+            let state = match &editors {
+                OriginalEditor::Copy(editor) => Some(CopyEditorState::of(&editor.editor)),
+                OriginalEditor::Headless(_) => None,
+            };
+            Self::finish_context(
+                db,
+                &mut session.context,
+                session.initial_mapped_offset,
+                state,
+                editors.original_mut(),
+            );
         }
         drop(session);
         drop(guard);
@@ -407,13 +408,15 @@ impl IntentionInMacroUtil {
             Self::restore_original_editor(&mut original_editor_slot, original);
         }
 
-        if action_result && broken && !original_file.is_intention_preview_element(db) {
-            if let Some(editor) = &mut original_editor_slot {
-                editor.show_error_hint(RsBundle::message(
+        if action_result
+            && broken
+            && !original_file.is_intention_preview_element(db)
+            && let Some(editor) = &mut original_editor_slot
+        {
+            editor.show_error_hint(RsBundle::message(
                     "hint.text.some.elements.that.action.going.to.change.exist.only.in.macro.expansion.so.cannot.be.changed.by.action",
                     &[],
                 ));
-            }
         }
     }
 

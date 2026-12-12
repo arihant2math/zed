@@ -7,12 +7,12 @@ use rover_core::psi::ext::{RsMatchExprExt, RsStmtRsExprStmtExt};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsBlock, RsBlockExpr, RsExpr, RsExprStmt, RsIfExpr, RsMatchArm, RsMatchExpr, RsRetExpr, RsStmt,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::generated::SyntaxKind;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::{HighlightSeverity, shift_into_element};
@@ -107,7 +107,10 @@ fn register(
         db,
         expr,
         range,
-        RsBundle::message("inspection.message.return.can.be.lifted.out", &[&keyword_name]),
+        RsBundle::message(
+            "inspection.message.return.can.be.lifted.out",
+            &[&keyword_name],
+        ),
         vec![Box::new(LiftReturnOutFix {
             element: expr.clone(),
             keyword: keyword_name,

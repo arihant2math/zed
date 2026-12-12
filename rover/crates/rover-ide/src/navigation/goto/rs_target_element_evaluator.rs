@@ -81,14 +81,13 @@ impl RsTargetElementEvaluator {
         } else {
             let receiver = if let Some(method_call) = element.cast::<PsiNode<RsMethodCall>>() {
                 method_call.parent_dot_expr(db).expr(db)?.type_(db)
-            } else if let Some(binary_op) = element.cast::<PsiNode<RsBinaryOp>>() {
+            } else {
+                let binary_op = element.cast::<PsiNode<RsBinaryOp>>()?;
                 binary_op
                     .parent(db)?
                     .cast::<RsBinaryExpr>()?
                     .left(db)?
                     .type_(db)
-            } else {
-                return None;
             };
             match receiver.kind() {
                 TyKind::Adt(adt) => adt.item.clone(),

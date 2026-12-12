@@ -475,7 +475,7 @@ fn reindent_members(factory: &RsPsiFactory, members: &RsMembers, indent: &str) -
 fn select_target(db: &RoverDb, member: &SyntaxNode) -> Option<TextRange> {
     let target = match member.kind() {
         kind if kind == SyntaxKind::FUNCTION.raw() => {
-            let block = member.children().find_map(|it| RsBlock::cast(it))?;
+            let block = member.children().find_map(RsBlock::cast)?;
             PsiNode::new(block).syntax_tail_stmt(db)?.syntax(db)
         }
         kind if kind == SyntaxKind::TYPE_ALIAS.raw() => RsTypeAlias::cast(member.clone())?
@@ -606,8 +606,10 @@ fn format_layout(
                 && slot.element.kind() != SyntaxKind::RBRACE.raw()
         })
         .count();
-    let is_one_line =
-        member_count <= 1 && layout.iter().all(|slot| !slot.element.text().contains('\n'));
+    let is_one_line = member_count <= 1
+        && layout
+            .iter()
+            .all(|slot| !slot.element.text().contains('\n'));
     let mut changes = Vec::new();
     let mut run: Vec<Slot> = Vec::new();
     let mut prev_is_new = false;

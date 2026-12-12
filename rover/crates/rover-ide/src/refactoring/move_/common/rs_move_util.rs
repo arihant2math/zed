@@ -5,8 +5,8 @@ use rover_core::psi::element::{
     AnyRsElement, AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
 use rover_core::psi::ext::{
-    AnyRsFieldDecl, AnyRsItemsOwner, AnyRsQualifiedNamedElement, PathKind, RsElementExt, RsMod, RsModExt, RsPathExt,
-    RsQualifiedNamedElement, RsQualifiedNamedElementExt, RsReferenceElement,
+    AnyRsFieldDecl, AnyRsItemsOwner, AnyRsQualifiedNamedElement, PathKind, RsElementExt, RsMod,
+    RsModExt, RsPathExt, RsQualifiedNamedElement, RsQualifiedNamedElementExt, RsReferenceElement,
     RsReferenceElementBase, RsVisibilityRsVisibleExt, common_parent_mod,
 };
 use rover_core::psi::rs_code_fragment_factory::{RsCodeFragmentFactory, TMP_MOD_NAME};
@@ -284,7 +284,7 @@ impl RsMoveUtil {
             AnyRsElement::PatIdent(_) => {
                 let context = path_original
                     .context(db)
-                    .and_then(|context| AnyRsElement::from_psi_node(context))
+                    .and_then(AnyRsElement::from_psi_node)
                     .unwrap_or_else(|| path_original.clone());
                 code_fragment_factory.create_path(
                     &path_original.text(db),
@@ -325,7 +325,7 @@ impl RsMoveUtil {
 
         let context = path
             .context(db)
-            .and_then(|context| AnyRsElement::from_psi_node(context))
+            .and_then(AnyRsElement::from_psi_node)
             .or_else(|| AnyRsElement::from_psi_node(path.psi()));
         context
             .and_then(|context| {

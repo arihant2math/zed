@@ -89,7 +89,10 @@ pub static RUSTC_LINTS: &[Lint] = &[
     Lint::new("let_underscore_lock", false),
     Lint::new("long_running_const_eval", false),
     Lint::new("lossy_provenance_casts", false),
-    Lint::new("macro_expanded_macro_exports_accessed_by_absolute_paths", false),
+    Lint::new(
+        "macro_expanded_macro_exports_accessed_by_absolute_paths",
+        false,
+    ),
     Lint::new("macro_use_extern_crate", false),
     Lint::new("map_unit_fn", false),
     Lint::new("meta_variable_misuse", false),

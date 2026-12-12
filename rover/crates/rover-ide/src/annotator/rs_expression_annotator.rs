@@ -339,8 +339,6 @@ pub fn calculate_missing_fields(
 fn field_name(db: &RoverDb, field: &AnyRsFieldDecl) -> Option<SmolStr> {
     match field {
         AnyRsFieldDecl::NamedFieldDecl(field) => RsNamedElement::name(field, db),
-        AnyRsFieldDecl::TupleFieldDecl(field) => {
-            RsTupleFieldDeclExt::name(field, db).map(SmolStr::from)
-        }
+        AnyRsFieldDecl::TupleFieldDecl(field) => RsTupleFieldDeclExt::name(field, db),
     }
 }

@@ -29,6 +29,7 @@ pub enum RsGenericTemplate {
     CargoLibraryTemplate,
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RsCustomTemplate {
     ProcMacroTemplate,

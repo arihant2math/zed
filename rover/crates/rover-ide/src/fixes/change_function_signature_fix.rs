@@ -7,7 +7,6 @@ use rover_core::presentation::type_rendering::TypeRenderingExt;
 use rover_core::psi::element::{PsiElement, PsiNode};
 use rover_core::psi::ext::{RsFunctionExt, RsNamedElement, RsReferenceElement};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
-use rover_core::resolve::ref_::rs_reference::RsReference;
 use rover_core::types::extensions::{
     ExtensionsPsiElementExt, ExtensionsRsElementExt, ExtensionsRsExprExt,
     ExtensionsRsTypeReferenceExt,
@@ -358,10 +357,10 @@ impl RsQuickFixBase for ChangeFunctionSignatureFix {
             }
         }
 
-        let ui = match ctx.ui.as_mut() {
-            Some(ui) => Some(&mut **ui as &mut dyn RefactoringUi),
-            None => None,
-        };
+        let ui = ctx
+            .ui
+            .as_mut()
+            .map(|ui| &mut **ui as &mut dyn RefactoringUi);
         if let Err(error) = run_change_signature_refactoring(db, &mut ctx.transaction, ui, config) {
             tracing::warn!("failed to change the signature of a function: {error:?}");
         }

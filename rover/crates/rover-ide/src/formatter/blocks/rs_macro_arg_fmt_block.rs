@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/formatter/blocks/RsMacroArgFmtBlock.kt
 
-use std::sync::{Arc, OnceLock};
+use std::rc::Rc;
+use std::sync::OnceLock;
 
 use rover_base::text::TextRange;
 use rover_syntax::generated::syntax_kind::SyntaxKind::{self, *};
@@ -9,9 +10,9 @@ use rover_syntax::literal::MacroBraces;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_set::TokenSet;
 
+use crate::formatter::RsFmtContext;
 use crate::formatter::blocks::{SharedBlock, is_incomplete_node};
 use crate::formatter::impl_::UtilsAstNodeExt;
-use crate::formatter::RsFmtContext;
 use crate::formatter::{ASTBlock, RsFormattingModelBuilder};
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
@@ -29,7 +30,7 @@ pub struct RsMacroArgFmtBlock {
     indent: Option<Indent>,
     wrap: Option<Wrap>,
     pub ctx: RsFmtContext,
-    sub_blocks: OnceLock<Vec<Arc<dyn Block>>>,
+    sub_blocks: OnceLock<Vec<Rc<dyn Block>>>,
     is_incomplete: OnceLock<bool>,
 }
 
@@ -56,11 +57,11 @@ impl RsMacroArgFmtBlock {
         &self.node
     }
 
-    fn cached_sub_blocks(&self) -> &[Arc<dyn Block>] {
+    fn cached_sub_blocks(&self) -> &[Rc<dyn Block>] {
         self.sub_blocks.get_or_init(|| self.build_children())
     }
 
-    fn build_children(&self) -> Vec<Arc<dyn Block>> {
+    fn build_children(&self) -> Vec<Rc<dyn Block>> {
         let Some(node) = self.node.as_node() else {
             return Vec::new();
         };
@@ -68,14 +69,14 @@ impl RsMacroArgFmtBlock {
             .filter(|child| !child.is_whitespace_or_empty())
             .map(|child| {
                 let indent = self.compute_indent_for_child(&child);
-                let block: Arc<dyn ASTBlock> = Arc::from(RsFormattingModelBuilder::create_block(
+                let block: Rc<dyn ASTBlock> = Rc::from(RsFormattingModelBuilder::create_block(
                     child,
                     None,
                     indent,
                     None,
                     self.ctx.clone(),
                 ));
-                block as Arc<dyn Block>
+                block as Rc<dyn Block>
             })
             .collect()
     }
@@ -147,7 +148,9 @@ impl Block for RsMacroArgFmtBlock {
     }
 
     fn is_incomplete(&self) -> bool {
-        *self.is_incomplete.get_or_init(|| is_incomplete_node(&self.node))
+        *self
+            .is_incomplete
+            .get_or_init(|| is_incomplete_node(&self.node))
     }
 
     fn is_leaf(&self) -> bool {

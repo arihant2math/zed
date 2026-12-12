@@ -67,7 +67,7 @@ impl RsAsyncParameterInfoHandler for RsGenericParameterInfoHandler {
         db: &RoverDb,
         parameter_owner: &PsiNode<RsTypeArgumentList>,
         offset: TextSize,
-        objects_to_view: &[HintLine],
+        _objects_to_view: &[HintLine],
     ) -> Option<usize> {
         Some(get_current_parameter_index(
             db,

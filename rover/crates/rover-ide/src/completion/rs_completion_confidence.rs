@@ -45,7 +45,7 @@ impl RsCompletionConfidence {
         );
         let text_before_caret = text
             .get(..offset_in_element.min(text.len()))
-            .unwrap_or(&text);
+            .unwrap_or(text);
         let starts_lowercase = text.chars().next().is_some_and(char::is_lowercase);
         (starts_lowercase && !"mu".starts_with(text_before_caret)).then_some(true)
     }

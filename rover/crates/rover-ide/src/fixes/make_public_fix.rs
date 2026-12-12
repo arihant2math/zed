@@ -5,10 +5,10 @@ use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_db::RoverDb;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
+use crate::framework::action::ActionContext;
 use crate::intentions::visibility::change_visibility_intention::{
     AnyRsVisibilityOwner, is_valid_visibility_owner, make_public,
 };
-use crate::framework::action::ActionContext;
 
 /// Makes an item public, or `pub(crate)` if the use is within the same crate.
 #[derive(Debug, Clone)]
@@ -19,7 +19,11 @@ pub struct MakePublicFix {
 }
 
 impl MakePublicFix {
-    fn new(element: PsiNode<RsNode>, element_name: Option<&str>, within_one_crate: bool) -> MakePublicFix {
+    fn new(
+        element: PsiNode<RsNode>,
+        element_name: Option<&str>,
+        within_one_crate: bool,
+    ) -> MakePublicFix {
         let text = RsBundle::message("intention.name.make.public", &[&element_name.unwrap_or("")]);
         MakePublicFix {
             element,
@@ -39,7 +43,11 @@ impl MakePublicFix {
         if !is_valid_visibility_owner(db, &owner) {
             return None;
         }
-        Some(MakePublicFix::new(visible.clone(), element_name, crate_restricted))
+        Some(MakePublicFix::new(
+            visible.clone(),
+            element_name,
+            crate_restricted,
+        ))
     }
 }
 

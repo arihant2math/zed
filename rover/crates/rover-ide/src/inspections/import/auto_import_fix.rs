@@ -16,7 +16,6 @@ use rover_core::psi::ext::{
     PathResolveStatus, RsNameIdentifierOwner, RsPathExt, RsReferenceElement, RsReferenceElementBase,
 };
 use rover_core::resolve::impl_lookup::TraitImplSource;
-use rover_core::resolve::ref_::RsReference;
 use rover_core::types::extensions::ExtensionsPsiElementExt;
 use rover_core::types::infer::{ResolvedPathKind, RsInferenceData};
 use rover_db::RoverDb;

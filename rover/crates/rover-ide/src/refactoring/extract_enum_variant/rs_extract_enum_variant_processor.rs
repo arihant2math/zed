@@ -544,10 +544,10 @@ impl VariantElement {
             }
             VariantElementKind::Struct(_) => {
                 let parent = element.parent()?;
-                if let Some(pattern) = RsPatStruct::cast(parent.clone()) {
-                    if pattern.path().is_some_and(|path| path.syntax() == element) {
-                        return Some(Self::replace_struct_pattern(&pattern, name));
-                    }
+                if let Some(pattern) = RsPatStruct::cast(parent.clone())
+                    && pattern.path().is_some_and(|path| path.syntax() == element)
+                {
+                    return Some(Self::replace_struct_pattern(&pattern, name));
                 }
                 let literal = RsStructLiteral::cast(parent).filter(|literal| {
                     literal.path().is_some_and(|path| path.syntax() == element)

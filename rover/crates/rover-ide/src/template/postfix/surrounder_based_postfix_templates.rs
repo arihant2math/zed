@@ -109,6 +109,12 @@ macro_rules! surround_postfix_template {
             }
         }
 
+        impl Default for $name {
+            fn default() -> $name {
+                $name::new()
+            }
+        }
+
         impl PostfixTemplateWithExpressionSelector for $name {
             fn presentable_name(&self) -> &str {
                 $key

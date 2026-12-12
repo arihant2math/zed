@@ -327,6 +327,7 @@ impl SuggestedRefactoringState {
 }
 
 /// A refactoring detected for a [`SuggestedRefactoringState`].
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum SuggestedRefactoringData {
     Rename(SuggestedRenameData),
@@ -562,7 +563,12 @@ pub trait SuggestedRefactoringStateChanges: Send + Sync {
                     .new_signature
                     .parameter_by_name(&parameter.name)
                     .map(|it| it.id)
-                    .or_else(|| prev_state.disappeared_parameters.get(&parameter.name).copied())
+                    .or_else(|| {
+                        prev_state
+                            .disappeared_parameters
+                            .get(&parameter.name)
+                            .copied()
+                    })
             })
             .collect();
 
@@ -662,6 +668,9 @@ pub enum TextFragment {
     },
 }
 
+/// Appends the fragments of a parameter, given its counterpart in the other signature.
+type ParameterBuilder<'a> = dyn FnMut(&mut Vec<TextFragment>, &Parameter, Option<&Parameter>) + 'a;
+
 impl TextFragment {
     pub fn leaf(text: impl Into<String>) -> TextFragment {
         TextFragment::Leaf {
@@ -712,7 +721,7 @@ pub trait SignaturePresentationBuilder {
         prefix: &str,
         suffix: &str,
         parameters: &[Parameter],
-        parameter_builder: &mut dyn FnMut(&mut Vec<TextFragment>, &Parameter, Option<&Parameter>),
+        parameter_builder: &mut ParameterBuilder<'_>,
     ) {
         let is_old_signature = self.is_old_signature();
         let mut fragments = vec![TextFragment::leaf(prefix)];

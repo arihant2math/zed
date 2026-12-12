@@ -3,10 +3,10 @@
 use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind::{LBRACE, RBRACE, WHITE_SPACE};
 use rover_syntax::generated::nodes::{
     RsBlock, RsBlockFields, RsEnumBody, RsMatchBody, RsMembers, RsStructLiteralBody,
 };
-use rover_syntax::generated::SyntaxKind::{LBRACE, RBRACE, WHITE_SPACE};
 use rover_syntax::red::{Direction, SyntaxElement};
 
 use crate::word_selection::{ExtendWordSelectionHandler, expand_to_whole_line};

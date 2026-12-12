@@ -616,7 +616,10 @@ impl Editor {
         if let Err(err) =
             insert_lookup_element(db, self, item, completion.prefix_start, REPLACE_SELECT_CHAR)
         {
-            tracing::warn!("cannot insert the lookup item `{}`: {err}", item.lookup_string());
+            tracing::warn!(
+                "cannot insert the lookup item `{}`: {err}",
+                item.lookup_string()
+            );
         }
         if let Err(err) = self.commit(db) {
             tracing::warn!("cannot commit the inserted lookup item: {err}");

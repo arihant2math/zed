@@ -1658,10 +1658,9 @@ impl InsertFunctionBody {
             match_arm.expr()
         } else if let Some(lambda) = RsLambdaExpr::cast(parent.clone()) {
             lambda.expr()
-        } else if let Some(constant) = RsConstant::cast(parent.clone()) {
-            constant.expr()
         } else {
-            return None;
+            let constant = RsConstant::cast(parent.clone())?;
+            constant.expr()
         };
         if expr.as_ref().map(AstNode::syntax) != Some(element) {
             return None;

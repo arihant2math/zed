@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rover_base::icons::{RsIcon, RsIcons};
+use rover_base::icons::RsIcons;
 use rover_cargo::project::model::{CargoProject, CargoProjectsService};
 use rover_cargo::project::workspace::{CargoWorkspace, Package, PackageOrigin, Target, TargetKind};
 use rover_cargo::util::CargoCommands;
@@ -11,9 +11,6 @@ use crate::framework::completion::LookupElement;
 use crate::runconfig::completion::rs_command_completion_provider::{
     ArgCompleter, CmdBase, Context, Opt, OptBuilder, RsCommandCompletionProvider, WorkspaceGetter,
 };
-
-/// `CargoIcons.ICON`; `rover_base::icons` has no Cargo icon yet.
-const CARGO_ICON: RsIcon = RsIcons::RUST;
 
 pub struct CargoCommandCompletionProvider {
     projects: Arc<dyn CargoProjectsService>,
@@ -180,7 +177,7 @@ fn get_target_triple_completions(ctx: &Context) -> Vec<LookupElement> {
 }
 
 fn project_lookup_element(project: &CargoProject) -> LookupElement {
-    LookupElement::create(project.manifest().to_string()).with_icon(CARGO_ICON)
+    LookupElement::create(project.manifest().to_string()).with_icon(RsIcons::CARGO)
 }
 
 fn target_lookup_element(target: &Target) -> LookupElement {

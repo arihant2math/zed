@@ -55,7 +55,9 @@ impl RsStatementUpDownMover {
                 if down {
                     expr.block()
                 } else {
-                    expr.else_branch().and_then(|it| it.block()).or_else(|| expr.block())
+                    expr.else_branch()
+                        .and_then(|it| it.block())
+                        .or_else(|| expr.block())
                 }
             }
             RsExpr::LambdaExpr(expr) => {

@@ -35,6 +35,10 @@ use super::{
 };
 use crate::utils::SearchByOffsetPsiElementExt;
 
+/// Records a conflict for `reference` if `target` is not visible from where it is used.
+type CheckVisibility<'a> =
+    dyn Fn(&mut MultiMap<AnyRsElement, String>, &AnyRsElement, &AnyRsElement) + 'a;
+
 /// Collects the conflicts of a move: references that become inaccessible and impls that become
 /// incoherent.
 pub struct RsMoveConflictsDetector<'db> {
@@ -272,21 +276,13 @@ impl<'db> RsMoveConflictsDetector<'db> {
         &self,
         conflicts: &mut MultiMap<AnyRsElement, String>,
         elements_to_check: impl Iterator<Item = AnyRsElement>,
-        check_visibility: &dyn Fn(
-            &mut MultiMap<AnyRsElement, String>,
-            &AnyRsElement,
-            &AnyRsElement,
-        ),
+        check_visibility: &CheckVisibility<'_>,
     ) {
         let db = self.db;
         fn check_reference<R: RsReferenceElement>(
             db: &RoverDb,
             conflicts: &mut MultiMap<AnyRsElement, String>,
-            check_visibility: &dyn Fn(
-                &mut MultiMap<AnyRsElement, String>,
-                &AnyRsElement,
-                &AnyRsElement,
-            ),
+            check_visibility: &CheckVisibility<'_>,
             reference: &R,
         ) {
             let Some(target) = reference

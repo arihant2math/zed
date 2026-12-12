@@ -30,9 +30,10 @@ impl Fixer<RsSmartEnterProcessor> for SemicolonFixer {
             return Ok(());
         }
         let semicolon = RawSyntaxKind::from(SyntaxKind::SEMICOLON);
-        let has_semicolon = element
-            .as_node()
-            .is_some_and(|node| node.children_with_tokens().any(|child| child.kind() == semicolon));
+        let has_semicolon = element.as_node().is_some_and(|node| {
+            node.children_with_tokens()
+                .any(|child| child.kind() == semicolon)
+        });
         if has_semicolon {
             return Ok(());
         }

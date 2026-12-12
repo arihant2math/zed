@@ -177,7 +177,7 @@ impl RsConvertToNamedFieldsProcessor {
             .filter(|(_, pat)| matches!(pat, RsPat::PatRest(_)))
             .map(|(index, _)| index);
         let first_rest = rest_indices.next();
-        let last_rest = rest_indices.last().or(first_rest);
+        let last_rest = rest_indices.next_back().or(first_rest);
 
         let mut fields = Vec::with_capacity(pats.len());
         for (index, pat) in pats.iter().enumerate() {

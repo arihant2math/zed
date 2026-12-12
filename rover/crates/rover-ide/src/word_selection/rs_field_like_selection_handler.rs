@@ -3,10 +3,10 @@
 use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind::{COMMA, WHITE_SPACE};
 use rover_syntax::generated::nodes::{
     RsEnumVariant, RsMatchArm, RsNamedFieldDecl, RsStructLiteralField,
 };
-use rover_syntax::generated::SyntaxKind::{COMMA, WHITE_SPACE};
 use rover_syntax::red::{Direction, SyntaxElement};
 use rover_syntax::token_type::RS_COMMENTS;
 

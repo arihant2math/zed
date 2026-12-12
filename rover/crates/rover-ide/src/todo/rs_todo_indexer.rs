@@ -79,10 +79,16 @@ impl<'a> BaseFilterLexer<'a> {
     ) {
         let text = self.delegate.buffer_sequence();
         let (start, end) = (self.delegate.token_start(), self.delegate.token_end());
-        scan_words(text, start, end, may_have_escapes, |word_start, word_end| {
-            self.consumer
-                .add_occurrence(text, word_start, word_end, occurrence_mask);
-        });
+        scan_words(
+            text,
+            start,
+            end,
+            may_have_escapes,
+            |word_start, word_end| {
+                self.consumer
+                    .add_occurrence(text, word_start, word_end, occurrence_mask);
+            },
+        );
         if may_have_file_refs {
             self.process_possible_complex_file_name(text, start, end);
         }
@@ -121,7 +127,8 @@ impl<'a> BaseFilterLexer<'a> {
 
     /// Counts the TODO items in the current token.
     pub fn advance_todo_item_counts_in_token(&mut self) {
-        self.consumer.inc_todo_occurrences(self.delegate.token_text());
+        self.consumer
+            .inc_todo_occurrences(self.delegate.token_text());
     }
 }
 
@@ -210,7 +217,11 @@ impl RsFilterLexer<'_> {
     fn next_token(&mut self) -> Option<SyntaxKind> {
         let delegate = &mut self.base.delegate;
         let buffer = delegate.buffer_sequence();
-        let (start, end, state) = (delegate.token_start(), delegate.buffer_end(), delegate.state());
+        let (start, end, state) = (
+            delegate.token_start(),
+            delegate.buffer_end(),
+            delegate.state(),
+        );
         delegate.advance();
         let token_type = delegate.token_type();
         delegate.start(buffer, start, end, state);
@@ -221,8 +232,16 @@ impl RsFilterLexer<'_> {
 impl<'a> Lexer<'a> for RsFilterLexer<'a> {
     type TokenType = SyntaxKind;
 
-    fn start(&mut self, buffer: &'a str, start_offset: usize, end_offset: usize, initial_state: u32) {
-        self.base.delegate.start(buffer, start_offset, end_offset, initial_state);
+    fn start(
+        &mut self,
+        buffer: &'a str,
+        start_offset: usize,
+        end_offset: usize,
+        initial_state: u32,
+    ) {
+        self.base
+            .delegate
+            .start(buffer, start_offset, end_offset, initial_state);
     }
 
     fn state(&self) -> u32 {
@@ -249,7 +268,8 @@ impl<'a> Lexer<'a> for RsFilterLexer<'a> {
                 self.base.advance_todo_item_counts_in_token();
             }
             Some(IDENTIFIER) => {
-                self.base.add_occurrence_in_token(UsageSearchContext::IN_CODE);
+                self.base
+                    .add_occurrence_in_token(UsageSearchContext::IN_CODE);
                 if self.base.delegate.token_text() == "todo" && self.next_token() == Some(EXCL) {
                     self.base.advance_todo_item_counts_in_token();
                 }
@@ -282,7 +302,10 @@ mod tests {
 
     #[test]
     fn splits_on_non_word_characters() {
-        assert_eq!(words("// TODO: fix_me, ñandú $x", false), ["TODO", "fix_me", "ñandú", "x"]);
+        assert_eq!(
+            words("// TODO: fix_me, ñandú $x", false),
+            ["TODO", "fix_me", "ñandú", "x"]
+        );
     }
 
     #[test]

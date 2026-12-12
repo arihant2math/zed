@@ -118,7 +118,11 @@ impl InjectedCompletion {
         let original_text = {
             let start = usize::from(offset);
             let end = start + usize::from(dummy_len);
-            format!("{}{}", &injected_copy_text[..start], &injected_copy_text[end..])
+            format!(
+                "{}{}",
+                &injected_copy_text[..start],
+                &injected_copy_text[end..]
+            )
         };
         let fence_range = fence.text_range();
         let host_range = TextRange::new(fence_range.start(), fence_range.end() - dummy_len);
@@ -319,9 +323,7 @@ impl Layout {
                     injected_len: indel.delete.len(),
                     injected_insert_len: TextSize::of(&indel.insert),
                     host_range: TextRange::new(start, end),
-                    host_insert: indel
-                        .insert
-                        .replace('\n', &format!("\n{line_prefix}")),
+                    host_insert: indel.insert.replace('\n', &format!("\n{line_prefix}")),
                     line_prefix_len: line_prefix.len(),
                 })
             })
@@ -349,13 +351,11 @@ impl Layout {
             if offset_i64 <= new_end {
                 let inserted = &indel.host_insert;
                 let mut host_offset = 0usize;
-                let mut injected_offset = 0i64;
-                for c in inserted.chars() {
+                for (injected_offset, c) in (0i64..).zip(inserted.chars()) {
                     if injected_offset == offset_i64 - new_start {
                         break;
                     }
                     host_offset += c.len_utf8();
-                    injected_offset += 1;
                     if c == '\n' {
                         host_offset += indel.line_prefix_len;
                     }
@@ -364,8 +364,8 @@ impl Layout {
                     .ok()
                     .map(TextSize::new);
             }
-            injected_delta +=
-                i64::from(u32::from(indel.injected_insert_len)) - i64::from(u32::from(indel.injected_len));
+            injected_delta += i64::from(u32::from(indel.injected_insert_len))
+                - i64::from(u32::from(indel.injected_len));
             host_delta += i64::from(u32::try_from(indel.host_insert.len()).ok()?)
                 - i64::from(u32::from(indel.host_range.len()));
         }
@@ -429,7 +429,8 @@ impl InsertHandler for InjectedInsertHandler {
             tracing::error!("cannot translate the insertion into a doctest to its host");
             return;
         };
-        let injected_starts: Vec<TextSize> = edit.iter().map(|indel| indel.delete.start()).collect();
+        let injected_starts: Vec<TextSize> =
+            edit.iter().map(|indel| indel.delete.start()).collect();
         let host_caret =
             layout.host_offset_after_edit(&indels, &injected_starts, editor.caret_offset());
         let host_tail = layout.host_offset_after_edit(&indels, &injected_starts, tail);

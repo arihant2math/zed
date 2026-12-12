@@ -18,8 +18,7 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::fixes::{AddRemainingArmsFix, AddWildcardArmFix, RsQuickFixBase};
 use crate::framework::editor::{
-    InlineTemplate, RangeMarker, RangeMarkerId, TemplateExpression, TemplateResult,
-    TemplateSegment,
+    InlineTemplate, RangeMarker, RangeMarkerId, TemplateExpression, TemplateResult, TemplateSegment,
 };
 use crate::framework::{ActionContext, Editor};
 use crate::template::postfix::{
@@ -37,6 +36,12 @@ impl MatchPostfixTemplate {
         MatchPostfixTemplate {
             selector: RsExprParentsSelector::default(),
         }
+    }
+}
+
+impl Default for MatchPostfixTemplate {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

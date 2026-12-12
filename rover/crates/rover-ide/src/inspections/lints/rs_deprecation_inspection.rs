@@ -234,7 +234,7 @@ fn is_presently_deprecated(db: &RoverDb, attr: &PsiNode<RsMetaItem>, since: Opti
     };
     let Some(current_version) = attr
         .containing_cargo_package(db)
-        .and_then(|package| parse_version(&package.version(), true))
+        .and_then(|package| parse_version(package.version(), true))
     else {
         return true;
     };

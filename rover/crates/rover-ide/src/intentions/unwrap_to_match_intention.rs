@@ -75,7 +75,7 @@ impl RsElementBaseIntentionAction for UnwrapToMatchIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<UnwrapToMatchIntentionContext> {
         let method_call = PsiNode::new(element.parent_ancestors().find_map(RsMethodCall::cast)?);

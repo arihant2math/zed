@@ -1292,7 +1292,7 @@ impl MoveRelocator {
                 old_file,
                 old_range: TextRange::up_to(TextSize::of(old_text)),
                 new_file,
-                new_range: TextRange::up_to(TextSize::of(&*new_text)),
+                new_range: TextRange::up_to(TextSize::of(&new_text)),
                 offset_map: OffsetMap::new(old_text, &new_text),
             });
         }
@@ -1394,8 +1394,11 @@ fn mask_ranges(text: &str, ranges: impl Iterator<Item = TextRange>, filler: char
 /// after the files are edited.
 struct FileTexts {
     texts: FxHashMap<FileId, Arc<str>>,
-    offset_maps: RefCell<FxHashMap<FileId, (Arc<str>, Rc<OffsetMap>)>>,
+    offset_maps: RefCell<FxHashMap<FileId, CachedOffsetMap>>,
 }
+
+/// An offset map with the file text it maps to.
+type CachedOffsetMap = (Arc<str>, Rc<OffsetMap>);
 
 impl FileTexts {
     fn take(db: &RoverDb, files: impl IntoIterator<Item = FileId>) -> FileTexts {

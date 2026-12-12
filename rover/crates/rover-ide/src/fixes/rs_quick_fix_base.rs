@@ -206,11 +206,11 @@ fn invoke_inside_macro_expansion<T: RsQuickFixBase + ?Sized>(
                 .editor
                 .as_deref()
                 .is_some_and(|editor| editor.document().is_modified());
-            if editor_modified || copy_ctx.transaction.has_pending_edits() {
-                if let Err(err) = copy_ctx.commit() {
-                    tracing::error!("failed to commit changes in a macro expansion copy: {err}");
-                    return false;
-                }
+            if (editor_modified || copy_ctx.transaction.has_pending_edits())
+                && let Err(err) = copy_ctx.commit()
+            {
+                tracing::error!("failed to commit changes in a macro expansion copy: {err}");
+                return false;
             }
             true
         },

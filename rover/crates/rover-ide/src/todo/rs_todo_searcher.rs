@@ -7,8 +7,8 @@ use rover_core::psi::ext::{RsMacroCallExt, RsReferenceElementBase};
 use rover_core::psi::rs_file::RsFile;
 use rover_core::psi::rs_recursive_visitor::RsRecursiveVisitor;
 use rover_db::RoverDb;
-use rover_syntax::generated::SyntaxKind::SEMICOLON;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind::SEMICOLON;
 use rover_syntax::generated::nodes::RsMacroCall;
 use rover_syntax::red::SyntaxElement;
 

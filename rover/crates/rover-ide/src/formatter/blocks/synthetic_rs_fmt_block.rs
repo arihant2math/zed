@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/formatter/blocks/SyntheticRsFmtBlock.kt
 
 use std::fmt;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use rover_base::text::TextRange;
 use rover_syntax::green::RawSyntaxKind;
@@ -12,7 +12,7 @@ use crate::formatter::impl_::*;
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
 /// A block shared between a synthetic block and its parent.
-pub(crate) struct SharedBlock(pub(crate) Arc<dyn Block>);
+pub(crate) struct SharedBlock(pub(crate) Rc<dyn Block>);
 
 impl Block for SharedBlock {
     fn text_range(&self) -> TextRange {
@@ -63,8 +63,8 @@ impl Block for SharedBlock {
 /// Synthetic formatting block wraps a subsequence of sub blocks
 /// and presents itself as one of the members of this subsequence.
 pub struct SyntheticRsFmtBlock {
-    pub representative: Option<Arc<dyn Block>>,
-    sub_blocks: Vec<Arc<dyn Block>>,
+    pub representative: Option<Rc<dyn Block>>,
+    sub_blocks: Vec<Rc<dyn Block>>,
     alignment: Option<Alignment>,
     indent: Option<Indent>,
     wrap: Option<Wrap>,
@@ -75,8 +75,8 @@ pub struct SyntheticRsFmtBlock {
 impl SyntheticRsFmtBlock {
     /// Panics if `sub_blocks` is empty.
     pub fn new(
-        representative: Option<Arc<dyn Block>>,
-        sub_blocks: Vec<Arc<dyn Block>>,
+        representative: Option<Rc<dyn Block>>,
+        sub_blocks: Vec<Rc<dyn Block>>,
         alignment: Option<Alignment>,
         indent: Option<Indent>,
         wrap: Option<Wrap>,

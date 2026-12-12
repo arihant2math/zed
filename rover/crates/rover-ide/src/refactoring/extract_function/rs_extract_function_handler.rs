@@ -8,7 +8,7 @@ use rover_core::import::rs_import_helper::RsImportHelper;
 use rover_core::presentation::{PsiRenderingOptions, RsPsiRenderer, RsPsiRendererExt};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    RsAbstractableExt, RsAbstractableOwner, RsBlockExt, RsElementExt, RsFunctionExt, RsImplItemExt,
+    RsAbstractableExt, RsAbstractableOwner, RsBlockExt, RsElementExt, RsFunctionExt,
     RsNamedElement, RsStmtRsExprStmtExt,
 };
 use rover_core::psi::rs_file::RsFileBase;

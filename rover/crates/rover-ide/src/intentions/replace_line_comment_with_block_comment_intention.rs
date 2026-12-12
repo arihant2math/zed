@@ -128,7 +128,7 @@ fn replace_in_file(
         if !between.is_empty() {
             changes.push(Indel::delete(TextRange::at(
                 after_first,
-                TextSize::of(&*between),
+                TextSize::of(&between),
             )));
         }
         changes.push(Indel::insert(after_first, "\n"));
@@ -176,7 +176,7 @@ fn replace_in_file(
     if !rest.is_empty() {
         generated_whitespaces.push(TextRange::at(
             block_comment_range.end(),
-            TextSize::of(&*between),
+            TextSize::of(&between),
         ));
     }
     reformat_ranges(ctx, file_id, &generated_whitespaces)

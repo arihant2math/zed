@@ -7,8 +7,8 @@ use rover_core::psi::element::{
 use rover_core::psi::ext::{AnyRsAttr, RsDocAndAttributeOwnerExt as _, RsFunctionExt as _};
 use rover_core::types::ty::TyKind;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsFunction;
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsFunction;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 

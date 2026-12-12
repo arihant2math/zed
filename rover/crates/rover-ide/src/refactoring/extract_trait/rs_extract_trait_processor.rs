@@ -6,8 +6,8 @@ use rover_base::ids::FileId;
 use rover_core::import::ImportCandidate;
 use rover_core::import::RsImportHelper;
 use rover_core::psi::element::{
-    AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
-    RsElement, RsNode,
+    AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement,
+    RsNode,
 };
 use rover_core::psi::ext::{
     AnyRsQualifiedNamedElement, AnyRsTraitOrImpl, RsAttr, RsElementExt, RsInnerAttributeOwner,
@@ -178,8 +178,10 @@ impl Edits {
                 elements.remove(0);
             }
             if let Some((whitespace, separator)) = self.separator_after(&anchor) {
-                self.editor(&anchor)
-                    .replace(whitespace, RsPsiFactory::new().create_whitespace(&separator));
+                self.editor(&anchor).replace(
+                    whitespace,
+                    RsPsiFactory::new().create_whitespace(&separator),
+                );
             }
             self.editor(&anchor)
                 .insert_all_after(anchor.clone(), elements);
@@ -254,22 +256,6 @@ impl RsExtractTraitProcessor {
 
     pub fn command_name() -> String {
         RsBundle::message("command.name.extract.trait", &[])
-    }
-
-    /// The elements shown as the subject of the refactoring: the trait or impl and the usages.
-    pub(crate) fn usage_view_elements(&self, usages: &[ExtractTraitUsage]) -> Vec<AnyRsElement> {
-        let mut elements: Vec<AnyRsElement> = AnyRsElement::from_psi_node(self.trait_or_impl.psi())
-            .into_iter()
-            .collect();
-        for usage in usages {
-            match usage {
-                ExtractTraitUsage::Member(usage) => elements.push(usage.reference.element()),
-                ExtractTraitUsage::Impl(usage) => {
-                    elements.extend(AnyRsElement::from_psi_node(usage.impl_.psi()));
-                }
-            }
-        }
-        elements
     }
 
     /// Finds the impls of the trait and the references to the members, then performs the
@@ -507,7 +493,7 @@ impl RsExtractTraitProcessor {
         let members_to_move = self.members_to_move(db, impl_);
         let members_text: Vec<String> = members_to_move
             .iter()
-            .map(|member| text_without_visibility(member))
+            .map(text_without_visibility)
             .collect();
         let impl_syntax = impl_node.syntax().clone();
         let indent = indent_of(&impl_syntax);

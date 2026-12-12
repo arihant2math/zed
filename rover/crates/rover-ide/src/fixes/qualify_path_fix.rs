@@ -34,8 +34,7 @@ impl QualifyPathFix {
             .map(|list| list.syntax().text())
             .unwrap_or_default();
         let full_path = format!("{}{type_arguments}", import_info.use_path());
-        let Some(new_path) =
-            RsPsiFactory::new().try_create_path(&full_path, PathParsingMode::Type)
+        let Some(new_path) = RsPsiFactory::new().try_create_path(&full_path, PathParsingMode::Type)
         else {
             return;
         };
@@ -65,7 +64,10 @@ impl RsQuickFixBase for QualifyPathFix {
     }
 
     fn text(&self) -> String {
-        RsBundle::message("intention.name.qualify.path.to", &[&self.import_info.use_path()])
+        RsBundle::message(
+            "intention.name.qualify.path.to",
+            &[&self.import_info.use_path()],
+        )
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsPath>) {

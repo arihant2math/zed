@@ -3,7 +3,6 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use rover_base::bundle::RsBundle;
 use rover_base::icons::{RsIcon, RsIcons};
 use rover_base::openapiext::is_unit_test_mode;
 use rover_cargo::project::workspace::PackageOrigin;
@@ -119,9 +118,4 @@ pub fn import_candidate_location(candidate: &ImportCandidate) -> Option<ImportCa
         text: crate_.norm_name(),
         icon,
     })
-}
-
-/// The title of the chooser.
-pub fn item_to_import_popup_title() -> String {
-    RsBundle::message("popup.title.item.to.import", &[])
 }

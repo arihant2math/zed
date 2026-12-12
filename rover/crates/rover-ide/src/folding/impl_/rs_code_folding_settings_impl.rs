@@ -25,7 +25,9 @@ impl RsCodeFoldingSettingsImpl {
 
 impl Default for RsCodeFoldingSettingsImpl {
     fn default() -> Self {
-        Self { collapsible_one_line_methods: true }
+        Self {
+            collapsible_one_line_methods: true,
+        }
     }
 }
 

@@ -111,9 +111,6 @@ impl CargoTestRunState {
             }
             let environment_variables = test_environment(rustc_version, &command_line);
 
-            // TODO: always pass `with_sudo` when `com.intellij.execution.process.ElevationService`
-            // supports error stream redirection
-            // https://github.com/intellij-rust/intellij-rust/issues/7320
             if command_line.with_sudo {
                 let message = if cfg!(windows) {
                     RsBundle::message("notification.run.tests.as.root.windows", &[])

@@ -17,6 +17,9 @@ use rover_syntax::generated::nodes::{
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
+/// The pattern text and the type of a parameter.
+type FunctionLikeParameter = (Option<String>, Option<PsiNode<RsTypeReference>>);
+
 /// The signature of the function, method, tuple struct, enum variant or closure a call refers
 /// to, as shown by parameter hints.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -160,7 +163,7 @@ impl CallInfo {
     fn get_function_like_parameters(
         db: &RoverDb,
         element: &AnyRsElement,
-    ) -> Option<Vec<(Option<String>, Option<PsiNode<RsTypeReference>>)>> {
+    ) -> Option<Vec<FunctionLikeParameter>> {
         if let Some(variant) = element.cast::<PsiNode<RsEnumVariant>>() {
             return Some(
                 variant
@@ -227,7 +230,7 @@ impl CallInfo {
 
     fn build_parameters(
         argument_types: &[Ty],
-        parameters: Vec<(Option<String>, Option<PsiNode<RsTypeReference>>)>,
+        parameters: Vec<FunctionLikeParameter>,
     ) -> Vec<Parameter> {
         argument_types
             .iter()

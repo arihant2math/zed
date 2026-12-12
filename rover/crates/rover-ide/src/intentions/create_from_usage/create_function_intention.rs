@@ -723,7 +723,11 @@ fn spacing_edit(text: &str, range: TextRange, top_level: bool) -> Option<TextEdi
 
     let after = text[end..].trim_start_matches(WHITESPACE);
     if !after.is_empty() {
-        let min_after = if after.starts_with('}') || !top_level { 1 } else { 2 };
+        let min_after = if after.starts_with('}') || !top_level {
+            1
+        } else {
+            2
+        };
         let after_range = TextRange::new(range.end(), TextSize::of(text) - TextSize::of(after));
         let newlines_after = line_feeds(&text[end..text.len() - after.len()], min_after);
         indels.push(Indel::replace(after_range, "\n".repeat(newlines_after)));

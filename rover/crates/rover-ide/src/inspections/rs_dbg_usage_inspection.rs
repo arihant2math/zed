@@ -129,7 +129,7 @@ impl RsQuickFixBase for RsRemoveDbgQuickFix {
             || parent_kind == Some(SyntaxKind::DOT_EXPR.raw());
         let new_expr = if matches!(expr, RsExpr::BinaryExpr(_)) && is_operand {
             if let Some(offset) = &mut cursor_offset_to_expr {
-                *offset = *offset + TextSize::new(1);
+                *offset += TextSize::new(1);
             }
             let text = format!("({})", expr.syntax().text());
             match RsPsiFactory::new().try_create_expression(&text) {

@@ -19,7 +19,10 @@ impl Fixer<RsSmartEnterProcessor> for CommaFixer {
         _processor: &RsSmartEnterProcessor,
         element: &SyntaxElement,
     ) -> Result<(), TextEditError> {
-        let Some(arm) = element.as_node().and_then(|node| RsMatchArm::cast(node.clone())) else {
+        let Some(arm) = element
+            .as_node()
+            .and_then(|node| RsMatchArm::cast(node.clone()))
+        else {
             return Ok(());
         };
         if !matches!(arm.expr(), Some(RsExpr::BlockExpr(_))) && arm.comma().is_none() {

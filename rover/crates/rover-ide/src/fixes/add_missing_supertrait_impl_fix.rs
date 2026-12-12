@@ -139,7 +139,7 @@ impl RsQuickFixBase for AddMissingSupertraitImplFix {
             let Some(old_text) = db.file_text(file_id) else {
                 return;
             };
-            let tail_len = TextSize::of(&*old_text) - context.text_range().start();
+            let tail_len = TextSize::of(&old_text) - context.text_range().start();
             implement_trait(
                 ctx,
                 &context,
@@ -155,7 +155,7 @@ impl RsQuickFixBase for AddMissingSupertraitImplFix {
             if new_text == old_text {
                 return;
             }
-            let Some(start) = TextSize::of(&*new_text).checked_sub(tail_len) else {
+            let Some(start) = TextSize::of(&new_text).checked_sub(tail_len) else {
                 return;
             };
             let Some(root) = db.rust_syntax(file_id) else {

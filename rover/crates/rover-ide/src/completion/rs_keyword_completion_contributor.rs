@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::iter;
 use std::sync::Arc;
 
+use rover_base::text::TextSize;
 use rover_core::lang_core::{DbPsiPattern, RsPsiPattern};
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::RsReferenceElement;
@@ -11,17 +12,16 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsEnumItem, RsExpr, RsFunction, RsIfExpr, RsImplItem, RsLetDecl, RsLifetimeParameter, RsMatchExpr,
-    RsMembers, RsModItem, RsPatStruct, RsPath, RsPathExpr, RsPathType, RsRetType,
+    RsEnumItem, RsExpr, RsFunction, RsIfExpr, RsImplItem, RsLetDecl, RsLifetimeParameter,
+    RsMatchExpr, RsMembers, RsModItem, RsPatStruct, RsPath, RsPathExpr, RsPathType, RsRetType,
     RsStructItem, RsStructLiteral, RsStructLiteralBody, RsTraitItem, RsTupleFields, RsTypeAlias,
     RsTypeParameter, RsTypeParameterList, RsTypeReference, RsUseItem, RsUseSpeck,
     RsValueParameterList,
 };
+use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::pattern::{
     ProcessingContext, PsiPattern, or, psi_element, psi_element_of, psi_element_of_kind,
 };
-use rover_base::text::TextSize;
-use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::{Direction, SyntaxElement, SyntaxNode};
 use rover_syntax::token_set::TokenSet;
 use rover_syntax::token_type::RS_COMMENTS;
@@ -30,14 +30,16 @@ use smol_str::SmolStr;
 use crate::completion::lookup_elements::{
     LookupElementsInsertionContextExt, LookupElementsLookupElementExt,
 };
-use crate::completion::rs_completion_contributor::{RsCompletionContributor, extend_with_db_pattern};
+use crate::completion::rs_completion_contributor::{
+    RsCompletionContributor, extend_with_db_pattern,
+};
 use crate::completion::rs_keyword_completion_provider::RsKeywordCompletionProvider;
 use crate::completion::rs_lookup_element::{KeywordKind, RsLookupElementProperties};
+use crate::framework::ActionContext;
 use crate::framework::completion::{
     CompletionContributor, CompletionParameters, CompletionProvider, CompletionProviders,
     CompletionResultSet, CompletionType, InsertionContext, LookupElement,
 };
-use crate::framework::ActionContext;
 use crate::framework::editor::{Editor, TemplateExpression};
 use crate::template::postfix::match_postfix_template::fill_match_arms;
 use crate::utils::template::editor_ext::EditorExtExt;
@@ -92,23 +94,41 @@ impl RsKeywordCompletionContributor {
                 "type", "union", "unsafe", "use",
             ]),
         );
-        extend(Self::extern_declaration_pattern(), keywords(&["crate", "fn"]));
+        extend(
+            Self::extern_declaration_pattern(),
+            keywords(&["crate", "fn"]),
+        );
         extend(
             Self::unsafe_declaration_pattern(),
             keywords(&["fn", "impl", "trait", "extern"]),
         );
-        extend_db(Self::new_code_statement_pattern(), keywords(&["return", "let"]));
+        extend_db(
+            Self::new_code_statement_pattern(),
+            keywords(&["return", "let"]),
+        );
         extend_db(Self::let_pattern(), keywords(&["mut"]));
-        extend_db(Self::loop_flow_command_pattern(), keywords(&["break", "continue"]));
+        extend_db(
+            Self::loop_flow_command_pattern(),
+            keywords(&["break", "continue"]),
+        );
         extend(Self::where_pattern(), keywords(&["where"]));
-        extend(Self::const_parameter_beginning_pattern(), keywords(&["const"]));
-        extend(Self::inherent_impl_declaration_pattern(), keywords(&["async"]));
+        extend(
+            Self::const_parameter_beginning_pattern(),
+            keywords(&["const"]),
+        );
+        extend(
+            Self::inherent_impl_declaration_pattern(),
+            keywords(&["async"]),
+        );
         extend(Self::struct_literal_path_pattern(), keywords(&["async"]));
         extend(
             Self::trait_or_impl_declaration_pattern(),
             keywords(&["const", "fn", "type", "unsafe"]),
         );
-        extend(Self::unsafe_trait_or_impl_declaration_pattern(), keywords(&["fn"]));
+        extend(
+            Self::unsafe_trait_or_impl_declaration_pattern(),
+            keywords(&["fn"]),
+        );
         extend(Self::async_declaration_pattern(), keywords(&["fn"]));
         extend(
             Self::after_vis_inherent_impl_declaration_pattern(),
@@ -127,7 +147,10 @@ impl RsKeywordCompletionContributor {
             Arc::new(AsyncBlockCompletionProvider),
         );
 
-        extend(Self::path_type_pattern(), Arc::new(FnTypeCompletionProvider));
+        extend(
+            Self::path_type_pattern(),
+            Arc::new(FnTypeCompletionProvider),
+        );
 
         extend(Self::after_if_or_while_pattern(), keywords(&["let"]));
         extend_db(Self::after_impl_trait_pattern(), keywords(&["for"]));
@@ -367,8 +390,9 @@ impl RsKeywordCompletionContributor {
     }
 
     fn statement_beginning_pattern(start_words: &[&str]) -> PsiPattern {
-        psi_element_of_kind(SyntaxKind::IDENTIFIER.raw())
-            .and(RsPsiPattern::on_statement_beginning_with_start_words(start_words))
+        psi_element_of_kind(SyntaxKind::IDENTIFIER.raw()).and(
+            RsPsiPattern::on_statement_beginning_with_start_words(start_words),
+        )
     }
 
     fn if_else_pattern() -> PsiPattern {
@@ -429,18 +453,12 @@ impl RsKeywordCompletionContributor {
             or([type_parameters(), psi_element_of::<RsTupleFields>()]),
         );
 
-        let enum_ = with_last_child_skipping(
-            psi_element_of::<RsEnumItem>(),
-            error(),
-            type_parameters(),
-        );
+        let enum_ =
+            with_last_child_skipping(psi_element_of::<RsEnumItem>(), error(), type_parameters());
 
-        let type_alias = with_last_child_skipping(
-            psi_element_of::<RsTypeAlias>(),
-            error(),
-            type_parameters(),
-        )
-        .and_not(psi_element().with_parent(psi_element_of::<RsMembers>()));
+        let type_alias =
+            with_last_child_skipping(psi_element_of::<RsTypeAlias>(), error(), type_parameters())
+                .and_not(psi_element().with_parent(psi_element_of::<RsMembers>()));
 
         let trait_ = with_last_child_skipping(
             psi_element_of::<RsTraitItem>(),
@@ -495,9 +513,8 @@ impl RsKeywordCompletionContributor {
     }
 
     fn const_parameter_beginning_pattern() -> PsiPattern {
-        let parent = psi_element_of::<RsTypeParameter>().with(
-            "RsConstParameterBeginning",
-            |element| {
+        let parent =
+            psi_element_of::<RsTypeParameter>().with("RsConstParameterBeginning", |element| {
                 let left_sibling = iter::successors(
                     element.prev_sibling_or_token(),
                     SyntaxElement::prev_sibling_or_token,
@@ -523,8 +540,7 @@ impl RsKeywordCompletionContributor {
                     RsTypeParameter::can_cast(sibling.kind())
                         || RsLifetimeParameter::can_cast(sibling.kind())
                 })
-            },
-        );
+            });
 
         psi_element_of_kind(SyntaxKind::IDENTIFIER.raw()).with_parent(parent)
     }
@@ -607,16 +623,18 @@ impl RsKeywordCompletionContributor {
     /// After a `pub` visibility modifier.
     fn after_vis() -> PsiPattern {
         psi_element().with("afterVis", |element| {
-            let last = iter::successors(Some(element.clone()), SyntaxElement::prev_sibling_or_token)
-                .take_while(|sibling| {
-                    RsKeywordCompletionContributor::RS_VIS_ALLOWED_TOKENS.contains(sibling.kind())
-                        || RsPath::can_cast(sibling.kind())
-                })
-                .filter(|sibling| {
-                    sibling.kind() != SyntaxKind::WHITE_SPACE.raw()
-                        && !RS_COMMENTS.contains(sibling.kind())
-                })
-                .last();
+            let last =
+                iter::successors(Some(element.clone()), SyntaxElement::prev_sibling_or_token)
+                    .take_while(|sibling| {
+                        RsKeywordCompletionContributor::RS_VIS_ALLOWED_TOKENS
+                            .contains(sibling.kind())
+                            || RsPath::can_cast(sibling.kind())
+                    })
+                    .filter(|sibling| {
+                        sibling.kind() != SyntaxKind::WHITE_SPACE.raw()
+                            && !RS_COMMENTS.contains(sibling.kind())
+                    })
+                    .last();
             last.is_some_and(|sibling| sibling.kind() == SyntaxKind::PUB.raw())
         })
     }
@@ -776,11 +794,7 @@ fn is_let_initializer(context: &mut InsertionContext<'_>, text: &str) -> bool {
     };
     root.token_at_offset(offset)
         .right_biased()
-        .and_then(|token| {
-            token
-                .parent_ancestors()
-                .find_map(RsLetDecl::cast)
-        })
+        .and_then(|token| token.parent_ancestors().find_map(RsLetDecl::cast))
         .and_then(|let_decl| let_decl.expr())
         .is_some_and(|expr| expr.syntax().text() == text)
 }
@@ -840,14 +854,21 @@ fn impl_trait_path_type(element: &SyntaxElement) -> Option<RsPathType> {
 
 /// `pattern` requiring that the last child not matched by `skip` matches `child`, IntelliJ's
 /// `withLastChildSkipping`.
-fn with_last_child_skipping(pattern: PsiPattern, skip: PsiPattern, child: PsiPattern) -> PsiPattern {
+fn with_last_child_skipping(
+    pattern: PsiPattern,
+    skip: PsiPattern,
+    child: PsiPattern,
+) -> PsiPattern {
     pattern.with_context("withLastChildSkipping", move |element, context| {
         let Some(node) = element.as_node() else {
             return false;
         };
-        iter::successors(node.last_child_or_token(), SyntaxElement::prev_sibling_or_token)
-            .find(|last| !skip.accepts_in(last, context))
-            .is_some_and(|last| child.accepts_in(&last, context))
+        iter::successors(
+            node.last_child_or_token(),
+            SyntaxElement::prev_sibling_or_token,
+        )
+        .find(|last| !skip.accepts_in(last, context))
+        .is_some_and(|last| child.accepts_in(&last, context))
     })
 }
 

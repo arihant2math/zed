@@ -30,7 +30,10 @@ impl Fixer<RsSmartEnterProcessor> for FunctionOrStructFixer {
         element: &SyntaxElement,
     ) -> Result<(), TextEditError> {
         let kind = element.kind();
-        if !APPROVED_TYPES.iter().any(|&approved| RawSyntaxKind::from(approved) == kind) {
+        if !APPROVED_TYPES
+            .iter()
+            .any(|&approved| RawSyntaxKind::from(approved) == kind)
+        {
             return Ok(());
         }
         let Some(parent) = element.parent() else {

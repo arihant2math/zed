@@ -104,9 +104,7 @@ fn redundant_whitespace_after_removal(element: &SyntaxElement) -> Option<SyntaxT
     match element.prev_token().filter(is_whitespace) {
         Some(prev) => {
             let is_trailing = element.next_sibling_or_token().is_none()
-                && prev
-                    .next_sibling_or_token()
-                    .is_none_or(|it| it == *element);
+                && prev.next_sibling_or_token().is_none_or(|it| it == *element);
             let line_breaks = |token: &SyntaxToken| token.text().matches('\n').count();
             if is_trailing || line_breaks(&prev) < line_breaks(&next) {
                 Some(prev)

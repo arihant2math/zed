@@ -80,9 +80,13 @@ impl RsLineMover for RsCommaListElementUpDownMover {
 
     fn before_move(&self, db: &RoverDb, editor: &mut Editor, info: &mut MoveInfo, _down: bool) {
         let elements = [
-            info.to_move.as_ref().and_then(|it| it.first_element.clone()),
+            info.to_move
+                .as_ref()
+                .and_then(|it| it.first_element.clone()),
             info.to_move.as_ref().and_then(|it| it.last_element.clone()),
-            info.to_move2.as_ref().and_then(|it| it.first_element.clone()),
+            info.to_move2
+                .as_ref()
+                .and_then(|it| it.first_element.clone()),
         ];
         let mut syntax_editor: Option<SyntaxEditor> = None;
         let mut processed_lists: Vec<SyntaxNode> = Vec::new();
@@ -90,7 +94,8 @@ impl RsLineMover for RsCommaListElementUpDownMover {
             let Some(list) = element.parent() else {
                 continue;
             };
-            let Some(comma_list) = SyntaxKind::from_raw(list.kind()).and_then(CommaList::for_element)
+            let Some(comma_list) =
+                SyntaxKind::from_raw(list.kind()).and_then(CommaList::for_element)
             else {
                 continue;
             };
@@ -100,7 +105,8 @@ impl RsLineMover for RsCommaListElementUpDownMover {
             {
                 continue;
             }
-            let syntax_editor = syntax_editor.get_or_insert_with(|| SyntaxEditor::new(list.clone()));
+            let syntax_editor =
+                syntax_editor.get_or_insert_with(|| SyntaxEditor::new(list.clone()));
             if comma_list.add_trailing_comma_for_element(&list, syntax_editor) {
                 processed_lists.push(list);
             }

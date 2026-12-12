@@ -30,11 +30,7 @@ impl CompletionProvider for RsStructPatRestCompletionProvider {
         else {
             return;
         };
-        if pat
-            .syntax()
-            .children()
-            .any(|child| child.text().to_string() == "..")
-        {
+        if pat.syntax().children().any(|child| child.text() == "..") {
             return;
         }
         result.add_element(LookupElement::create(".."));

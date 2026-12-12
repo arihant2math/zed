@@ -18,11 +18,11 @@ impl RsFindUsagesProvider {
         AnyRsNamedElement::from_psi_node(element.psi()).is_some()
     }
 
-    pub fn get_help_id(&self, element: &AnyRsElement) -> &'static str {
+    pub fn get_help_id(&self, _element: &AnyRsElement) -> &'static str {
         "reference.dialogs.findUsages.other"
     }
 
-    pub fn get_type(&self, element: &AnyRsElement) -> &'static str {
+    pub fn get_type(&self, _element: &AnyRsElement) -> &'static str {
         ""
     }
 
@@ -33,7 +33,7 @@ impl RsFindUsagesProvider {
             .unwrap_or_default()
     }
 
-    pub fn get_node_text(&self, element: &AnyRsElement, use_full_name: bool) -> &'static str {
+    pub fn get_node_text(&self, _element: &AnyRsElement, _use_full_name: bool) -> &'static str {
         ""
     }
 }

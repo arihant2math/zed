@@ -49,7 +49,7 @@ impl Macro for RsCollectionElementNameMacro {
         }
 
         let name = unpluralize(param)?;
-        RsNamesValidator::is_identifier(&name).then(|| TextResult(name))
+        RsNamesValidator::is_identifier(&name).then_some(TextResult(name))
     }
 
     fn calculate_lookup_items(

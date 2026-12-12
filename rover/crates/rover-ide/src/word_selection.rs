@@ -250,36 +250,6 @@ pub fn expand_to_whole_line(text: &str, range: Option<TextRange>) -> Vec<TextRan
     expand_to_whole_line_with_symmetry(text, range, true)
 }
 
-/// `ExtendWordSelectionHandlerBase.expandToWholeLinesWithBlanks`.
-pub fn expand_to_whole_lines_with_blanks(text: &str, range: TextRange) -> Vec<TextRange> {
-    let bytes = text.as_bytes();
-    let mut result = expand_to_whole_line(text, Some(range));
-
-    let last = result.last().copied().unwrap_or(range);
-    let mut start = usize::from(last.start());
-    let mut end = usize::from(last.end());
-    loop {
-        let blank_line_end = shift_forward(bytes, end);
-        if blank_line_end >= bytes.len() || bytes[blank_line_end] != b'\n' {
-            break;
-        }
-        end = blank_line_end + 1;
-    }
-    if end == usize::from(last.end()) {
-        while start > 0 && bytes[start - 1] == b'\n' {
-            let blank_line_start = shift_backward(bytes, start as isize - 2);
-            if blank_line_start <= 0 || bytes[blank_line_start as usize] != b'\n' {
-                break;
-            }
-            start = blank_line_start as usize + 1;
-        }
-    }
-    if start != usize::from(last.start()) || end != usize::from(last.end()) {
-        result.push(TextRange::new(offset(start), offset(end)));
-    }
-    result
-}
-
 /// `Character.isJavaIdentifierPart`, the word characters of `SelectWordUtil`.
 fn is_java_identifier_part(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'

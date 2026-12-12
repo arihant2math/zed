@@ -6,7 +6,6 @@ use rover_core::psi::element::{
 };
 use rover_core::psi::ext::RsReferenceElement;
 use rover_core::psi::rs_file::RsFile;
-use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;

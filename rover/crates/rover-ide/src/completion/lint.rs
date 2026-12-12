@@ -1,5 +1,6 @@
 pub mod clippy_lints;
 pub use self::clippy_lints::*;
+#[allow(clippy::module_inception)]
 pub mod lint;
 pub use self::lint::*;
 pub mod rs_clippy_lint_completion_provider;

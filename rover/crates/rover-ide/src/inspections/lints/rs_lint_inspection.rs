@@ -56,6 +56,7 @@ pub trait RsLintInspection: RsLocalInspectionTool {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn register_lint_problem_with_range_in_element(
         &self,
         db: &RoverDb,

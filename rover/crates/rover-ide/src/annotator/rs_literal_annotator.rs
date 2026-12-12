@@ -20,7 +20,7 @@ impl AnnotatorBase for RsLiteralAnnotator {
 
     fn annotate_internal(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         element: &SyntaxElement,
         holder: &mut AnnotationHolder,
     ) {

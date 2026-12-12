@@ -56,7 +56,7 @@ impl RsElementBaseIntentionAction for IntroduceLocalVariableIntention {
                     && !RsMatchExpr::can_cast(kind)
                     && !RsLambdaExpr::can_cast(kind)
             })
-            .find(|it| is_value_position(it))?;
+            .find(is_value_position)?;
         let expr = RsExpr::cast(found.into_node()?)?;
 
         let expr = PsiNode::new(expr);

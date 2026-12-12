@@ -130,7 +130,7 @@ impl RsElementBaseIntentionAction for ExtractInlineModuleIntention {
                 } else {
                     "\n\n"
                 };
-                TextEdit::insert(TextSize::of(&*existing), format!("{separator}{body}"))
+                TextEdit::insert(TextSize::of(&existing), format!("{separator}{body}"))
             };
             if let Err(error) = ctx.transaction.add_file_edit(mod_file, edit) {
                 tracing::error!("cannot move the module contents: {error}");

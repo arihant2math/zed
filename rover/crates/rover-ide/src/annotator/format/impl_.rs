@@ -163,19 +163,17 @@ fn check_parameter(
         }
     }
 
-    if errors.is_empty() {
-        if let FormatParameterKind::Value {
+    if errors.is_empty()
+        && let FormatParameterKind::Value {
             type_str,
             type_range,
         } = &parameter.kind
-        {
-            if parameter.type_().is_none() {
-                errors.push(error_annotation(
-                    *type_range,
-                    RsBundle::message("inspection.message.unknown.format.trait", &[type_str]),
-                ));
-            }
-        }
+        && parameter.type_().is_none()
+    {
+        errors.push(error_annotation(
+            *type_range,
+            RsBundle::message("inspection.message.unknown.format.trait", &[type_str]),
+        ));
     }
 
     errors
@@ -425,13 +423,22 @@ fn check_argument(
 
     if errors.is_empty() {
         let parameters = find_parameters(db, argument, position, ctx);
-        debug_assert!(!parameters.is_empty(), "unused arguments are reported above");
-        errors.extend(parameters.iter().filter_map(|parameter| match parameter.kind {
-            FormatParameterKind::Value { .. } => {
-                check_parameter_trait_match(db, argument, parameter)
-            }
-            FormatParameterKind::Specifier { .. } => check_specifier_type(db, argument, parameter),
-        }));
+        debug_assert!(
+            !parameters.is_empty(),
+            "unused arguments are reported above"
+        );
+        errors.extend(
+            parameters
+                .iter()
+                .filter_map(|parameter| match parameter.kind {
+                    FormatParameterKind::Value { .. } => {
+                        check_parameter_trait_match(db, argument, parameter)
+                    }
+                    FormatParameterKind::Specifier { .. } => {
+                        check_specifier_type(db, argument, parameter)
+                    }
+                }),
+        );
     }
 
     errors

@@ -9,9 +9,9 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsCastExpr;
 use rover_syntax::red::SyntaxElement;
 
-use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
 use crate::fixes::compare_with_zero_fix::CompareWithZeroFix;
 use crate::framework::action::LocalQuickFix;
+use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
 

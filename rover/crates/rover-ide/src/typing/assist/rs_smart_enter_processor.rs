@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::iter;
 
 use rover_base::text::TextRange;
+use rover_base::text::TextSize;
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_db::edit::text_diff;
@@ -16,7 +17,6 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::text_edit::TextEditError;
-use rover_base::text::TextSize;
 
 use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
@@ -76,7 +76,6 @@ struct TooManyAttempts;
 pub struct RsSmartEnterProcessor {
     fixers: Vec<Box<dyn Fixer<RsSmartEnterProcessor>>>,
     enter_processors: Vec<Box<dyn FixEnterProcessor>>,
-    after_enter_processors: Vec<Box<dyn FixEnterProcessor>>,
     first_error_offset: Cell<Option<TextSize>>,
     attempt: u32,
 }
@@ -103,7 +102,6 @@ impl RsSmartEnterProcessor {
                 Box::new(AfterFunctionOrStructEnterProcessor),
                 Box::new(PlainEnterProcessor),
             ],
-            after_enter_processors: Vec::new(),
             first_error_offset: Cell::new(None),
             attempt: 0,
         }
@@ -260,7 +258,11 @@ impl RsSmartEnterProcessor {
     }
 
     pub fn register_unresolved_error(&self, offset: TextSize) {
-        if self.first_error_offset.get().is_none_or(|first| first > offset) {
+        if self
+            .first_error_offset
+            .get()
+            .is_none_or(|first| first > offset)
+        {
             self.first_error_offset.set(Some(offset));
         }
     }
@@ -289,7 +291,9 @@ impl RsSmartEnterProcessor {
             let is_suitable_element = RsSmartEnterProcessor::is_suitable_element(&element);
             let stop_at_parent = element.parent().is_some_and(|parent| {
                 let kind = parent.kind();
-                RsBlock::can_cast(kind) || RsFunction::can_cast(kind) || RsStructItem::can_cast(kind)
+                RsBlock::can_cast(kind)
+                    || RsFunction::can_cast(kind)
+                    || RsStructItem::can_cast(kind)
             });
             if is_suitable_element || stop_at_parent {
                 return Some(element);
@@ -348,7 +352,10 @@ fn statement_at_caret(db: &RoverDb, editor: &Editor, file: &RsFile) -> Option<Sy
         return None;
     }
     let root = file.syntax_node(db);
-    let token = root.syntax().token_at_offset(text_offset(offset)).right_biased()?;
+    let token = root
+        .syntax()
+        .token_at_offset(text_offset(offset))
+        .right_biased()?;
     Some(SyntaxElement::Token(token))
 }
 
@@ -364,7 +371,11 @@ pub(super) fn shift_backward(text: &str, offset: usize) -> Option<usize> {
 /// of the text, IntelliJ's `CharArrayUtil.shiftForward(text, offset, " \t")`.
 pub(super) fn shift_forward(text: &str, offset: usize) -> usize {
     let rest = &text.as_bytes()[offset..];
-    offset + rest.iter().take_while(|byte| matches!(byte, b' ' | b'\t')).count()
+    offset
+        + rest
+            .iter()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count()
 }
 
 pub(super) fn text_offset(offset: usize) -> TextSize {
@@ -410,8 +421,10 @@ fn restore_element_at_caret(
 ) -> Option<SyntaxElement> {
     let root = db.rust_syntax(editor.file_id())?;
     let covering = root.covering_element(range);
-    iter::successors(Some(covering), |element| element.parent().map(SyntaxElement::Node))
-        .find(|element| element.kind() == kind && element.text_range() == range)
+    iter::successors(Some(covering), |element| {
+        element.parent().map(SyntaxElement::Node)
+    })
+    .find(|element| element.kind() == kind && element.text_range() == range)
 }
 
 #[cfg(test)]
@@ -427,8 +440,12 @@ mod tests {
         let text = before.replacen(caret, "", 1);
         let db = RoverDb::new();
         let path = VfsPath::new_memory("/main.rs");
-        db.apply_change(Change::new().set_file_text(path.clone(), text.as_str()).clone())
-            .unwrap();
+        db.apply_change(
+            Change::new()
+                .set_file_text(path.clone(), text.as_str())
+                .clone(),
+        )
+        .unwrap();
         let file_id = db.vfs().file_id(&path).unwrap();
         let mut editor = Editor::for_file(&db, file_id).unwrap();
         editor.move_caret_to_offset(text_offset(offset));

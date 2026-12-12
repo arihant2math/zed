@@ -7,9 +7,7 @@ use rover_core::psi::ext::{
     RsAbstractableExt as _, RsAbstractableOwner, RsFunctionExt as _, RsSelfParameterExt as _,
 };
 use rover_core::resolve::ImplLookup;
-use rover_core::types::extensions::{
-    ExtensionsRsTraitOrImplExt as _, ExtensionsRsTypeReferenceExt as _,
-};
+use rover_core::types::extensions::ExtensionsRsTraitOrImplExt as _;
 use rover_core::types::infer::type_inference_walker::{
     TypeInferenceWalkerRsFunctionExt as _, TypeInferenceWalkerRsSelfParameterExt as _,
 };
@@ -53,17 +51,16 @@ impl RsSelfConventionInspection {
         holder: &mut RsProblemsHolder<'_>,
     ) {
         let owner = m.owner(db);
-        let trait_or_impl = match &owner {
-            RsAbstractableOwner::Trait(trait_) => Some(trait_.psi()),
-            RsAbstractableOwner::Impl {
-                impl_,
-                is_inherent: true,
-            } => Some(impl_.psi()),
-            _ => None,
-        };
-        let Some(trait_or_impl) = trait_or_impl else {
+        if !matches!(
+            owner,
+            RsAbstractableOwner::Trait(_)
+                | RsAbstractableOwner::Impl {
+                    is_inherent: true,
+                    ..
+                }
+        ) {
             return;
-        };
+        }
 
         let Some(identifier) = m.syntax_node(db).identifier() else {
             return;

@@ -3,7 +3,6 @@
 use rover_base::text::TextSize;
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
-use thiserror::Error;
 
 use super::rs_intention_inside_macro_expansion_context::RsIntentionInsideMacroExpansionContext;
 use crate::framework::editor::Editor;
@@ -29,7 +28,8 @@ impl RsIntentionInsideMacroExpansionEditor {
         context: Option<RsIntentionInsideMacroExpansionContext>,
     ) -> Option<RsIntentionInsideMacroExpansionEditor> {
         let document = db.document(psi_file_copy.file_id()?)?;
-        let mut editor = Editor::new_inside_macro_expansion(document, original_file, original_editor);
+        let mut editor =
+            Editor::new_inside_macro_expansion(document, original_file, original_editor);
         if let Some(offset) = initial_mapped_offset {
             editor.move_caret_to_offset(offset);
         }
@@ -65,7 +65,3 @@ impl RsIntentionInsideMacroExpansionEditor {
             .original_editor
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("It's unexpected to invoke this method on macro expansion fake editor")]
-pub struct IntentionInsideMacroExpansionEditorUnsupportedOperationException;

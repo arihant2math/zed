@@ -156,17 +156,12 @@ fn add_where_clause(
         ensure_trailing_comma(editor, &existing, &factory);
         let existing_syntax = existing.syntax().clone();
         let first_pred = where_clause.where_pred_list().next()?;
-        let range = first_pred
-            .syntax()
-            .siblings_with_tokens(Direction::Next)
-            .map(SyntaxElement::from);
+        let range = first_pred.syntax().siblings_with_tokens(Direction::Next);
         let new: Vec<SyntaxElement> = std::iter::once(factory.create_whitespace(" ").into())
             .chain(range)
             .collect();
-        match existing_syntax.last_child_or_token() {
-            Some(last) => editor.insert_all_after(last, new),
-            None => return None,
-        }
+        let last = existing_syntax.last_child_or_token()?;
+        editor.insert_all_after(last, new);
         return Some(());
     }
 

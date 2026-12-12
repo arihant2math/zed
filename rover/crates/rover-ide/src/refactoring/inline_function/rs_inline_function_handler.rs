@@ -139,7 +139,7 @@ impl RsInlineFunctionHandler {
         let invoked_on_reference = reference.is_some();
         let writable = is_writable(db, &function);
         let occurrences_count = get_number_of_occurrences(db, &function);
-        let might_have_multiple_occurrences = occurrences_count < 0 || occurrences_count > 1;
+        let might_have_multiple_occurrences = !(0..=1).contains(&occurrences_count);
         let data = InlineData {
             symbol_kind: if function.is_method(db) {
                 InlineSymbolKind::Method

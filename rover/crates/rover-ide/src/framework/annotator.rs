@@ -308,11 +308,14 @@ fn remove_duplicate_fixes(annotations: &mut [Annotation]) {
         let range = annotation.range;
         annotation.fixes.retain(|fix| {
             let name = fix.name();
-            !offered.iter().enumerate().any(|(other, (other_range, names))| {
-                let covers = other_range.contains_range(range)
-                    && (*other_range != range || other < index);
-                other != index && covers && names.contains(&name)
-            })
+            !offered
+                .iter()
+                .enumerate()
+                .any(|(other, (other_range, names))| {
+                    let covers = other_range.contains_range(range)
+                        && (*other_range != range || other < index);
+                    other != index && covers && names.contains(&name)
+                })
         });
     }
 }
@@ -975,8 +978,7 @@ fn patch_injected_annotation(
         .into_iter()
         .filter_map(|range| injected.injected_to_host(range))
         .collect();
-    let fixes: Vec<Arc<dyn LocalQuickFix>> =
-        annotation.fixes.drain(..).map(Arc::from).collect();
+    let fixes: Vec<Arc<dyn LocalQuickFix>> = annotation.fixes.drain(..).map(Arc::from).collect();
     host_ranges
         .into_iter()
         .map(|mut range| {
@@ -987,7 +989,10 @@ fn patch_injected_annotation(
                 let rest = &host_text[usize::from(range.end())..];
                 if let Some(next) = rest.chars().next().filter(|&c| c != '\n') {
                     after_end_of_line = false;
-                    range = TextRange::new(range.start(), range.end() + TextSize::new(next.len_utf8() as u32));
+                    range = TextRange::new(
+                        range.start(),
+                        range.end() + TextSize::new(next.len_utf8() as u32),
+                    );
                 }
             }
             Annotation {
@@ -1385,23 +1390,6 @@ impl<'t> FusedPass<'t> {
         });
         annotators.chain(inspections).collect()
     }
-}
-
-/// The ranges of the host file `root` that hold the text of the files injected into it, one
-/// per non-empty shred: the `INJECTED_LANGUAGE_BACKGROUND` highlights of IntelliJ's
-/// `InjectedGeneralHighlightingPass` (the `<inject>` tags of highlighting tests).
-pub fn injected_fragment_ranges(db: &RoverDb, root: &SyntaxNode) -> Vec<TextRange> {
-    injected_files(db, root)
-        .iter()
-        .flat_map(|injected| {
-            let host_start = injected.host().text_range().start();
-            injected
-                .shreds()
-                .iter()
-                .filter(|shred| !shred.range_in_host.is_empty())
-                .map(move |shred| shred.range_in_host + host_start)
-        })
-        .collect()
 }
 
 /// Runs `inspection` over every element of the tree of `root` and of the files injected into

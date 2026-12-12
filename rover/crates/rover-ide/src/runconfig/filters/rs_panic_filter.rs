@@ -25,12 +25,7 @@ impl RsPanicFilter {
 }
 
 impl Filter for RsPanicFilter {
-    fn apply_filter(
-        &self,
-        db: &RoverDb,
-        line: &str,
-        entire_length: usize,
-    ) -> Option<FilterResult> {
+    fn apply_filter(&self, db: &RoverDb, line: &str, entire_length: usize) -> Option<FilterResult> {
         self.inner.apply_filter(db, line, entire_length)
     }
 }

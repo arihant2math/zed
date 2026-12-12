@@ -305,30 +305,30 @@ fn match_inner_content(text: &str) -> InnerContentMatch {
     let mut width = None;
     let mut precision = None;
     let mut type_ = None;
-    if text[end..].starts_with(':') {
-        if let Some(flags_end) = match_flags(text, end + 1) {
-            let mut pos = flags_end;
-            if let Some(width_end) = match_count(text, pos, false) {
-                width = Some(group(pos..width_end));
-                pos = width_end;
-            }
-            if text[pos..].starts_with('.') {
-                pos += 1;
-                if let Some(precision_end) = match_count(text, pos, true) {
-                    precision = Some(group(pos..precision_end));
-                    pos = precision_end;
-                }
-            }
-            let type_start = pos;
-            if text[pos..].starts_with(is_word_char) {
-                pos += 1;
-            }
-            if text[pos..].starts_with('?') {
-                pos += 1;
-            }
-            type_ = Some(group(type_start..pos));
-            end = pos;
+    if text[end..].starts_with(':')
+        && let Some(flags_end) = match_flags(text, end + 1)
+    {
+        let mut pos = flags_end;
+        if let Some(width_end) = match_count(text, pos, false) {
+            width = Some(group(pos..width_end));
+            pos = width_end;
         }
+        if text[pos..].starts_with('.') {
+            pos += 1;
+            if let Some(precision_end) = match_count(text, pos, true) {
+                precision = Some(group(pos..precision_end));
+                pos = precision_end;
+            }
+        }
+        let type_start = pos;
+        if text[pos..].starts_with(is_word_char) {
+            pos += 1;
+        }
+        if text[pos..].starts_with('?') {
+            pos += 1;
+        }
+        type_ = Some(group(type_start..pos));
+        end = pos;
     }
 
     end += text[end..]
