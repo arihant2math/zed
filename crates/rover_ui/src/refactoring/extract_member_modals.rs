@@ -17,13 +17,14 @@ use workspace::{ModalView, Workspace};
 use super::{
     change_signature_modal::{
         ApplyOutcome, VALIDATION_DEBOUNCE, ValidationState, labeled, render_conflicts,
-        render_input, render_status_banner, single_line_editor,
+        render_status_banner,
     },
     choosers::{SelectionHandoff, hand_off_selection},
     member_chooser_modal::{MemberSelection, render_member_row},
 };
 use crate::{
     RoverClient,
+    modal_utils::{self, ModalCancelExt as _, render_refactoring_input, single_line_editor},
     protocol::{
         self, ExtractStructFieldsData, ExtractStructFieldsInput, ExtractTraitData,
         ExtractTraitInput, RefactoringApplyParams, RefactoringApplyResult, RefactoringUserInput,
@@ -158,27 +159,22 @@ fn render_footer<V: 'static>(
     confirm_label: &'static str,
     stage: &Stage,
     confirm_enabled: bool,
-    cancel: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
-    confirm: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
+    cancel: fn(&mut V, &menu::Cancel, &mut Window, &mut Context<V>),
+    confirm: fn(&mut V, &menu::Confirm, &mut Window, &mut Context<V>),
     cx: &mut Context<V>,
 ) -> ModalFooter {
     let (confirm_label, confirm_enabled) = match stage {
         Stage::Editing => (confirm_label, confirm_enabled),
         Stage::Conflicts(_) => ("Continue", true),
     };
-    ModalFooter::new().end_slot(
-        h_flex()
-            .gap_1()
-            .child(
-                Button::new((id, 0usize), "Cancel")
-                    .on_click(cx.listener(move |this, _, window, cx| cancel(this, window, cx))),
-            )
-            .child(
-                Button::new((id, 1usize), confirm_label)
-                    .style(ButtonStyle::Filled)
-                    .disabled(!confirm_enabled)
-                    .on_click(cx.listener(move |this, _, window, cx| confirm(this, window, cx))),
-            ),
+    modal_utils::render_footer(
+        (id, 0usize),
+        (id, 1usize),
+        confirm_label,
+        !confirm_enabled,
+        cancel,
+        confirm,
+        cx,
     )
 }
 
@@ -277,20 +273,15 @@ impl ExtractTraitModal {
 
     fn schedule_validation(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.validation.invalidate();
-        self.validation_task = Some(cx.spawn(async move |this, cx| {
-            if !delay.is_zero() {
-                cx.background_executor().timer(delay).await;
-            }
-            let Ok(request) = this.update(cx, |this, cx| {
+        self.validation_task = Some(modal_utils::spawn_validation(
+            delay,
+            |this: &mut Self, cx| {
                 this.client.request::<protocol::RefactoringValidate>(
                     this.form.validate_params(&this.session_id),
                     cx,
                 )
-            }) else {
-                return;
-            };
-            let result = request.await;
-            this.update(cx, |this, cx| {
+            },
+            |this, result, cx| {
                 this.validation_task = None;
                 this.validation.update(result);
                 if std::mem::take(&mut this.submit_after_validation)
@@ -299,9 +290,9 @@ impl ExtractTraitModal {
                     this.apply(false, cx);
                 }
                 cx.notify();
-            })
-            .ok();
-        }));
+            },
+            cx,
+        ));
         cx.notify();
     }
 
@@ -395,15 +386,6 @@ impl ExtractTraitModal {
         }
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
-
     fn render_members(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.form.members.members().iter().map(|member| {
             let id = member.id;
@@ -438,7 +420,7 @@ impl ExtractTraitModal {
                 .gap_3()
                 .child(labeled(
                     "Trait name:",
-                    render_input(&self.name_editor, true, cx),
+                    render_refactoring_input(&self.name_editor, true, cx),
                 ))
                 .child(labeled("Members to form trait", self.render_members(cx)))
                 .children(render_status_banner(
@@ -481,16 +463,15 @@ impl Render for ExtractTraitModal {
             "Extract",
             &self.stage,
             confirm_enabled,
-            |this: &mut Self, window, cx| this.cancel(&menu::Cancel, window, cx),
-            |this: &mut Self, window, cx| this.confirm(&menu::Confirm, window, cx),
+            Self::cancel,
+            Self::confirm,
             cx,
         );
         v_flex()
             .key_context("ExtractTraitModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(34.))
             .child(
@@ -601,29 +582,24 @@ impl ExtractStructFieldsModal {
 
     fn schedule_validation(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.validation.invalidate();
-        self.validation_task = Some(cx.spawn(async move |this, cx| {
-            if !delay.is_zero() {
-                cx.background_executor().timer(delay).await;
-            }
-            let Ok(request) = this.update(cx, |this, cx| {
+        self.validation_task = Some(modal_utils::spawn_validation(
+            delay,
+            |this: &mut Self, cx| {
                 this.client.request::<protocol::RefactoringValidate>(
                     this.form.validate_params(&this.session_id),
                     cx,
                 )
-            }) else {
-                return;
-            };
-            let result = struct_name_validation(request.await);
-            this.update(cx, |this, cx| {
+            },
+            |this, result, cx| {
                 this.validation_task = None;
-                this.validation.update(result);
+                this.validation.update(struct_name_validation(result));
                 if std::mem::take(&mut this.submit_after_validation) && this.can_extract() {
                     this.apply(false, cx);
                 }
                 cx.notify();
-            })
-            .ok();
-        }));
+            },
+            cx,
+        ));
         cx.notify();
     }
 
@@ -710,15 +686,6 @@ impl ExtractStructFieldsModal {
             }
         }
     }
-
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
 }
 
 impl EventEmitter<DismissEvent> for ExtractStructFieldsModal {}
@@ -743,7 +710,7 @@ impl Render for ExtractStructFieldsModal {
                         .gap_3()
                         .child(labeled(
                             "Struct name",
-                            render_input(&self.name_editor, true, cx),
+                            render_refactoring_input(&self.name_editor, true, cx),
                         ))
                         .children(render_status_banner(
                             &self.validation,
@@ -767,16 +734,15 @@ impl Render for ExtractStructFieldsModal {
             "OK",
             &self.stage,
             confirm_enabled,
-            |this: &mut Self, window, cx| this.cancel(&menu::Cancel, window, cx),
-            |this: &mut Self, window, cx| this.confirm(&menu::Confirm, window, cx),
+            Self::cancel,
+            Self::confirm,
             cx,
         );
         v_flex()
             .key_context("ExtractStructFieldsModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(28.))
             .child(

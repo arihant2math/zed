@@ -26,9 +26,9 @@ use workspace::{
 use crate::{
     RoverClient,
     actions::{AddUserTemplate, NewRustProject},
+    modal_utils::{ModalCancelExt as _, render_input, single_line_editor_with_placeholder},
     new_crate_modal::{
-        VALIDATION_DEBOUNCE, Validated, ValidationStatus, render_field, render_input,
-        show_server_missing_toast, single_line_editor,
+        VALIDATION_DEBOUNCE, Validated, ValidationStatus, render_field, show_server_missing_toast,
     },
     protocol::{
         EmptyParams, InstallCargoGenerate, InstallCargoGenerateParams, NewProjectCreate,
@@ -504,10 +504,12 @@ impl NewRustProjectModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let location_editor = single_line_editor("Location", &draft.location, window, cx);
-        let name_editor = single_line_editor("Project name", &draft.project_name, window, cx);
+        let location_editor =
+            single_line_editor_with_placeholder("Location", &draft.location, window, cx);
+        let name_editor =
+            single_line_editor_with_placeholder("Project name", &draft.project_name, window, cx);
         let toolchain_editor =
-            single_line_editor("Toolchain location", &draft.toolchain, window, cx);
+            single_line_editor_with_placeholder("Toolchain location", &draft.toolchain, window, cx);
         let subscriptions = [&location_editor, &name_editor, &toolchain_editor]
             .into_iter()
             .map(|editor| {
@@ -800,15 +802,6 @@ impl NewRustProjectModal {
         cx.emit(DismissEvent);
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
-
     fn render_templates(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.form.templates.selected_index();
         let rows =
@@ -953,8 +946,7 @@ impl Render for NewRustProjectModal {
 
         v_flex()
             .key_context("NewRustProjectModal")
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .on_action(cx.listener(Self::confirm))
             .elevation_3(cx)
             .w(rems(40.))
@@ -1029,8 +1021,9 @@ impl AddUserTemplateModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let url_editor = single_line_editor("https://github.com/user/template", "", window, cx);
-        let name_editor = single_line_editor("Template name", "", window, cx);
+        let url_editor =
+            single_line_editor_with_placeholder("https://github.com/user/template", "", window, cx);
+        let name_editor = single_line_editor_with_placeholder("Template name", "", window, cx);
         let url_subscription =
             cx.subscribe_in(&url_editor, window, |this, _, event, window, cx| {
                 if let EditorEvent::BufferEdited = event {
@@ -1105,15 +1098,6 @@ impl AddUserTemplateModal {
     fn cancel(&mut self, _: &menu::Cancel, _: &mut Window, cx: &mut Context<Self>) {
         cx.emit(DismissEvent);
     }
-
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
 }
 
 impl EventEmitter<DismissEvent> for AddUserTemplateModal {}
@@ -1146,8 +1130,7 @@ impl Render for AddUserTemplateModal {
 
         v_flex()
             .key_context("AddUserTemplateModal")
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .on_action(cx.listener(Self::confirm))
             .elevation_3(cx)
             .w(rems(34.))

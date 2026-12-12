@@ -12,61 +12,21 @@ use workspace::{ModalView, Workspace};
 
 use super::{
     change_signature_modal::{
-        ApplyOutcome, ValidationState, render_conflicts, render_input, render_status_banner,
-        single_line_editor,
+        ApplyOutcome, ValidationState, render_conflicts, render_status_banner,
     },
     choosers::{SelectionHandoff, hand_off_selection},
 };
 use crate::{
     RoverClient,
     editor_actions::show_error_toast,
+    modal_utils::{self, ModalCancelExt as _, render_refactoring_input, single_line_editor},
     protocol::{
         self, ExtractTraitMember, IconKind, MemberChooserData, MemberChooserInput,
         MemberChooserItem, RefactoringApplyParams, RefactoringApplyResult, RefactoringUserInput,
     },
 };
 
-/// The icon shown for an item of the given kind.
-pub fn icon_for_kind(kind: IconKind) -> IconName {
-    match kind {
-        IconKind::Function
-        | IconKind::Method
-        | IconKind::ImplementingMethod
-        | IconKind::OverridingMethod
-        | IconKind::RecursiveCall
-        | IconKind::Implemented => IconName::Code,
-        IconKind::Struct | IconKind::Union | IconKind::CargoGenerate | IconKind::WasmPack => {
-            IconName::Box
-        }
-        IconKind::Enum | IconKind::EnumVariant => IconName::ListTree,
-        IconKind::Trait | IconKind::Impl => IconName::Blocks,
-        IconKind::TypeAlias => IconName::Link,
-        IconKind::Field => IconName::SquareDot,
-        IconKind::Constant | IconKind::MutStatic | IconKind::StaticMark | IconKind::FinalMark => {
-            IconName::Hash
-        }
-        IconKind::Module => IconName::Folder,
-        IconKind::Crate => IconName::BoxOpen,
-        IconKind::Macro
-        | IconKind::Macro2
-        | IconKind::ProcMacro
-        | IconKind::MacroExpansion
-        | IconKind::Attribute => IconName::Sparkle,
-        IconKind::Rust | IconKind::RustFile | IconKind::MainRs | IconKind::ModRs => {
-            IconName::FileRust
-        }
-        IconKind::MutArgument | IconKind::MutBinding => IconName::Pencil,
-        IconKind::TestMark => IconName::PlayOutlined,
-        IconKind::DocsMark => IconName::Book,
-        IconKind::FeatureCheckedMark => IconName::Check,
-        IconKind::FeatureUncheckedMark | IconKind::VisibilitySort | IconKind::Unknown => {
-            IconName::Circle
-        }
-        IconKind::FeaturesSettings | IconKind::Gear | IconKind::GearAnimated => IconName::Settings,
-        IconKind::GearOff => IconName::Power,
-        IconKind::Repl => IconName::ReplNeutral,
-    }
-}
+pub use crate::modal_utils::icon_for_kind;
 
 /// A member that can be checked in a member list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -450,15 +410,6 @@ impl MemberChooserModal {
         }
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
-
     fn render_parent(&self, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex()
             .gap_2()
@@ -516,7 +467,7 @@ impl MemberChooserModal {
         Section::new().child(
             v_flex()
                 .gap_2()
-                .child(render_input(&self.filter_editor, true, cx))
+                .child(render_refactoring_input(&self.filter_editor, true, cx))
                 .child(
                     h_flex()
                         .gap_1()
@@ -547,20 +498,14 @@ impl MemberChooserModal {
             Stage::Choosing => ("OK", !self.form.can_confirm()),
             Stage::Conflicts(_) => ("Continue", false),
         };
-        ModalFooter::new().end_slot(
-            h_flex()
-                .gap_1()
-                .child(Button::new("member-chooser-cancel", "Cancel").on_click(
-                    cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                ))
-                .child(
-                    Button::new("member-chooser-confirm", confirm_label)
-                        .style(ButtonStyle::Filled)
-                        .disabled(confirm_disabled || self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm(&menu::Confirm, window, cx)
-                        })),
-                ),
+        modal_utils::render_footer(
+            "member-chooser-cancel",
+            "member-chooser-confirm",
+            confirm_label,
+            confirm_disabled || self.apply_task.is_some(),
+            Self::cancel,
+            Self::confirm,
+            cx,
         )
     }
 }
@@ -617,8 +562,7 @@ impl Render for MemberChooserModal {
             .key_context("MemberChooserModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(34.))
             .child(

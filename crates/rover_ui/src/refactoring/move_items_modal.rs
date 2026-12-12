@@ -17,11 +17,10 @@ use ui::{
 };
 use workspace::{ModalView, Workspace};
 
-use super::change_signature_modal::{
-    ApplyOutcome, labeled, render_conflicts, render_input, single_line_editor,
-};
+use super::change_signature_modal::{ApplyOutcome, labeled, render_conflicts};
 use crate::{
     RoverClient,
+    modal_utils::{self, ModalCancelExt as _, render_refactoring_input, single_line_editor},
     protocol::{
         self, IconKind, MoveItemNode, MoveItemsData, MoveItemsInput, RefactoringApplyParams,
         RefactoringUserInput,
@@ -476,15 +475,6 @@ impl MoveTopLevelItemsModal {
         }
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
-
     fn render_target(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let is_local = self.client.project().read(cx).is_local();
         h_flex()
@@ -492,7 +482,7 @@ impl MoveTopLevelItemsModal {
             .child(
                 div()
                     .flex_1()
-                    .child(render_input(&self.target_editor, true, cx)),
+                    .child(render_refactoring_input(&self.target_editor, true, cx)),
             )
             .when(is_local, |this| {
                 this.child(
@@ -563,7 +553,7 @@ impl MoveTopLevelItemsModal {
                 .gap_3()
                 .child(labeled(
                     "From:",
-                    render_input(&self.source_editor, false, cx),
+                    render_refactoring_input(&self.source_editor, false, cx),
                 ))
                 .child(labeled("To:", self.render_target(cx)))
                 .child(labeled("Items to move", self.render_tree(cx)))
@@ -604,20 +594,14 @@ impl MoveTopLevelItemsModal {
                 false,
             ),
         };
-        ModalFooter::new().end_slot(
-            h_flex()
-                .gap_1()
-                .child(Button::new(cancel_id, "Cancel").on_click(
-                    cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                ))
-                .child(
-                    Button::new(confirm_id, confirm_label)
-                        .style(ButtonStyle::Filled)
-                        .disabled(confirm_disabled || self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm(&menu::Confirm, window, cx)
-                        })),
-                ),
+        modal_utils::render_footer(
+            cancel_id,
+            confirm_id,
+            confirm_label,
+            confirm_disabled || self.apply_task.is_some(),
+            Self::cancel,
+            Self::confirm,
+            cx,
         )
     }
 }
@@ -652,8 +636,7 @@ impl Render for MoveTopLevelItemsModal {
             .key_context("MoveTopLevelItemsModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(40.))
             .child(

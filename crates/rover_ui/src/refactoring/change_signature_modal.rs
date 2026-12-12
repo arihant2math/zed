@@ -21,6 +21,7 @@ use workspace::{ModalView, Workspace};
 
 use crate::{
     RoverClient,
+    modal_utils::{self, ModalCancelExt as _, render_refactoring_input, single_line_editor},
     protocol::{
         self, ChangeSignatureData, ChangeSignatureInput, ChangeSignatureParameter,
         RefactoringApplyParams, RefactoringApplyResult, RefactoringApplyStatus,
@@ -449,27 +450,6 @@ impl SignaturePreview {
     }
 }
 
-pub(crate) fn single_line_editor(text: &str, window: &mut Window, cx: &mut App) -> Entity<Editor> {
-    cx.new(|cx| {
-        let mut editor = Editor::single_line(window, cx);
-        editor.set_text(text, window, cx);
-        editor
-    })
-}
-
-pub(crate) fn render_input(editor: &Entity<Editor>, enabled: bool, cx: &App) -> Div {
-    div()
-        .w_full()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(cx.theme().colors().border_variant)
-        .bg(cx.theme().colors().editor_background)
-        .when(!enabled, |this| this.opacity(0.5))
-        .child(editor.clone())
-}
-
 pub(crate) fn labeled(label: &'static str, field: impl IntoElement) -> Div {
     v_flex()
         .gap_1()
@@ -699,22 +679,17 @@ impl ChangeSignatureModal {
 
     fn schedule_validation(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.validation.invalidate();
-        self.validation_task = Some(cx.spawn(async move |this, cx| {
-            if !delay.is_zero() {
-                cx.background_executor().timer(delay).await;
-            }
-            let Ok(request) = this.update(cx, |this, cx| {
+        self.validation_task = Some(modal_utils::spawn_validation(
+            delay,
+            |this: &mut Self, cx| {
                 this.client.request::<protocol::RefactoringValidate>(
                     this.form.validate_params(&this.session_id),
                     cx,
                 )
-            }) else {
-                return;
-            };
-            let result = request.await;
-            this.update(cx, |this, cx| this.finish_validation(result, cx))
-                .ok();
-        }));
+            },
+            Self::finish_validation,
+            cx,
+        ));
         cx.notify();
     }
 
@@ -830,15 +805,6 @@ impl ChangeSignatureModal {
         }
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
-
     fn render_visibility(
         &self,
         editor: &Entity<Editor>,
@@ -848,7 +814,7 @@ impl ChangeSignatureModal {
         let editor_for_menu = editor.clone();
         h_flex()
             .gap_1()
-            .child(render_input(editor, true, cx))
+            .child(render_refactoring_input(editor, true, cx))
             .child(
                 PopoverMenu::new("change-signature-visibility-presets")
                     .trigger(
@@ -949,13 +915,17 @@ impl ChangeSignatureModal {
                             this.form.select_row(id);
                             cx.notify();
                         }))
-                        .child(
-                            div()
-                                .flex_1()
-                                .child(render_input(&editors.pattern, true, cx)),
-                        )
-                        .child(div().flex_1().child(render_input(&editors.ty, true, cx)))
-                        .child(div().flex_1().child(render_input(
+                        .child(div().flex_1().child(render_refactoring_input(
+                            &editors.pattern,
+                            true,
+                            cx,
+                        )))
+                        .child(div().flex_1().child(render_refactoring_input(
+                            &editors.ty,
+                            true,
+                            cx,
+                        )))
+                        .child(div().flex_1().child(render_refactoring_input(
                             &editors.default_value,
                             row.is_new(),
                             cx,
@@ -1004,14 +974,13 @@ impl ChangeSignatureModal {
                         .child(labeled("Visibility", self.render_visibility(editor, cx))),
                 )
             })
-            .child(
-                div()
-                    .flex_1()
-                    .child(labeled("Name", render_input(&self.name_editor, true, cx))),
-            )
+            .child(div().flex_1().child(labeled(
+                "Name",
+                render_refactoring_input(&self.name_editor, true, cx),
+            )))
             .child(div().flex_1().child(labeled(
                 "Return Type",
-                render_input(&self.return_type_editor, true, cx),
+                render_refactoring_input(&self.return_type_editor, true, cx),
             )));
 
         let modifiers = h_flex()
@@ -1052,37 +1021,26 @@ impl ChangeSignatureModal {
     }
 
     fn render_footer(&self, cx: &mut Context<Self>) -> ModalFooter {
-        let buttons = match &self.stage {
-            Stage::Editing => h_flex()
-                .gap_1()
-                .child(Button::new("change-signature-cancel", "Cancel").on_click(
-                    cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                ))
-                .child(
-                    Button::new("change-signature-refactor", "Refactor")
-                        .style(ButtonStyle::Filled)
-                        .disabled(!self.validation.can_submit() || self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm(&menu::Confirm, window, cx)
-                        })),
-                ),
-            Stage::Conflicts(_) => h_flex()
-                .gap_1()
-                .child(
-                    Button::new("change-signature-conflicts-cancel", "Cancel").on_click(
-                        cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                    ),
-                )
-                .child(
-                    Button::new("change-signature-conflicts-continue", "Continue")
-                        .style(ButtonStyle::Filled)
-                        .disabled(self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.continue_despite_conflicts(window, cx)
-                        })),
-                ),
-        };
-        ModalFooter::new().end_slot(buttons)
+        match &self.stage {
+            Stage::Editing => modal_utils::render_footer(
+                "change-signature-cancel",
+                "change-signature-refactor",
+                "Refactor",
+                !self.validation.can_submit() || self.apply_task.is_some(),
+                Self::cancel,
+                Self::confirm,
+                cx,
+            ),
+            Stage::Conflicts(_) => modal_utils::render_footer(
+                "change-signature-conflicts-cancel",
+                "change-signature-conflicts-continue",
+                "Continue",
+                self.apply_task.is_some(),
+                Self::cancel,
+                |this: &mut Self, _, window, cx| this.continue_despite_conflicts(window, cx),
+                cx,
+            ),
+        }
     }
 }
 
@@ -1124,8 +1082,7 @@ impl Render for ChangeSignatureModal {
             .key_context("ChangeSignatureModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(48.))
             .child(

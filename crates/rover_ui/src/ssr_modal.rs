@@ -22,7 +22,8 @@ use crate::{
     RoverClient,
     actions::StructuralSearchReplace,
     editor_actions::{document_uri, select_lsp_ranges},
-    new_crate_modal::{render_field, render_input, show_server_missing_toast},
+    modal_utils::{ModalCancelExt as _, render_input},
+    new_crate_modal::{render_field, show_server_missing_toast},
     protocol::{
         EmptyParams, SsrMatch, SsrPredefined, SsrReplace, SsrReplaceParams, SsrScope, SsrSearch,
         SsrSearchParams, SsrTemplate,
@@ -616,15 +617,6 @@ impl StructuralSearchReplaceModal {
         cx.emit(DismissEvent);
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
-
     fn render_templates(&self, window: &mut Window, cx: &mut Context<Self>) -> DropdownMenu {
         let this = cx.entity().downgrade();
         let templates = self.templates.templates().to_vec();
@@ -852,8 +844,7 @@ impl Render for StructuralSearchReplaceModal {
 
         v_flex()
             .key_context("StructuralSearchReplaceModal")
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(44.))
             .child(

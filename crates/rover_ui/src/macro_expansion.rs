@@ -20,6 +20,7 @@ use crate::{
     RoverClient,
     actions::{ShowRecursiveMacroExpansion, ShowSingleStepMacroExpansion},
     editor_actions::{BufferSelection, show_error_toast},
+    modal_utils::ModalCancelExt as _,
     protocol::{self, ExpandMacroParams, MacroExpansion},
 };
 
@@ -348,15 +349,6 @@ impl MacroExpansionModal {
     fn cancel(&mut self, _: &menu::Cancel, _: &mut Window, cx: &mut Context<Self>) {
         cx.emit(DismissEvent);
     }
-
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
 }
 
 impl EventEmitter<DismissEvent> for MacroExpansionModal {}
@@ -408,8 +400,7 @@ impl Render for MacroExpansionModal {
 
         v_flex()
             .key_context("MacroExpansionModal")
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(48.))
             .child(

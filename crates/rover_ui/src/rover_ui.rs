@@ -7,6 +7,7 @@ pub mod client;
 pub mod editor_actions;
 pub mod linter_status;
 pub mod macro_expansion;
+pub(crate) mod modal_utils;
 pub mod new_crate_modal;
 pub mod new_project_modal;
 pub mod protocol;
@@ -77,6 +78,9 @@ fn register_refactoring_actions(workspace: &mut Workspace) {
     bind::<IntroduceParameter>(workspace, RefactoringKind::IntroduceParameter);
 }
 
+/// End-to-end tests against a fake language server. They need a `test-support` feature that
+/// enables `test-support` on `gpui`, `project`, `workspace`, `editor`, `language`, `lsp` and
+/// `settings` dev-dependencies, which `Cargo.toml` does not declare yet.
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use std::{

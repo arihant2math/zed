@@ -22,7 +22,8 @@ use workspace::{DismissDecision, ModalView, OpenOptions, Workspace};
 
 use crate::{
     RoverClient,
-    editor_actions::{document_uri, select_lsp_ranges, show_error_toast},
+    editor_actions::{select_lsp_ranges, show_error_toast},
+    modal_utils::buffer_for_uri,
     protocol::{
         self, ChooserCandidate, ExpressionChooserData, ExpressionChooserInput,
         ExpressionChooserStep, RefactoringApplyParams, RefactoringApplyResult,
@@ -204,14 +205,6 @@ impl SelectionHandoff {
     pub fn from_result(result: &RefactoringApplyResult) -> Option<Self> {
         Self::new(result.next_selection.as_ref(), &result.linked_edit_ranges)
     }
-}
-
-fn buffer_for_uri(editor: &Editor, uri: &Uri, cx: &App) -> Option<Entity<Buffer>> {
-    editor
-        .buffer()
-        .read(cx)
-        .all_buffers_iter()
-        .find(|buffer| document_uri(buffer.read(cx), cx).as_ref() == Some(uri))
 }
 
 fn select_in_editor(

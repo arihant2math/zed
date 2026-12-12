@@ -17,14 +17,15 @@ use text::Bias;
 use ui::{Modal, ModalFooter, ModalHeader, Section, prelude::*};
 use workspace::ModalView;
 
-use super::change_signature_modal::{
-    ValidationState, render_input, render_status_banner, single_line_editor,
-};
+use super::change_signature_modal::{ValidationState, render_status_banner};
 use crate::{
     RoverClient,
     actions::ApplySuggestedRefactoring,
     client::{ServerNotification, subscribe_to_server_notifications},
     editor_actions::{document_uri, show_error_toast},
+    modal_utils::{
+        ModalCancelExt as _, buffer_for_uri, render_refactoring_input, single_line_editor,
+    },
     protocol::{
         self, NewParameterValue, SuggestedRefactoring, SuggestedRefactoringApplyParams,
         SuggestedRefactoringApplyResult, SuggestedRefactoringKind, SuggestedRefactoringUpdate,
@@ -214,14 +215,6 @@ impl SuggestionTracker {
             })
         });
     }
-}
-
-fn buffer_for_uri(editor: &Editor, uri: &Uri, cx: &App) -> Option<Entity<Buffer>> {
-    editor
-        .buffer()
-        .read(cx)
-        .all_buffers_iter()
-        .find(|buffer| document_uri(buffer.read(cx), cx).as_ref() == Some(uri))
 }
 
 fn anchor_range(
@@ -499,15 +492,6 @@ impl SuggestedRefactoringModal {
         cx.emit(DismissEvent);
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
-
     fn render_signature(
         label: &'static str,
         text: &str,
@@ -587,7 +571,11 @@ impl SuggestedRefactoringModal {
                                 .truncate(),
                         ),
                     )
-                    .child(div().flex_1().child(render_input(&value.editor, true, cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(render_refactoring_input(&value.editor, true, cx)),
+                    )
             }))
     }
 }
@@ -640,8 +628,7 @@ impl Render for SuggestedRefactoringModal {
             .key_context("SuggestedRefactoringModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(36.))
             .child(

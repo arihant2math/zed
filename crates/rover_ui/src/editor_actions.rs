@@ -36,6 +36,7 @@ use crate::{
         MoveStatementLeft, MoveStatementRight, MoveStatementUp, NewRustFile, PasteAsRustStruct,
         ShareInPlayground, ShowExpressionType, ShrinkSelection, SmartEnter, SurroundWith,
     },
+    modal_utils::single_line_editor_with_placeholder,
     protocol::{
         self, CONFIGURE_CARGO_FEATURES_COMMAND, CargoModifyFeaturesParams,
         ConfigureCargoFeaturesArgs, CreateFileParams, EditResult, EmptyParams, ExpressionTypeInfo,
@@ -1413,11 +1414,7 @@ impl NewRustFileModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let name_editor = cx.new(|cx| {
-            let mut editor = Editor::single_line(window, cx);
-            editor.set_placeholder_text("File name", window, cx);
-            editor
-        });
+        let name_editor = single_line_editor_with_placeholder("File name", "", window, cx);
         cx.subscribe(&name_editor, |this: &mut Self, _, event, cx| {
             if let editor::EditorEvent::BufferEdited = event {
                 if this.error.take().is_some() {

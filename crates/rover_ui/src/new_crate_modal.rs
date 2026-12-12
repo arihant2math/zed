@@ -23,6 +23,7 @@ use workspace::{ModalView, OpenOptions, Toast, Workspace, notifications::Notific
 use crate::{
     RoverClient,
     actions::NewCargoCrate,
+    modal_utils::{ModalCancelExt as _, render_input, single_line_editor_with_placeholder},
     protocol::{
         CargoRefresh, CargoRefreshParams, CreateCrate, CreateCrateParams, CreateCrateResult,
     },
@@ -259,40 +260,12 @@ pub fn created_manifest_path(
         })
 }
 
-pub(crate) fn render_input(editor: &Entity<Editor>, cx: &App) -> impl IntoElement {
-    div()
-        .w_full()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(cx.theme().colors().border)
-        .bg(cx.theme().colors().editor_background)
-        .child(editor.clone())
-}
-
 pub(crate) fn render_field(label: &'static str, field: impl IntoElement) -> impl IntoElement {
     v_flex()
         .w_full()
         .gap_1()
         .child(Label::new(label).size(LabelSize::Small).color(Color::Muted))
         .child(field)
-}
-
-pub(crate) fn single_line_editor(
-    placeholder: &str,
-    text: &str,
-    window: &mut Window,
-    cx: &mut App,
-) -> Entity<Editor> {
-    cx.new(|cx| {
-        let mut editor = Editor::single_line(window, cx);
-        editor.set_placeholder_text(placeholder, window, cx);
-        if !text.is_empty() {
-            editor.set_text(text, window, cx);
-        }
-        editor
-    })
 }
 
 pub struct CargoNewCrateModal {
@@ -315,7 +288,7 @@ impl CargoNewCrateModal {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let name_editor = single_line_editor("Crate name", "", window, cx);
+        let name_editor = single_line_editor_with_placeholder("Crate name", "", window, cx);
         let name_subscription =
             cx.subscribe_in(&name_editor, window, |this, _, event, window, cx| {
                 if let EditorEvent::BufferEdited = event {
@@ -455,15 +428,6 @@ impl CargoNewCrateModal {
         cx.emit(DismissEvent);
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(DismissEvent);
-    }
-
     fn render_type_dropdown(&self, window: &mut Window, cx: &mut Context<Self>) -> DropdownMenu {
         let this = cx.entity().downgrade();
         let current = self.crate_type;
@@ -519,8 +483,7 @@ impl Render for CargoNewCrateModal {
 
         v_flex()
             .key_context("CargoNewCrateModal")
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .on_action(cx.listener(Self::confirm))
             .elevation_3(cx)
             .w(rems(34.))

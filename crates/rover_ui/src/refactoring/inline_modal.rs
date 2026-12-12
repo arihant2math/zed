@@ -10,7 +10,7 @@ use workspace::{ModalView, Workspace};
 use super::change_signature_modal::ApplyOutcome;
 use super::move_items_modal::render_conflict_list;
 use crate::{
-    RoverClient,
+    RoverClient, modal_utils,
     protocol::{
         self, InlineData, InlineInput, InlineMode, InlineSymbolKind, RefactoringApplyParams,
         RefactoringUserInput,
@@ -385,20 +385,14 @@ impl InlineRefactoringModal {
                 false,
             ),
         };
-        ModalFooter::new().end_slot(
-            h_flex()
-                .gap_1()
-                .child(Button::new(cancel_id, "Cancel").on_click(
-                    cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                ))
-                .child(
-                    Button::new(confirm_id, confirm_label)
-                        .style(ButtonStyle::Filled)
-                        .disabled(confirm_disabled || self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm(&menu::Confirm, window, cx)
-                        })),
-                ),
+        modal_utils::render_footer(
+            cancel_id,
+            confirm_id,
+            confirm_label,
+            confirm_disabled || self.apply_task.is_some(),
+            Self::cancel,
+            Self::confirm,
+            cx,
         )
     }
 }

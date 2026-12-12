@@ -16,12 +16,12 @@ use util::ResultExt as _;
 use workspace::{ModalView, Workspace};
 
 use super::change_signature_modal::{
-    ApplyOutcome, VALIDATION_DEBOUNCE, ValidationState, labeled, render_input,
-    render_status_banner, single_line_editor,
+    ApplyOutcome, VALIDATION_DEBOUNCE, ValidationState, labeled, render_status_banner,
 };
 use super::move_items_modal::render_conflict_list;
 use crate::{
     RoverClient,
+    modal_utils::{self, ModalCancelExt as _, render_refactoring_input, single_line_editor},
     protocol::{
         self, MoveFileEntry, MoveFilesData, MoveFilesInput, RefactoringApplyParams,
         RefactoringUserInput, RefactoringValidateParams, RefactoringValidateResult,
@@ -241,22 +241,17 @@ impl MoveFilesModal {
 
     fn schedule_validation(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.validation.invalidate();
-        self.validation_task = Some(cx.spawn(async move |this, cx| {
-            if !delay.is_zero() {
-                cx.background_executor().timer(delay).await;
-            }
-            let Ok(request) = this.update(cx, |this, cx| {
+        self.validation_task = Some(modal_utils::spawn_validation(
+            delay,
+            |this: &mut Self, cx| {
                 this.client.request::<protocol::RefactoringValidate>(
                     this.form.validate_params(&this.session_id),
                     cx,
                 )
-            }) else {
-                return;
-            };
-            let result = request.await;
-            this.update(cx, |this, cx| this.finish_validation(result, cx))
-                .ok();
-        }));
+            },
+            Self::finish_validation,
+            cx,
+        ));
         cx.notify();
     }
 
@@ -383,15 +378,6 @@ impl MoveFilesModal {
         }
     }
 
-    fn cancel_editor(
-        &mut self,
-        _: &editor::actions::Cancel,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.cancel(&menu::Cancel, window, cx);
-    }
-
     fn render_summary(&self) -> impl IntoElement {
         let files = &self.form.files;
         v_flex()
@@ -429,7 +415,7 @@ impl MoveFilesModal {
             .child(
                 div()
                     .flex_1()
-                    .child(render_input(&self.target_editor, true, cx)),
+                    .child(render_refactoring_input(&self.target_editor, true, cx)),
             )
             .when(is_local, |this| {
                 this.child(
@@ -500,20 +486,14 @@ impl MoveFilesModal {
                 false,
             ),
         };
-        ModalFooter::new().end_slot(
-            h_flex()
-                .gap_1()
-                .child(Button::new(cancel_id, "Cancel").on_click(
-                    cx.listener(|this, _, window, cx| this.cancel(&menu::Cancel, window, cx)),
-                ))
-                .child(
-                    Button::new(confirm_id, confirm_label)
-                        .style(ButtonStyle::Filled)
-                        .disabled(confirm_disabled || self.apply_task.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.confirm(&menu::Confirm, window, cx)
-                        })),
-                ),
+        modal_utils::render_footer(
+            cancel_id,
+            confirm_id,
+            confirm_label,
+            confirm_disabled || self.apply_task.is_some(),
+            Self::cancel,
+            Self::confirm,
+            cx,
         )
     }
 }
@@ -547,8 +527,7 @@ impl Render for MoveFilesModal {
             .key_context("MoveFilesModal")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::confirm))
-            .on_action(cx.listener(Self::cancel))
-            .on_action(cx.listener(Self::cancel_editor))
+            .on_cancel(Self::cancel, cx)
             .elevation_3(cx)
             .w(rems(36.))
             .child(
