@@ -24,7 +24,9 @@ use rover_ide::hints::parameter::{
     RsInlayParameterHints, RsInlayParameterHintsProvider, RsParameterInfoHandler,
     RsStructLiteralParameterInfoHandler,
 };
-use rover_ide::hints::type_::{RsChainMethodTypeHintsProvider, RsInlayTypeHintsProvider};
+use rover_ide::hints::type_::{
+    RsChainMethodTypeHintsProvider, RsInlayTypeHintsProvider, descendants_intersecting,
+};
 use rover_ide::hints::value::RsInlayValueHintsProvider;
 use rover_ide::line_markers::{
     CargoExecutableRunLineMarkerContributor, CargoTestRunLineMarkerContributor,
@@ -205,7 +207,7 @@ pub fn inlay_hints(db: &RoverDb, range: FileRange, options: InlayHintsOptions) -
     if options.range_exclusive_hints {
         let values = guarded("RsInlayValueHintsProvider", || {
             let provider = RsInlayValueHintsProvider;
-            provider.collect(db, &file, &provider.create_settings())
+            provider.collect_in_range(db, &file, &provider.create_settings(), Some(range.range))
         });
         hints.extend(values.into_iter().flatten());
     }
@@ -238,10 +240,7 @@ fn parameter_hints(db: &RoverDb, file: &RsFile, range: TextRange) -> Vec<InlayHi
     let smart = RsInlayParameterHints::SMART_OPTION.default_value;
     let root = file.psi_node().syntax(db);
     let mut hints = Vec::new();
-    for node in root.descendants() {
-        if !node.text_range().intersects(range) {
-            continue;
-        }
+    for node in descendants_intersecting(&root, Some(range)) {
         let element = PsiNode::new(RsNode::from(node));
         for info in RsInlayParameterHintsProvider.parameter_hints(db, &element, smart) {
             hints.push(InlayHint {

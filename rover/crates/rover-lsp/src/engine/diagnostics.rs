@@ -3,7 +3,7 @@
 
 use std::cell::OnceCell;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
@@ -13,8 +13,9 @@ use rover_core::injected::{
 };
 use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_ide::annotator::{
-    ALL_ANNOTATORS, DIAGNOSTIC_ANNOTATORS, RsMacroExpansionHighlightingPass,
-    macro_expansion_problems,
+    ALL_ANNOTATORS, AnnotatorBase, DIAGNOSTIC_ANNOTATORS, RsAttrErrorAnnotator,
+    RsDoctestAnnotator, RsErrorAnnotator, RsExpressionAnnotator, RsLiteralAnnotator,
+    RsMacroExpansionHighlightingPass, RsSyntaxErrorsAnnotator, macro_expansion_problems,
 };
 use rover_ide::framework::{
     Annotation, AnnotationSession, Annotator, FusedPass, HighlightSeverity, LocalInspection,
@@ -81,24 +82,40 @@ pub fn annotations(
     annotations
 }
 
-/// The colors the annotators give to a Rust file, recomputed only for the items changed since
-/// the previous request (see [`annotator_colors`]), and the colors of the macro calls of the
-/// file highlighted by their expansions.
+/// The colors the annotators give to a Rust file and the colors of the macro calls of the file
+/// highlighted by their expansions, both recomputed only for the items changed since the
+/// previous request (see [`annotator_colors`] and
+/// [`RsMacroExpansionHighlightingPass::highlighting_colors`]).
 pub fn highlighting_colors(
     db: &RoverDb,
     file_id: FileId,
     root: &SyntaxNode,
 ) -> Vec<(TextRange, RsColor)> {
-    let mut colors = annotator_colors(db, file_id, root, ALL_ANNOTATORS);
-    let expansions = expansion_annotations(db, file_id, root.text_range());
-    colors.extend(
-        expansions
-            .into_iter()
-            .flatten()
-            .filter_map(|annotation| Some((annotation.range, annotation.text_attributes?))),
-    );
+    let mut colors = annotator_colors(db, file_id, root, &COLOR_ANNOTATORS);
+    let expansions = guarded("RsMacroExpansionHighlightingPass", || {
+        RsMacroExpansionHighlightingPass::highlighting_colors(db, file_id, root, root.text_range())
+    });
+    colors.extend(expansions.into_iter().flatten());
     colors
 }
+
+/// The annotators of [`ALL_ANNOTATORS`] that can color code, in the same order. The annotations
+/// of the others never have colors.
+static COLOR_ANNOTATORS: LazyLock<Vec<(&str, &dyn Annotator)>> = LazyLock::new(|| {
+    let problems_only = [
+        RsDoctestAnnotator::NAME,
+        RsAttrErrorAnnotator::NAME,
+        RsSyntaxErrorsAnnotator::NAME,
+        RsLiteralAnnotator::NAME,
+        RsExpressionAnnotator::NAME,
+        RsErrorAnnotator::NAME,
+    ];
+    ALL_ANNOTATORS
+        .iter()
+        .copied()
+        .filter(|(name, _)| !problems_only.contains(name))
+        .collect()
+});
 
 /// Turns HTML messages into plain text and moves a trailing `[E0123]` error code into the
 /// error code of the annotation.

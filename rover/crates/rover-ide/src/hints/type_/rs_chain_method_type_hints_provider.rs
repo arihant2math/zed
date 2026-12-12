@@ -23,7 +23,9 @@ use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::framework::{InlayHint, InlayHintKind, InlayHintPresentation};
-use crate::hints::type_::RsTypeHintsPresentationFactory;
+use crate::hints::type_::{
+    RsTypeHintsPresentationFactory, descendants_intersecting, is_outside_attributes,
+};
 
 /// Which method chain hints [`RsChainMethodTypeHintsProvider`] shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -97,10 +99,7 @@ impl RsChainMethodTypeHintsProvider {
     ) -> Vec<InlayHint> {
         let mut collector = self.get_collector_for(db, file, settings);
         let root = file.psi_node().syntax(db);
-        for node in root.descendants() {
-            if range.is_some_and(|range| !node.text_range().intersects(range)) {
-                continue;
-            }
+        for node in descendants_intersecting(&root, range) {
             collector.collect(&PsiNode::new(RsNode::from(node)));
         }
         collector.into_hints()
@@ -136,10 +135,17 @@ impl<'db> RsChainMethodTypeHintsCollector<'db> {
         if !is_last_in_chain(db, &element) {
             return true;
         }
-        let is_attr_proc_macro = match element.get_code_status(db, self.crate_.as_ref()) {
-            RsCodeStatus::CfgDisabled => return true,
-            RsCodeStatus::AttrProcMacroCall => true,
-            _ => false,
+        let is_attr_proc_macro = if element
+            .as_ast()
+            .is_some_and(|node| is_outside_attributes(node.syntax()))
+        {
+            false
+        } else {
+            match element.get_code_status(db, self.crate_.as_ref()) {
+                RsCodeStatus::CfgDisabled => return true,
+                RsCodeStatus::AttrProcMacroCall => true,
+                _ => false,
+            }
         };
 
         let chain = collect_chain(db, &element);

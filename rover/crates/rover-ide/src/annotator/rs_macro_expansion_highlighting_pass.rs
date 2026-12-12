@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/annotator/RsMacroExpansionHighlightingPass.kt
 
+use std::cell::OnceCell;
 use std::sync::Arc;
 
 use rover_base::bundle::RsBundle;
@@ -22,7 +23,7 @@ use rover_core::psi::ext::{
     RsElementExt,
 };
 use rover_core::psi::rs_file::RsFile;
-use rover_db::RoverDb;
+use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsMacroCall;
@@ -119,42 +120,250 @@ impl RsMacroExpansionHighlightingPass {
         self.results
     }
 
-    /// The annotators run on the expansions of declarative macros, and those run on the
-    /// expansions of attribute macros.
-    fn create_annotators() -> (Vec<&'static dyn Annotator>, Vec<&'static dyn Annotator>) {
-        let annotators_for_decl_macros: Vec<&'static dyn Annotator> = vec![
-            &RsEdition2018KeywordsAnnotator,
-            &RsAttrHighlightingAnnotator,
-            &RsHighlightingMutableAnnotator,
-            &RsFormatMacroAnnotator,
-        ];
-        let mut annotators_for_attr_macros = annotators_for_decl_macros.clone();
-        annotators_for_attr_macros.push(&RsErrorAnnotator);
-        annotators_for_attr_macros.push(&RsUnsafeExpressionAnnotator);
-        (annotators_for_decl_macros, annotators_for_attr_macros)
-    }
-
     pub fn do_collect_information(&mut self, db: &RoverDb) {
         let Some(file) = RsFile::from_file_id(db, self.file_id) else {
             return;
         };
-        let mut macros = Vec::new();
-        for node in file.syntax_node(db).syntax().descendants() {
-            let Some(call) = macro_call_intersecting(db, &node, self.restricted_range) else {
-                continue;
-            };
-            macros.extend(call.prepare_for_expansion_highlighting(db, None));
-        }
-
+        let root = file.syntax_node(db).syntax().clone();
+        let macros = prepared_macro_calls(db, &root, self.restricted_range);
         if macros.is_empty() {
             return;
         }
+        MacroHighlighter::new(db, self.file_id, root, false).highlight(macros, &mut self.results);
+    }
 
-        let crate_ = AnyRsElement::from(file.clone().into_psi_node())
-            .containing_crate(db)
-            .as_not_fake();
-        let (annotators_for_decl_macros, annotators_for_attr_macros) =
-            RsMacroExpansionHighlightingPass::create_annotators();
+    /// The colors the pass gives to the bodies of the macro calls intersecting
+    /// `restricted_range` in `root`, the tree of `file_id`, in the order of
+    /// [`RsMacroExpansionHighlightingPass::do_collect_information`].
+    ///
+    /// Only the annotators that can color code run. The colors of the macro calls of every child
+    /// of the root inside `restricted_range` are cached until the Rust structure or the Cargo
+    /// project changes or an edit touches the child.
+    pub fn highlighting_colors(
+        db: &RoverDb,
+        file_id: FileId,
+        root: &SyntaxNode,
+        restricted_range: TextRange,
+    ) -> Vec<(TextRange, RsColor)> {
+        let highlighter = MacroHighlighter::new(db, file_id, root.clone(), true);
+        let mut colors = Vec::new();
+        // The macro calls are highlighted from the last one in preorder
+        for child in root.children().collect::<Vec<_>>().into_iter().rev() {
+            let range = child.text_range();
+            if restricted_range.contains_range(range) {
+                let key = CacheKey::new(MACRO_CALL_COLORS, child.node_key());
+                let child_colors =
+                    db.cached_relocatable(key, Deps::RUST_STRUCTURE | Deps::CARGO, || {
+                        let mut child_colors = Vec::new();
+                        let macros = prepared_macro_calls(db, &child, range);
+                        highlighter.highlight(macros, &mut child_colors);
+                        MacroCallColors(child_colors.into())
+                    });
+                colors.extend_from_slice(&child_colors.0);
+            } else if range.intersects(restricted_range) {
+                let macros = prepared_macro_calls(db, &child, restricted_range);
+                highlighter.highlight(macros, &mut colors);
+            }
+        }
+        let root_macro = macro_call_intersecting(db, root, restricted_range)
+            .and_then(|call| call.prepare_for_expansion_highlighting(db, None));
+        highlighter.highlight(root_macro.into_iter().collect(), &mut colors);
+        colors
+    }
+}
+
+const MACRO_CALL_COLORS: CacheNs = CacheNs::new("org.rust.ide.annotator.MACRO_CALL_COLORS");
+
+/// The colors of the macro call bodies of a child of the root of a file.
+#[derive(Clone)]
+struct MacroCallColors(Arc<[(TextRange, RsColor)]>);
+
+impl Relocate for MacroCallColors {
+    fn relocate(&self, relocation: &TreeRelocation) -> Option<MacroCallColors> {
+        self.0
+            .iter()
+            .map(|&(range, color)| Some((relocation.relocate_text_range(range)?, color)))
+            .collect::<Option<Arc<[_]>>>()
+            .map(MacroCallColors)
+    }
+}
+
+/// The annotators run on the expansions of declarative macros.
+static ANNOTATORS_FOR_DECL_MACROS: &[&dyn Annotator] = &[
+    &RsEdition2018KeywordsAnnotator,
+    &RsAttrHighlightingAnnotator,
+    &RsHighlightingMutableAnnotator,
+    &RsFormatMacroAnnotator,
+];
+
+/// The annotators run on the expansions of attribute macros.
+static ANNOTATORS_FOR_ATTR_MACROS: &[&dyn Annotator] = &[
+    &RsEdition2018KeywordsAnnotator,
+    &RsAttrHighlightingAnnotator,
+    &RsHighlightingMutableAnnotator,
+    &RsFormatMacroAnnotator,
+    &RsErrorAnnotator,
+    &RsUnsafeExpressionAnnotator,
+];
+
+/// The annotators of [`ANNOTATORS_FOR_ATTR_MACROS`] that can color code: all but
+/// [`RsErrorAnnotator`], whose annotations have no colors.
+static COLOR_ANNOTATORS_FOR_ATTR_MACROS: &[&dyn Annotator] = &[
+    &RsEdition2018KeywordsAnnotator,
+    &RsAttrHighlightingAnnotator,
+    &RsHighlightingMutableAnnotator,
+    &RsFormatMacroAnnotator,
+    &RsUnsafeExpressionAnnotator,
+];
+
+/// The macro calls of the subtree of `node` intersecting `restricted_range` that can be
+/// highlighted, in preorder.
+fn prepared_macro_calls(
+    db: &RoverDb,
+    node: &SyntaxNode,
+    restricted_range: TextRange,
+) -> Vec<MacroCallPreparedForHighlighting> {
+    node.descendants()
+        .filter_map(|node| macro_call_intersecting(db, &node, restricted_range))
+        .filter_map(|call| call.prepare_for_expansion_highlighting(db, None))
+        .collect()
+}
+
+/// Where the annotations of the expansions go once mapped to the call bodies.
+trait HighlightSink {
+    /// Adds `ann`, an annotation of the expansion of `macro_`.
+    fn add_expansion_annotation(
+        &mut self,
+        db: &RoverDb,
+        macro_: &MacroCallPreparedForHighlighting,
+        ann: Annotation,
+    );
+
+    /// Adds the conditionally disabled code at `range` of a call body.
+    fn add_cfg_disabled_code(&mut self, range: TextRange);
+}
+
+impl HighlightSink for Vec<Annotation> {
+    /// Adds `ann` at each range of the call body it maps to, keeping the quick fixes that
+    /// support macros.
+    fn add_expansion_annotation(
+        &mut self,
+        db: &RoverDb,
+        macro_: &MacroCallPreparedForHighlighting,
+        mut ann: Annotation,
+    ) {
+        let mapped_ranges = map_range_from_expansion_to_call_body(
+            db,
+            &macro_.expansion,
+            &macro_.macro_call,
+            ann.range,
+        );
+        let fixes: Vec<Arc<dyn LocalQuickFix>> = std::mem::take(&mut ann.fixes)
+            .into_iter()
+            .filter(|fix| fix.supports_macros())
+            .map(Arc::from)
+            .collect();
+        for mapped_range in mapped_ranges {
+            let mut new_ann = copy_with_range(&ann, mapped_range);
+            new_ann.fixes = fixes
+                .iter()
+                .map(|fix| Box::new(SharedFix(fix.clone())) as Box<dyn LocalQuickFix>)
+                .collect();
+            self.push(new_ann);
+        }
+    }
+
+    fn add_cfg_disabled_code(&mut self, range: TextRange) {
+        let mut ann = Annotation::new(
+            range,
+            RsCfgDisabledCodeAnnotator::CONDITIONALLY_DISABLED_CODE_SEVERITY,
+            Some(RsBundle::message("text.conditionally.disabled.code", &[])),
+        );
+        ann.text_attributes = Some(RsColor::CfgDisabledCode);
+        self.push(ann);
+    }
+}
+
+impl HighlightSink for Vec<(TextRange, RsColor)> {
+    fn add_expansion_annotation(
+        &mut self,
+        db: &RoverDb,
+        macro_: &MacroCallPreparedForHighlighting,
+        ann: Annotation,
+    ) {
+        let Some(color) = ann.text_attributes else {
+            return;
+        };
+        for mapped_range in map_range_from_expansion_to_call_body(
+            db,
+            &macro_.expansion,
+            &macro_.macro_call,
+            ann.range,
+        ) {
+            self.push((mapped_range, color));
+        }
+    }
+
+    fn add_cfg_disabled_code(&mut self, range: TextRange) {
+        self.push((range, RsColor::CfgDisabledCode));
+    }
+}
+
+/// Runs the annotators on the expansions of the macro calls of a file.
+struct MacroHighlighter<'a> {
+    db: &'a RoverDb,
+    file_id: FileId,
+    root: SyntaxNode,
+    /// Whether only the annotators that can color code run.
+    colors_only: bool,
+    /// The crate of the file, and the cache of the attribute macros of its elements.
+    crate_: OnceCell<(Option<CrateRef>, AttrCache)>,
+}
+
+impl<'a> MacroHighlighter<'a> {
+    fn new(
+        db: &'a RoverDb,
+        file_id: FileId,
+        root: SyntaxNode,
+        colors_only: bool,
+    ) -> MacroHighlighter<'a> {
+        MacroHighlighter {
+            db,
+            file_id,
+            root,
+            colors_only,
+            crate_: OnceCell::new(),
+        }
+    }
+
+    fn crate_and_attr_cache(&self) -> &(Option<CrateRef>, AttrCache) {
+        self.crate_.get_or_init(|| {
+            let crate_ = RsFile::from_file_id(self.db, self.file_id).and_then(|file| {
+                AnyRsElement::from(file.into_psi_node())
+                    .containing_crate(self.db)
+                    .as_not_fake()
+            });
+            let cache = AttrCache::HashMapCache(HashMapCache::new(crate_.clone()));
+            (crate_, cache)
+        })
+    }
+
+    /// Highlights `macros` and the macro calls nested in their expansions, from the last one.
+    fn highlight(
+        &self,
+        mut macros: Vec<MacroCallPreparedForHighlighting>,
+        sink: &mut impl HighlightSink,
+    ) {
+        if macros.is_empty() {
+            return;
+        }
+        let db = self.db;
+        let (crate_, attr_cache) = self.crate_and_attr_cache();
+        let annotators_for_attr_macros = if self.colors_only {
+            COLOR_ANNOTATORS_FOR_ATTR_MACROS
+        } else {
+            ANNOTATORS_FOR_ATTR_MACROS
+        };
 
         while let Some(macro_) = macros.pop() {
             let mut session = AnnotationSession::new(self.file_id);
@@ -162,9 +371,9 @@ impl RsMacroExpansionHighlightingPass {
             session.set_current_crate(crate_.clone());
             let mut holder = AnnotationHolder::new(session);
             let annotators = if macro_.is_deeply_attr_macro {
-                &annotators_for_attr_macros
+                annotators_for_attr_macros
             } else {
-                &annotators_for_decl_macros
+                ANNOTATORS_FOR_DECL_MACROS
             };
             let mut cfg_disabled_elements = Vec::new();
 
@@ -189,60 +398,31 @@ impl RsMacroExpansionHighlightingPass {
             }
 
             for ann in holder.into_annotations() {
-                self.map_and_collect_annotation(db, &macro_, ann);
+                sink.add_expansion_annotation(db, &macro_, ann);
             }
 
-            if let Some(crate_) = &crate_
+            if let Some(crate_) = crate_
                 && RsCfgDisabledCodeAnnotator::is_enabled(db)
             {
-                self.highlight_cfg_disabled_ranges(db, crate_, &macro_, &cfg_disabled_elements);
+                for range in
+                    self.cfg_disabled_ranges(crate_, attr_cache, &macro_, &cfg_disabled_elements)
+                {
+                    sink.add_cfg_disabled_code(range);
+                }
             }
         }
     }
 
-    /// Adds `ann` (an annotation of the expansion of `macro_`) at each range of the call body it
-    /// maps to, keeping the quick fixes that support macros.
-    fn map_and_collect_annotation(
-        &mut self,
-        db: &RoverDb,
-        macro_: &MacroCallPreparedForHighlighting,
-        mut ann: Annotation,
-    ) {
-        let mapped_ranges = map_range_from_expansion_to_call_body(
-            db,
-            &macro_.expansion,
-            &macro_.macro_call,
-            ann.range,
-        );
-        let fixes: Vec<Arc<dyn LocalQuickFix>> = std::mem::take(&mut ann.fixes)
-            .into_iter()
-            .filter(|fix| fix.supports_macros())
-            .map(Arc::from)
-            .collect();
-        for mapped_range in mapped_ranges {
-            let mut new_ann = copy_with_range(&ann, mapped_range);
-            new_ann.fixes = fixes
-                .iter()
-                .map(|fix| Box::new(SharedFix(fix.clone())) as Box<dyn LocalQuickFix>)
-                .collect();
-            self.results.push(new_ann);
-        }
-    }
-
-    /// Highlights the ranges of the call body mapped from `cfg_disabled_elements` whose
-    /// expansion elements are all disabled by `cfg`.
-    fn highlight_cfg_disabled_ranges(
-        &mut self,
-        db: &RoverDb,
+    /// The ranges of the call body mapped from `cfg_disabled_elements` whose expansion
+    /// elements are all disabled by `cfg`.
+    fn cfg_disabled_ranges(
+        &self,
         crate_: &CrateRef,
+        attr_cache: &AttrCache,
         macro_: &MacroCallPreparedForHighlighting,
         cfg_disabled_elements: &[SyntaxElement],
-    ) {
-        let Some(file) = RsFile::from_file_id(db, self.file_id) else {
-            return;
-        };
-        let root = file.syntax_node(db).syntax().clone();
-        let cache = AttrCache::HashMapCache(HashMapCache::new(Some(crate_.clone())));
+    ) -> Vec<TextRange> {
+        let db = self.db;
         let mut seen = FxHashSet::default();
         let mut mapped_ranges = Vec::new();
         for element in cfg_disabled_elements {
@@ -258,30 +438,24 @@ impl RsMacroExpansionHighlightingPass {
             }
         }
 
-        for mapped_range in mapped_ranges {
-            let Some(token) = root.token_at_offset(mapped_range.start()).right_biased() else {
-                continue;
+        mapped_ranges.retain(|mapped_range| {
+            let Some(token) = self
+                .root
+                .token_at_offset(mapped_range.start())
+                .right_biased()
+            else {
+                return false;
             };
-            let Some(expansion_elements) = token.find_expansion_elements(db, &cache) else {
-                continue;
+            let Some(expansion_elements) = token.find_expansion_elements(db, attr_cache) else {
+                return false;
             };
-            if expansion_elements.iter().any(|element| {
+            !expansion_elements.iter().any(|element| {
                 element.parent().is_some_and(|parent| {
                     PsiNode::new(RsNode::from(parent)).is_enabled_by_cfg_with_crate(db, crate_)
                 })
-            }) {
-                continue;
-            }
-
-            let color = RsColor::CfgDisabledCode;
-            let mut ann = Annotation::new(
-                mapped_range,
-                RsCfgDisabledCodeAnnotator::CONDITIONALLY_DISABLED_CODE_SEVERITY,
-                Some(RsBundle::message("text.conditionally.disabled.code", &[])),
-            );
-            ann.text_attributes = Some(color);
-            self.results.push(ann);
-        }
+            })
+        });
+        mapped_ranges
     }
 }
 

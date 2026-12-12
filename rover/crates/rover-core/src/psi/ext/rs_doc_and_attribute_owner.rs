@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsDocAndAttributeOwner.kt
 
+use std::ops::Deref;
 use std::sync::Arc;
 
 use rover_db::RoverDb;
@@ -15,7 +16,8 @@ use rover_syntax::generated::nodes::{
     RsTraitItem, RsTupleFieldDecl, RsTypeAlias, RsTypeParameter, RsUnaryExpr, RsUnderscoreExpr,
     RsUnitExpr, RsUseItem, RsValueParameter, RsVariadic, RsWhileExpr, RsYieldExpr,
 };
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::green::{GreenNode, RawSyntaxKind};
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use smol_str::SmolStr;
 
@@ -335,6 +337,12 @@ impl RsInnerAttributeOwnerRegistry {
 
     /// The meta items of all attributes of an attribute owner.
     pub fn raw_meta_items(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<PsiNode<RsMetaItem>> {
+        if psi
+            .as_ast()
+            .is_some_and(|node| !may_have_attrs(node.syntax()))
+        {
+            return Vec::new();
+        }
         RsInnerAttributeOwnerRegistry::all_attrs(db, psi)
             .iter()
             .filter_map(|attr| attr.meta_item(db))
@@ -344,7 +352,11 @@ impl RsInnerAttributeOwnerRegistry {
     /// The meta items of the outer attributes of an attribute owner, empty for elements that
     /// cannot have outer attributes.
     pub fn raw_outer_meta_items(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<PsiNode<RsMetaItem>> {
-        if !AnyRsOuterAttributeOwner::can_cast(psi.raw_kind()) {
+        if !AnyRsOuterAttributeOwner::can_cast(psi.raw_kind())
+            || psi
+                .as_ast()
+                .is_some_and(|node| !may_have_attrs(node.syntax()))
+        {
             return Vec::new();
         }
         psi.stub_children_of_type::<PsiNode<RsOuterAttr>>(db)
@@ -524,6 +536,14 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
         db: &RoverDb,
         crate_: Option<&CrateRef>,
     ) -> bool {
+        // Without attributes, the element is enabled by cfg whatever the status of its code
+        if self
+            .psi()
+            .as_ast()
+            .is_some_and(|node| !may_have_attrs(node.syntax()))
+        {
+            return true;
+        }
         if self.get_code_status(db, crate_) == RsCodeStatus::AttrProcMacroCall {
             return true;
         }
@@ -571,6 +591,12 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
         if matches!(lazy_evaluator, LazyCfgEvaluator::Lazy) && psi.kind() == SyntaxKind::FILE {
             return ThreeValuedLogic::True;
         }
+        if psi
+            .as_ast()
+            .is_some_and(|node| !may_have_attrs(node.syntax()))
+        {
+            return ThreeValuedLogic::True;
+        }
         let stub_ref = self.attribute_stub(db);
         match stub_ref.as_ref().and_then(attribute_owner_stub) {
             Some(stub) => {
@@ -586,10 +612,14 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
                 evaluate_cfg_attributes(db, &evaluator, stub.raw_meta_items(), owner.has_cfg_attr())
             }
             None => {
+                let raw_meta_items = self.raw_meta_items(db);
+                if raw_meta_items.is_empty() {
+                    return ThreeValuedLogic::True;
+                }
                 let Some(evaluator) = lazy_evaluator.create_evaluator(db, &psi) else {
                     return ThreeValuedLogic::True;
                 };
-                evaluate_cfg_attributes(db, &evaluator, self.raw_meta_items(db), true)
+                evaluate_cfg_attributes(db, &evaluator, raw_meta_items, true)
             }
         }
     }
@@ -1047,36 +1077,78 @@ pub enum LazyCfgEvaluator {
     NonLazy(CfgEvaluator),
 }
 
+/// A [`CfgEvaluator`] created by a [`LazyCfgEvaluator`]: the shared evaluator of a crate or
+/// the evaluator of [`LazyCfgEvaluator::NonLazy`].
+pub enum CfgEvaluatorRef<'a> {
+    Shared(Arc<CfgEvaluator>),
+    Borrowed(&'a CfgEvaluator),
+}
+
+impl Deref for CfgEvaluatorRef<'_> {
+    type Target = CfgEvaluator;
+
+    fn deref(&self) -> &CfgEvaluator {
+        match self {
+            CfgEvaluatorRef::Shared(evaluator) => evaluator,
+            CfgEvaluatorRef::Borrowed(evaluator) => evaluator,
+        }
+    }
+}
+
 impl LazyCfgEvaluator {
     /// The evaluator for `element`, `None` if the element belongs to no real crate.
     pub fn create_evaluator(
         &self,
         db: &RoverDb,
         element: &PsiNode<RsNode>,
-    ) -> Option<CfgEvaluator> {
+    ) -> Option<CfgEvaluatorRef<'_>> {
         match self {
             LazyCfgEvaluator::Lazy => {
                 let crate_ = element.containing_crate(db).as_not_fake()?;
-                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &*crate_)))
+                Some(CfgEvaluatorRef::Shared(CfgEvaluator::for_crate(
+                    db, &*crate_,
+                )))
             }
-            LazyCfgEvaluator::LazyForCrate(crate_) => {
-                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &**crate_)))
-            }
-            LazyCfgEvaluator::NonLazy(evaluator) => Some(evaluator.clone()),
+            _ => self.create_evaluator_for_stub(db),
         }
     }
 
     /// The evaluator for an attribute owner stub. The crate of a stub without an element
     /// cannot be found, so [`LazyCfgEvaluator::Lazy`] gives no evaluator.
-    fn create_evaluator_for_stub(&self, db: &RoverDb) -> Option<CfgEvaluator> {
+    fn create_evaluator_for_stub(&self, db: &RoverDb) -> Option<CfgEvaluatorRef<'_>> {
         match self {
             LazyCfgEvaluator::Lazy => None,
-            LazyCfgEvaluator::LazyForCrate(crate_) => {
-                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &**crate_)))
-            }
-            LazyCfgEvaluator::NonLazy(evaluator) => Some(evaluator.clone()),
+            LazyCfgEvaluator::LazyForCrate(crate_) => Some(CfgEvaluatorRef::Shared(
+                CfgEvaluator::for_crate(db, &**crate_),
+            )),
+            LazyCfgEvaluator::NonLazy(evaluator) => Some(CfgEvaluatorRef::Borrowed(evaluator)),
         }
     }
+}
+
+/// Whether the element of `node` may have attributes: whether `node`, or its child holding the
+/// inner attributes of a function, an impl or a trait, has attribute children. Unparsed lazy
+/// nodes may have them.
+pub fn may_have_attrs(node: &SyntaxNode) -> bool {
+    fn is_attr(kind: RawSyntaxKind) -> bool {
+        kind == SyntaxKind::OUTER_ATTR.raw() || kind == SyntaxKind::INNER_ATTR.raw()
+    }
+    fn child_nodes(green: &GreenNode) -> impl Iterator<Item = &GreenNode> {
+        green
+            .children()
+            .iter()
+            .filter_map(|child| child.element.as_node())
+    }
+    let green = node.green();
+    if green.is_unparsed_lazy() {
+        return true;
+    }
+    child_nodes(green).any(|child| {
+        let kind = child.kind();
+        is_attr(kind)
+            || ((kind == SyntaxKind::BLOCK.raw() || kind == SyntaxKind::MEMBERS.raw())
+                && (child.is_unparsed_lazy() || child_nodes(child).any(|it| is_attr(it.kind()))))
+    })
 }
 
 /// Whether `#[cfg()]` and `#[cfg_attr()]` attributes are evaluated, IntelliJ's

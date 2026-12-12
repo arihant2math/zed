@@ -1,5 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/hints/type/RsInlayTypeHintsProvider.kt
 
+use std::iter;
+
 use rover_base::bundle::RsBundle;
 use rover_base::text::{TextRange, TextSize};
 use rover_core::crate_::CrateRef;
@@ -11,9 +13,9 @@ use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{AnyRsElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
     CfgUtilsExt, RsCodeStatus, RsElementExt, RsPatBindingExt, RsReferenceElementBase,
+    may_have_attrs,
 };
 use rover_core::psi::rs_file::RsFile;
-use rover_core::resolve::impl_lookup::ImplLookup;
 use rover_core::types::infer::FoldExt;
 use rover_core::types::ty::{Ty, TyInfer, TyKind};
 use rover_core::types::{
@@ -27,7 +29,7 @@ use rover_syntax::generated::nodes::{
     RsExpr, RsForExpr, RsInferType, RsLambdaExpr, RsLetDecl, RsLetExpr, RsMacroCall, RsMatchExpr,
     RsPat, RsPatBinding,
 };
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 
 use crate::framework::{InlayHint, InlayHintKind, InlayHintPresentation};
 use crate::hints::type_::RsTypeHintsPresentationFactory;
@@ -119,10 +121,7 @@ impl RsInlayTypeHintsProvider {
         range: Option<TextRange>,
     ) -> Vec<InlayHint> {
         let mut collector = self.get_collector_for(db, file, settings);
-        for node in file.syntax(db).descendants() {
-            if range.is_some_and(|range| !range.intersects(node.text_range())) {
-                continue;
-            }
+        for node in descendants_intersecting(&file.syntax(db), range) {
             collector.collect(&PsiNode::new(RsNode::from(node)));
         }
         collector.into_hints()
@@ -590,6 +589,12 @@ impl<N: AstNode> RsInlayTypeHintsProviderExt for PsiNode<N> {
         explicit_crate: Option<&CrateRef>,
         get_leaf: impl FnOnce(&Self) -> Option<SyntaxToken>,
     ) -> Option<Self> {
+        if self
+            .as_ast()
+            .is_some_and(|node| is_outside_attributes(node.syntax()))
+        {
+            return self.cast::<N>();
+        }
         match self.get_code_status(db, explicit_crate) {
             RsCodeStatus::CfgDisabled => None,
             RsCodeStatus::AttrProcMacroCall => {
@@ -604,4 +609,50 @@ impl<N: AstNode> RsInlayTypeHintsProviderExt for PsiNode<N> {
             _ => self.cast::<N>(),
         }
     }
+}
+
+/// Whether neither `node` nor its ancestors may have attributes, so that the status of its code
+/// is [`RsCodeStatus::Code`]: no `#[cfg()]` disables it and no attribute macro expands it.
+pub fn is_outside_attributes(node: &SyntaxNode) -> bool {
+    node.ancestors()
+        .all(|it| it.kind() != SyntaxKind::META_ITEM.raw() && !may_have_attrs(&it))
+}
+
+/// The nodes of the subtree of `root` intersecting `range` (all of them if `None`) in preorder.
+/// The subtrees of the other nodes are skipped.
+pub fn descendants_intersecting(
+    root: &SyntaxNode,
+    range: Option<TextRange>,
+) -> impl Iterator<Item = SyntaxNode> + use<> {
+    let root = root.clone();
+    let intersecting = move |mut node: Option<SyntaxNode>| {
+        let Some(range) = range else {
+            return node;
+        };
+        while let Some(it) = node {
+            let it_range = it.text_range();
+            if it_range.intersects(range) {
+                return Some(it);
+            }
+            if it_range.start() > range.end() {
+                return None;
+            }
+            node = it.next_sibling();
+        }
+        None
+    };
+    let first = intersecting(Some(root.clone()));
+    iter::successors(first, move |node| {
+        if let Some(child) = intersecting(node.first_child()) {
+            return Some(child);
+        }
+        let mut node = node.clone();
+        while node != root {
+            if let Some(sibling) = intersecting(node.next_sibling()) {
+                return Some(sibling);
+            }
+            node = node.parent()?;
+        }
+        None
+    })
 }

@@ -1,14 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/hints/value/RsInlayValueHintsProvider.kt
 
 use rover_base::bundle::RsBundle;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{CfgUtilsExt, RsPatRangeExt, RsRangeExprExt};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsPatRange, RsRangeExpr};
-use rover_syntax::red::SyntaxToken;
+use rover_syntax::red::{SyntaxNode, SyntaxToken};
 
 use crate::framework::hints::{InlayHint, InlayHintKind, InlayHintPresentation};
 
@@ -91,11 +91,28 @@ impl RsInlayValueHintsProvider {
 
     /// Collects the hints of `file`; empty while the database is in dumb mode.
     pub fn collect(&self, db: &RoverDb, file: &RsFile, settings: &Settings) -> Vec<InlayHint> {
+        self.collect_in_range(db, file, settings, None)
+    }
+
+    /// Collects the hints of the elements of `file` intersecting `range` (the whole file if
+    /// `None`); empty while the database is in dumb mode.
+    pub fn collect_in_range(
+        &self,
+        db: &RoverDb,
+        file: &RsFile,
+        settings: &Settings,
+        range: Option<TextRange>,
+    ) -> Vec<InlayHint> {
         let mut hints = Vec::new();
         if db.is_dumb_mode() {
             return hints;
         }
-        let mut pending = vec![file.psi_node().syntax(db)];
+        let intersects =
+            |node: &SyntaxNode| range.is_none_or(|range| node.text_range().intersects(range));
+        let mut pending: Vec<SyntaxNode> = Some(file.psi_node().syntax(db))
+            .into_iter()
+            .filter(intersects)
+            .collect();
         while let Some(node) = pending.pop() {
             let visit_children = match AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(
                 node.clone(),
@@ -104,7 +121,7 @@ impl RsInlayValueHintsProvider {
                 None => true,
             };
             if visit_children {
-                let children: Vec<_> = node.children().collect();
+                let children: Vec<_> = node.children().filter(intersects).collect();
                 pending.extend(children.into_iter().rev());
             }
         }
