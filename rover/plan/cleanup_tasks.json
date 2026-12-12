@@ -1,0 +1,206 @@
+[
+  {
+    "id": "C01-workspace-clippy-config-and-deps",
+    "title": "Add rover/clippy.toml and prune 49 unused dependencies across the rover workspace",
+    "difficulty": "easy",
+    "deps": [],
+    "scope": [
+      "rover/clippy.toml",
+      "rover/Cargo.toml",
+      "rover/Cargo.lock",
+      "rover/crates/rover-base/Cargo.toml",
+      "rover/crates/rover-cargo/Cargo.toml",
+      "rover/crates/rover-core/Cargo.toml",
+      "rover/crates/rover-db/Cargo.toml",
+      "rover/crates/rover-grammar-gen/Cargo.toml",
+      "rover/crates/rover-ide/Cargo.toml",
+      "rover/crates/rover-lsp/Cargo.toml",
+      "rover/crates/rover-syntax/Cargo.toml",
+      "rover/crates/rover-test-harness/Cargo.toml",
+      "rover/crates/rover-tests/Cargo.toml",
+      "rover/crates/rover-toml/Cargo.toml"
+    ],
+    "verify": "cd rover && cargo check --workspace --all-targets && cargo clippy --workspace --all-targets --message-format=short 2>&1 | grep -qv 'clippy::disallowed_methods'",
+    "timeoutMin": 45,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1.2, §2) first.\n\nDecouple `rover/`'s Clippy configuration from Zed's root `clippy.toml` and remove unused dependencies across the `rover/` workspace without changing any behaviour:\n1. **Add `rover/clippy.toml`**:\n   - Currently `cargo clippy` in `rover/` walks up to the repository root `clippy.toml` and inherits Zed's `smol::process::Command` ban, producing 21 false `clippy::disallowed_methods` warnings on `std::process::Command` across synchronous `rover/` crates.\n   - Create `rover/clippy.toml` with `allow-private-module-inception = true`, `avoid-breaking-exported-api = false`, and only the Rover-applicable `disallowed-methods` entry for `serde_json::from_reader` (no `std::process::Command` or `smol::Timer` entries).\n2. **Remove unused `[dependencies]` from crate manifests** (verify each crate compiles cleanly with `--all-targets` as you prune):\n   - `rover-base`: `bitflags`, `smallvec`, `triomphe`, `unicode-ident`\n   - `rover-cargo`: `bitflags`, `crossbeam-channel`, `smallvec`, `smol_str`, `toml_edit`, `triomphe`\n   - `rover-core`: `md-5`, `sha2`, `unicode-ident`\n   - `rover-db`: `anyhow`, `crossbeam-channel`, `serde_json`, `walkdir`\n   - `rover-ide`: `bitflags`, `pulldown-cmark`, `rayon`, `smallvec`, `triomphe`\n   - `rover-lsp`: `bitflags`, `smallvec`, `thiserror`, `triomphe`\n   - `rover-syntax`: `indexmap`, `smallvec`\n   - `rover-test-harness`: `rover-toml`, `anyhow`, `bitflags`, `smallvec`, `thiserror`, `tracing`, `tracing-subscriber`, `triomphe`\n   - `rover-tests`: `anyhow`, `bitflags`, `smallvec`, `thiserror`, `triomphe`\n   - `rover-toml`: `anyhow`, `dashmap`, `md-5`, `sha2`, `smallvec`, `toml_edit`, `triomphe`, `walkdir`\n   (Keep any dependency that is genuinely needed by a test target, cfg-gated target, or feature such as `tikv-jemallocator` in `rover-lsp`.)\n3. **Clean `rover/Cargo.toml`**:\n   - Remove unused `md-5` and `sha2` from `[workspace.dependencies]`, and remove leaf crates (`rover-grammar-gen`, `rover-lsp`, `rover-tests`) from `[workspace.dependencies]` if nothing references them via `.workspace = true`.\n   - Refresh `rover/Cargo.lock` via `cd rover && cargo check --workspace --all-targets`.\n4. **Verify**: Run `cd rover && cargo check --workspace --all-targets` and confirm zero `clippy::disallowed_methods` warnings under `cargo clippy --workspace --all-targets`."
+  },
+  {
+    "id": "C02-base-db-syntax-cargo-cleanup",
+    "title": "Clean warnings, dead code, stdio prints, and expose shared IO/icon helpers in rover-base, rover-db, rover-syntax, and rover-cargo",
+    "difficulty": "normal",
+    "deps": [
+      "C01-workspace-clippy-config-and-deps"
+    ],
+    "scope": [
+      "rover/crates/rover-base/src",
+      "rover/crates/rover-db/src",
+      "rover/crates/rover-syntax/src",
+      "rover/crates/rover-cargo/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-base -p rover-db -p rover-syntax -p rover-cargo --all-targets -- -D warnings && cargo test -p rover-base -p rover-db -p rover-syntax -p rover-cargo --lib && cargo fmt -p rover-base -p rover-db -p rover-syntax -p rover-cargo -- --check",
+    "timeoutMin": 75,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §4, §5, §6) and `rover/docs/CONVENTIONS.md` first.\n\nClean up the four foundation crates (`rover-base`, `rover-db`, `rover-syntax`, `rover-cargo`) with zero behaviour change:\n1. **Fix all Clippy warnings**:\n   - `rover-base`: `chunks_exact_to_as_chunks` (`stdext/hash_code.rs`), `manual_is_multiple_of` (`vfs.rs`).\n   - `rover-db`: `too_many_arguments` (`preserved.rs` — group related parameters into a small config/context struct or tighten signature).\n   - Confirm zero warnings across all 4 crates with `--all-targets -- -D warnings`.\n2. **Expose shared helpers needed to eliminate downstream duplicates & shims**:\n   - In `rover-base/src/stdext/io.rs`: add `read_u8`, `read_i32`, `write_i32`, `read_utf`, `write_utf` (matching Java/IntelliJ `DataInput`/`DataOutput` modified UTF-8 format used by `crates_local_index_service_impl.rs`, `file_modification_tracker.rs`, `mod_collector_base.rs`, and `macro_expansion_error.rs`) plus an `invalid_data` helper, with unit tests verifying round-trip compatibility.\n   - In `rover-base/src/icons.rs`: add `IconKind::Cargo` / `RsIcons::CARGO` so `rover-ide` can drop its `CARGO_ICON = RsIcons::RUST` shim in `C05`.\n3. **Remove verified dead code & stray stdio/headers**:\n   - Remove `rover-cargo/src/util/test_unit_test_rustc_cache_service.rs` (zero Rust callers anywhere in the workspace) and its module declaration in `rover-cargo/src/util.rs`.\n   - Remove genuinely unused zero-caller `pub` items in `rover-base` and `rover-syntax` (e.g., `PLUGIN_ID`, `fully_refresh_directory`, `optimize_list`, `replace_trivial_map`, `new_hash_map_with_expected_size`, `RS_BYTE_STRING_LITERALS`, `RS_CSTRING_LITERALS`) ONLY after confirming with `cd rover && cargo check --workspace --all-targets` that nothing in any crate or test references them; tighten internal-only single-file `pub` helpers to `pub(crate)` where safe.\n   - Replace the 3 `eprintln!` calls in `rover-base/src/stdext/profiling.rs` with `tracing::info!`/`tracing::debug!`.\n   - Remove the 3 duplicate `//! Ported from intellij-rust:` test headers from `rover-syntax/src/lexer/tests.rs` (`RsEscapesLexerTestCase.kt`, `RsRestartLexingTestCase.kt`) and `rover-syntax/src/doc_syntax/tests.rs` (`RsDocRemoveDecorationTest.kt`) — those three Kotlin test files have dedicated canonical homes under `rover-tests/src/core/`.\n   - Clean stray porting-process commentary in these 4 crates while preserving all valid `//! Ported from intellij-rust:` headers.\n4. **Format & verify**: Run `cargo fmt` on the 4 crates and verify with `cargo clippy ... --all-targets -- -D warnings`, `cargo test ... --lib`, and `cargo check --workspace --all-targets`."
+  },
+  {
+    "id": "C03-core-warnings-deadcode-and-shims",
+    "title": "Eliminate all rustc/clippy warnings, dead pub items, duplicated IO/text helpers, and DbPsiPattern::or shim gap in rover-core",
+    "difficulty": "normal",
+    "deps": [
+      "C02-base-db-syntax-cargo-cleanup"
+    ],
+    "scope": [
+      "rover/crates/rover-core/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-core --all-targets -- -D warnings && cargo test -p rover-core --lib && cargo check --workspace --all-targets && cargo fmt -p rover-core -- --check",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §4, §5) and `rover/docs/CONVENTIONS.md` first.\n\nMake `rover-core` completely warning-free, formatted, and free of duplicated helpers and stale commentary without changing behaviour (do NOT split the >3,000-line files here — that is `C04`):\n1. **Eliminate all 64 `cargo check` and 174 `cargo clippy` warnings across `rover-core`** (`unused_imports` incl. unused glob imports in `psi/ext.rs`, `unused_variables`, `dead_code`, `collapsible_if`, `unneeded_struct_pattern`, `mutable_key_type`, `type_complexity`, `enum_variant_names`, `module_inception`, `wrong_self_convention`, `collapsible_match`, `redundant_closure`, `too_many_arguments`, `double_ended_iterator_last`, `large_enum_variant`, `clone_on_copy`, `unnecessary_sort_by`, etc.).\n   - Prefer genuine idiomatic fixes (e.g. type aliases for `type_complexity`, boxing large enum variants if internal or only suppressing `clippy::enum_variant_names` / `clippy::module_inception` / `clippy::mutable_key_type` where `CONVENTIONS.md` mandates the exact Kotlin name or `NodeKey`-hashed handle semantics).\n   - Never break public APIs referenced by `rover-ide`, `rover-toml`, `rover-lsp`, `rover-test-harness`, or `rover-tests`.\n2. **Add `DbPsiPattern::or` combinator**:\n   - In `rover-core/src/lang_core/rs_psi_pattern.rs`, add `pub fn or(self, other: DbPsiPattern) -> DbPsiPattern` (and/or `DbPsiPattern::any(...)`) so `rover-toml` can remove its private `or_db` workaround in `C07`. Add a focused unit test.\n3. **Deduplicate helpers**:\n   - Replace the copy-pasted `write_utf`/`read_u8`/`read_i32`/`write_i32`/`invalid_data` helpers in `resolve2/file_modification_tracker.rs`, `resolve2/mod_collector_base.rs`, and `macros/errors/macro_expansion_error.rs` with `rover_base::stdext::io` from `C02`.\n   - Replace local duplicate `is_rust_file` (`psi/rs_file.rs`) with `rover_base::constants::is_rust_file` where identical, and share `is_whitespace_or_comment` / `is_java_whitespace` where clean.\n4. **Dead code & comment hygiene**:\n   - Remove genuinely zero-caller `pub` items (`RsProcessor`, `force_rebuild_def_map_for_crate`, `ContentHashResult`, `MacroGraphNode`, `RsPsiTreeChangeAdapter`, `get_stub_descendants_of_type`, `psi_element_with_context_name`, etc.) after verifying with `cargo check --workspace --all-targets`.\n   - Prune porting-process commentary and obviously stale IntelliJ-only TODO comments while preserving every `//! Ported from intellij-rust:` header verbatim.\n5. **Format & verify**: Run `cargo fmt -p rover-core` and verify `cargo clippy -p rover-core --all-targets -- -D warnings`, `cargo test -p rover-core --lib`, and `cargo check --workspace --all-targets`."
+  },
+  {
+    "id": "C04-core-split-large-files",
+    "title": "Split the five >3,000-line rover-core monoliths into cohesive submodules",
+    "difficulty": "normal",
+    "deps": [
+      "C03-core-warnings-deadcode-and-shims"
+    ],
+    "scope": [
+      "rover/crates/rover-core/src/resolve/name_resolution.rs",
+      "rover/crates/rover-core/src/resolve/name_resolution",
+      "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+      "rover/crates/rover-core/src/resolve/impl_lookup",
+      "rover/crates/rover-core/src/types/infer/type_inference_walker.rs",
+      "rover/crates/rover-core/src/types/infer/type_inference_walker",
+      "rover/crates/rover-core/src/types/infer/type_inference.rs",
+      "rover/crates/rover-core/src/types/infer/type_inference",
+      "rover/crates/rover-core/src/mir/mir_builder.rs",
+      "rover/crates/rover-core/src/mir/mir_builder"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-core --all-targets -- -D warnings && cargo test -p rover-core --lib && cargo check --workspace --all-targets && cargo fmt -p rover-core -- --check",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§7) and `rover/docs/CONVENTIONS.md` (§1.1) first.\n\nMechanically split the five largest `rover-core` files (each >3,000 LOC) into cohesive private submodules using Rust 2018+ module layout (NO `mod.rs` files!), with zero behaviour change and zero public API path changes:\n1. `resolve/name_resolution.rs` (3,538 LOC) → keep `name_resolution.rs` with the `//! Ported from intellij-rust:` header and public entry points/re-exports; extract cohesive submodules under `resolve/name_resolution/` (e.g. lexical/scope lookup, associated items/methods, macros/paths, helpers).\n2. `resolve/impl_lookup.rs` (3,329 LOC) → keep `impl_lookup.rs` with header and `ImplLookup` definition/re-exports; extract cohesive `impl ImplLookup<'_>` blocks into submodules under `resolve/impl_lookup/` (e.g. trait selection, fulfillment/obligations, coercion/deref, builtin impls).\n3. `types/infer/type_inference_walker.rs` (3,279 LOC) → keep `type_inference_walker.rs` with header and struct/entry points; split walker methods into submodules under `types/infer/type_inference_walker/` (e.g. expressions, patterns, calls, paths/fields, closures/control flow).\n4. `types/infer/type_inference.rs` (3,033 LOC) → keep `type_inference.rs` with header and public types/re-exports; split into submodules under `types/infer/type_inference/` (e.g. result/data, context, coercion/unification, diagnostics).\n5. `mir/mir_builder.rs` (3,255 LOC) → keep `mir_builder.rs` with header and `MirBuilder` struct; split builder methods into submodules under `mir/mir_builder/` (e.g. expressions, blocks/statements, patterns/match, drops/scopes).\n\nRules:\n- Keep every `//! Ported from intellij-rust:` header on the parent `<stem>.rs` file (do NOT duplicate it onto new submodules).\n- Keep every previously `pub` item accessible at its exact previous path via `pub use` in `<stem>.rs`.\n- Aim for each resulting file to be roughly ≤1,000 LOC.\n- Run `cargo fmt -p rover-core` and verify `cargo clippy -p rover-core --all-targets -- -D warnings`, `cargo test -p rover-core --lib`, and `cargo check --workspace --all-targets`."
+  },
+  {
+    "id": "C05-ide-warnings-deadcode-and-comments",
+    "title": "Eliminate all rustc/clippy warnings, dead pub items, CARGO_ICON shim, and stale comments in rover-ide",
+    "difficulty": "normal",
+    "deps": [
+      "C02-base-db-syntax-cargo-cleanup"
+    ],
+    "scope": [
+      "rover/crates/rover-ide/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-ide --all-targets -- -D warnings && cargo test -p rover-ide --lib && cargo check --workspace --all-targets && cargo fmt -p rover-ide -- --check",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §4.2, §5) and `rover/docs/CONVENTIONS.md` first.\n\nMake `rover-ide` completely warning-free and formatted with zero behaviour change (leave helper deduplication and splitting `rs_error_annotator.rs` for `C06`):\n1. **Eliminate all 71 `cargo check` and 179 `cargo clippy` warnings across `rover-ide`** (`unused_variables`, `unused_imports`, `collapsible_if`, `new_without_default`, `redundant_closure`, `explicit_auto_deref`, `question_mark`, `type_complexity`, `useless_conversion`, `needless_borrow`, `dead_code`, `if_same_then_else`, `unused_mut`, `non_contiguous_range_endpoints`, `arc_with_non_send_sync`, `manual_contains`, `assign_op_pattern`, `manual_range_contains`, `manual_map`, `explicit_counter_loop`, `cmp_owned`, `borrow_deref_ref`, etc.).\n   - Fix root causes cleanly (implement `Default` for `new_without_default`, remove unused imports/vars, simplify collapsible `if`s, replace `Arc` with `Send + Sync` or proper sync wrapper if `arc_with_non_send_sync` is real, etc.).\n2. **Resolve the `CARGO_ICON` shim**:\n   - In `rover-ide/src/runconfig/completion/cargo_command_completion_provider.rs`, replace `const CARGO_ICON: RsIcon = RsIcons::RUST;` with `RsIcons::CARGO` added by `C02` (verify any completion icon test expectations if they assert on icon identity).\n3. **Dead code & comment hygiene**:\n   - Remove genuinely zero-caller `pub` items (`expand_to_whole_lines_with_blanks`, `IntentionInsideMacroExpansionEditorUnsupportedOperationException`, `set_external_documentation_url`, `clean_project`, `create_filters`, `BuildResult`, `injected_fragment_ranges`, `make_default_run_configuration`, etc.) ONLY after verifying zero callers with `cargo check --workspace --all-targets`.\n   - Remove stale IntelliJ-Platform-only TODOs (e.g. `ElevationService` TODOs in `runconfig/cargo_test_run_state.rs:114` and `runconfig/command/cargo_command_configuration.rs:182`) and porting-process chatter while preserving every `//! Ported from intellij-rust:` header verbatim.\n4. **Format & verify**: Run `cargo fmt -p rover-ide` and verify `cargo clippy -p rover-ide --all-targets -- -D warnings`, `cargo test -p rover-ide --lib`, and `cargo check --workspace --all-targets`."
+  },
+  {
+    "id": "C06-ide-deduplicate-helpers-and-split-error-annotator",
+    "title": "Consolidate duplicated helper clusters across rover-ide and split rs_error_annotator.rs",
+    "difficulty": "normal",
+    "deps": [
+      "C05-ide-warnings-deadcode-and-comments"
+    ],
+    "scope": [
+      "rover/crates/rover-ide/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-ide --all-targets -- -D warnings && cargo test -p rover-ide --lib && cargo check --workspace --all-targets && cargo fmt -p rover-ide -- --check",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§4.1, §7) first.\n\nEliminate copy-pasted private helper clusters across `rover-ide` and split the 4,569-line `rs_error_annotator.rs` monolith into cohesive submodules without changing any behaviour:\n1. **Consolidate duplicated helper clusters** (confirm identical semantics at every call site before replacing!):\n   - `reformat` (**20×** across `intentions/*.rs`): extract a single `pub(crate) fn reformat_range(ctx: &mut ActionContext<'_>, file_id: FileId, range: TextRange) -> Result<(), PsiTransactionError>` in `formatter/code_style_manager.rs` (or `framework/editing.rs`) and replace all identical copies.\n   - `SharedFix(Arc<dyn LocalQuickFix>)` (**6×** across `annotator/*.rs`): implement `LocalQuickFix for Arc<dyn LocalQuickFix>` (or define one `pub(crate) struct SharedFix` in `framework/annotator.rs`) and delete all 6 duplicate definitions.\n   - `token_key` (**8×**) and `add_to_holder` (**6×**) across `annotator/` and `inspections/`: share in `framework/annotator.rs`.\n   - `line_indent` (**8×** across `fixes/` and `template/postfix/`): share in `utils/` (supporting both `SyntaxNode` and `SyntaxElement` via small wrappers).\n   - `shift_forward` (**6×**), `shift_backward` (**4×**), `offset` (**4×**) across `word_selection.rs`, `commenter/rs_commenter.rs`, `typing/`: share in a tiny `utils/text.rs` helper module.\n   - `commit` / `inserted_range` / `shift_range` / `spacing_edit` (**4–6×** across `intentions/` and `fixes/`), `editor_for` (**5×**), `delete_with_whitespace` (**4×**), `find_common_parent` (**4×**), `TrackedRange` (**4×**), `NoRefactoringUi` (**3×**), `is_whitespace` / `is_whitespace_or_comment`, and duplicate `is_rust_file` (`refactoring/rs_downgrade_module_to_file.rs` → `rover_base::constants::is_rust_file`): consolidate each cluster where implementations match.\n2. **Split `rover-ide/src/annotator/rs_error_annotator.rs` (4,569 LOC)**:\n   - Keep `rs_error_annotator.rs` with its `//! Ported from intellij-rust:` header, `RsErrorAnnotator` struct, trait impl, and top-level dispatch.\n   - Extract cohesive diagnostic check families into private submodules under `rover-ide/src/annotator/rs_error_annotator/` (e.g. `items.rs`, `functions.rs`, `types.rs`, `expressions.rs`, `patterns.rs`, `attributes.rs`, `visibility.rs`, `unsafe_checks.rs`) using Rust 2018+ layout (no `mod.rs`).\n3. **Verify**: Run `cargo fmt -p rover-ide`, `cargo clippy -p rover-ide --all-targets -- -D warnings`, `cargo test -p rover-ide --lib`, and `cargo check --workspace --all-targets`. Also run a targeted `rover-tests` spot check (`cargo test -p rover-tests --test ide -- --list` or representative error annotator / intention tests) to confirm zero regressions."
+  },
+  {
+    "id": "C07-toml-cleanup-and-shims",
+    "title": "Clean warnings, or_db shim, duplicated binary IO, and dead schema code in rover-toml",
+    "difficulty": "easy",
+    "deps": [
+      "C03-core-warnings-deadcode-and-shims"
+    ],
+    "scope": [
+      "rover/crates/rover-toml/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-toml --all-targets -- -D warnings && cargo test -p rover-toml --lib && cargo test -p rover-tests --test toml && cargo fmt -p rover-toml -- --check",
+    "timeoutMin": 60,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §4) and `rover/crates/rover-toml/NOTES.md` first.\n\nClean up `rover-toml` with zero behaviour change:\n1. **Eliminate all rustc & Clippy warnings** (`crates_local_index_waker.rs`, `cargo_dependencies_prefix_matcher.rs`, and any others).\n2. **Remove the `or_db` workaround**:\n   - In `rover-toml/src/resolve/cargo_toml_file_reference_provider.rs`, replace the private `or_db` helper with `DbPsiPattern::or` added in `C03`.\n3. **Deduplicate binary I/O helpers**:\n   - In `rover-toml/src/crates/local/crates_local_index_service_impl.rs`, replace the local `invalid_data`, `read_u8`, `read_i32`, `write_i32`, `write_utf`/`read_utf` helpers with `rover_base::stdext::io` from `C02` (preserving the exact on-disk binary format and verifying with existing serialization unit tests!).\n4. **Prune dead items & tighten visibility**:\n   - Check `json_schema/cargo_toml_json_schema_provider_factory.rs` and `completion/toml_schema.rs` and single-file `pub` items against `rover-tests/src/toml/` and `rover-lsp`: tighten internal-only items to `pub(crate)` and remove genuinely dead unreferenced items while keeping every `rover-tests --test toml` test passing.\n5. **Format & verify**: Run `cargo fmt -p rover-toml` and verify `cargo clippy -p rover-toml --all-targets -- -D warnings`, `cargo test -p rover-toml --lib`, and `cargo test -p rover-tests --test toml`."
+  },
+  {
+    "id": "C08-lsp-cleanup-and-comments",
+    "title": "Clean clippy warnings, dead pub items, porting-commentary docs, and formatting in rover-lsp",
+    "difficulty": "easy",
+    "deps": [
+      "C01-workspace-clippy-config-and-deps"
+    ],
+    "scope": [
+      "rover/crates/rover-lsp/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-lsp --all-targets -- -D warnings && cargo test -p rover-lsp && cargo fmt -p rover-lsp -- --check",
+    "timeoutMin": 60,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §4, §5) first.\n\nPolish `rover-lsp` to idiomatic Rust with zero behaviour or wire-protocol change:\n1. **Fix all Clippy warnings**: resolve `clippy::type_complexity` and `clippy::cloned_ref_to_slice_refs` across `rover-lsp/src`.\n2. **Replace porting-commentary doc strings**:\n   - Rewrite the ~13 doc comments in `state.rs`, `config.rs`, `handlers.rs`, `handlers/{refactoring,console,creation}.rs`, and `engine/{console,creation,cargo}.rs` that say `, IntelliJ-Rust's RsFoo` into concise, self-contained Rust doc comments describing what the Rover type or function does.\n3. **Deduplicate & tighten visibility**:\n   - Replace local `is_rust_file` in `engine/analysis.rs` with `rover_base::constants::is_rust_file` if semantically identical.\n   - Remove genuinely zero-use `pub` items (`convert::problem_diagnostic`, `handlers::console::INDENT_PROMPT`, etc. — NOTE: check `protocol::TRIGGER_REFACTORING_COMMAND` carefully against `crates/rover_ui/src/protocol.rs` and protocol tests before removing; keep any protocol constant that documents the `rover/*` wire contract).\n   - Tighten internal-only `pub` types in `state.rs`/`convert.rs` to `pub(crate)` where not part of `rover-lsp`'s public library surface (`RoverEngine`, `EngineHooks`, `NoEngine`, `Notifier`, `ServerOptions`, `run`, `Connection`, and `protocol`).\n4. **Format & verify**: Run `cargo fmt -p rover-lsp` (cleans 110 fmt hunks across 20 files) and verify `cargo clippy -p rover-lsp --all-targets -- -D warnings` and `cargo test -p rover-lsp`."
+  },
+  {
+    "id": "C09-tests-and-harness-cleanup",
+    "title": "Fix rover-tests/rover-test-harness warnings, gate let_chains_tests, and split harness.rs and json_runner.rs",
+    "difficulty": "normal",
+    "deps": [
+      "C01-workspace-clippy-config-and-deps"
+    ],
+    "scope": [
+      "rover/crates/rover-test-harness/src",
+      "rover/crates/rover-tests/src"
+    ],
+    "verify": "cd rover && cargo clippy -p rover-test-harness -p rover-tests --all-targets -- -D warnings && cargo test -p rover-test-harness --lib && cargo test -p rover-tests --lib binaries_partition_by_area && cargo fmt -p rover-test-harness -p rover-tests -- --check",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§1, §3, §6, §7) first.\n\nClean up `rover-test-harness` and `rover-tests` without changing any test behaviour or corpus runner semantics:\n1. **Gate `let_chains_tests`**:\n   - In `rover-tests/src/lib.rs`, add `#[cfg(test)]` above `mod let_chains_tests;` (matching all other standalone test modules in `lib.rs`), eliminating all 6 `rover-tests` `cargo check` warnings.\n2. **Fix all remaining Clippy warnings** across `rover-test-harness` and `rover-tests` (`type_complexity`, `disallowed_names`, `needless_range_loop`, `manual_is_multiple_of`, `chunks_exact_to_as_chunks`, `question_mark`, `obfuscated_if_else`, `items_after_test_module`, `cloned_ref_to_slice_refs`, `unused_imports`).\n3. **Split the two largest test-harness monoliths** using Rust 2018+ module layout (NO `mod.rs`!):\n   - `rover-test-harness/src/harness.rs` (6,804 LOC): keep `harness.rs` with all existing `//! Ported from intellij-rust:` headers and public `pub use` re-exports; extract cohesive `*TestBase` groups into submodules under `rover-test-harness/src/harness/` (e.g. `base.rs`, `annotator.rs`, `inspection.rs`, `intention.rs`, `completion.rs`, `refactoring.rs`, `resolve.rs`, `types.rs`, `formatting.rs`, `navigation.rs`, `misc.rs`).\n   - `rover-test-harness/src/json_runner.rs` (4,293 LOC): keep `json_runner.rs` with public types and re-exports; split into submodules under `rover-test-harness/src/json_runner/` (e.g. `corpus.rs`, `drivers.rs`, `dispatch.rs`, `filters.rs`).\n   - Ensure every existing import path `rover_test_harness::harness::*` and `rover_test_harness::json_runner::*` remains 100% intact.\n4. **Format & verify**: Run `cargo fmt -p rover-test-harness -p rover-tests` and verify `cargo clippy -p rover-test-harness -p rover-tests --all-targets -- -D warnings`, `cargo test -p rover-test-harness --lib`, `cargo test -p rover-tests --lib binaries_partition_by_area`, and `cargo test -p rover-tests --lib ported_tests_match_corpus_methods`."
+  },
+  {
+    "id": "C10-zed-minimal-upstream-diff",
+    "title": "Shrink crates/languages/src/rust.rs diff from 650 lines to ~16 lines and polish Zed Rust LSP touchpoints",
+    "difficulty": "easy",
+    "deps": [],
+    "scope": [
+      "crates/languages/src/rust.rs",
+      "crates/languages/src/rover.rs",
+      "crates/editor/src/rust_analyzer_ext.rs",
+      "crates/project/src/lsp_store/rover_ext.rs"
+    ],
+    "verify": "cargo clippy -p languages -p project -p editor --lib -- -D warnings && cargo test -p languages rover && cargo test -p languages rust && cargo test -p project rover_ext && cargo test -p editor rust_analyzer_ext && cargo fmt -p languages -p project -p editor -- --check",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§8.1) and `.pi/skills/zed-rover-crates/SKILL.md` first.\n\nMinimize the fork's diff against upstream Zed and ensure all Zed-side Rover adapter/extension files look like idiomatic Zed code, with zero behaviour change:\n1. **Shrink `crates/languages/src/rust.rs` diff from 650 lines (+341/−309) down to ~16 lines**:\n   - Currently `crates/languages/src/rust.rs` extracted `process_diagnostics`, `diagnostic_message_to_markdown`, `label_for_completion`, and `label_for_symbol` (~300 lines) out of `impl LspAdapter for RustLspAdapter` into `pub(crate)` free functions solely so `crates/languages/src/rover.rs` could call them.\n   - `RustLspAdapter` is a zero-sized unit struct (`pub struct RustLspAdapter;`). Restore those four method bodies verbatim inside `impl LspAdapter for RustLspAdapter` (matching upstream Zed `~/src/zed/crates/languages/src/rust.rs`), delete the 4 extracted free functions, and update `RoverLspAdapter` in `crates/languages/src/rover.rs` to delegate directly:\n     - `RustLspAdapter.process_diagnostics(params, server_id)`\n     - `RustLspAdapter.diagnostic_message_to_markdown(message)`\n     - `RustLspAdapter.label_for_completion(completion, language).await`\n     - `RustLspAdapter.label_for_symbol(symbol, language).await`\n   - Keep only the minimal upstream diff in `rust.rs`: `use crate::rover::ROVER_SERVER_NAME;`, `is_opt_in_for`, `lsp_task_sources`, and `pub(crate)` visibility on `run_single_task_template`.\n2. **Polish `rover.rs`, `rover_ext.rs`, and `editor/src/rust_analyzer_ext.rs`**:\n   - Audit these files for idiomatic Zed style, concise doc comments (no porting-process commentary), and clean imports. Keep all existing unit/GPUI tests intact.\n3. **Verify**: Run `git diff --stat $(git merge-base HEAD main 2>/dev/null || git rev-list --max-parents=0 HEAD)..HEAD -- crates/languages/src/rust.rs` to confirm the diff is ~15–25 lines, then run the full `verify` command (clippy, tests for `languages`, `project`, `editor`, and `cargo fmt --check`). Do NOT touch `Cargo.lock` or build `-p zed`."
+  },
+  {
+    "id": "C11-zed-rover-ui-dedup-and-split",
+    "title": "Deduplicate modal helpers and split oversized panel/protocol files in crates/rover_ui",
+    "difficulty": "normal",
+    "deps": [],
+    "scope": [
+      "crates/rover_ui/src"
+    ],
+    "verify": "cargo clippy -p rover_ui --tests -- -D warnings && cargo test -p rover_ui --lib && cargo fmt -p rover_ui -- --check",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§8.2) and `.pi/skills/zed-rover-crates/SKILL.md` first.\n\nClean up `crates/rover_ui/src` so it reads like idiomatic Zed GPUI code, with zero behaviour change and WITHOUT touching `Cargo.toml` or `Cargo.lock`:\n1. **Extract shared modal helpers into `crates/rover_ui/src/modal_utils.rs`** (declared `pub(crate) mod modal_utils;` in `rover_ui.rs`):\n   - Consolidate the **13** identical `cancel_editor` handlers across `macro_expansion.rs`, `new_crate_modal.rs`, `new_project_modal.rs`, `ssr_modal.rs`, and `refactoring/*_modal.rs`.\n   - Consolidate the repeated `render_footer` pattern (8×), `single_line_editor` & `render_input` helpers (`new_crate_modal.rs`, `refactoring/change_signature_modal.rs`, and any other single-line editor builders), `icon_for_kind` (`move_items_modal.rs`, `member_chooser_modal.rs`), `buffer_for_uri` (`suggested_refactoring.rs`, `choosers.rs`), and common debounced-validation / modal-header scaffolding where implementations match cleanly.\n2. **Split the three >2,000-line `rover_ui` files** using Rust 2018+ module layout (NO `mod.rs`!) while preserving all public types and re-exports:\n   - `crates/rover_ui/src/repl_panel.rs` (2,385 LOC) → `repl_panel.rs` + `repl_panel/{state,render}.rs` (or similar cohesive split).\n   - `crates/rover_ui/src/protocol.rs` (2,080 LOC) → `protocol.rs` + `protocol/{cargo,refactoring,console,project,status}.rs` with `pub use` re-exports in `protocol.rs` so every `crate::protocol::*` path stays identical.\n   - `crates/rover_ui/src/cargo_panel.rs` (2,006 LOC) → `cargo_panel.rs` + `cargo_panel/{model,render}.rs`.\n3. **Clean comments & preserve e2e tests**:\n   - Keep `crates/rover_ui/src/rover_ui.rs`'s `#[cfg(all(test, feature = \"test-support\"))] mod tests` intact (do NOT delete it; enabling it requires root `Cargo.lock` changes out of scope here).\n   - Remove any stale porting-process commentary while keeping `//! Ported from intellij-rust:` headers if present on ported views.\n4. **Verify**: Run `cargo clippy -p rover_ui --tests -- -D warnings`, `cargo test -p rover_ui --lib`, and `cargo fmt -p rover_ui -- --check`."
+  },
+  {
+    "id": "C12-docs-and-notes-refresh",
+    "title": "Add rover/README.md, refresh outdated docs and NOTES.md files, and run final workspace-wide clean gate",
+    "difficulty": "easy",
+    "deps": [
+      "C04-core-split-large-files",
+      "C06-ide-deduplicate-helpers-and-split-error-annotator",
+      "C07-toml-cleanup-and-shims",
+      "C08-lsp-cleanup-and-comments",
+      "C09-tests-and-harness-cleanup",
+      "C10-zed-minimal-upstream-diff",
+      "C11-zed-rover-ui-dedup-and-split"
+    ],
+    "scope": [
+      "rover/README.md",
+      "rover/docs/ARCHITECTURE.md",
+      "rover/docs/DESIGN_REVIEW.md",
+      "rover/docs/PERF.md",
+      "rover/docs/ZED_INTEGRATION.md",
+      "rover/crates/rover-core/NOTES.md",
+      "rover/crates/rover-ide/NOTES.md",
+      "rover/crates/rover-toml/NOTES.md"
+    ],
+    "verify": "test -s rover/README.md && cd rover && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check && cargo test --workspace --lib",
+    "timeoutMin": 60,
+    "prompt": "Read `rover/docs/CLEANUP.md` (§9) and inspect the cleaned codebase first.\n\nBring Rover's documentation and crate notes up to date with the finished, cleaned codebase and run the final workspace-wide clean gate:\n1. **Create `rover/README.md`**:\n   - Concise maintainer guide: what Rover is, the 11-crate workspace layout, common `cargo check`/`clippy`/`test`/`fmt` commands, how to run the intellij-rust corpus (`rover/tools/corpus.sh`) and head-to-head benchmarks (`rover/tools/bench/scoreboard.sh`), and an index of `rover/docs/*.md`.\n2. **Update `NOTES.md` files**:\n   - `rover/crates/rover-ide/NOTES.md`: remove the resolved `CARGO_ICON` shim note, and clarify that `annotator::format::format_parser` is the diagnostic/annotator parser (distinct from `rover_core::macros::builtin::format_parser`'s resolution/capture scanner).\n   - `rover/crates/rover-toml/NOTES.md`: remove the resolved `or_db` workaround note (now using `DbPsiPattern::or`) and update the `TomlSchema` note to match `C07`.\n   - `rover/crates/rover-core/NOTES.md`: verify every bullet still matches the codebase and trim anything obsolete.\n3. **Refresh `rover/docs/*.md`**:\n   - Add a concise **Historical (Resolved)** status note at the top of `rover/docs/DESIGN_REVIEW.md` (all P0/P1 findings were resolved prior to implementation).\n   - Add a concise **Status** note at the top of `rover/docs/PERF.md` noting that `P01`–`P08` landed after the Scoreboard v1 (2026-12-11) baseline and pointing to `rover/tools/bench/scoreboard.sh` for current numbers.\n   - Update `rover/docs/ARCHITECTURE.md` and `rover/docs/ZED_INTEGRATION.md` to fix stale pre-implementation phrasing (e.g., `rust.rs` now delegates directly to `RustLspAdapter` rather than extracting 300 lines of free functions, `rover/clippy.toml` exists, etc.) without rewriting their technical reference sections.\n4. **Final workspace gate**:\n   - Run `cd rover && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check && cargo test --workspace --lib`.\n   - Confirm zero warnings, zero fmt diffs, and all library tests passing. If any code crate still has a warning or fmt diff outside your doc scope, report the exact file/line under `REQUESTS:`."
+  }
+]
