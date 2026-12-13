@@ -1,0 +1,85 @@
+# Downloadable per-commit builds of the Rover fork: Zed plus rover-lsp for Linux, macOS and Windows.
+# See rover/README.md for how to download and run them.
+name: rover_artifacts
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: '1'
+on:
+  push:
+    branches:
+    - rover
+  pull_request:
+    branches:
+    - rover
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+jobs:
+  test_rover_lsp:
+    runs-on: ubuntu-latest
+    steps:
+    - name: steps::checkout_repo
+      uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+    - name: steps::install_rust_toolchain
+      run: rustup toolchain install
+    - name: steps::cache_rust_dependencies
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: rover -> target
+        save-if: ${{ github.ref == 'refs/heads/rover' }}
+    - name: cargo test -p rover-lsp
+      run: cargo test -p rover-lsp
+      working-directory: rover
+    timeout-minutes: 60
+  build_artifacts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - os: ubuntu-latest
+          platform: linux-x86_64
+        - os: macos-latest
+          platform: macos-aarch64
+        - os: windows-latest
+          platform: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+    - name: steps::checkout_repo
+      uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+    - name: steps::free_disk_space
+      if: runner.os == 'Linux'
+      run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+    - name: steps::setup_linux
+      if: runner.os == 'Linux'
+      run: ./script/linux
+    - name: steps::install_rust_toolchain
+      run: rustup toolchain install
+    - name: steps::cache_rust_dependencies
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        key: ${{ matrix.platform }}
+        workspaces: |
+          . -> target
+          rover -> target
+        save-if: ${{ github.ref == 'refs/heads/rover' }}
+    - name: ./script/rover-build-artifacts
+      if: runner.os != 'Windows'
+      run: ./script/rover-build-artifacts
+    - name: ./script/rover-build-artifacts.ps1
+      if: runner.os == 'Windows'
+      run: ./script/rover-build-artifacts.ps1
+      shell: pwsh
+    - name: rover_artifacts::upload_artifact
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        path: target/rover-artifacts/zed-rover-*
+        archive: false
+        if-no-files-found: error
+        retention-days: 14
+    timeout-minutes: 240

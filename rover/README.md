@@ -98,6 +98,42 @@ tools/qa/run_all.sh                  # quality evaluation: completion, goto, hov
 Scoreboard results are written to `tools/bench/results/<date>[-quick].{json,md}`; QA results go to
 `tools/qa/results/`.
 
+## Prebuilt builds
+
+The `rover_artifacts` workflow (`.github/workflows/rover_artifacts.yml`) builds the Zed fork and
+`rover-lsp` in release mode for every push to `rover`, every pull request targeting it, and on manual
+dispatch. It also runs `cargo test -p rover-lsp` on Linux. Open the run under the repository's
+*Actions* tab and download a package from its *Artifacts* section (kept for 14 days, GitHub login
+required), or use `gh run download <run-id> --repo arihant2math/zed`. Each name carries the
+built commit:
+
+| Package | Contents |
+|---|---|
+| `zed-rover-<sha>-linux-x86_64.tar.gz` | `zed-rover.app/bin/zed` (CLI), `libexec/zed-editor`, `libexec/rover-lsp` |
+| `zed-rover-<sha>-macos-aarch64.zip` | `Zed Dev.app`, ad-hoc signed, with `rover-lsp` in `Contents/MacOS/` |
+| `zed-rover-<sha>-windows-x86_64.zip` | `zed-rover\Zed.exe`, `zed-rover\bin\zed.exe` (CLI), `zed-rover\rover-lsp.exe` |
+
+`rover-lsp` sits next to the editor executable, where the Rover adapter looks for it, so no
+configuration is needed. `ROVER_LSP_PATH` or `lsp.rover.binary.path` still take precedence.
+
+```sh
+# Linux (built on Ubuntu 24.04: needs glibc 2.39 and Zed's usual runtime libraries)
+tar -xzf zed-rover-<sha>-linux-x86_64.tar.gz
+zed-rover.app/bin/zed ~/my-crate
+
+# macOS: the app is not notarized, so clear the quarantine flag before the first launch
+unzip zed-rover-<sha>-macos-aarch64.zip
+xattr -dr com.apple.quarantine "Zed Dev.app"
+open "Zed Dev.app"
+```
+
+On Windows, extract the zip and run `zed-rover\Zed.exe`; SmartScreen warns about the unsigned
+executable (*More info* → *Run anyway*). The builds use the `dev` release channel ("Zed Dev"),
+which never auto-updates.
+
+`script/rover-build-artifacts` (Linux, macOS) and `script/rover-build-artifacts.ps1` (Windows)
+produce the same packages locally in `target/rover-artifacts/`; run them from the repository root.
+
 ## Documentation
 
 | Document | Contents |

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+
+# Builds release `zed` and `rover-lsp` and packages them into target/rover-artifacts/.
+# Linux produces a .tar.gz with the upstream `zed.app` layout, macOS an ad-hoc signed `.app` in a .zip.
+# On Windows, use script/rover-build-artifacts.ps1.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root=$(pwd)
+
+if [[ $# -gt 0 ]]; then
+    echo "Usage: ${0##*/}" >&2
+    exit 1
+fi
+
+host=$(rustc --version --verbose | sed -n 's/^host: //p')
+case "$host" in
+    x86_64-unknown-linux-gnu) platform=linux-x86_64 ;;
+    aarch64-unknown-linux-gnu) platform=linux-aarch64 ;;
+    aarch64-apple-darwin) platform=macos-aarch64 ;;
+    x86_64-apple-darwin) platform=macos-x86_64 ;;
+    *)
+        echo "Unsupported host $host" >&2
+        exit 1
+        ;;
+esac
+
+sha=$(git rev-parse --short=10 HEAD)
+name="zed-rover-${sha}-${platform}"
+out_dir="${root}/target/rover-artifacts"
+zed_target_dir="${CARGO_TARGET_DIR:-${root}/target}"
+rover_target_dir="${CARGO_TARGET_DIR:-${root}/rover/target}"
+
+# Faster than the shipping profile (no debug info, no cross-crate LTO); fine for per-commit builds.
+release_config=(
+    --config profile.release.debug=false
+    --config profile.release.lto=false
+    --config profile.release.codegen-units=16
+)
+
+RELEASE_VERSION=$(script/get-crate-version zed)
+export RELEASE_VERSION
+
+echo "Building zed ${RELEASE_VERSION} (${sha}) for ${host}"
+cargo build --release "${release_config[@]}" --package zed --package cli
+
+echo "Building rover-lsp"
+(cd rover && cargo build --release --package rover-lsp)
+
+zed_bin="${zed_target_dir}/release/zed"
+cli_bin="${zed_target_dir}/release/cli"
+rover_lsp_bin="${rover_target_dir}/release/rover-lsp"
+
+rm -rf "${out_dir}"
+mkdir -p "${out_dir}"
+stage_dir=$(mktemp -d)
+trap 'rm -rf "$stage_dir"' EXIT
+
+case "$platform" in
+    linux-*)
+        # The CLI finds the editor in ../libexec, and the Rover adapter finds rover-lsp next to the editor.
+        app_dir="${stage_dir}/zed-rover.app"
+        mkdir -p "${app_dir}/bin" "${app_dir}/libexec"
+        cp "$cli_bin" "${app_dir}/bin/zed"
+        # The editor's symbol tables are ~180 MB; rover-lsp keeps its symbols for readable backtraces.
+        strip --strip-unneeded -o "${app_dir}/libexec/zed-editor" "$zed_bin"
+        cp "$rover_lsp_bin" "${app_dir}/libexec/rover-lsp"
+
+        "${app_dir}/bin/zed" --version
+        "${app_dir}/libexec/rover-lsp" --version
+
+        archive="${out_dir}/${name}.tar.gz"
+        tar -czf "$archive" -C "$stage_dir" zed-rover.app
+        ;;
+    macos-*)
+        if [[ "$(cargo bundle --help 2>&1 | head -n 1 || true)" != "cargo-bundle v0.6.1-zed" ]]; then
+            cargo install cargo-bundle --git https://github.com/zed-industries/cargo-bundle.git --branch zed-deploy
+        fi
+
+        # cargo-bundle reads `package.metadata.bundle`; select the current channel's section for it.
+        channel=$(<crates/zed/RELEASE_CHANNEL)
+        manifest=crates/zed/Cargo.toml
+        cp "$manifest" "${stage_dir}/Cargo.toml"
+        trap 'cp "$stage_dir/Cargo.toml" crates/zed/Cargo.toml; rm -rf "$stage_dir"' EXIT
+        sed "s/package.metadata.bundle-${channel}/package.metadata.bundle/" "${stage_dir}/Cargo.toml" > "$manifest"
+        bundle_path=$(cd crates/zed && CARGO_BUNDLE_SKIP_BUILD=true cargo bundle --release --select-workspace-root | xargs)
+        cp "${stage_dir}/Cargo.toml" "$manifest"
+
+        app_dir="${stage_dir}/$(basename "$bundle_path")"
+        mv "$bundle_path" "$app_dir"
+        mkdir -p "${app_dir}/Contents/Resources"
+        cp crates/zed/resources/Document.icns "${app_dir}/Contents/Resources/Document.icns"
+        cp "$zed_bin" "${app_dir}/Contents/MacOS/zed"
+        strip -x "${app_dir}/Contents/MacOS/zed"
+        cp "$cli_bin" "${app_dir}/Contents/MacOS/cli"
+        cp "$rover_lsp_bin" "${app_dir}/Contents/MacOS/rover-lsp"
+
+        # Ad-hoc signature: arm64 macOS refuses to run unsigned code, and there is no Developer ID here.
+        codesign --force --deep --entitlements crates/zed/resources/zed.entitlements --sign - "$app_dir"
+
+        "${app_dir}/Contents/MacOS/cli" --version
+        "${app_dir}/Contents/MacOS/rover-lsp" --version
+
+        archive="${out_dir}/${name}.zip"
+        ditto -c -k --sequesterRsrc --keepParent "$app_dir" "$archive"
+        ;;
+esac
+
+echo "Created ${archive}"
