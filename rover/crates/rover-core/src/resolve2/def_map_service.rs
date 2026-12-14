@@ -396,9 +396,11 @@ impl DefMapService {
     /// changes of external files macro expansions depend on. Returns `true` if a tracked
     /// external file changed.
     fn handle_files_changed(&self, vfs: &Vfs, event: &FilesChanged) -> bool {
+        // `DashMap::is_empty` visits every shard, so it is checked once per event.
+        let has_tracked_files = !self.tracked_files.is_empty();
         let mut tracked_file_changed = false;
         for &file_id in &event.deleted {
-            if let Some(path) = vfs.path(file_id) {
+            if has_tracked_files && let Some(path) = vfs.path(file_id) {
                 tracked_file_changed |= self.on_tracked_file_changed(&path);
             }
             self.on_file_removed(file_id);
@@ -406,7 +408,9 @@ impl DefMapService {
         for &file_id in &event.changed {
             if let Some(path) = vfs.path(file_id) {
                 self.on_file_added(&path);
-                tracked_file_changed |= self.on_tracked_file_changed(&path);
+                if has_tracked_files {
+                    tracked_file_changed |= self.on_tracked_file_changed(&path);
+                }
             }
         }
         tracked_file_changed
@@ -415,9 +419,6 @@ impl DefMapService {
     /// Schedules the rebuild of the def maps whose macro expansions depend on `path` (or on a
     /// directory containing it).
     fn on_tracked_file_changed(&self, path: &VfsPath) -> bool {
-        if self.tracked_files.is_empty() {
-            return false;
-        }
         let mut crates: SmallVec<[CratePersistentId; 2]> = SmallVec::new();
         let mut current = Some(path.clone());
         while let Some(path) = current {
