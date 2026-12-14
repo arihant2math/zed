@@ -17,6 +17,7 @@ use crate::psi::ext::rs_enum_item::RsEnumItemRsStubNodeExt;
 use crate::psi::rs_file::{Attributes, RsFile};
 use crate::resolve::impl_lookup::DEFAULT_RECURSION_LIMIT;
 use crate::resolve2::crate_def_map::CrateDefMap;
+use crate::resolve2::facade_build_def_map::file_stdlib_attributes;
 use crate::resolve2::mod_collector::ModCollectorRsFileBaseExt;
 use crate::resolve2::mod_collector_base::{
     ImplLight, ImportLight, ItemLight, Macro2DefLight, MacroCallLight, MacroDefLight,
@@ -105,24 +106,6 @@ fn file_may_have(
         Some(RsStubPayload::File(file_stub)) => may_have(file_stub),
         _ => true,
     }
-}
-
-/// `RsFile.getStdlibAttributes`
-fn file_stdlib_attributes(db: &RoverDb, file: &RsFile, crate_: &CrateRef) -> Attributes {
-    let stub = file_stub_payload(db, file);
-    if !file_may_have(&stub, |file_stub| file_stub.may_have_stdlib_attributes()) {
-        return Attributes::None;
-    }
-    let attributes = file
-        .psi_node()
-        .get_query_attributes(db, Some(crate_), stub.as_ref(), false);
-    if attributes.has_atom_attribute(db, "no_core") {
-        return Attributes::NoCore;
-    }
-    if attributes.has_atom_attribute(db, "no_std") {
-        return Attributes::NoStd;
-    }
-    Attributes::None
 }
 
 /// `RsFile.getRecursionLimit`

@@ -420,6 +420,15 @@ pub trait RsDocAndAttributeOwnerExt: RsDocAndAttributeOwner {
         outer_attrs_only: bool,
     ) -> QueryAttributes<PsiNode<RsMetaItem>>;
 
+    /// The attributes of the element after `#[cfg_attr()]` expansion by `evaluator` instead of
+    /// the evaluator of the containing crate.
+    fn get_query_attributes_with_evaluator(
+        &self,
+        db: &RoverDb,
+        evaluator: &CfgEvaluator,
+        stub: Option<&StubRef>,
+    ) -> QueryAttributes<PsiNode<RsMetaItem>>;
+
     /// The raw attributes with the attributes under `#[cfg_attr()]` flattened regardless of the
     /// conditions.
     fn get_traversed_raw_attributes(
@@ -510,25 +519,18 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
                 .cloned()
                 .or_else(|| self.containing_crate(db).as_not_fake())
         };
-        if let Some(stub) = stub
-            && let Some(node) = attribute_owner_stub(stub)
-        {
-            let meta_items = stub_query_attributes(db, node, outer_attrs_only, crate_);
-            return QueryAttributes::new(
-                meta_items
-                    .into_iter()
-                    .filter_map(|meta| {
-                        PsiNode::from_stub_tree(stub.file_id(), stub.tree(), meta.id())
-                    })
-                    .collect(),
-            );
-        }
-        let raw_meta_items = if outer_attrs_only {
-            self.raw_outer_meta_items(db)
-        } else {
-            self.raw_meta_items(db)
-        };
-        QueryAttributes::new(expand_cfg_attrs_for_crate(db, raw_meta_items, crate_))
+        query_attributes_with(self, db, stub, outer_attrs_only, || {
+            crate_().map(|crate_| CfgEvaluator::for_crate(db, &*crate_))
+        })
+    }
+
+    fn get_query_attributes_with_evaluator(
+        &self,
+        db: &RoverDb,
+        evaluator: &CfgEvaluator,
+        stub: Option<&StubRef>,
+    ) -> QueryAttributes<PsiNode<RsMetaItem>> {
+        query_attributes_with(self, db, stub, false, || Some(evaluator))
     }
 
     fn is_enabled_by_cfg_self_or_in_attr_proc_macro_body_with_crate(
@@ -719,7 +721,7 @@ impl<'a> RsDocAndAttributeOwnerRsStubNodeExt<'a> for RsStubNode<'a> {
         outer_attrs_only: bool,
     ) -> QueryAttributes<RsStubNode<'a>> {
         QueryAttributes::new(stub_query_attributes(db, *self, outer_attrs_only, || {
-            explicit_crate.cloned()
+            explicit_crate.map(|crate_| CfgEvaluator::for_crate(db, &**crate_))
         }))
     }
 
@@ -1186,13 +1188,45 @@ fn attribute_owner_stub(stub: &StubRef) -> Option<RsStubNode<'_>> {
         .filter(|node| node.payload().as_attribute_owner().is_some())
 }
 
-/// The attributes of an attribute owner stub after `#[cfg_attr()]` expansion, expanded for the
-/// crate given by `crate_` when needed.
-fn stub_query_attributes<'a>(
+/// The attributes of `owner` (read from `stub` if it is an attribute owner stub) after
+/// `#[cfg_attr()]` expansion by the evaluator given by `evaluator` when needed.
+fn query_attributes_with<O, E>(
+    owner: &O,
+    db: &RoverDb,
+    stub: Option<&StubRef>,
+    outer_attrs_only: bool,
+    evaluator: impl FnOnce() -> Option<E>,
+) -> QueryAttributes<PsiNode<RsMetaItem>>
+where
+    O: RsDocAndAttributeOwner + ?Sized,
+    E: Deref<Target = CfgEvaluator>,
+{
+    if let Some(stub) = stub
+        && let Some(node) = attribute_owner_stub(stub)
+    {
+        let meta_items = stub_query_attributes(db, node, outer_attrs_only, evaluator);
+        return QueryAttributes::new(
+            meta_items
+                .into_iter()
+                .filter_map(|meta| PsiNode::from_stub_tree(stub.file_id(), stub.tree(), meta.id()))
+                .collect(),
+        );
+    }
+    let raw_meta_items = if outer_attrs_only {
+        owner.raw_outer_meta_items(db)
+    } else {
+        owner.raw_meta_items(db)
+    };
+    QueryAttributes::new(expand_cfg_attrs_with(db, raw_meta_items, evaluator))
+}
+
+/// The attributes of an attribute owner stub after `#[cfg_attr()]` expansion by the evaluator
+/// given by `evaluator` when needed.
+fn stub_query_attributes<'a, E: Deref<Target = CfgEvaluator>>(
     db: &RoverDb,
     stub: RsStubNode<'a>,
     outer_attrs_only: bool,
-    crate_: impl FnOnce() -> Option<CrateRef>,
+    evaluator: impl FnOnce() -> Option<E>,
 ) -> Vec<RsStubNode<'a>> {
     let owner = stub.payload().as_attribute_owner();
     if owner.is_some_and(|owner| !owner.has_attrs()) {
@@ -1206,7 +1240,7 @@ fn stub_query_attributes<'a>(
     if owner.is_some_and(|owner| !owner.has_cfg_attr()) {
         return raw_meta_items;
     }
-    expand_cfg_attrs_for_crate(db, raw_meta_items, crate_)
+    expand_cfg_attrs_with(db, raw_meta_items, evaluator)
 }
 
 /// `raw_meta_items` after `#[cfg_attr()]` expansion for the crate given by `crate_`, unexpanded
@@ -1216,13 +1250,25 @@ fn expand_cfg_attrs_for_crate<T: RsMetaItemPsiOrStub>(
     raw_meta_items: Vec<T>,
     crate_: impl FnOnce() -> Option<CrateRef>,
 ) -> Vec<T> {
+    expand_cfg_attrs_with(db, raw_meta_items, || {
+        crate_().map(|crate_| CfgEvaluator::for_crate(db, &*crate_))
+    })
+}
+
+/// `raw_meta_items` after `#[cfg_attr()]` expansion by the evaluator given by `evaluator`,
+/// unexpanded if there is none.
+fn expand_cfg_attrs_with<T: RsMetaItemPsiOrStub, E: Deref<Target = CfgEvaluator>>(
+    db: &RoverDb,
+    raw_meta_items: Vec<T>,
+    evaluator: impl FnOnce() -> Option<E>,
+) -> Vec<T> {
     if !CFG_ATTRIBUTES_ENABLED {
         return raw_meta_items;
     }
-    let Some(crate_) = crate_() else {
-        return raw_meta_items;
-    };
-    CfgEvaluator::for_crate(db, &*crate_).expand_cfg_attrs(db, raw_meta_items)
+    match evaluator() {
+        Some(evaluator) => evaluator.expand_cfg_attrs(db, raw_meta_items),
+        None => raw_meta_items,
+    }
 }
 
 /// Evaluates the `#[cfg()]` attributes among `raw_meta_items`, expanding `#[cfg_attr()]`

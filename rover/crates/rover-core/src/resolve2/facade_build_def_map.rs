@@ -223,14 +223,34 @@ fn file_stub_attributes<'a, T>(
     RsFileNode::stub_of(payload).map(get)
 }
 
-fn file_stdlib_attributes(db: &RoverDb, file: &RsFile, crate_: &CrateRef) -> Attributes {
+/// The `#![no_std]`/`#![no_core]` attributes of the crate root `file` of `crate_`.
+///
+/// The `#[cfg(test)]` code of workspace crates is analyzed, so `cfg(test)` is on for these
+/// attributes: `#![cfg_attr(not(test), no_std)]` does not apply there, as in a test build. This
+/// needs `std`, which is missing from the sysroot of some embedded targets.
+pub fn file_stdlib_attributes(db: &RoverDb, file: &RsFile, crate_: &CrateRef) -> Attributes {
     let stub = file.stub(db);
     if file_stub_attributes(stub.as_ref(), |it| it.may_have_stdlib_attributes()) == Some(false) {
         return Attributes::None;
     }
-    let attributes = file
-        .psi_node()
-        .get_query_attributes(db, Some(crate_), stub.as_ref(), false);
+    let has_std_dependency = || {
+        crate_.dependencies().iter().any(|dependency| {
+            dependency.norm_name == AutoInjectedCrates::STD
+                && dependency.crate_.origin() == PackageOrigin::Stdlib
+        })
+    };
+    let attributes = if crate_.origin() == PackageOrigin::Workspace && has_std_dependency() {
+        let evaluator = CfgEvaluator::for_crate_with_evaluate_unknown_cfg_to_false(
+            &**crate_,
+            crate_.evaluate_unknown_cfg_to_false(),
+            ThreeValuedLogic::True,
+        );
+        file.psi_node()
+            .get_query_attributes_with_evaluator(db, &evaluator, stub.as_ref())
+    } else {
+        file.psi_node()
+            .get_query_attributes(db, Some(crate_), stub.as_ref(), false)
+    };
     if attributes.has_atom_attribute(db, "no_core") {
         return Attributes::NoCore;
     }
