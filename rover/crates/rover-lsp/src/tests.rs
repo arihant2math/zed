@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::io::Cursor;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,7 +21,7 @@ use rover_ide::framework::{
 };
 use rover_ide::runconfig::nextest::TestRunner;
 use rover_syntax::text_edit::TextEdit;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::{Value, json};
 
 use crate::config::{ExternalLinterOptions, InitializationOptions, OrganizeImportsOptions};
@@ -1134,6 +1134,102 @@ fn did_change_cancels_running_requests() {
 
     assert_eq!(client.diagnostics(MAIN_RS, 2).as_array().unwrap().len(), 1);
     assert_eq!(client.text(MAIN_RS), "fn main() { bad }");
+    assert!(client.shutdown());
+}
+
+/// An engine storing what a change led to, like the macro expansions of the changed macro calls:
+/// the first completion after `interrupt` is set is interrupted by a write of the engine.
+#[derive(Default)]
+struct WritingEngineHooks {
+    db: Mutex<Option<Weak<RoverDb>>>,
+    interrupt: AtomicBool,
+    completions: AtomicUsize,
+}
+
+impl EngineHooks for WritingEngineHooks {
+    fn initialized(
+        &self,
+        db: &Arc<RoverDb>,
+        _roots: &[VfsPath],
+        _options: Option<&Value>,
+        _notifier: &Notifier,
+    ) {
+        *self.db.lock() = Some(Arc::downgrade(db));
+    }
+
+    fn completion(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+        _context: Option<&lsp::CompletionContext>,
+    ) -> Option<lsp::CompletionResponse> {
+        self.completions.fetch_add(1, Ordering::SeqCst);
+        if self.interrupt.swap(false, Ordering::SeqCst) {
+            let engine_db = self.db.lock().clone().unwrap();
+            thread::spawn(move || {
+                if let Some(db) = engine_db.upgrade() {
+                    db.inc_rust_structure_modification_count();
+                }
+            });
+            let deadline = Instant::now() + TIMEOUT;
+            loop {
+                check_canceled_current();
+                assert!(Instant::now() < deadline, "the engine never wrote");
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+        let text = db.file_text(position.file_id)?;
+        Some(lsp::CompletionResponse::Array(
+            text.split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .map(|word| lsp::CompletionItem::new_simple(word.to_owned(), String::new()))
+                .collect(),
+        ))
+    }
+}
+
+#[test]
+fn requests_sent_after_a_change_survive_writes_of_the_engine() {
+    let hooks = Arc::new(WritingEngineHooks::default());
+    let mut client = TestClient::initialized(hooks.clone());
+    let uris = [
+        MAIN_RS,
+        "file:///rover-lsp-test/src/a.rs",
+        "file:///rover-lsp-test/src/b.rs",
+    ];
+    for uri in uris {
+        client.open(uri, "fn main() {}");
+    }
+    let mut published = FxHashSet::default();
+    while published.len() < uris.len() {
+        let params = client.notification("textDocument/publishDiagnostics");
+        published.insert(params["uri"].as_str().unwrap().to_owned());
+    }
+
+    hooks.interrupt.store(true, Ordering::SeqCst);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": { "uri": MAIN_RS, "version": 2 },
+            "contentChanges": [{
+                "range": { "start": { "line": 0, "character": 3 }, "end": { "line": 0, "character": 7 } },
+                "text": "edited"
+            }]
+        }),
+    );
+    let id = client.send_request("textDocument/completion", position_params(MAIN_RS, 0, 9));
+    let response = client.response(&id);
+    assert_eq!(response.error, None);
+    let labels: Vec<Value> = response
+        .result
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["label"].clone())
+        .collect();
+    assert_eq!(labels, [json!("fn"), json!("edited")]);
+    assert_eq!(hooks.completions.load(Ordering::SeqCst), 2);
     assert!(client.shutdown());
 }
 

@@ -3,7 +3,9 @@
 //! The main loop owns the database and applies every document change to it. Requests run on a
 //! bounded worker pool, each with its own [`DbSnapshot`](rover_db::DbSnapshot). A change cancels
 //! the snapshots of all running requests, which then answer with `ContentModified`; requests
-//! that start after a change they were not sent for are cancelled the same way.
+//! that start after a change they were not sent for are cancelled the same way. The engine
+//! also writes to the database on its own, e.g. to store the macro expansions a change led to:
+//! such a write cancels the snapshots too, but the requests it interrupts run again.
 //!
 //! Requests whose engine actions edit the database while computing their result (code action
 //! and completion resolution, editing actions) run exclusively: the main loop handles no other
@@ -14,7 +16,7 @@ use std::any::Any;
 use std::ops::ControlFlow;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
@@ -347,6 +349,7 @@ pub fn run(
         documents: FxHashMap::default(),
         diagnostics_generation: 0,
         exclusive: None,
+        changes: Arc::new(Changes::new()),
         notifier,
         shared: state.clone(),
         ignored_documents: FxHashSet::default(),
@@ -632,6 +635,57 @@ enum Task {
     },
 }
 
+/// Tells computations whether a change made them obsolete: a change the client sent after
+/// them, or an edit of the running exclusive request, which changes the database before it
+/// restores the documents of the client. The other writes come from the engine itself, such
+/// as the macro expansions or the Cargo projects a change led to, and leave computations
+/// wanted.
+struct Changes {
+    /// The number of changes the client sent.
+    sent: AtomicU64,
+    /// The revision at which the running exclusive request started, [`Changes::NO_EXCLUSIVE`]
+    /// if none runs.
+    exclusive_since: AtomicU64,
+}
+
+impl Changes {
+    const NO_EXCLUSIVE: u64 = u64::MAX;
+
+    fn new() -> Changes {
+        Changes {
+            sent: AtomicU64::new(0),
+            exclusive_since: AtomicU64::new(Changes::NO_EXCLUSIVE),
+        }
+    }
+}
+
+/// The changes a computation was requested after.
+#[derive(Clone)]
+struct Since {
+    changes: Arc<Changes>,
+    sent: u64,
+}
+
+impl Since {
+    fn now(changes: &Arc<Changes>) -> Since {
+        Since {
+            changes: changes.clone(),
+            sent: changes.sent.load(Ordering::Acquire),
+        }
+    }
+
+    /// Whether the computation became obsolete. Called with a snapshot of `db`, which no
+    /// exclusive request can edit while it is held.
+    fn is_obsolete(&self, db: &RoverDb) -> bool {
+        if self.changes.sent.load(Ordering::Acquire) != self.sent {
+            return true;
+        }
+        let exclusive_since = self.changes.exclusive_since.load(Ordering::Acquire);
+        exclusive_since != Changes::NO_EXCLUSIVE
+            && db.revisions().global_rev() != Revision(exclusive_since)
+    }
+}
+
 /// The external linter run in progress.
 struct Flycheck {
     generation: u64,
@@ -657,6 +711,7 @@ pub(crate) struct Server {
     diagnostics_generation: u64,
     /// The request running exclusively: no other message is handled until it is answered.
     exclusive: Option<(RequestId, Revision)>,
+    changes: Arc<Changes>,
     notifier: Notifier,
     shared: Arc<SharedState>,
     /// Open TOML documents of other tools, left to other servers.
@@ -1144,14 +1199,14 @@ impl Server {
             .values()
             .map(|document| document.file_id)
             .collect();
-        let revision = self.db.revisions().global_rev();
+        let since = Since::now(&self.changes);
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
         let shared = self.shared.clone();
         let sender = self.task_sender.clone();
         self.pool.spawn_background(move || {
-            let banners = execute(&db, &*hooks, &client, &shared, revision, "banners", |cx| {
+            let banners = execute(&db, &*hooks, &client, &shared, &since, "banners", |cx| {
                 Ok(cx.hooks.banners(cx.db, &files))
             });
             if let Ok(banners) = banners {
@@ -1162,31 +1217,22 @@ impl Server {
 
     /// Looks for a refactoring to suggest for the edit of `file_id` from `old_text`.
     fn suggest_refactoring(&mut self, uri: lsp::Url, file_id: FileId, old_text: Arc<str>) {
-        let revision = self.db.revisions().global_rev();
+        let since = Since::now(&self.changes);
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
         let shared = self.shared.clone();
         let sender = self.task_sender.clone();
         self.pool.spawn(move || {
-            let suggestion = execute(
-                &db,
-                &*hooks,
-                &client,
-                &shared,
-                revision,
-                "suggestion",
-                |cx| {
-                    let Some(refactoring) =
-                        cx.hooks.suggested_refactoring(cx.db, file_id, &old_text)
-                    else {
-                        return Ok(None);
-                    };
-                    let line_index = cx.line_index(refactoring.range.file_id)?;
-                    let range = convert::range(&line_index, refactoring.range.range);
-                    Ok(Some((refactoring, range)))
-                },
-            );
+            let suggestion = execute(&db, &*hooks, &client, &shared, &since, "suggestion", |cx| {
+                let Some(refactoring) = cx.hooks.suggested_refactoring(cx.db, file_id, &old_text)
+                else {
+                    return Ok(None);
+                };
+                let line_index = cx.line_index(refactoring.range.file_id)?;
+                let range = convert::range(&line_index, refactoring.range.range);
+                Ok(Some((refactoring, range)))
+            });
             if let Ok(suggestion) = suggestion {
                 let _ = sender.send(Task::Suggested {
                     uri,
@@ -1235,6 +1281,9 @@ impl Server {
         {
             let changed = *revision != self.db.revisions().global_rev();
             self.exclusive = None;
+            self.changes
+                .exclusive_since
+                .store(Changes::NO_EXCLUSIVE, Ordering::Release);
             if changed {
                 self.update_diagnostics();
             }
@@ -1348,8 +1397,10 @@ impl Server {
         }
     }
 
-    /// Applies `change`, returning whether it may have changed the Rust structure.
+    /// Applies `change` of the client, returning whether it may have changed the Rust structure.
     fn apply_change(&mut self, change: Change) -> bool {
+        // Counted before the write cancels the computations it makes obsolete
+        self.changes.sent.fetch_add(1, Ordering::AcqRel);
         match self.db.apply_change(change) {
             Ok(applied) => applied.rust_structure_changed,
             Err(error) => {
@@ -1595,7 +1646,7 @@ impl Server {
             .published
             .clone()
             .filter(|published| !published.edited().is_empty());
-        let revision = self.db.revisions().global_rev();
+        let since = Since::now(&self.changes);
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
@@ -1632,9 +1683,15 @@ impl Server {
                     &*hooks,
                     &client,
                     &shared,
-                    revision,
+                    &since,
                     "diagnostics",
-                    compute,
+                    |cx| {
+                        // Not computed again after a write of the engine once superseded
+                        if superseded.load(Ordering::Acquire) {
+                            Cancelled::throw();
+                        }
+                        compute(cx)
+                    },
                 )
             };
             if let Some(published) = &published {
@@ -1730,7 +1787,7 @@ impl Server {
         &mut self,
         id: RequestId,
         method: &'static str,
-        compute: impl FnOnce(&RequestContext<'_, '_>) -> anyhow::Result<Outcome> + Send + 'static,
+        compute: impl Fn(&RequestContext<'_, '_>) -> anyhow::Result<Outcome> + Send + 'static,
     ) {
         let cancelled = Arc::new(AtomicBool::new(false));
         self.requests.insert(
@@ -1740,7 +1797,7 @@ impl Server {
                 cancelled: cancelled.clone(),
             },
         );
-        let revision = self.db.revisions().global_rev();
+        let since = Since::now(&self.changes);
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
@@ -1752,7 +1809,7 @@ impl Server {
             }
             let task = outcome_task(
                 id,
-                execute(&db, &*hooks, &client, &shared, revision, method, compute),
+                execute(&db, &*hooks, &client, &shared, &since, method, compute),
             );
             let _ = sender.send(task);
         });
@@ -1821,7 +1878,11 @@ impl Server {
                 cancelled: Arc::new(AtomicBool::new(false)),
             },
         );
-        self.exclusive = Some((id.clone(), self.db.revisions().global_rev()));
+        let revision = self.db.revisions().global_rev();
+        self.exclusive = Some((id.clone(), revision));
+        self.changes
+            .exclusive_since
+            .store(revision.0, Ordering::Release);
         let documents = self
             .documents
             .values()
@@ -1936,33 +1997,39 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
         .unwrap_or("unknown panic")
 }
 
-/// Runs `compute` with a fresh snapshot of the database, unless the database changed since
-/// `revision`, when the request was sent.
+/// Runs `compute` with a fresh snapshot of the database, unless a change made it obsolete
+/// [`since`](Since) it was requested. When a write of the engine cancels the snapshot,
+/// `compute` runs again once the write is done.
 fn execute<T>(
     db: &RoverDb,
     hooks: &dyn EngineHooks,
     client: &ClientConfig,
     state: &SharedState,
-    revision: Revision,
+    since: &Since,
     method: &str,
-    compute: impl FnOnce(&RequestContext<'_, '_>) -> anyhow::Result<T>,
+    compute: impl Fn(&RequestContext<'_, '_>) -> anyhow::Result<T>,
 ) -> Result<T, ResponseError> {
-    let snapshot = db.snapshot();
-    if db.revisions().global_rev() != revision {
-        return Err(cancelled_error());
-    }
-    let cx = RequestContext {
-        db: &snapshot,
-        hooks,
-        client,
-        state,
-    };
-    let outcome = panic::catch_unwind(AssertUnwindSafe(|| snapshot.run(|_| compute(&cx))));
-    match outcome {
-        Ok(Ok(Ok(value))) => Ok(value),
-        Ok(Ok(Err(error))) => Err(response_error(method, error)),
-        Ok(Err(Cancelled)) => Err(cancelled_error()),
-        Err(payload) => Err(panic_error(method, payload.as_ref())),
+    loop {
+        let snapshot = db.snapshot();
+        if since.is_obsolete(db) {
+            return Err(cancelled_error());
+        }
+        let cx = RequestContext {
+            db: &snapshot,
+            hooks,
+            client,
+            state,
+        };
+        let outcome = panic::catch_unwind(AssertUnwindSafe(|| snapshot.run(|_| compute(&cx))));
+        match outcome {
+            Ok(Ok(Ok(value))) => return Ok(value),
+            Ok(Ok(Err(error))) => return Err(response_error(method, error)),
+            Ok(Err(Cancelled)) if snapshot.is_cancelled() => {
+                tracing::debug!("`{method}` was interrupted by a write and runs again");
+            }
+            Ok(Err(Cancelled)) => return Err(cancelled_error()),
+            Err(payload) => return Err(panic_error(method, payload.as_ref())),
+        }
     }
 }
 
@@ -2023,10 +2090,14 @@ type SyncHandler<R> = for<'a, 'b> fn(
 
 impl RequestDispatcher<'_> {
     /// Handles the request on a worker thread.
-    pub(crate) fn on<R: lsp::request::Request>(&mut self, handler: Handler<R>) -> &mut Self {
+    pub(crate) fn on<R>(&mut self, handler: Handler<R>) -> &mut Self
+    where
+        R: lsp::request::Request,
+        R::Params: Clone,
+    {
         if let Some((id, params)) = self.parse::<R>() {
             self.server.spawn_request(id, R::METHOD, move |cx| {
-                handler(cx, params).map(|result| Outcome::Response(to_value(result)))
+                handler(cx, params.clone()).map(|result| Outcome::Response(to_value(result)))
             });
         }
         self
@@ -2034,13 +2105,14 @@ impl RequestDispatcher<'_> {
 
     /// Handles the request on a worker thread; an edit it produces is applied by the client
     /// before the request is answered.
-    pub(crate) fn on_edit<R: lsp::request::Request>(
-        &mut self,
-        handler: EditHandler<R>,
-    ) -> &mut Self {
+    pub(crate) fn on_edit<R>(&mut self, handler: EditHandler<R>) -> &mut Self
+    where
+        R: lsp::request::Request,
+        R::Params: Clone,
+    {
         if let Some((id, params)) = self.parse::<R>() {
             self.server.spawn_request(id, R::METHOD, move |cx| {
-                edited_outcome(handler(cx, params)?)
+                edited_outcome(handler(cx, params.clone())?)
             });
         }
         self
