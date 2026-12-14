@@ -96,6 +96,7 @@ pub struct ClientConfig {
     pub server_status_notification: bool,
     pub watched_files_dynamic_registration: bool,
     pub snippet_support: bool,
+    pub semantic_tokens: bool,
     pub semantic_tokens_refresh: bool,
     pub inlay_hint_refresh: bool,
     pub code_lens_refresh: bool,
@@ -133,6 +134,7 @@ impl ClientConfig {
                 .and_then(|it| it.completion_item.as_ref())
                 .and_then(|it| it.snippet_support)
                 .unwrap_or(false),
+            semantic_tokens: text_document.is_some_and(|it| it.semantic_tokens.is_some()),
             semantic_tokens_refresh: workspace
                 .and_then(|it| it.semantic_tokens.as_ref())
                 .and_then(|it| it.refresh_support)
@@ -562,6 +564,8 @@ struct OpenDocument {
     /// The diagnostics of the whole document published last, followed through the edits
     /// since.
     published: Option<PublishedDiagnostics>,
+    /// Whether the document changed since it was opened.
+    edited: bool,
 }
 
 struct PendingDiagnostics {
@@ -1376,6 +1380,7 @@ impl Server {
                 version: document.version,
                 diagnostics: None,
                 published: None,
+                edited: false,
             },
         );
         self.update_document_diagnostics(&document.uri, structure_changed);
@@ -1429,6 +1434,7 @@ impl Server {
         }
         if let Some(document) = self.documents.get_mut(&uri) {
             document.version = params.text_document.version;
+            document.edited = true;
             for edit in edits {
                 match (edit, &mut document.published) {
                     (Some((deleted, inserted)), Some(published)) => {
@@ -1584,6 +1590,7 @@ impl Server {
         });
         let file_id = document.file_id;
         let version = document.version;
+        let highlight = self.client.semantic_tokens && !document.edited;
         let published = document
             .published
             .clone()
@@ -1657,7 +1664,19 @@ impl Server {
             });
             match diagnostics {
                 Ok(diagnostics) => send(diagnostics.unwrap_or_default(), false),
-                Err(error) => report(error),
+                Err(error) => return report(error),
+            }
+            // Highlighting a document needs much of what its diagnostics computed, such as
+            // the types inferred in macro expansions, which the caches of other files may
+            // displace before the document is highlighted: its colors are cached now
+            if highlight && !superseded.load(Ordering::Acquire) {
+                let colors = execute(&|cx| {
+                    cx.hooks.highlighting(cx.db, file_id, None);
+                    Ok(None)
+                });
+                if let Err(error) = colors {
+                    report(error);
+                }
             }
         });
     }

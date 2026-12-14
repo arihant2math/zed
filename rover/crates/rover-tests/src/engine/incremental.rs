@@ -142,3 +142,41 @@ fn values_of_injected_files_do_not_outlive_their_host() {
         }
     });
 }
+
+/// A file injected into a doc comment keeps its tree id, and the values cached for its nodes,
+/// when the unchanged host file is parsed again after its syntax tree was dropped.
+#[test]
+fn injected_files_keep_their_values_when_their_host_is_parsed_again() {
+    RsTestBase::new().run_with_hooks(Arc::new(RoverEngine::new()), |fixture| {
+        fixture.create_file_tree(&file_tree_from_text(
+            "
+            //- lib.rs
+            /// ```
+            /// fn one() -> u32 { 1 }
+            /// let a = one() + one();
+            /// ```
+            pub fn documented() -> u32 { 1 }
+            ",
+        ));
+        let db = fixture.db().clone();
+        let lib = fixture.find_file_in_temp_dir("lib.rs").unwrap();
+        let injected = || {
+            let files = injected_files(&db, &db.rust_syntax(lib).unwrap());
+            assert_eq!(files.len(), 1);
+            files[0].root().clone()
+        };
+        let before = injected();
+        for function in before.descendants().filter_map(RsFunction::cast) {
+            let function = AnyRsInferenceContextOwner::from(PsiNode::new(function));
+            self_inference_result(&db, &function);
+        }
+        let values = db.caches().tree_entry_count(before.tree_id());
+        assert!(values > 0);
+
+        db.unload_ast(lib);
+        let after = injected();
+        assert_ne!(after, before);
+        assert_eq!(after.tree_id(), before.tree_id());
+        assert_eq!(db.caches().tree_entry_count(after.tree_id()), values);
+    });
+}

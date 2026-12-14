@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/AttrCache.kt
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMetaItem;
@@ -8,8 +8,8 @@ use rover_syntax::ptr::NodeKey;
 use rustc_hash::FxHashMap;
 
 use crate::crate_::{Crate, CrateRef};
-use crate::psi::element::PsiNode;
-use crate::psi::ext::{RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt};
+use crate::psi::element::{PsiNode, RsNode};
+use crate::psi::ext::{AnyRsPossibleMacroCall, RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt};
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
 use crate::stubs::stub_implementations::RsStubPayload;
 
@@ -31,11 +31,56 @@ impl AttrCache {
             AttrCache::HashMapCache(cache) => cache.cached_get_proc_macro_attribute(db, owner),
         }
     }
+
+    /// The cache to use for the elements of the macro expansions met with this one: a cache
+    /// that finds the attribute macros of the elements in their own crates, if this one
+    /// caches.
+    pub fn for_expansions(&self) -> &AttrCache {
+        match self {
+            AttrCache::HashMapCache(cache) if cache.crate_.is_some() => cache
+                .expansions
+                .get_or_init(|| Box::new(AttrCache::HashMapCache(HashMapCache::new(None)))),
+            _ => self,
+        }
+    }
+
+    /// The outermost macro call whose body or attribute holds `node`, if it was remembered
+    /// with [`AttrCache::remember_outermost_macro_call`].
+    pub(crate) fn outermost_macro_call(
+        &self,
+        node: &PsiNode<RsNode>,
+    ) -> Option<Option<AnyRsPossibleMacroCall>> {
+        match self {
+            AttrCache::NoCache => None,
+            AttrCache::HashMapCache(cache) => cache
+                .outermost_macro_calls
+                .borrow()
+                .get(&node.node_key())
+                .cloned(),
+        }
+    }
+
+    pub(crate) fn remember_outermost_macro_call(
+        &self,
+        node: &PsiNode<RsNode>,
+        call: Option<AnyRsPossibleMacroCall>,
+    ) {
+        if let AttrCache::HashMapCache(cache) = self {
+            cache
+                .outermost_macro_calls
+                .borrow_mut()
+                .insert(node.node_key(), call);
+        }
+    }
 }
 
 pub struct HashMapCache {
     crate_: Option<CrateRef>,
     cache: RefCell<FxHashMap<NodeKey, Option<PsiNode<RsMetaItem>>>>,
+    /// The outermost macro call whose body or attribute holds each node.
+    outermost_macro_calls: RefCell<FxHashMap<NodeKey, Option<AnyRsPossibleMacroCall>>>,
+    /// See [`AttrCache::for_expansions`].
+    expansions: OnceCell<Box<AttrCache>>,
 }
 
 impl HashMapCache {
@@ -43,6 +88,8 @@ impl HashMapCache {
         HashMapCache {
             crate_,
             cache: RefCell::default(),
+            outermost_macro_calls: RefCell::default(),
+            expansions: OnceCell::new(),
         }
     }
 

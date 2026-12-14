@@ -524,6 +524,7 @@ struct TestHooks {
     release_definition: AtomicBool,
     flychecks: AtomicUsize,
     roots: Mutex<Vec<VfsPath>>,
+    highlighted: AtomicUsize,
 }
 
 impl EngineHooks for TestHooks {
@@ -550,6 +551,16 @@ impl EngineHooks for TestHooks {
                 annotation
             })
             .collect()
+    }
+
+    fn highlighting(
+        &self,
+        _db: &DbSnapshot<'_>,
+        _file_id: FileId,
+        _range: Option<TextRange>,
+    ) -> Vec<HighlightRange> {
+        self.highlighted.fetch_add(1, Ordering::SeqCst);
+        Vec::new()
     }
 
     fn hover(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Option<HoverResult> {
@@ -876,7 +887,13 @@ fn initialize_params() -> Value {
         "capabilities": {
             "textDocument": {
                 "definition": { "linkSupport": true },
-                "documentSymbol": { "hierarchicalDocumentSymbolSupport": true }
+                "documentSymbol": { "hierarchicalDocumentSymbolSupport": true },
+                "semanticTokens": {
+                    "requests": { "full": { "delta": true } },
+                    "tokenTypes": [],
+                    "tokenModifiers": [],
+                    "formats": ["relative"]
+                }
             },
             "workspace": { "didChangeWatchedFiles": { "dynamicRegistration": true } },
             "experimental": { "serverStatusNotification": true }
@@ -1014,6 +1031,36 @@ fn did_open_publishes_diagnostics() {
             break;
         }
     }
+    assert!(client.shutdown());
+}
+
+#[test]
+fn opened_documents_are_highlighted_after_their_diagnostics() {
+    let hooks = Arc::new(TestHooks::default());
+    let mut client = TestClient::initialized(hooks.clone());
+    client.open(MAIN_RS, "fn main() { bad }\n");
+    client.diagnostics(MAIN_RS, 1);
+    let deadline = Instant::now() + TIMEOUT;
+    while hooks.highlighted.load(Ordering::SeqCst) == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "the document was never highlighted"
+        );
+        thread::sleep(Duration::from_millis(1));
+    }
+    thread::sleep(Duration::from_millis(100));
+    let highlighted = hooks.highlighted.load(Ordering::SeqCst);
+
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": { "uri": MAIN_RS, "version": 2 },
+            "contentChanges": [{ "text": "fn main() { good }\n" }]
+        }),
+    );
+    assert_eq!(client.diagnostics(MAIN_RS, 2), json!([]));
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(hooks.highlighted.load(Ordering::SeqCst), highlighted);
     assert!(client.shutdown());
 }
 

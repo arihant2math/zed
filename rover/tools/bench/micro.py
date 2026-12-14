@@ -12,6 +12,7 @@ Subcommands:
   edit-diag   1-char edit-to-diagnostics latency on the largest file + hover-after-edit scaling
   edit-loop   the scoreboard's 200 one-character edits and seeded errors (edit-to-diagnostics)
   semtok      textDocument/semanticTokens/full latency on large / macro-heavy files
+  semtok-plan the scoreboard's semanticTokens/full workload over the plan's per-file request files
   docsym      textDocument/documentSymbol latency on macro-heavy files
   wsym        workspace/symbol latency over plan queries
   refs        textDocument/references latency over plan reference targets (incl. macro_rules!)
@@ -50,6 +51,7 @@ DEFAULT_PROJECTS = {
     "edit-diag": "ripgrep",
     "edit-loop": "clap",
     "semtok": "serde",
+    "semtok-plan": "serde",
     "docsym": "serde",
     "wsym": "clap",
     "refs": "tokio",
@@ -281,6 +283,49 @@ def cmd_semtok(args, plan):
         f"semtok {plan['name']}/{args.server}: "
         f"cold p50={res['cold_ms']['p50']}ms max={res['cold_ms']['max']}ms | "
         f"warm p50={res['warm_ms']['p50']}ms max={res['warm_ms']['max']}ms",
+        flush=True,
+    )
+    return res
+
+
+def cmd_semtok_plan(args, plan):
+    """The scoreboard's semantic tokens workload: open and close every plan file, then reopen the first
+    `per_file_requests` of them with at most 8 tabs and time `semanticTokens/full` after the diagnostics
+    and document symbols of each."""
+    project = plan["project"]
+    abspath = lambda rel: os.path.realpath(os.path.join(project, rel))  # noqa: E731
+    s = start_session(args.server, args.binary, plan, args.log_dir, "semtok-plan")
+    warm_entry(s, plan)
+    s.close(os.path.realpath(os.path.join(project, plan["entry"])))
+    open_files = [abspath(rel) for rel in plan["open_files"]]
+    for path in open_files:
+        s.diagnostics_of(path, s.open(path), timeout=120)
+    s.pump(1)
+    for path in open_files:
+        s.close(path)
+    s.pump(1)
+    tabs = []
+    samples = []
+    for rel in plan["open_files"][: plan["per_file_requests"]]:
+        path = abspath(rel)
+        while len(tabs) >= 8:
+            s.close(tabs.pop(0))
+        tabs.append(path)
+        s.diagnostics_of(path, s.open(path), timeout=120)
+        doc = {"textDocument": {"uri": path_to_uri(path)}}
+        s.request("textDocument/documentSymbol", doc, 60)
+        lat, _, err = s.request("textDocument/semanticTokens/full", doc, 120)
+        if err is None and lat is not None:
+            samples.append((lat * 1000, rel))
+        s.request("textDocument/inlayHint", dict(doc, range=full_range(s.texts[path])), 60)
+    s.client.shutdown()
+    res = {"project": plan["name"], "server": args.server, "ms": summarize([ms for ms, _ in samples])}
+    res["files"] = samples
+    for ms, rel in samples:
+        print(f"  {ms:7.1f} ms  {rel}", flush=True)
+    r = res["ms"]
+    print(
+        f"semtok-plan {plan['name']}/{args.server}: p50={r['p50']}ms p95={r['p95']}ms max={r['max']}ms (n={r['n']})",
         flush=True,
     )
     return res
@@ -659,6 +704,7 @@ def main():
         "edit-diag": cmd_edit_diag,
         "edit-loop": cmd_edit_loop,
         "semtok": cmd_semtok,
+        "semtok-plan": cmd_semtok_plan,
         "docsym": cmd_docsym,
         "wsym": cmd_wsym,
         "refs": cmd_refs,

@@ -69,7 +69,14 @@ impl PartialEq for InjectedFile {
 impl Eq for InjectedFile {}
 
 impl InjectedFile {
-    fn new(host_file: FileId, host: SyntaxNode, injection: &Injection) -> InjectedFile {
+    /// The file injected by `injection` into `host`. Its tree gets the id `reused_tree_id`
+    /// returns for the host range and the text of the file, if any, and a new one otherwise.
+    fn new(
+        host_file: FileId,
+        host: SyntaxNode,
+        injection: &Injection,
+        reused_tree_id: impl FnOnce(TextRange, &str) -> Option<TreeId>,
+    ) -> InjectedFile {
         let host_text = host.text();
         let shreds: Vec<Shred> = injection
             .places
@@ -82,7 +89,8 @@ impl InjectedFile {
             .collect();
         let text: String = shreds.iter().map(|shred| shred.text(&host_text)).collect();
         let origin = TreeOrigin::Doctest {
-            tree_id: TreeId::next_ephemeral(),
+            tree_id: reused_tree_id(host.text_range(), &text)
+                .unwrap_or_else(TreeId::next_ephemeral),
             host_file,
             host_range: host.text_range(),
         };
@@ -330,17 +338,43 @@ pub fn injected_files(db: &RoverDb, root: &SyntaxNode) -> Vec<InjectedFile> {
     };
     // The cache belongs to the tree of the file, which is parsed again once its syntax tree
     // was dropped to save memory; a stale tree may be passed as well
-    db.cached_validated(
-        CacheKey::new(INJECTED_FILES, root.tree_id()),
-        Deps::CARGO,
-        |files: &Arc<Vec<InjectedFile>>| files.iter().all(|file| file.data.host.root() == *root),
-        || Arc::new(compute_injected_files(db, host_file, root)),
-    )
+    let key = CacheKey::new(INJECTED_FILES, root.tree_id());
+    let is_valid =
+        |files: &Arc<Vec<InjectedFile>>| files.iter().all(|file| file.data.host.root() == *root);
+    let previous = db
+        .caches()
+        .get::<Arc<Vec<InjectedFile>>>(db.revisions(), &key)
+        .filter(|files| !is_valid(files));
+    db.cached_validated(key, Deps::CARGO, is_valid, || {
+        Arc::new(compute_injected_files(
+            db,
+            host_file,
+            root,
+            previous.as_deref().map_or(&[], Vec::as_slice),
+        ))
+    })
     .as_ref()
     .clone()
 }
 
-fn compute_injected_files(db: &RoverDb, host_file: FileId, root: &SyntaxNode) -> Vec<InjectedFile> {
+/// The files injected into the tree `root` of `host_file`.
+///
+/// `previous` are the files injected into an earlier tree of the file with the same text,
+/// which was dropped and parsed again. A file injected into the same host range with the
+/// same text keeps the tree id of the previous one, so that the values cached for its nodes
+/// stay valid, like those of the nodes of the file.
+fn compute_injected_files(
+    db: &RoverDb,
+    host_file: FileId,
+    root: &SyntaxNode,
+    previous: &[InjectedFile],
+) -> Vec<InjectedFile> {
+    let reused_tree_id = |host_range: TextRange, text: &str| {
+        previous
+            .iter()
+            .find(|file| file.data.host.text_range() == host_range && file.root.text() == text)
+            .map(|file| file.root.tree_id())
+    };
     let injector = RsDoctestLanguageInjector;
     let mut result = Vec::new();
     // The traversal descends into the parsed contents of doc comments
@@ -362,7 +396,9 @@ fn compute_injected_files(db: &RoverDb, host_file: FileId, root: &SyntaxNode) ->
                 .into_injections()
                 .iter()
                 .filter(|injection| injection.language == InjectedLanguage::Rust)
-                .map(|injection| InjectedFile::new(host_file, host.clone(), injection)),
+                .map(|injection| {
+                    InjectedFile::new(host_file, host.clone(), injection, reused_tree_id)
+                }),
         );
     }
     for file in &result {
@@ -412,7 +448,7 @@ mod tests {
             language: InjectedLanguage::Rust,
             places,
         };
-        InjectedFile::new(FileId(0), fence, &injection)
+        InjectedFile::new(FileId(0), fence, &injection, |_, _| None)
     }
 
     #[test]

@@ -661,11 +661,11 @@ fn expansion_elements(
     cache: &AttrCache,
 ) -> Option<Vec<SyntaxToken>> {
     let mapped = expansion_elements_non_recursive(db, element, start_offset, cache)?;
-    let no_cache = AttrCache::NoCache;
+    let cache = cache.for_expansions();
     Some(
         mapped
             .into_iter()
-            .flat_map(|token| match token.find_expansion_elements(db, &no_cache) {
+            .flat_map(|token| match token.find_expansion_elements(db, cache) {
                 Some(expanded) if !expanded.is_empty() => expanded,
                 _ => vec![token],
             })
@@ -679,28 +679,15 @@ fn expansion_elements_non_recursive(
     start_offset: TextSize,
     cache: &AttrCache,
 ) -> Option<Vec<SyntaxToken>> {
-    let ancestors: Vec<_> = element.ancestors(db).collect();
-    let call = ancestors.iter().rev().find_map(|ancestor| {
-        if let Some(argument) = PsiNode::<RsMacroArgument>::from_psi_node(ancestor.clone()) {
-            argument
-                .ancestor_strict::<PsiNode<RsMacroCall>>(db)
-                .map(AnyRsPossibleMacroCall::MacroCall)
-        } else if let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(ancestor.clone()) {
-            cache
-                .cached_get_proc_macro_attribute(db, &owner)
-                .map(AnyRsPossibleMacroCall::MetaItem)
-        } else {
-            None
-        }
-    })?;
+    let call = outermost_macro_call(db, element, cache)?;
 
     if let AnyRsPossibleMacroCall::MetaItem(meta) = &call {
         let path = meta.path(db).map(|path| path.node_key());
-        let is_attribute_on_macro = ancestors.iter().any(|ancestor| {
+        let is_attribute_on_macro = element.ancestors(db).any(|ancestor| {
             if Some(ancestor.node_key()) == path {
                 return true;
             }
-            PsiNode::<RsMetaItem>::from_psi_node(ancestor.clone()).is_some_and(|meta| {
+            PsiNode::<RsMetaItem>::from_psi_node(ancestor).is_some_and(|meta| {
                 meta.is_root_meta_item(db, None)
                     && RsMetaItemRsMetaItemPsiOrStubExt::name(&meta, db).as_deref() == Some("cfg")
             })
@@ -725,6 +712,50 @@ fn expansion_elements_non_recursive(
             .filter_map(|offset| leaf_starting_at(&root, offset))
             .collect(),
     )
+}
+
+/// The outermost of the ancestors of `element` (itself included) that is a macro argument or
+/// an item with an attribute macro: the macro call of the argument, or the attribute macro.
+fn outermost_macro_call(
+    db: &RoverDb,
+    element: &PsiNode<RsNode>,
+    cache: &AttrCache,
+) -> Option<AnyRsPossibleMacroCall> {
+    let mut unknown = Vec::new();
+    let mut outermost = None;
+    for ancestor in element.ancestors(db) {
+        if let Some(known) = cache.outermost_macro_call(&ancestor) {
+            outermost = known;
+            break;
+        }
+        unknown.push(ancestor);
+    }
+    for node in unknown.iter().rev() {
+        if outermost.is_none() {
+            outermost = own_macro_call(db, node, cache);
+        }
+        cache.remember_outermost_macro_call(node, outermost.clone());
+    }
+    outermost
+}
+
+/// The macro call of `node` if it is a macro argument, or its attribute macro.
+fn own_macro_call(
+    db: &RoverDb,
+    node: &PsiNode<RsNode>,
+    cache: &AttrCache,
+) -> Option<AnyRsPossibleMacroCall> {
+    if let Some(argument) = PsiNode::<RsMacroArgument>::from_psi_node(node.clone()) {
+        argument
+            .ancestor_strict::<PsiNode<RsMacroCall>>(db)
+            .map(AnyRsPossibleMacroCall::MacroCall)
+    } else if let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(node.clone()) {
+        cache
+            .cached_get_proc_macro_attribute(db, &owner)
+            .map(AnyRsPossibleMacroCall::MetaItem)
+    } else {
+        None
+    }
 }
 
 fn map_offset_from_call_body_to_expansion(
