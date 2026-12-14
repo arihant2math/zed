@@ -213,6 +213,20 @@ impl<'db> ImplLookup<'db> {
                 &res.impl_,
                 assoc_type,
             ),
+            TyKind::Projection(projection) => self
+                .lookup_assoc_type_in_bounds(
+                    &self.get_env_bound_transitively_for(self_ty),
+                    &res.impl_,
+                    assoc_type,
+                )
+                .or_else(|| {
+                    self.lookup_assoc_type_in_bounds(
+                        &self.projection_bounds(projection, self_ty),
+                        &res.impl_,
+                        assoc_type,
+                    )
+                })
+                .or_else(|| self.lookup_assoc_type_in_selection(res, assoc_type)),
             _ => self
                 .lookup_assoc_type_in_selection(res, assoc_type)
                 .or_else(|| {
@@ -231,6 +245,28 @@ impl<'db> ImplLookup<'db> {
                     _ => None,
                 }),
         }
+    }
+
+    /// The bounds that the trait of `projection` declares on its associated type, with their
+    /// super traits, for the projected type `self_ty`.
+    fn projection_bounds(
+        &self,
+        projection: &TyProjection,
+        self_ty: &Ty,
+    ) -> Vec<BoundElement<PsiNode<RsTraitItem>>> {
+        let db = self.0.db;
+        let ctx = self.ctx();
+        let subst = projection_subst(projection);
+        let bounds = AnyRsGenericDeclaration::from(projection.trait_.element.clone())
+            .bounds(db)
+            .into_iter()
+            .filter(|it| {
+                ctx.probe(|| ctx.combine_types(&it.self_ty.substitute(&subst), self_ty))
+                    .is_ok()
+            })
+            .flat_map(|it| it.flatten_hierarchy(db))
+            .map(|it| it.trait_.substitute(&subst));
+        distinct(bounds)
     }
 
     fn lookup_assoc_type_in_selection(

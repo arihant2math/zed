@@ -4,8 +4,9 @@ use indexmap::IndexMap;
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{AnyRsElement, PsiElement, PsiNode};
 use rover_core::psi::ext::{
-    RsAbstractableExt, RsAbstractableOwner, RsNamedElement, RsPathExt, RsReferenceElement,
-    RsReferenceElementBase, RsTraitOrImpl, RsTraitTypeExt,
+    RsAbstractableExt, RsAbstractableOwner, RsGenericDeclarationExt, RsNamedElement, RsPathExt,
+    RsReferenceElement, RsReferenceElementBase, RsTraitItemBoundElementExt, RsTraitOrImpl,
+    RsTraitTypeExt,
 };
 use rover_core::utils::rs_diagnostic::{RsDiagnostic, RsDiagnosticKind};
 use rover_db::RoverDb;
@@ -107,6 +108,12 @@ fn check_assoc_types(
         }
     }
 
+    let bound_by_super_traits: Vec<_> = trait_
+        .with_default_subst(db)
+        .get_flatten_hierarchy(db, None)
+        .iter()
+        .flat_map(|it| it.assoc.keys().cloned().collect::<Vec<_>>())
+        .collect();
     let mut assoc_types = IndexMap::new();
     for assoc_type in trait_.associated_types_transitively(db) {
         if let Some(identifier) = assoc_type.syntax_node(db).identifier() {
@@ -141,6 +148,7 @@ fn check_assoc_types(
         return;
     }
 
+    assoc_types.retain(|_, assoc_type| !bound_by_super_traits.contains(assoc_type));
     check_missing_assoc_types(db, holder, element, &assoc_argument_map, &assoc_types);
 }
 

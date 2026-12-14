@@ -184,6 +184,6 @@ impl LazyParamEnv {
         #[allow(deprecated)]
         let mut bounds = type_parameter.get_trait_bounds_transitively(db);
         bounds.extend(additional_bounds);
-        bounds
+        distinct(bounds)
     }
 }

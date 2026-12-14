@@ -444,9 +444,58 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                         .only_has_ty(self.ctx)
                         .unwrap_or_else(|| formal_input_ty.clone()),
                 );
-                self.coerce(&any_element(expr), inferred_ty, coerced_ty.clone());
+                self.coerce(&any_element(expr), inferred_ty.clone(), coerced_ty.clone());
                 let _ = self.ctx.combine_types(&formal_input_ty, &coerced_ty);
+                self.register_impl_trait_argument_bindings(&formal_input_ty, &inferred_ty);
             }
+        }
+    }
+
+    /// For an `impl Trait` parameter type (possibly behind references), registers the
+    /// associated type bindings of its bounds for the argument type, so that `I` is inferred
+    /// from the argument of `fn new(iter: impl IntoIterator<IntoIter = I>)`.
+    fn register_impl_trait_argument_bindings(&self, formal_ty: &Ty, arg_ty: &Ty) {
+        let db = self.db();
+        let formal_ty = self.ctx.resolve_type_vars_if_possible(formal_ty);
+        let arg_ty = self.ctx.resolve_type_vars_if_possible(arg_ty);
+        match (formal_ty.kind(), arg_ty.kind()) {
+            (TyKind::Reference(formal), TyKind::Reference(arg)) => {
+                self.register_impl_trait_argument_bindings(&formal.referenced, &arg.referenced);
+            }
+            (TyKind::Anon(anon), _) if anon.definition.is_some() && !arg_ty.is_unknown() => {
+                for bound in anon
+                    .traits
+                    .iter()
+                    .filter(|it| !it.assoc.is_empty())
+                    .flat_map(|it| it.get_flatten_hierarchy(db, Some(&arg_ty)))
+                {
+                    let trait_ =
+                        BoundElement::with_subst(bound.element.clone(), bound.subst.clone());
+                    for (assoc_type, ty) in bound.assoc.iter() {
+                        let is_own = matches!(
+                            assoc_type.owner(db),
+                            RsAbstractableOwner::Trait(owner) if owner == bound.element
+                        );
+                        if !is_own {
+                            continue;
+                        }
+                        let projection_ty = TyProjection::value_of_with_trait(
+                            db,
+                            arg_ty.clone(),
+                            trait_.clone(),
+                            BoundElement::new(assoc_type.clone()),
+                        );
+                        self.ctx.fulfill.register_predicate_obligation(
+                            self.ctx,
+                            Obligation::from_predicate(Predicate::Projection {
+                                projection_ty,
+                                ty: ty.clone(),
+                            }),
+                        );
+                    }
+                }
+            }
+            _ => {}
         }
     }
 
