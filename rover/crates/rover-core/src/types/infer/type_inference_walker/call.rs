@@ -305,7 +305,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         let mut autoderef = self.lookup.coercion_sequence(receiver.clone());
 
         let pick = |autoderef: &Autoderef<'_, '_>, ty: &Ty, borrow: Option<Mutability>| {
-            let matching: Vec<&MethodResolveVariant> = list
+            let mut matching: Vec<&MethodResolveVariant> = list
                 .iter()
                 .filter(|it| {
                     it.element.self_parameter(db).is_some_and(|self_parameter| {
@@ -315,6 +315,10 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                 .collect();
             if matching.is_empty() {
                 return Vec::new();
+            }
+            // Inherent candidates are probed before trait candidates at each step
+            if matching.iter().any(|it| it.source.is_inherent()) {
+                matching.retain(|it| it.source.is_inherent());
             }
             let autoderef_steps = autoderef.steps();
             let autoref_or_ptr_adjustment =

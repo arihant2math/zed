@@ -365,7 +365,8 @@ impl<'db> ImplLookup<'db> {
     /// Whether the header of the impl `specific` is an instance of the header of `general`:
     /// `impl Tr<u8> for S` specializes `impl<T> Tr<u8> for T`, while `impl Tr<str> for S` does
     /// not specialize `impl<T: ?Sized> Tr<T> for T` (both only match `S: Tr<?U>` while `?U` is
-    /// unknown, which is ambiguous).
+    /// unknown, which is ambiguous). `impl TryFrom<u32> for char` does not specialize
+    /// `impl<T, U: Into<T>> TryFrom<U> for T` either, because `u32: Into<char>` doesn't hold.
     fn impl_specializes(
         &self,
         specific: &ImplCandidateExplicitImpl,
@@ -384,7 +385,7 @@ impl<'db> ImplLookup<'db> {
         );
         let ctx = self.ctx();
         ctx.probe(|| {
-            let (_, general_trait_ref, _) = prepare_subst_and_trait_ref_raw(
+            let (subst, general_trait_ref, _) = prepare_subst_and_trait_ref_raw(
                 ctx,
                 self,
                 generics,
@@ -393,7 +394,26 @@ impl<'db> ImplLookup<'db> {
                 &general.formal_trait,
                 0,
             );
-            ctx.combine_trait_refs(&general_trait_ref, &specific_trait_ref)
+            if !ctx.combine_trait_refs(&general_trait_ref, &specific_trait_ref) {
+                return false;
+            }
+            // Only the bounds that are fully known for the specific header are checked: bounds
+            // on its own type parameters would need its parameter environment
+            let general_subst = &ctx.resolve_type_vars_if_possible(&subst)
+                + &self_subst(specific.formal_self_ty.clone());
+            let general_decl = AnyRsGenericDeclaration::from(general.impl_.clone());
+            let known_bounds = ctx
+                .instantiate_bounds(self, &general_decl.predicates(db), &general_subst, 0)
+                .into_iter()
+                .map(|it| ctx.resolve_type_vars_if_possible(&it))
+                .filter(|it| !it.needs_infer() && !it.needs_subst())
+                .collect::<Vec<_>>();
+            if known_bounds.is_empty() {
+                return true;
+            }
+            let fulfill = FulfillmentContext::new(false);
+            fulfill.register_predicate_obligations(ctx, known_bounds);
+            fulfill.select_until_error(ctx, self)
         })
     }
 }

@@ -1,5 +1,7 @@
 //! Deref, projections, overloaded operators and callable types.
 
+use rover_cargo::util::AutoInjectedCrates;
+
 use super::*;
 
 impl<'db> ImplLookup<'db> {
@@ -64,6 +66,24 @@ impl<'db> ImplLookup<'db> {
             self.ctx()
                 .normalize_associated_types_in(self, &Ty::from(projection), 0),
         )
+    }
+
+    /// `<operand_type as Trait>::Output` where `Trait` is the core trait with the given lang item
+    /// (`not` or `neg`).
+    pub fn find_unary_op_output_type(
+        &self,
+        operand_type: &Ty,
+        trait_lang_item: &str,
+    ) -> Option<TyWithObligations<Ty>> {
+        let db = self.0.db;
+        let trait_: PsiNode<RsTraitItem> =
+            self.0
+                .items
+                .find_lang_item(db, trait_lang_item, AutoInjectedCrates::CORE)?;
+        let output = trait_.find_associated_type(db, "Output")?;
+        self.select_projection_trait_and_output(&(trait_, output), operand_type, &[])
+            .ok()
+            .flatten()
     }
 
     fn select_projection_trait_and_output(

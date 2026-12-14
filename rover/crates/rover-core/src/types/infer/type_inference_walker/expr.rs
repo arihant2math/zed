@@ -246,8 +246,9 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                 self.infer_ref_type(&inner_expr, expected, Mutability::Mutable, BorrowKind::Raw)
             }
             UnaryOperator::Deref => self.infer_deref_expr_type(expr, &inner_expr),
-            UnaryOperator::Minus | UnaryOperator::Not => {
-                self.infer_expr_type(&inner_expr, expected, Needs::None)
+            op @ (UnaryOperator::Minus | UnaryOperator::Not) => {
+                let operand_ty = self.infer_expr_type(&inner_expr, expected, Needs::None);
+                self.infer_unop_output_type(operand_ty, op == UnaryOperator::Not)
             }
             UnaryOperator::Box => {
                 let box_ = self.items().box_(db);
@@ -264,6 +265,23 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                 let inner_ty = self.infer_expr_type(&inner_expr, expected_inner, Needs::None);
                 make_box(db, self.items(), inner_ty)
             }
+        }
+    }
+
+    /// The type of `!operand` (`is_not`) or `-operand`: the operand type for built-in operands, else
+    /// the `Output` of the overloaded `Not`/`Neg` impl (e.g. `bool` for `!x` with `x: &bool`).
+    fn infer_unop_output_type(&mut self, operand_ty: Ty, is_not: bool) -> Ty {
+        let resolved = self.resolve_type_vars_with_obligations(&operand_ty);
+        let is_builtin = resolved.is_integral()
+            || resolved.is_float()
+            || is_not && matches!(resolved.kind(), TyKind::Bool(_));
+        if is_builtin || resolved.is_unknown() || matches!(resolved.kind(), TyKind::Infer(_)) {
+            return operand_ty;
+        }
+        let lang_item = if is_not { "not" } else { "neg" };
+        match self.lookup.find_unary_op_output_type(&resolved, lang_item) {
+            Some(output) => self.register(output),
+            None => operand_ty,
         }
     }
 
