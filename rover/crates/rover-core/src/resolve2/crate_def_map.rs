@@ -22,7 +22,7 @@ use crate::psi::ext::RsMod;
 use crate::psi::hardcoded_proc_macro_properties::get_hardcode_proc_macro_properties;
 use crate::psi::rs_file::{Attributes, RsFile};
 use crate::resolve::scope_entry::{Namespace, Namespaces};
-use crate::resolve2::crate_modification_tracker::CrateMetaData;
+use crate::resolve2::crate_modification_tracker::{CrateMetaData, ProcMacroCallRecord};
 use crate::resolve2::def_collector::{
     DeclMacro2DefInfo, DeclMacroDefInfo, DefCollectorVisItemsExt, MacroCallLightInfo, MacroDefInfo,
     ProcMacroDefInfo, push_resolution_from_import,
@@ -105,6 +105,15 @@ pub struct CrateDefMap {
     /// `TyFingerprint`. The modules are in the order of collection, without duplicates; most
     /// fingerprints have impls in one or two modules only.
     pub impls: RwLock<FxHashMap<SmolStr, ImplMods>>,
+
+    /// The expanded attribute and derive macro calls of the items of files (outside macro
+    /// expansions), by the macro index of the item, so that a change of their bodies alone
+    /// can update the expansions without rebuilding the def map.
+    pub(crate) proc_macro_calls: RwLock<FxHashMap<MacroIndex, ProcMacroCallRecord>>,
+
+    /// Changes whenever the expansion names change: when the def map is built and when the
+    /// expansions of [`CrateDefMap::proc_macro_calls`] are updated.
+    expansions_stamp: AtomicI64,
 }
 
 /// The modules containing impls for one type fingerprint, see [`CrateDefMap::impls`].
@@ -128,6 +137,7 @@ impl CrateDefMap {
             .into_iter()
             .map(|(name, def_map)| (name, def_map.crate_))
             .collect();
+        let timestamp = next_timestamp();
         let root_as_per_ns = PerNs::types(VisItem::new(
             root.path.clone(),
             Visibility::Public,
@@ -151,13 +161,25 @@ impl CrateDefMap {
             file_infos: RwLock::new(FxHashMap::default()),
             missed_files: RwLock::new(Vec::new()),
             tracked_files: RwLock::new(FxHashSet::default()),
-            timestamp: next_timestamp(),
+            timestamp,
             root_as_per_ns,
             glob_import_graph: RwLock::new(GlobImportGraph::new()),
             expansion_name_to_macro_call: RwLock::new(FxHashMap::default()),
             macro_call_to_expansion_name: RwLock::new(FxHashMap::default()),
             impls: RwLock::new(FxHashMap::default()),
+            proc_macro_calls: RwLock::new(FxHashMap::default()),
+            expansions_stamp: AtomicI64::new(timestamp),
         }
+    }
+
+    /// See [`CrateDefMap::expansions_stamp`].
+    pub fn expansions_stamp(&self) -> i64 {
+        self.expansions_stamp.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn bump_expansions_stamp(&self) {
+        self.expansions_stamp
+            .store(next_timestamp(), Ordering::Release);
     }
 
     pub fn is_at_least_edition2018(&self) -> bool {
@@ -301,6 +323,7 @@ impl CrateDefMap {
         self.missed_files.write().shrink_to_fit();
         self.expansion_name_to_macro_call.write().shrink_to_fit();
         self.macro_call_to_expansion_name.write().shrink_to_fit();
+        self.proc_macro_calls.write().shrink_to_fit();
         let mut impls = self.impls.write();
         for mods in impls.values_mut() {
             mods.shrink_to_fit();
@@ -333,6 +356,7 @@ impl CrateDefMap {
         file: &RsFile,
         mod_data: &Arc<ModData>,
         file_hash: HashCode,
+        structure_hash: HashCode,
         include_macro_index: Option<MacroIndex>,
     ) {
         let Some(file_id) = file.file_id() else {
@@ -370,6 +394,7 @@ impl CrateDefMap {
                 modification_stamp: file.modification_stamp_for_resolve(db),
                 mod_data: mod_data.clone(),
                 hash: file_hash,
+                structure_hash,
                 include_macro_index,
                 all_include_macro_indices,
             },
@@ -396,6 +421,8 @@ pub struct FileInfo {
     /// Optimization for [`CrateDefMap::get_mod_data_rs_mod`].
     pub mod_data: Arc<ModData>,
     pub hash: HashCode,
+    /// See `HashCalculator::get_file_structure_hash`.
+    pub structure_hash: HashCode,
     /// Non-`None` if the file is included via `include!` macro. If the file is included in
     /// several places, this is the first cfg-enabled one, which the file is resolved in.
     pub include_macro_index: Option<MacroIndex>,

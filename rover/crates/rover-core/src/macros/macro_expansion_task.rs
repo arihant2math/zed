@@ -108,7 +108,7 @@ impl MacroExpansionTask {
             .iter()
             .map(|def_map| CrateExpansionFiles {
                 crate_id: def_map.crate_,
-                timestamp: def_map.timestamp,
+                timestamp: def_map.expansions_stamp(),
                 expansion_names: def_map
                     .expansion_name_to_macro_call
                     .read()

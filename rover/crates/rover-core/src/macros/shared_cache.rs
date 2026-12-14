@@ -471,7 +471,7 @@ pub fn extract_mix_hash_from_expansion_name(name: &str) -> Option<HashCode> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrateExpansionFiles {
     pub crate_id: CratePersistentId,
-    /// The `DefMap` timestamp: the expansion files are only updated when it changes.
+    /// `CrateDefMap::expansions_stamp`: the expansion files are only updated when it changes.
     pub timestamp: i64,
     pub expansion_names: FxHashSet<String>,
 }

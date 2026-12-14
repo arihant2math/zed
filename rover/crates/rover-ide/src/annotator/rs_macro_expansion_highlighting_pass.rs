@@ -42,7 +42,7 @@ use crate::annotator::rs_highlighting_mutable_annotator::RsHighlightingMutableAn
 use crate::annotator::rs_unsafe_expression_annotator::RsUnsafeExpressionAnnotator;
 use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{
-    Annotation, AnnotationHolder, AnnotationSession, Annotator, SharedFix,
+    Annotation, AnnotationHolder, AnnotationSession, Annotator, HighlightSeverity, SharedFix,
 };
 
 /// The registry key switching the highlighting of macro call bodies by their expansions.
@@ -132,7 +132,7 @@ impl RsMacroExpansionHighlightingPass {
         if macros.is_empty() {
             return;
         }
-        MacroHighlighter::new(db, self.file_id, root, false).highlight(macros, &mut self.results);
+        MacroHighlighter::new(db, self.file_id, root, AnnotatorSet::All).highlight(macros, &mut self.results);
     }
 
     /// The colors the pass gives to the bodies of the macro calls intersecting
@@ -148,7 +148,7 @@ impl RsMacroExpansionHighlightingPass {
         root: &SyntaxNode,
         restricted_range: TextRange,
     ) -> Vec<(TextRange, RsColor)> {
-        let highlighter = MacroHighlighter::new(db, file_id, root.clone(), true);
+        let highlighter = MacroHighlighter::new(db, file_id, root.clone(), AnnotatorSet::Colors);
         let mut colors = Vec::new();
         // The macro calls are highlighted from the last one in preorder
         for child in root.children().collect::<Vec<_>>().into_iter().rev() {
@@ -219,6 +219,102 @@ static COLOR_ANNOTATORS_FOR_ATTR_MACROS: &[&dyn Annotator] = &[
     &RsUnsafeExpressionAnnotator,
 ];
 
+/// The annotators of [`ANNOTATORS_FOR_DECL_MACROS`] that can report problems.
+static PROBLEM_ANNOTATORS_FOR_DECL_MACROS: &[&dyn Annotator] =
+    &[&RsEdition2018KeywordsAnnotator, &RsFormatMacroAnnotator];
+
+/// The annotators of [`ANNOTATORS_FOR_ATTR_MACROS`] that can report problems.
+static PROBLEM_ANNOTATORS_FOR_ATTR_MACROS: &[&dyn Annotator] = &[
+    &RsEdition2018KeywordsAnnotator,
+    &RsFormatMacroAnnotator,
+    &RsErrorAnnotator,
+    &RsUnsafeExpressionAnnotator,
+];
+
+/// The problems that the annotators of the expansion of the attribute macro call of `owner`, an
+/// item of `root`, the tree of `file_id`, report in `member`, an item nested in `owner`, without
+/// fixes, as `macro_expansion_problems` finds them for `owner`.
+///
+/// Only the part of the expansion expanded from `member` alone is annotated (with the macro
+/// calls nested in it), so that a change of `member` does not check the whole expansion again.
+pub fn attribute_macro_member_problems(
+    db: &RoverDb,
+    file_id: FileId,
+    root: &SyntaxNode,
+    owner: &SyntaxNode,
+    member: &SyntaxNode,
+) -> Vec<Annotation> {
+    let Some(call @ AnyRsPossibleMacroCall::MetaItem(_)) = nested_macro_call(db, owner) else {
+        return Vec::new();
+    };
+    let Some(macro_) = call.prepare_for_expansion_highlighting(db, None) else {
+        return Vec::new();
+    };
+    let range = member.text_range();
+    let elements = expanded_elements(db, &macro_, member);
+    let mut problems = Problems(Vec::new());
+    MacroHighlighter::new(db, file_id, root.clone(), AnnotatorSet::Problems)
+        .highlight_parts(vec![(macro_, Some(elements))], &mut problems);
+    let mut problems = problems.0;
+    problems.retain(|problem| range.contains_range(problem.range));
+    problems
+}
+
+/// The elements of the expansion of `macro_` expanded from `member`, a part of its call body:
+/// the subtrees of the largest expansion nodes that map into `member` alone, children before
+/// their parents.
+fn expanded_elements(
+    db: &RoverDb,
+    macro_: &MacroCallPreparedForHighlighting,
+    member: &SyntaxNode,
+) -> Vec<SyntaxElement> {
+    let range = member.text_range();
+    let maps_into_member = |node: &SyntaxNode| {
+        let mapped = map_range_from_expansion_to_call_body(
+            db,
+            &macro_.expansion,
+            &macro_.macro_call,
+            node.text_range(),
+        );
+        !mapped.is_empty() && mapped.iter().all(|it| range.contains_range(*it))
+    };
+    let Some(tokens) = member
+        .descendants_with_tokens()
+        .filter_map(|element| element.into_token())
+        .filter(|token| !SyntaxKind::from_raw(token.kind()).is_some_and(SyntaxKind::is_trivia))
+        .find_map(|token| token.find_expansion_elements(db, &AttrCache::NoCache))
+    else {
+        return Vec::new();
+    };
+    let mut seen = FxHashSet::default();
+    let mut elements = Vec::new();
+    for token in tokens {
+        let Some(expanded) = token
+            .parent_ancestors()
+            .take_while(|node| maps_into_member(node))
+            .last()
+        else {
+            continue;
+        };
+        if !seen.insert(expanded.text_range()) {
+            continue;
+        }
+        collect_post_order(&expanded, &mut elements);
+        elements.push(SyntaxElement::Node(expanded));
+    }
+    elements
+}
+
+/// Collects the descendants of `node`, children before their parents.
+fn collect_post_order(node: &SyntaxNode, elements: &mut Vec<SyntaxElement>) {
+    for child in node.children_with_tokens() {
+        if let SyntaxElement::Node(child) = &child {
+            collect_post_order(child, elements);
+        }
+        elements.push(child);
+    }
+}
+
 /// The macro calls of the subtree of `node` intersecting `restricted_range` that can be
 /// highlighted, in preorder.
 fn prepared_macro_calls(
@@ -287,6 +383,35 @@ impl HighlightSink for Vec<Annotation> {
     }
 }
 
+/// The annotations that are problems, i.e. that have a message or are errors, mapped to the
+/// call bodies without their quick fixes.
+struct Problems(Vec<Annotation>);
+
+impl HighlightSink for Problems {
+    fn add_expansion_annotation(
+        &mut self,
+        db: &RoverDb,
+        macro_: &MacroCallPreparedForHighlighting,
+        ann: Annotation,
+    ) {
+        if ann.message.is_none() && ann.severity != HighlightSeverity::Error {
+            return;
+        }
+        for mapped_range in map_range_from_expansion_to_call_body(
+            db,
+            &macro_.expansion,
+            &macro_.macro_call,
+            ann.range,
+        ) {
+            self.0.push(copy_with_range(&ann, mapped_range));
+        }
+    }
+
+    fn add_cfg_disabled_code(&mut self, range: TextRange) {
+        self.0.add_cfg_disabled_code(range);
+    }
+}
+
 impl HighlightSink for Vec<(TextRange, RsColor)> {
     fn add_expansion_annotation(
         &mut self,
@@ -312,13 +437,22 @@ impl HighlightSink for Vec<(TextRange, RsColor)> {
     }
 }
 
+/// Which annotators [`MacroHighlighter`] runs on the expansions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AnnotatorSet {
+    All,
+    /// Only those that can color code.
+    Colors,
+    /// Only those that can report problems.
+    Problems,
+}
+
 /// Runs the annotators on the expansions of the macro calls of a file.
 struct MacroHighlighter<'a> {
     db: &'a RoverDb,
     file_id: FileId,
     root: SyntaxNode,
-    /// Whether only the annotators that can color code run.
-    colors_only: bool,
+    annotators: AnnotatorSet,
     /// The crate of the file, and the cache of the attribute macros of its elements.
     crate_: OnceCell<(Option<CrateRef>, AttrCache)>,
 }
@@ -328,13 +462,13 @@ impl<'a> MacroHighlighter<'a> {
         db: &'a RoverDb,
         file_id: FileId,
         root: SyntaxNode,
-        colors_only: bool,
+        annotators: AnnotatorSet,
     ) -> MacroHighlighter<'a> {
         MacroHighlighter {
             db,
             file_id,
             root,
-            colors_only,
+            annotators,
             crate_: OnceCell::new(),
         }
     }
@@ -354,7 +488,18 @@ impl<'a> MacroHighlighter<'a> {
     /// Highlights `macros` and the macro calls nested in their expansions, from the last one.
     fn highlight(
         &self,
-        mut macros: Vec<MacroCallPreparedForHighlighting>,
+        macros: Vec<MacroCallPreparedForHighlighting>,
+        sink: &mut impl HighlightSink,
+    ) {
+        let macros = macros.into_iter().map(|macro_| (macro_, None)).collect();
+        self.highlight_parts(macros, sink);
+    }
+
+    /// Highlights the given elements of the expansions of `macros` (all if `None`) and the macro
+    /// calls nested in them, from the last one.
+    fn highlight_parts(
+        &self,
+        mut macros: Vec<(MacroCallPreparedForHighlighting, Option<Vec<SyntaxElement>>)>,
         sink: &mut impl HighlightSink,
     ) {
         if macros.is_empty() {
@@ -362,13 +507,16 @@ impl<'a> MacroHighlighter<'a> {
         }
         let db = self.db;
         let (crate_, attr_cache) = self.crate_and_attr_cache();
-        let annotators_for_attr_macros = if self.colors_only {
-            COLOR_ANNOTATORS_FOR_ATTR_MACROS
-        } else {
-            ANNOTATORS_FOR_ATTR_MACROS
+        let (annotators_for_decl_macros, annotators_for_attr_macros) = match self.annotators {
+            AnnotatorSet::All => (ANNOTATORS_FOR_DECL_MACROS, ANNOTATORS_FOR_ATTR_MACROS),
+            AnnotatorSet::Colors => (ANNOTATORS_FOR_DECL_MACROS, COLOR_ANNOTATORS_FOR_ATTR_MACROS),
+            AnnotatorSet::Problems => (
+                PROBLEM_ANNOTATORS_FOR_DECL_MACROS,
+                PROBLEM_ANNOTATORS_FOR_ATTR_MACROS,
+            ),
         };
 
-        while let Some(macro_) = macros.pop() {
+        while let Some((macro_, elements)) = macros.pop() {
             let mut session = AnnotationSession::new(self.file_id);
             session.tree_id = macro_.expansion.file.psi_node().syntax(db).tree_id();
             session.set_current_crate(crate_.clone());
@@ -376,16 +524,16 @@ impl<'a> MacroHighlighter<'a> {
             let annotators = if macro_.is_deeply_attr_macro {
                 annotators_for_attr_macros
             } else {
-                ANNOTATORS_FOR_DECL_MACROS
+                annotators_for_decl_macros
             };
             let mut cfg_disabled_elements = Vec::new();
             // The colors of an element are within its range, so the elements that are not
             // mapped from the call body would only get colors that are dropped
-            let body_ranges = self
-                .colors_only
+            let body_ranges = (self.annotators == AnnotatorSet::Colors)
                 .then(|| BodyRangesInExpansion::new(db, &macro_));
+            let elements = elements.unwrap_or_else(|| macro_.elements_for_highlighting(db));
 
-            for element in macro_.elements_for_highlighting(db) {
+            for element in elements {
                 if body_ranges
                     .as_ref()
                     .is_some_and(|ranges| !ranges.intersects(element.text_range()))
@@ -407,7 +555,10 @@ impl<'a> MacroHighlighter<'a> {
                     continue;
                 };
                 if let Some(call) = nested_macro_call(db, node) {
-                    macros.extend(call.prepare_for_expansion_highlighting(db, Some(&macro_)));
+                    macros.extend(
+                        call.prepare_for_expansion_highlighting(db, Some(&macro_))
+                            .map(|nested| (nested, None)),
+                    );
                 }
             }
 

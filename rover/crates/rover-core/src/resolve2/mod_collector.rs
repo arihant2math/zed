@@ -143,10 +143,14 @@ pub fn collect_scope(
     };
 
     if let (Some(hash_calculator), Some(file)) = (&hash_calculator, &scope_file) {
-        let file_hash = hash_calculator.get_file_hash();
-        context
-            .def_map
-            .add_visited_file(db, file, mod_data, file_hash, include_macro_index);
+        context.def_map.add_visited_file(
+            db,
+            file,
+            mod_data,
+            hash_calculator.get_file_hash(),
+            hash_calculator.get_file_structure_hash(),
+            include_macro_index,
+        );
     }
 
     legacy_macros

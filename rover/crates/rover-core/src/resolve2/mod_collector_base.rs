@@ -989,6 +989,35 @@ impl Writeable for ProcMacroCallLight {
     }
 }
 
+impl ProcMacroCallLight {
+    /// Writes what the def map takes from the call besides its expansions: a change of the
+    /// body that leaves this unchanged only changes the def map through the expansions. A body
+    /// with `#[cfg_attr]` is written as a whole.
+    pub fn write_structure_to(&self, data: &mut dyn Write) -> io::Result<()> {
+        if self.body_hash.is_none() {
+            io_util::write_utf(data, &self.body)?;
+        }
+        data.write_var_int(i32::try_from(self.attrs.len()).unwrap_or(i32::MAX))?;
+        for attr in &self.attrs {
+            write_path(data, &attr.path)?;
+            data.write_var_int(attr.index)?;
+        }
+        match &self.original_item {
+            Some(item) => {
+                data.write_all(&[1])?;
+                item.write_to(data)?;
+            }
+            None => data.write_all(&[0])?,
+        }
+        data.write_var_int(i32::try_from(self.original_impls.len()).unwrap_or(i32::MAX))?;
+        for impl_ in &self.original_impls {
+            impl_.write_to(data)?;
+        }
+        data.write_all(&[u8::from(self.fixup_rust_syntax_errors)])?;
+        data.write_var_int(self.macro_index_in_parent)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ProcMacroCallLightAttrInfo {
     pub path: Vec<SmolStr>,

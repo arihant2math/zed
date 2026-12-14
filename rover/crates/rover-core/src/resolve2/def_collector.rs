@@ -14,7 +14,7 @@ use rover_base::openapiext::utils::{UtilsVirtualFileExt, is_unit_test_mode};
 use rover_base::stdext::HashCode;
 use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
-use rover_cargo::project::workspace::{Edition, ProcMacroArtifact};
+use rover_cargo::project::workspace::{Edition, PackageOrigin, ProcMacroArtifact};
 use rover_db::RoverDb;
 use rover_db::stubs::StubTree;
 use rover_syntax::ast_traits::AstNode;
@@ -49,12 +49,13 @@ use crate::resolve::scope_entry::Namespaces;
 use crate::resolve2::crate_def_map::{
     CrateDefMap, FileId, MacroIndex, ModData, ModPath, PerNs, VisItem, Visibility, VisibilityType,
 };
+use crate::resolve2::crate_modification_tracker::{ProcMacroCallRecord, RecordedExpansion};
 use crate::resolve2::facade_build_def_map::{CollectorContext, is_non_workspace_test_target};
 use crate::resolve2::mod_collector::{
     ModCollectorContext, collect_expanded_elements, collect_scope,
     record_child_file_in_unusual_location,
 };
-use crate::resolve2::mod_collector_base::MacroCallBodyWithHash;
+use crate::resolve2::mod_collector_base::{MacroCallBodyWithHash, ProcMacroCallLight};
 use crate::resolve2::path_resolution::ResolveMode;
 use crate::resolve2::util::{DollarCrateMap, RsBlockStubBuilderExt, create_dollar_crate_helper};
 use crate::stubs::stub_builder::RsStubBuilder;
@@ -100,11 +101,21 @@ pub struct DefCollector<'a> {
 struct ExpansionInput {
     call: MacroCallInfo,
     def: MacroDefInfo,
+    record: Option<RecordSource>,
+}
+
+/// The attribute or derive macro call of a file item an expansion is made for, recorded in
+/// [`CrateDefMap::proc_macro_calls`].
+struct RecordSource {
+    call: ProcMacroCallInfo,
+    attr: ProcMacroCallInfoAttrInfo,
+    derive_index: i32,
 }
 
 struct ExpansionOutput {
     call: MacroCallInfo,
     def: MacroDefInfo,
+    record: Option<RecordSource>,
     /// The stub tree of the expansion; its root is an items owner.
     expanded_file: Option<Arc<StubTree>>,
     expansion: Option<Arc<ExpansionResultOk>>,
@@ -436,8 +447,20 @@ impl<'a> DefCollector<'a> {
         macros_to_expand.push(ExpansionInput {
             call: call.clone(),
             def,
+            record: None,
         });
         true
+    }
+
+    /// Whether the expansions of `call` are recorded in [`CrateDefMap::proc_macro_calls`]: it
+    /// is an item of a file of a workspace crate, whose body is hashed as a whole.
+    fn records_proc_macro_call(&self, call: &ProcMacroCallInfo) -> bool {
+        call.depth == 0
+            && call.call_site.is_some()
+            && call.body_hash.is_some()
+            && !call.containing_mod.is_block
+            && !self.context.is_hanging_mode()
+            && self.context.crate_.origin() == PackageOrigin::Workspace
     }
 
     fn prepare_proc_macro_call(
@@ -493,9 +516,15 @@ impl<'a> DefCollector<'a> {
                 tracing::error!("The first attribute of a proc macro call is unresolved: {call}");
                 return true;
             };
+            let record = self.records_proc_macro_call(call).then(|| RecordSource {
+                call: call.without_body(),
+                attr: attr.clone(),
+                derive_index: 0,
+            });
             macros_to_expand.push(ExpansionInput {
                 call: prepared_call,
                 def: MacroDefInfo::Proc(resolved),
+                record,
             });
             true
         } else {
@@ -524,9 +553,15 @@ impl<'a> DefCollector<'a> {
                 ) else {
                     continue;
                 };
+                let record = self.records_proc_macro_call(call).then(|| RecordSource {
+                    call: call.without_body(),
+                    attr: attr.clone(),
+                    derive_index: attr.derive_index,
+                });
                 macros_to_expand.push(ExpansionInput {
                     call: prepared_call,
                     def: MacroDefInfo::Proc(resolved),
+                    record,
                 });
                 call.attrs[index].expanded = true;
             }
@@ -601,7 +636,10 @@ impl<'a> DefCollector<'a> {
         self.invalidate_stateful_expansions(&batch);
         batch
             .into_iter()
-            .filter_map(|ExpansionInput { call, def }| self.expand_macro(call, def))
+            .filter_map(|ExpansionInput { call, def, record }| {
+                let output = self.expand_macro(call, def)?;
+                Some(ExpansionOutput { record, ..output })
+            })
             .collect()
     }
 
@@ -647,41 +685,14 @@ impl<'a> DefCollector<'a> {
         self.macro_data(call, def).map(|(_, _, mix_hash)| mix_hash)
     }
 
-    fn macro_data(
-        &self,
-        call: &MacroCallInfo,
-        def: &MacroDefInfo,
-    ) -> Option<(
-        RsMacroDataWithHash<RsMacroData>,
-        RsMacroCallDataWithHash,
-        HashCode,
-    )> {
-        let def_data = RsMacroDataWithHash::from_def_info(def, false).ok()?;
-        let env = self.def_map.meta_data.env.clone();
-        let call_data = RsMacroCallDataWithHash::new(
-            RsMacroCallData::new(call.body.clone(), env),
-            call.body_hash,
-        );
-        let mix_hash = def_data.mix_hash_in_crate(self.db, &call_data, &*self.context.crate_)?;
-        Some((def_data, call_data, mix_hash))
-    }
-
-    /// The file of `call` as seen by a procedural macro (`Span::local_file()`).
-    fn proc_macro_call_site(&self, call: &MacroCallInfo) -> Option<Arc<ProcMacroCallSite>> {
-        let site = call.call_site?;
-        let path = self.db.file_path(site.file_id)?.as_local()?.to_owned();
-        let text = self.db.file_text(site.file_id)?;
-        Some(Arc::new(ProcMacroCallSite {
-            path,
-            text,
-            body_offset: site.body_offset,
-        }))
+    fn macro_data(&self, call: &MacroCallInfo, def: &MacroDefInfo) -> Option<MacroData> {
+        macro_data(self.db, self.def_map, &self.context.crate_, call, def)
     }
 
     fn expand_macro(&self, call: MacroCallInfo, def: MacroDefInfo) -> Option<ExpansionOutput> {
         let (def_data, call_data, mix_hash) = self.macro_data(&call, &def)?;
         let call_site = match def_data.data {
-            RsMacroData::Proc(_) => self.proc_macro_call_site(&call),
+            RsMacroData::Proc(_) => proc_macro_call_site(self.db, &call),
             _ => None,
         };
         with_call_site(call_site, || {
@@ -715,10 +726,7 @@ impl<'a> DefCollector<'a> {
                         self.macro_expander
                             .expand_macro_as_text_with_err(self.db, def_data, call_data)
                     },
-                    |text| {
-                        let file = RsPsiFactory::new().create_file(text);
-                        Some(Arc::new(RsStubBuilder::build(&file.syntax(self.db))))
-                    },
+                    |text| build_expansion_stub(self.db, text),
                 )
                 .ok()
         };
@@ -729,6 +737,7 @@ impl<'a> DefCollector<'a> {
         Some(ExpansionOutput {
             call,
             def,
+            record: None,
             expanded_file,
             expansion,
             mix_hash,
@@ -775,10 +784,14 @@ impl<'a> DefCollector<'a> {
         let ExpansionOutput {
             call,
             def,
+            record,
             expanded_file,
             expansion,
             mix_hash,
         } = result;
+        if let Some(record) = record {
+            self.record_proc_macro_call(record, mix_hash);
+        }
 
         // If the expansion is `None`, we still need to record the `mix_hash` <-> `macro_index`
         // mapping in order to propagate a proper error in
@@ -803,6 +816,29 @@ impl<'a> DefCollector<'a> {
             return;
         };
         collect_expanded_elements(db, scope, &call, &mut context, dollar_crate_helper.as_ref());
+    }
+
+    fn record_proc_macro_call(&self, source: RecordSource, mix_hash: HashCode) {
+        let RecordSource {
+            call,
+            attr,
+            derive_index,
+        } = source;
+        let Some(body_hash) = call.body_hash else {
+            return;
+        };
+        let expansion = RecordedExpansion {
+            attr,
+            derive_index,
+            mix_hash,
+        };
+        self.def_map
+            .proc_macro_calls
+            .write()
+            .entry(call.macro_index.clone())
+            .or_insert_with(|| ProcMacroCallRecord::new(call, body_hash))
+            .expansions
+            .push(expansion);
     }
 
     fn record_expansion_file_name(&mut self, call: &MacroCallInfo, mix_hash: HashCode) {
@@ -1296,7 +1332,7 @@ pub struct ProcMacroCallInfo {
     body: String,
     /// `None` means that the body contains `#[cfg_attr]`, hence the hash should be computed
     /// from the lowered body.
-    body_hash: Option<HashCode>,
+    pub(crate) body_hash: Option<HashCode>,
     depth: i32,
     dollar_crate_map: DollarCrateMap,
 
@@ -1385,6 +1421,42 @@ impl ProcMacroCallInfo {
             original_impls,
             expanded_as_identity: false,
             call_site: None,
+        }
+    }
+
+    /// The call without its body, as recorded in [`CrateDefMap::proc_macro_calls`].
+    pub(crate) fn without_body(&self) -> ProcMacroCallInfo {
+        ProcMacroCallInfo {
+            containing_mod: self.containing_mod.clone(),
+            macro_index: self.macro_index.clone(),
+            attrs: self.attrs.clone(),
+            body: String::new(),
+            body_hash: self.body_hash,
+            depth: self.depth,
+            dollar_crate_map: self.dollar_crate_map.clone(),
+            end_of_attrs_offset: self.end_of_attrs_offset,
+            fixup_rust_syntax_errors: self.fixup_rust_syntax_errors,
+            original_item: self.original_item.clone(),
+            original_impls: self.original_impls.clone(),
+            expanded_as_identity: self.expanded_as_identity,
+            call_site: self.call_site,
+        }
+    }
+
+    /// The call with the body of `call`, the same call after a change of its body alone.
+    pub(crate) fn with_body_of(&self, call: &ProcMacroCallLight) -> ProcMacroCallInfo {
+        let call_site = self.call_site.map(|site| MacroCallSite {
+            body_offset: u32::try_from(call.body_start_offset_in_expansion)
+                .unwrap_or(site.body_offset),
+            ..site
+        });
+        ProcMacroCallInfo {
+            body: call.body.clone(),
+            body_hash: call.body_hash,
+            end_of_attrs_offset: call.end_of_attrs_offset,
+            fixup_rust_syntax_errors: call.fixup_rust_syntax_errors,
+            call_site,
+            ..self.without_body()
         }
     }
 
@@ -1500,6 +1572,50 @@ pub struct MacroCallLightInfo {
     pub containing_mod: Arc<ModData>,
     pub macro_index: MacroIndex,
     pub kind: RsProcMacroKind,
+}
+
+pub(crate) type MacroData = (
+    RsMacroDataWithHash<RsMacroData>,
+    RsMacroCallDataWithHash,
+    HashCode,
+);
+
+/// The definition and call data of a macro call in the crate of `def_map`, and their mix hash,
+/// which identifies the expansion.
+pub(crate) fn macro_data(
+    db: &RoverDb,
+    def_map: &CrateDefMap,
+    crate_: &CrateRef,
+    call: &MacroCallInfo,
+    def: &MacroDefInfo,
+) -> Option<MacroData> {
+    let def_data = RsMacroDataWithHash::from_def_info(def, false).ok()?;
+    let env = def_map.meta_data.env.clone();
+    let call_data =
+        RsMacroCallDataWithHash::new(RsMacroCallData::new(call.body.clone(), env), call.body_hash);
+    let mix_hash = def_data.mix_hash_in_crate(db, &call_data, &**crate_)?;
+    Some((def_data, call_data, mix_hash))
+}
+
+/// The file of `call` as seen by a procedural macro (`Span::local_file()`).
+pub(crate) fn proc_macro_call_site(
+    db: &RoverDb,
+    call: &MacroCallInfo,
+) -> Option<Arc<ProcMacroCallSite>> {
+    let site = call.call_site?;
+    let path = db.file_path(site.file_id)?.as_local()?.to_owned();
+    let text = db.file_text(site.file_id)?;
+    Some(Arc::new(ProcMacroCallSite {
+        path,
+        text,
+        body_offset: site.body_offset,
+    }))
+}
+
+/// The stub of the expansion of a macro call outside blocks.
+pub(crate) fn build_expansion_stub(db: &RoverDb, text: &str) -> Option<Arc<StubTree>> {
+    let file = RsPsiFactory::new().create_file(text);
+    Some(Arc::new(RsStubBuilder::build(&file.syntax(db))))
 }
 
 /// "Invalid" means it belongs to a [`ModData`] which is no longer accessible from

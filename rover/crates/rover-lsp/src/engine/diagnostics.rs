@@ -15,7 +15,8 @@ use rover_db::{CacheKey, CacheNs, Deps, Relocate, RoverDb, TreeRelocation};
 use rover_ide::annotator::{
     ALL_ANNOTATORS, AnnotatorBase, DIAGNOSTIC_ANNOTATORS, RsAttrErrorAnnotator, RsDoctestAnnotator,
     RsErrorAnnotator, RsExpressionAnnotator, RsLiteralAnnotator, RsMacroExpansionHighlightingPass,
-    RsSyntaxErrorsAnnotator, is_attribute_macro_call, macro_expansion_problems,
+    RsSyntaxErrorsAnnotator, attribute_macro_member_problems, is_attribute_macro_call,
+    macro_expansion_problems,
 };
 use rover_ide::framework::{
     Annotation, AnnotationSession, Annotator, FusedPass, HighlightSeverity, LocalInspection,
@@ -479,6 +480,16 @@ struct ItemWalk<'a> {
     /// The ranges of the checked items and of the checked elements between them, if `only`
     /// is given.
     covered: Vec<TextRange>,
+    /// The item expanded by an attribute macro whose members are visited, see
+    /// [`ItemWalk::members`].
+    attr_macro_owner: Option<SyntaxNode>,
+}
+
+/// How the members of an item are checked, see [`ItemWalk::members`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Members {
+    Plain,
+    OfAttributeMacroCall,
 }
 
 impl<'a> ItemWalk<'a> {
@@ -501,6 +512,7 @@ impl<'a> ItemWalk<'a> {
             found: FileDiagnostics::new(tools.item_tool_count()),
             only,
             covered: Vec::new(),
+            attr_macro_owner: None,
         }
     }
 
@@ -543,15 +555,20 @@ impl<'a> ItemWalk<'a> {
                     continue;
                 }
             };
-            if self.has_members(&node) {
+            if let Some(members) = self.members(&node) {
                 if self.only.is_none() {
                     self.pass.visit(&SyntaxElement::Node(node.clone()));
                 }
+                let outer_owner = self.attr_macro_owner.clone();
+                if members == Members::OfAttributeMacroCall && outer_owner.is_none() {
+                    self.attr_macro_owner = Some(node.clone());
+                }
                 self.visit_items(&node);
+                self.attr_macro_owner = outer_owner;
                 continue;
             }
             self.cover(node.text_range());
-            if parent == self.root || is_member(&node) {
+            if self.attr_macro_owner.is_none() && (parent == self.root || is_member(&node)) {
                 self.visit_item(&node);
             } else {
                 // The attributes and the header of the item, checked on every request
@@ -563,12 +580,14 @@ impl<'a> ItemWalk<'a> {
     }
 
     /// Whether the members of `node` are checked one by one: those of the inline modules, the
-    /// extern blocks, and the member lists of impls and traits, unless an attribute macro
-    /// expands the item, which makes its members depend on each other.
-    fn has_members(&self, node: &SyntaxNode) -> bool {
+    /// extern blocks, and the member lists of impls and traits. If an attribute macro expands
+    /// the item, its members depend on each other, and they are checked one by one only for
+    /// an edit, together with the part of the expansion expanded from them, until the whole
+    /// file is checked again.
+    fn members(&self, node: &SyntaxNode) -> Option<Members> {
         let kind = node.kind();
         if kind == SyntaxKind::MEMBERS.raw() {
-            return true;
+            return Some(Members::Plain);
         }
         let is_container = [
             SyntaxKind::MOD_ITEM,
@@ -578,7 +597,15 @@ impl<'a> ItemWalk<'a> {
         ]
         .iter()
         .any(|it| it.raw() == kind);
-        is_container && !is_attribute_macro_call(self.db, node)
+        if !is_container {
+            None
+        } else if !is_attribute_macro_call(self.db, node) {
+            Some(Members::Plain)
+        } else if self.only.is_some() {
+            Some(Members::OfAttributeMacroCall)
+        } else {
+            None
+        }
     }
 
     /// Adds the diagnostics of `node`, cached for the node.
@@ -599,7 +626,17 @@ impl<'a> ItemWalk<'a> {
             Some(Vec::new())
         } else {
             guarded("RsMacroExpansionHighlightingPass", || {
-                macro_expansion_problems(self.db, self.file_id, self.root, node)
+                let mut problems = macro_expansion_problems(self.db, self.file_id, self.root, node);
+                if let Some(owner) = &self.attr_macro_owner {
+                    problems.extend(attribute_macro_member_problems(
+                        self.db,
+                        self.file_id,
+                        self.root,
+                        owner,
+                        node,
+                    ));
+                }
+                problems
             })
         };
         ItemDiagnostics::new(syntax_errors(node), self.pass.take(), expansions)
