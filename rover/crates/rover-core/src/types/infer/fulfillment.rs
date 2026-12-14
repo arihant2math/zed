@@ -252,6 +252,10 @@ impl ObligationForest {
         }
     }
 
+    /// Processes the pending obligations once. With `break_on_first_error` the obligations a
+    /// node produces are processed right after it, depth first like rustc's evaluation, so that
+    /// a failing obligation ends the processing before the nested obligations of its siblings
+    /// are expanded. Otherwise they are left for the next call.
     pub fn process_obligations(
         &mut self,
         mut processor: impl FnMut(&mut PendingPredicateObligation) -> ProcessPredicateResult,
@@ -259,32 +263,40 @@ impl ObligationForest {
     ) -> ProcessObligationsResult {
         let mut has_errors = false;
         let mut stalled = true;
+        let mut stack = Vec::new();
         for index in 0..self.nodes.len() {
-            check_canceled_current();
-            let node = Rc::clone(&self.nodes[index]);
-            if node.state.get() != NodeState::Pending {
-                continue;
-            }
-
-            let result = processor(&mut node.obligation.borrow_mut());
-            match result {
-                ProcessPredicateResult::NoChanges => {}
-                ProcessPredicateResult::Ok(children) => {
-                    stalled = false;
-                    node.state.set(NodeState::Success);
-                    for child in children {
-                        self.register_obligation_at(child, Some(&node));
-                    }
+            stack.push(index);
+            while let Some(index) = stack.pop() {
+                check_canceled_current();
+                let node = Rc::clone(&self.nodes[index]);
+                if node.state.get() != NodeState::Pending {
+                    continue;
                 }
-                ProcessPredicateResult::Err => {
-                    has_errors = true;
-                    stalled = false;
-                    node.state.set(NodeState::Error);
-                    if break_on_first_error {
-                        return ProcessObligationsResult {
-                            has_errors,
-                            stalled,
-                        };
+
+                let result = processor(&mut node.obligation.borrow_mut());
+                match result {
+                    ProcessPredicateResult::NoChanges => {}
+                    ProcessPredicateResult::Ok(children) => {
+                        stalled = false;
+                        node.state.set(NodeState::Success);
+                        let first_child = self.nodes.len();
+                        for child in children {
+                            self.register_obligation_at(child, Some(&node));
+                        }
+                        if break_on_first_error {
+                            stack.extend((first_child..self.nodes.len()).rev());
+                        }
+                    }
+                    ProcessPredicateResult::Err => {
+                        has_errors = true;
+                        stalled = false;
+                        node.state.set(NodeState::Error);
+                        if break_on_first_error {
+                            return ProcessObligationsResult {
+                                has_errors,
+                                stalled,
+                            };
+                        }
                     }
                 }
             }

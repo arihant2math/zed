@@ -75,6 +75,8 @@ mod q4_parser_tests;
 #[cfg(test)]
 mod q4_stale_psi_tests;
 #[cfg(test)]
+mod q4_trait_selection_tests;
+#[cfg(test)]
 mod qa_q3_regression_tests;
 #[cfg(test)]
 mod raw_borrow_and_const_tests;
