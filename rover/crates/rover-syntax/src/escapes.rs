@@ -91,6 +91,7 @@ pub fn escape_rust_into(text: &str, out: &mut String, escape_non_printable: bool
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             '\0' => out.push_str("\\0"),
+            '\\' => out.push_str("\\\\"),
             '\'' => out.push_str("\\'"),
             '"' => out.push_str("\\\""),
             c if escape_non_printable && !is_printable_unicode(c) => {
@@ -361,6 +362,10 @@ mod tests {
             ("\r", "\\r", true),
             ("\t", "\\t", true),
             ("\0", "\\0", true),
+            ("\\", "\\\\", true),
+            ("a \\", "a \\\\", false),
+            ("\\\"", "\\\\\\\"", true),
+            ("\\n", "\\\\n", true),
             ("\u{2}", "\\u{2}", true),
             ("\u{2}", "\u{2}", false),
             ("\u{7f}", "\\u{7f}", true),
@@ -372,6 +377,22 @@ mod tests {
                 escape_rust(input, escape_non_printable),
                 expected,
                 "{input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn escape_rust_round_trips() {
+        for text in [
+            r"a \",
+            r#"[\\] [\"] [\n]"#,
+            "\\\n\t'\"\0\u{200b}",
+            r"\u{41}",
+        ] {
+            assert_eq!(
+                unescape_rust(&escape_rust(text, true), true, true, true),
+                text,
+                "{text:?}"
             );
         }
     }

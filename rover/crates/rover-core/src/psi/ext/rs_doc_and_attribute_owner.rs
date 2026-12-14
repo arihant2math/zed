@@ -25,6 +25,7 @@ use crate::crate_::{CrateExt, CrateRef};
 use crate::psi::element::{
     FromPsiNode, PsiElement, PsiNode, RsElement, RsFileNode, RsNode, StubRef,
 };
+use crate::psi::ext::rs_attr_proc_macro_owner::has_expanded_attr_macro;
 use crate::psi::ext::{
     AnyRsAttr, AnyRsAttrProcMacroOwner, CfgUtilsExt, RsAttr, RsCodeStatus, RsElementExt,
     RsMetaItemRsMetaItemPsiOrStubExt, RsStubbedNode,
@@ -579,7 +580,7 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
             false,
             false,
         );
-        !matches!(attribute, Some(ProcMacroAttribute::Attr { .. }))
+        !has_expanded_attr_macro(db, &owner, attribute.as_ref())
     }
 
     fn evaluate_cfg_lazy_cfg_evaluator(

@@ -39,6 +39,7 @@ use crate::psi::rs_code_fragment::RsCodeFragment;
 use crate::psi::rs_code_fragment_factory::TMP_MOD_NAME;
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
+use crate::psi::rs_psi_manager::rust_structure_or_any_psi_modification_tracker;
 use crate::resolve::AnyScopeEntry;
 use crate::resolve::RsResolveProcessorBase;
 use crate::resolve::known_items::KNOWN_DERIVABLE_TRAITS;
@@ -845,7 +846,7 @@ impl std::fmt::Debug for RsModInfo {
 
 /// An attribute procedural macro owner seen through the PSI/stub-agnostic interface of
 /// [`ProcMacroAttribute::get_proc_macro_attribute_without_resolve`].
-struct AttrProcMacroOwnerPsi<'a>(&'a AnyRsAttrProcMacroOwner);
+pub(crate) struct AttrProcMacroOwnerPsi<'a>(pub(crate) &'a AnyRsAttrProcMacroOwner);
 
 impl RsAttributeOwnerPsiOrStub<PsiNode<RsMetaItem>> for AttrProcMacroOwnerPsi<'_> {
     fn raw_meta_items(&self, db: &RoverDb) -> impl Iterator<Item = PsiNode<RsMetaItem>> {
@@ -914,6 +915,36 @@ pub fn get_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<RsModInfo> 
 
     Some(RsModInfo::new(def_map, mod_data, crate_, None))
 }
+
+/// Whether `owner`, an item of a module, has an attribute procedural macro whose expansion
+/// failed, so that the def map keeps the item unexpanded (see
+/// [`CrateDefMap::failed_attr_macro_calls`]).
+pub fn is_failed_attr_macro_call(db: &RoverDb, owner: &AnyRsAttrProcMacroOwner) -> bool {
+    if !RsProcMacroPsiUtil::can_fall_back_attr_macro_to_original_item_rs_attr_proc_macro_owner(
+        owner,
+    ) {
+        return false;
+    }
+    let key = CacheKey::new(FAILED_ATTR_MACRO_CALL, owner.node_key());
+    let deps = rust_structure_or_any_psi_modification_tracker(db, owner);
+    db.cached_preventing_recursion(key, deps, || {
+        let Some(mod_) = owner.stub_parent(db).and_then(AnyRsMod::from_psi_node) else {
+            return false;
+        };
+        let Some(info) = get_mod_info(db, &mod_.into()) else {
+            return false;
+        };
+        if info.def_map.failed_attr_macro_calls.read().is_empty() {
+            return false;
+        }
+        AnyRsElement::from_psi_node(owner.psi())
+            .and_then(|element| info.get_macro_index(db, &element, &info.crate_))
+            .is_some_and(|index| info.def_map.failed_attr_macro_calls.read().contains(&index))
+    })
+    .unwrap_or(false)
+}
+
+const FAILED_ATTR_MACRO_CALL: CacheNs = CacheNs::new("FAILED_ATTR_MACRO_CALL");
 
 /// The implementation of a [`CrateRef`], IntelliJ-Rust's `is CargoBasedCrate`,
 /// `is DoctestCrate`, etc.

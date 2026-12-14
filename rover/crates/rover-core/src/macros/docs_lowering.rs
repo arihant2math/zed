@@ -135,6 +135,18 @@ mod tests {
     }
 
     #[test]
+    fn lowers_doc_comments_with_backslashes() {
+        let builder = create_rust_psi_builder("/// a \\\n/** [\\\"] */\nfn f() {}");
+        let (text, _) = builder
+            .lower_doc_comments()
+            .expect("invariant: the text has doc comments");
+        assert_eq!(
+            text,
+            "#[doc=\" a \\\\\"]\n\n#[doc=\" [\\\\\\\"] \"]\n\nfn f() {}"
+        );
+    }
+
+    #[test]
     fn no_doc_comments() {
         let builder = create_rust_psi_builder("// a\nfn f() {}");
         assert!(builder.lower_doc_comments().is_none());

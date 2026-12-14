@@ -10,6 +10,7 @@ use rustc_hash::FxHashMap;
 
 use crate::crate_::CrateRef;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsFileNode, RsNode, StubRef};
+use crate::psi::ext::rs_attr_proc_macro_owner::has_expanded_attr_macro;
 use crate::psi::ext::{
     AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, AnyRsMod, LazyCfgEvaluator, PsiElementExt,
     RsAttr, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
@@ -181,7 +182,9 @@ impl CodeStatusPrefix {
                     false,
                     false,
                 );
-                if let Some(ProcMacroAttribute::Attr { attr, .. }) = attribute {
+                if has_expanded_attr_macro(db, &owner, attribute.as_ref())
+                    && let Some(ProcMacroAttribute::Attr { attr, .. }) = attribute
+                {
                     self.proc_macro_attr = Some(attr);
                 }
             }

@@ -7,9 +7,10 @@ use rover_syntax::generated::nodes::{
     RsTypeAlias, RsUseItem,
 };
 
-use crate::psi::element::{FromPsiNode, PsiNode, RsNode};
+use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsOuterAttributeOwner};
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
+use crate::resolve2::facade_resolve::{AttrProcMacroOwnerPsi, is_failed_attr_macro_call};
 use crate::stubs::stub_implementations::RsStubPayload;
 
 /// An element that can hold attribute or derive procedural macro attributes, see
@@ -44,6 +45,49 @@ fn get_proc_macro_attribute(
         .and_then(|stub| stub.payload::<RsStubPayload>())
         .and_then(RsStubPayload::as_attribute_owner);
     ProcMacroAttribute::get_proc_macro_attribute(db, &owner, stub, None, with_derives, false)
+}
+
+/// Like [`RsAttrProcMacroOwner::proc_macro_attribute`] (with derive macros included if
+/// `with_derives`), but without the attribute macro if its expansion failed and the item is
+/// kept unexpanded, as if its attribute macros were identity ones: then only its derives.
+pub fn proc_macro_attribute_after_expansion(
+    db: &RoverDb,
+    owner: &AnyRsAttrProcMacroOwner,
+    with_derives: bool,
+) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
+    let attribute = get_proc_macro_attribute(db, &owner.psi(), with_derives);
+    if !matches!(attribute, Some(ProcMacroAttribute::Attr { .. }))
+        || !is_failed_attr_macro_call(db, owner)
+    {
+        return attribute;
+    }
+    let stub = owner.attribute_stub(db);
+    let stub = stub
+        .as_ref()
+        .and_then(|stub| stub.payload::<RsStubPayload>())
+        .and_then(RsStubPayload::as_attribute_owner);
+    ProcMacroAttribute::get_proc_macro_attribute_without_resolve(
+        db,
+        &AttrProcMacroOwnerPsi(owner),
+        stub,
+        None,
+        with_derives,
+        None,
+        false,
+    )
+    .into_iter()
+    .find(|it| matches!(it, ProcMacroAttribute::Derive { .. }))
+}
+
+/// Whether `owner` has an attribute procedural macro call that is expanded: its item exists
+/// only in the expansion.
+pub(crate) fn has_expanded_attr_macro(
+    db: &RoverDb,
+    owner: &AnyRsAttrProcMacroOwner,
+    attribute: Option<&ProcMacroAttribute<PsiNode<RsMetaItem>>>,
+) -> bool {
+    matches!(attribute, Some(ProcMacroAttribute::Attr { .. }))
+        && !is_failed_attr_macro_call(db, owner)
 }
 
 any_rs_enum! {

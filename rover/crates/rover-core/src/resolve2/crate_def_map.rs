@@ -99,6 +99,10 @@ pub struct CrateDefMap {
     /// The two maps share the expansion names.
     pub expansion_name_to_macro_call: RwLock<FxHashMap<Arc<str>, MacroCallLightInfo>>,
     pub macro_call_to_expansion_name: RwLock<FxHashMap<MacroIndex, Arc<str>>>,
+    /// The items whose attribute procedural macro failed to expand. Like rust-analyzer, we keep
+    /// them unexpanded, as if their attribute macros were identity ones, so that one failing
+    /// macro doesn't make the item and its uses unresolved.
+    pub failed_attr_macro_calls: RwLock<FxHashSet<MacroIndex>>,
 
     /// The modules containing cfg-enabled impls (directly, in macro expansions or nested in
     /// blocks of their items), by the fingerprints of the impl self types, see
@@ -166,6 +170,7 @@ impl CrateDefMap {
             glob_import_graph: RwLock::new(GlobImportGraph::new()),
             expansion_name_to_macro_call: RwLock::new(FxHashMap::default()),
             macro_call_to_expansion_name: RwLock::new(FxHashMap::default()),
+            failed_attr_macro_calls: RwLock::new(FxHashSet::default()),
             impls: RwLock::new(FxHashMap::default()),
             proc_macro_calls: RwLock::new(FxHashMap::default()),
             expansions_stamp: AtomicI64::new(timestamp),
@@ -324,6 +329,7 @@ impl CrateDefMap {
         self.expansion_name_to_macro_call.write().shrink_to_fit();
         self.macro_call_to_expansion_name.write().shrink_to_fit();
         self.proc_macro_calls.write().shrink_to_fit();
+        self.failed_attr_macro_calls.write().shrink_to_fit();
         let mut impls = self.impls.write();
         for mods in impls.values_mut() {
             mods.shrink_to_fit();

@@ -102,6 +102,8 @@ struct ExpansionInput {
     call: MacroCallInfo,
     def: MacroDefInfo,
     record: Option<RecordSource>,
+    /// The attribute macro call to keep unexpanded if the expansion fails.
+    fallback: Option<ProcMacroCallInfo>,
 }
 
 /// The attribute or derive macro call of a file item an expansion is made for, recorded in
@@ -116,6 +118,7 @@ struct ExpansionOutput {
     call: MacroCallInfo,
     def: MacroDefInfo,
     record: Option<RecordSource>,
+    fallback: Option<ProcMacroCallInfo>,
     /// The stub tree of the expansion; its root is an items owner.
     expanded_file: Option<Arc<StubTree>>,
     expansion: Option<Arc<ExpansionResultOk>>,
@@ -448,6 +451,7 @@ impl<'a> DefCollector<'a> {
             call: call.clone(),
             def,
             record: None,
+            fallback: None,
         });
         true
     }
@@ -479,6 +483,9 @@ impl<'a> DefCollector<'a> {
                 continue;
             }
             let kind = attr.proc_macro_kind();
+            if call.attr_macro_failed && kind == RsProcMacroKind::Attribute {
+                continue;
+            }
             let def = match self.def_map.resolve_macro_call_to_macro_def_info(
                 &call.containing_mod,
                 &attr.path,
@@ -503,7 +510,9 @@ impl<'a> DefCollector<'a> {
             .attrs
             .iter()
             .any(|it| it.proc_macro_kind() == RsProcMacroKind::Derive);
-        if has_non_identity_attr_macro_to_expand || has_attr_macro && has_derives {
+        if !call.attr_macro_failed
+            && (has_non_identity_attr_macro_to_expand || has_attr_macro && has_derives)
+        {
             let Some(attr) = call.attrs.first() else {
                 return true;
             };
@@ -521,10 +530,12 @@ impl<'a> DefCollector<'a> {
                 attr: attr.clone(),
                 derive_index: 0,
             });
+            let fallback = call.original_item.is_some() || !call.original_impls.is_empty();
             macros_to_expand.push(ExpansionInput {
                 call: prepared_call,
                 def: MacroDefInfo::Proc(resolved),
                 record,
+                fallback: fallback.then(|| call.take()),
             });
             true
         } else {
@@ -562,6 +573,7 @@ impl<'a> DefCollector<'a> {
                     call: prepared_call,
                     def: MacroDefInfo::Proc(resolved),
                     record,
+                    fallback: None,
                 });
                 call.attrs[index].expanded = true;
             }
@@ -636,10 +648,21 @@ impl<'a> DefCollector<'a> {
         self.invalidate_stateful_expansions(&batch);
         batch
             .into_iter()
-            .filter_map(|ExpansionInput { call, def, record }| {
-                let output = self.expand_macro(call, def)?;
-                Some(ExpansionOutput { record, ..output })
-            })
+            .filter_map(
+                |ExpansionInput {
+                     call,
+                     def,
+                     record,
+                     fallback,
+                 }| {
+                    let output = self.expand_macro(call, def)?;
+                    Some(ExpansionOutput {
+                        record,
+                        fallback,
+                        ..output
+                    })
+                },
+            )
             .collect()
     }
 
@@ -738,6 +761,7 @@ impl<'a> DefCollector<'a> {
             call,
             def,
             record: None,
+            fallback: None,
             expanded_file,
             expansion,
             mix_hash,
@@ -785,6 +809,7 @@ impl<'a> DefCollector<'a> {
             call,
             def,
             record,
+            fallback,
             expanded_file,
             expansion,
             mix_hash,
@@ -803,7 +828,13 @@ impl<'a> DefCollector<'a> {
                 .write()
                 .extend(dependencies.files().map(VfsPath::new_local));
         }
-        let (Some(expanded_file), Some(expansion)) = (expanded_file, expansion) else {
+        let Some(expansion) = expansion else {
+            if let Some(fallback) = fallback {
+                self.fall_back_to_original_item(fallback);
+            }
+            return;
+        };
+        let Some(expanded_file) = expanded_file else {
             return;
         };
         let Some(scope) = RsStubNode::root(&expanded_file) else {
@@ -839,6 +870,22 @@ impl<'a> DefCollector<'a> {
             .or_insert_with(|| ProcMacroCallRecord::new(call, body_hash))
             .expansions
             .push(expansion);
+    }
+
+    /// Keeps the item of an attribute macro call whose expansion failed: the call is collected
+    /// again with its attribute macros treated as identity ones, so that the item is declared
+    /// and its derives are expanded.
+    fn fall_back_to_original_item(&mut self, mut call: ProcMacroCallInfo) {
+        if !self.context.is_hanging_mode() {
+            self.def_map
+                .failed_attr_macro_calls
+                .write()
+                .insert(call.macro_index.clone());
+        }
+        call.attr_macro_failed = true;
+        self.context
+            .macro_calls
+            .push(MacroCallInfoBase::ProcMacro(call));
     }
 
     fn record_expansion_file_name(&mut self, call: &MacroCallInfo, mix_hash: HashCode) {
@@ -1346,6 +1393,9 @@ pub struct ProcMacroCallInfo {
     pub original_impls: Vec<SmolStr>,
 
     pub expanded_as_identity: bool,
+    /// Whether the expansion of the attribute macro failed, so the attribute macros are
+    /// treated as identity ones.
+    attr_macro_failed: bool,
 
     pub call_site: Option<MacroCallSite>,
 }
@@ -1420,6 +1470,7 @@ impl ProcMacroCallInfo {
             original_item,
             original_impls,
             expanded_as_identity: false,
+            attr_macro_failed: false,
             call_site: None,
         }
     }
@@ -1439,7 +1490,16 @@ impl ProcMacroCallInfo {
             original_item: self.original_item.clone(),
             original_impls: self.original_impls.clone(),
             expanded_as_identity: self.expanded_as_identity,
+            attr_macro_failed: self.attr_macro_failed,
             call_site: self.call_site,
+        }
+    }
+
+    /// Moves the call out, leaving it without its body.
+    fn take(&mut self) -> ProcMacroCallInfo {
+        ProcMacroCallInfo {
+            body: std::mem::take(&mut self.body),
+            ..self.without_body()
         }
     }
 

@@ -31,6 +31,7 @@ use crate::psi::ext::{
     RsPossibleMacroCallBodyExt, RsPossibleMacroCallExt,
 };
 use crate::psi::rs_file::{RsFile, RsFileBase};
+use crate::resolve2::facade_resolve::is_failed_attr_macro_call;
 
 static RS_FORCED_REDUCED_RANGE_MAP: Key<RangeMap> =
     Key::new("org.rust.lang.core.psi.RS_FORCED_REDUCED_RANGE_MAP");
@@ -752,6 +753,7 @@ fn own_macro_call(
     } else if let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(node.clone()) {
         cache
             .cached_get_proc_macro_attribute(db, &owner)
+            .filter(|_| !is_failed_attr_macro_call(db, &owner))
             .map(AnyRsPossibleMacroCall::MetaItem)
     } else {
         None

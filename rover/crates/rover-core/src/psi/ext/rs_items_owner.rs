@@ -13,10 +13,10 @@ use crate::psi::element::{
     AnyRsElement, AnyRsItemElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
     RsElement, RsFileNode,
 };
+use crate::psi::ext::rs_attr_proc_macro_owner::proc_macro_attribute_after_expansion;
 use crate::psi::ext::{
-    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, RsAttrProcMacroOwner,
-    RsDocAndAttributeOwnerExt, RsExternCrateItemExt, RsFunctionExt, RsMacroCallExt, RsNamedElement,
-    RsPossibleMacroCallExt,
+    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, RsDocAndAttributeOwnerExt,
+    RsExternCrateItemExt, RsFunctionExt, RsMacroCallExt, RsNamedElement, RsPossibleMacroCallExt,
 };
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
 use crate::psi::rs_psi_manager::rust_structure_or_any_psi_modification_tracker;
@@ -197,7 +197,7 @@ fn process_item(
 ) -> bool {
     let mut derives = None;
     if let Some(owner) = element.cast::<AnyRsAttrProcMacroOwner>() {
-        match owner.proc_macro_attribute_with_derives(db) {
+        match proc_macro_attribute_after_expansion(db, &owner, true) {
             Some(ProcMacroAttribute::Attr { attr, .. }) => {
                 if with_macro_calls && processor(&AnyRsElement::MetaItem(attr.clone())) {
                     return true;
