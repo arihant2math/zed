@@ -873,7 +873,11 @@ impl CargoProject {
                 project.raw_workspace = Some(workspace);
                 project.workspace_status = UpdateStatus::UpToDate;
             }
-            TaskResult::Err { reason, .. } => {
+            TaskResult::Err { reason, message } => {
+                let reason = match message.as_deref().and_then(cargo_error_cause) {
+                    Some(cause) => format!("{reason}: {cause}"),
+                    None => reason,
+                };
                 project.workspace_status = UpdateStatus::UpdateFailed(reason);
             }
         }
@@ -942,6 +946,18 @@ fn has_at_least_one_valid_project(projects: &[Arc<CargoProject>]) -> bool {
 }
 
 /// Keep in sync with `deduplicate_projects`.
+/// The root cause in the error output of Cargo: the last `Caused by:` entry, or else the first
+/// `error:` line.
+fn cargo_error_cause(output: &str) -> Option<String> {
+    let lines: Vec<&str> = output.lines().map(str::trim).collect();
+    let cause = match lines.iter().rposition(|line| *line == "Caused by:") {
+        Some(index) => lines[index + 1..].iter().find(|line| !line.is_empty()),
+        None => lines.iter().find(|line| line.starts_with("error:")),
+    }?;
+    let cause = cause.strip_prefix("error:").unwrap_or(cause).trim();
+    (!cause.is_empty()).then(|| cause.chars().take(300).collect())
+}
+
 fn is_existing_project(projects: &[Arc<CargoProject>], manifest: &Utf8Path) -> bool {
     if projects.iter().any(|it| it.manifest() == manifest) {
         return true;
@@ -1024,4 +1040,27 @@ where
         }
     });
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cargo_error_cause;
+
+    #[test]
+    fn cargo_error_causes() {
+        let output = "error: failed to load manifest for workspace member `/w/crates/a`\n\
+            referenced via `crates/*` by workspace at `/w/Cargo.toml`\n\n\
+            Caused by:\n  failed to parse manifest at `/w/crates/a/Cargo.toml`\n\n\
+            Caused by:\n  library target names cannot contain hyphens: a-b\n";
+        assert_eq!(
+            cargo_error_cause(output).as_deref(),
+            Some("library target names cannot contain hyphens: a-b")
+        );
+        assert_eq!(
+            cargo_error_cause("warning: x\nerror: no matching package named `foo` found\n")
+                .as_deref(),
+            Some("no matching package named `foo` found")
+        );
+        assert_eq!(cargo_error_cause("something else"), None);
+    }
 }

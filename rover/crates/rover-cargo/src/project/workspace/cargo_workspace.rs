@@ -527,6 +527,31 @@ impl CargoWorkspace {
             .map(|index| result.dependency_to(index, vec![DepKindInfo::new(DepKind::Stdlib)]))
             .collect();
 
+        // Bare-metal targets have only `core` and `alloc`; the packages compiled for them see
+        // the rest of the stdlib only from their build scripts. Proc macros and build
+        // dependencies are compiled for the host and keep the whole stdlib.
+        let bare_metal_packages = if result
+            .cfg_options
+            .is_name_value_enabled("target_os", "none")
+        {
+            self.0.target_compiled_packages()
+        } else {
+            FxHashSet::default()
+        };
+        let bare_metal_stdlib_dependencies: Vec<DependencyImpl> = stdlib_dependencies
+            .iter()
+            .map(|dependency| {
+                if is_bare_metal_stdlib_crate(&dependency.name) {
+                    dependency.clone()
+                } else {
+                    DependencyImpl {
+                        dep_kinds: vec![DepKindInfo::new(DepKind::Build)],
+                        ..dependency.clone()
+                    }
+                }
+            })
+            .collect();
+
         for (id, &index) in &new_id_to_package {
             if std_all.contains(id.as_str()) {
                 // `pkg` is a crate from stdlib
@@ -540,6 +565,11 @@ impl CargoWorkspace {
             pkg.dependencies.extend(inherited);
             let explicit_deps: FxHashSet<String> =
                 pkg.dependencies.iter().map(|it| it.name.clone()).collect();
+            let stdlib_dependencies = if bare_metal_packages.contains(id) {
+                &bare_metal_stdlib_dependencies
+            } else {
+                &stdlib_dependencies
+            };
             pkg.dependencies.extend(
                 stdlib_dependencies
                     .iter()
@@ -1030,6 +1060,40 @@ impl WorkspaceImpl {
             .collect()
     }
 
+    /// The packages compiled for the build target rather than for the host: the workspace
+    /// members and their normal and dev dependencies, but not proc macros, build
+    /// dependencies, or anything only they depend on.
+    fn target_compiled_packages(&self) -> FxHashSet<PackageId> {
+        let is_host =
+            |pkg: &PackageImpl| pkg.lib_target().is_some_and(|it| it.kind.is_proc_macro());
+        let mut stack: Vec<usize> = (0..self.packages.len())
+            .filter(|&index| {
+                let pkg = &self.packages[index];
+                pkg.origin == PackageOrigin::Workspace && !is_host(pkg)
+            })
+            .collect();
+        let mut visited: FxHashSet<usize> = stack.iter().copied().collect();
+        while let Some(index) = stack.pop() {
+            for dependency in &self.packages[index].dependencies {
+                let for_target = dependency.dep_kinds.is_empty()
+                    || dependency
+                        .dep_kinds
+                        .iter()
+                        .any(|it| it.kind != DepKind::Build);
+                if for_target
+                    && !is_host(&self.packages[dependency.pkg])
+                    && visited.insert(dependency.pkg)
+                {
+                    stack.push(dependency.pkg);
+                }
+            }
+        }
+        visited
+            .into_iter()
+            .map(|index| self.packages[index].id.clone())
+            .collect()
+    }
+
     fn with_dependencies_of(mut self, other: &WorkspaceImpl) -> WorkspaceImpl {
         let other_id_to_package = other.id_to_package();
         let this_id_to_package = self.id_to_package();
@@ -1497,6 +1561,11 @@ impl fmt::Debug for Target {
             data.name, data.kind, data.crate_root_url
         )
     }
+}
+
+/// Whether the stdlib crate `name` exists for targets without an operating system.
+fn is_bare_metal_stdlib_crate(name: &str) -> bool {
+    matches!(name, "core" | "alloc")
 }
 
 /// A dependency of a [`Package`].
@@ -2029,6 +2098,35 @@ pub(crate) mod tests {
 
         let target = app.targets().next().unwrap();
         assert!(!target.cfg_options().is_name_enabled("unix"));
+    }
+
+    #[test]
+    fn bare_metal_targets_see_std_only_from_build_scripts_and_proc_macros() {
+        let cfg_options = CfgOptions::parse(&["target_os=\"none\"", "target_arch=\"arm\""]);
+        let workspace = workspace().with_stdlib(&stdlib(false), cfg_options, None);
+        let stdlib_dependencies = |name: &str| -> Vec<(String, Vec<DepKind>)> {
+            let pkg = workspace.find_package_by_name(name, Some(false)).unwrap();
+            pkg.dependencies()
+                .filter(|it| it.pkg().origin() == PackageOrigin::Stdlib)
+                .map(|it| {
+                    let kinds = it.dep_kinds().iter().map(|kind| kind.kind).collect();
+                    (it.name().to_owned(), kinds)
+                })
+                .collect()
+        };
+        let bare_metal = [
+            ("std".to_owned(), vec![DepKind::Build]),
+            ("core".to_owned(), vec![DepKind::Stdlib]),
+        ];
+        assert_eq!(stdlib_dependencies("app"), bare_metal);
+        assert_eq!(stdlib_dependencies("foo-bar"), bare_metal);
+        assert_eq!(
+            stdlib_dependencies("derive"),
+            [
+                ("std".to_owned(), vec![DepKind::Stdlib]),
+                ("core".to_owned(), vec![DepKind::Stdlib]),
+            ]
+        );
     }
 
     #[test]

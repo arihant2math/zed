@@ -120,25 +120,20 @@ impl Rustc {
     }
 
     /// The `cfg` options of `target`, a built-in target or the path to a custom target
-    /// specification.
+    /// specification, or of the host without a target, when compiling with `rustflags`.
     pub fn get_cfg_options_for_target(
         &self,
-        target: &str,
+        target: Option<&str>,
+        rustflags: &[String],
         project_directory: Option<&Utf8Path>,
     ) -> Option<CfgOptions> {
+        let mut parameters = vec!["--print", "cfg"];
+        if let Some(target) = target {
+            parameters.extend(["--target", target, "-Z", "unstable-options"]);
+        }
+        parameters.extend(rustflags.iter().map(String::as_str));
         let output = self
-            .create_base_command_line(
-                [
-                    "--print",
-                    "cfg",
-                    "--target",
-                    target,
-                    "-Z",
-                    "unstable-options",
-                ],
-                project_directory,
-                [(RUSTC_BOOTSTRAP, "1")],
-            )
+            .create_base_command_line(parameters, project_directory, [(RUSTC_BOOTSTRAP, "1")])
             .execute_with_timeout(Some(TIMEOUT_MS))?;
         output
             .is_success()
@@ -200,6 +195,20 @@ mod tests {
         assert_eq!(
             cfg_options,
             CfgOptions::parse(&["unix", "target_os=\"linux\"", "bootstrap"])
+        );
+
+        let flags = ["--cfg", "board", "-C", "target-cpu=cortex-m7"].map(str::to_owned);
+        assert_eq!(
+            rustc.get_cfg_options_for_target(Some("thumbv7em-none-eabihf"), &flags, Some(dir)),
+            Some(CfgOptions::parse(&[
+                "target_os=\"none\"",
+                "target_arch=\"arm\"",
+                "board"
+            ]))
+        );
+        assert_eq!(
+            rustc.get_cfg_options_for_target(Some("thumbv7em-none-eabihf"), &[], Some(dir)),
+            None
         );
 
         assert_eq!(

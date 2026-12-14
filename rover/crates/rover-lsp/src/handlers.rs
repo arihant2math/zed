@@ -497,6 +497,10 @@ pub trait EngineHooks: Send + Sync + 'static {
     /// The external linter settings changed.
     fn configure_linter(&self, db: &Arc<RoverDb>, options: &ExternalLinterOptions) {}
 
+    /// A document was opened; the place to load the project of a file outside the loaded
+    /// ones.
+    fn did_open(&self, db: &Arc<RoverDb>, file_id: FileId) {}
+
     fn did_save(&self, db: &Arc<RoverDb>, file_id: FileId) {}
 
     fn rover_expand_macro(

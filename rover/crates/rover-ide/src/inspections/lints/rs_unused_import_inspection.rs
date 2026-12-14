@@ -14,7 +14,7 @@ use rover_core::psi::element::{
     AnyRsElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
 use rover_core::psi::ext::{
-    AnyRsItemsOwner, CfgUtilsExt, PathResolveStatus, RsElementExt, RsModExt, RsNamedElement,
+    AnyRsItemsOwner, CfgUtilsExt, PathResolveStatus, RsElementExt, RsMod, RsModExt, RsNamedElement,
     RsPathExt, RsReferenceElement, RsReferenceElementBase, RsTraitOrImplExt, RsUseSpeckExt,
     RsVisibility, RsVisible,
 };
@@ -278,6 +278,17 @@ fn is_use_speck_used(db: &RoverDb, use_speck: &PsiNode<RsUseSpeck>, usage: &Path
         let Some(name) = use_speck.item_name(db, true) else {
             return true;
         };
+        // `use some_crate as _;` links a crate from the extern prelude, which rustc doesn't
+        // report.
+        if name == "_"
+            && path.qualifier(db).is_none()
+            && items.iter().any(|item| {
+                item.cast::<AnyRsMod>()
+                    .is_some_and(|module| module.is_crate_root(db))
+            })
+        {
+            return true;
+        }
         items
             .into_iter()
             .filter_map(|item| item.cast::<AnyRsNamedElement>())

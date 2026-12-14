@@ -401,6 +401,13 @@ impl EngineHooks for RoverEngine {
         flycheck::configure(db, options);
     }
 
+    fn did_open(&self, db: &Arc<RoverDb>, file_id: FileId) {
+        if let (Some(model), Some(path)) = (db.try_service::<ProjectModel>(), db.file_path(file_id))
+        {
+            model.file_opened(&path);
+        }
+    }
+
     fn did_save(&self, db: &Arc<RoverDb>, file_id: FileId) {
         if let (Some(model), Some(path)) = (db.try_service::<ProjectModel>(), db.file_path(file_id))
         {
@@ -667,14 +674,25 @@ fn report(notifier: &Notifier, event: ProjectEvent) {
         ProjectEvent::Loading => {
             notifier.status(Health::Ok, false, Some("Loading Cargo projects".to_owned()));
         }
-        ProjectEvent::Loaded { projects, files } => {
-            notifier.status(
-                Health::Ok,
-                true,
-                Some(format!("Loaded {projects} Cargo project(s), {files} files")),
-            );
+        ProjectEvent::Loaded {
+            projects,
+            files,
+            pending,
+        } => {
+            let failed = projects.iter().any(|it| it.error.is_some());
+            let mut message = format!("Loaded {} Cargo project(s), {files} files", projects.len());
+            if pending > 0 {
+                message.push_str(&format!(", loading {pending} more"));
+            }
+            if !projects.is_empty() {
+                let details: Vec<String> = projects.iter().map(ToString::to_string).collect();
+                message.push_str(": ");
+                message.push_str(&details.join("; "));
+            }
+            let health = if failed { Health::Warning } else { Health::Ok };
+            notifier.status(health, pending == 0, Some(message));
             notifier.notify::<CargoProjectsChanged>(CargoProjectsChangedParams {
-                project_count: u32::try_from(projects).unwrap_or(u32::MAX),
+                project_count: u32::try_from(projects.len()).unwrap_or(u32::MAX),
             });
             notifier.refresh();
         }

@@ -14,7 +14,7 @@ use rover_base::stdext::FutureError;
 use rover_base::task_queue::{RsTask, TaskType};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::cargo::{CargoConfig, CargoConstants, NormalizedBuildTargets};
+use crate::cargo::{CargoConfig, CargoConstants, NormalizedBuildTargets, cfg_affecting_rustflags};
 use crate::project::model::{
     CargoProject, CargoProjectsFuture, ProcessProgressListener, RustcInfo, UpdateStatus,
 };
@@ -829,32 +829,35 @@ fn fetch_cargo_workspace(
             );
             let cfg_options = match &*cfg_options_result {
                 Ok(cfg_options) => cfg_options.clone(),
-                Err(_)
-                    if let Some(options) = build_targets
-                        .as_slice()
-                        .first()
-                        .filter(|it| it.ends_with(".json"))
-                        .and_then(|target| {
-                            toolchain
-                                .rustc()
-                                .get_cfg_options_for_target(target, Some(project_directory))
-                        }) =>
-                {
-                    options
-                }
+                // `cargo rustc` fails in virtual workspaces and packages with several targets,
+                // so `rustc` is asked directly, with the build target and the flags of the
+                // Cargo config.
                 Err(error) => {
-                    let message = RsBundle::message(
-                        "build.event.message.fetching.target.specific.cfg.options.failed.fallback.to.host.options",
-                        &[&error.to_string()],
+                    let target = cargo_config.build_targets.first().map(String::as_str);
+                    let rustflags = cfg_affecting_rustflags(
+                        &cargo_config.rustflags(target.or(rustc_version.map(|it| it.host.as_str()))),
                     );
-                    child_context.warning(
-                        &RsBundle::message(
-                            "build.event.title.fetching.target.specific.cfg.options",
-                            &[],
-                        ),
-                        &message,
-                    );
-                    toolchain.rustc().get_cfg_options(Some(project_directory))
+                    match toolchain.rustc().get_cfg_options_for_target(
+                        target,
+                        &rustflags,
+                        Some(project_directory),
+                    ) {
+                        Some(options) => options,
+                        None => {
+                            let message = RsBundle::message(
+                                "build.event.message.fetching.target.specific.cfg.options.failed.fallback.to.host.options",
+                                &[&error.to_string()],
+                            );
+                            child_context.warning(
+                                &RsBundle::message(
+                                    "build.event.title.fetching.target.specific.cfg.options",
+                                    &[],
+                                ),
+                                &message,
+                            );
+                            toolchain.rustc().get_cfg_options(Some(project_directory))
+                        }
+                    }
                 }
             };
 

@@ -1646,4 +1646,5 @@ fn custom_protocol_types_match_the_wire_format() {
 }
 
 mod engine;
+mod nested_workspaces;
 mod protocol;

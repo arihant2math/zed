@@ -80,6 +80,8 @@ mod trait_upcasting_tests;
 mod unsafe_attributes_tests;
 #[cfg(test)]
 mod unsafe_extern_blocks_tests;
+#[cfg(test)]
+mod unused_import_tests;
 
 use std::sync::Arc;
 

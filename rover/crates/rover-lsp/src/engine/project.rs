@@ -1,9 +1,11 @@
 //! The project model of the server: the services of the engine, Cargo workspace discovery
 //! through `cargo metadata`, and the indexing of the files of all packages.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
 use camino::{Utf8Path, Utf8PathBuf};
+use parking_lot::Mutex;
 use parking_lot::RwLock;
 use rover_base::ids::FileId;
 use rover_base::notifications::{Notification, NotificationSink};
@@ -12,8 +14,11 @@ use rover_base::settings::{RsCodeInsightSettings, RsProjectCodeInsightSettings};
 use rover_base::task_queue::RsProjectTaskQueueService;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::model::impl_::CargoProjectsServiceImpl;
+use rover_cargo::project::model::workspace_discovery::{
+    ManifestCache, discover_workspaces, is_managed_location, package_manifest_of,
+};
 use rover_cargo::project::model::{
-    CargoEventListener, CargoProject, CargoProjectsService, CargoRefreshStatus,
+    CargoEventListener, CargoProject, CargoProjectsService, CargoRefreshStatus, UpdateStatus,
 };
 use rover_cargo::project::settings::{
     RsExternalLinterProjectSettingsService, RustProjectSettingsService,
@@ -44,12 +49,74 @@ use rustc_hash::FxHashSet;
 pub enum ProjectEvent {
     /// A Cargo sync started.
     Loading,
-    /// The Cargo projects were synced and their files indexed.
-    Loaded { projects: usize, files: usize },
+    /// The Cargo projects were synced and their files indexed; `pending` more are still
+    /// loading.
+    Loaded {
+        projects: Vec<ProjectSummary>,
+        files: usize,
+        pending: usize,
+    },
     /// A Cargo sync failed.
     Failed { message: String },
     /// The engine notified the user, e.g. about an unsupported toolchain.
     Message { message: String },
+}
+
+/// The state of a loaded Cargo project, as reported to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectSummary {
+    pub name: String,
+    /// The target of a cross-compiled workspace, from its Cargo config.
+    pub target: Option<String>,
+    pub members: usize,
+    /// Why the project failed to load.
+    pub error: Option<String>,
+}
+
+impl ProjectSummary {
+    fn new(project: &CargoProject) -> ProjectSummary {
+        let workspace = project.workspace();
+        let members = workspace.map_or(0, |workspace| {
+            workspace
+                .packages()
+                .filter(|it| it.origin() == PackageOrigin::Workspace)
+                .count()
+        });
+        let host = project
+            .rustc_info()
+            .and_then(|it| it.version.as_ref())
+            .map(|it| it.host.as_str());
+        let target = project
+            .raw_workspace()
+            .and_then(|workspace| workspace.cargo_config().build_targets.first())
+            .filter(|target| Some(target.as_str()) != host)
+            .cloned();
+        let error = match project.merged_status() {
+            UpdateStatus::UpdateFailed(reason) => Some(reason),
+            _ => None,
+        };
+        ProjectSummary {
+            name: project.presentable_name().to_owned(),
+            target,
+            members,
+            error,
+        }
+    }
+}
+
+impl std::fmt::Display for ProjectSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.name)?;
+        if let Some(error) = &self.error {
+            return write!(f, " failed: {error}");
+        }
+        write!(f, " (")?;
+        if let Some(target) = &self.target {
+            write!(f, "{target}, ")?;
+        }
+        let plural = if self.members == 1 { "" } else { "s" };
+        write!(f, "{} member{plural})", self.members)
+    }
 }
 
 pub type ProjectEventSink = Arc<dyn Fn(ProjectEvent) + Send + Sync>;
@@ -62,6 +129,13 @@ pub struct ProjectModel {
     cargo_projects: Arc<CargoProjectsServiceImpl>,
     settings: Arc<RustProjectSettingsService>,
     events: Arc<RwLock<Option<ProjectEventSink>>>,
+    discover_workspaces: AtomicBool,
+    /// The local workspace folders.
+    roots: RwLock<Vec<Utf8PathBuf>>,
+    /// The workspace manifests passed to Cargo so far, loaded or not.
+    requested: Mutex<FxHashSet<Utf8PathBuf>>,
+    /// The manifests being attached, until a project loads them.
+    attaching: Arc<Mutex<FxHashSet<Utf8PathBuf>>>,
 }
 
 impl ProjectModel {
@@ -102,9 +176,11 @@ impl ProjectModel {
             }),
         );
         cargo_projects.subscribe(db.cargo_event_listener());
+        let attaching: Arc<Mutex<FxHashSet<Utf8PathBuf>>> = Arc::default();
         cargo_projects.subscribe(Arc::new(PackageIndexer {
             db: Arc::downgrade(db),
             events: events.clone(),
+            attaching: attaching.clone(),
         }));
         db.register_service::<dyn CargoProjectsService>(cargo_projects.clone());
         db.register_service(cargo_projects.clone());
@@ -120,6 +196,10 @@ impl ProjectModel {
             cargo_projects,
             settings,
             events,
+            discover_workspaces: AtomicBool::new(true),
+            roots: RwLock::default(),
+            requested: Mutex::default(),
+            attaching,
         });
         db.register_service(model.clone());
         model
@@ -144,6 +224,8 @@ impl ProjectModel {
             state.auto_update_delay_ms = options.auto_reload_delay_ms;
             state.feature_activation = feature_activation;
         });
+        self.discover_workspaces
+            .store(options.discover_workspaces, Ordering::Relaxed);
     }
 
     /// A file was saved: changes of `Cargo.toml` and of the `cargo:rerun-if-changed` inputs of
@@ -172,16 +254,33 @@ impl ProjectModel {
     }
 
     /// Discovers the Cargo projects of the workspace folders and starts syncing them:
-    /// `Cargo.toml` in a folder or, failing that, in its direct subdirectories.
+    /// `Cargo.toml` in a folder and the independent workspaces nested in it or, without
+    /// workspace discovery, `Cargo.toml` in a folder or else in its direct subdirectories.
     pub fn load(&self, roots: &[VfsPath], linked_projects: &[Utf8PathBuf]) {
+        let discover = self.discover_workspaces.load(Ordering::Relaxed);
         let mut manifests: Vec<Utf8PathBuf> = linked_projects.to_vec();
         for root in roots {
             let Some(root) = root.as_local() else {
                 continue;
             };
-            manifests.extend(discover_manifests(root));
+            if discover {
+                manifests.extend(discover_workspaces(root));
+            } else {
+                manifests.extend(discover_manifests(root));
+            }
         }
-        manifests.dedup();
+        let mut seen = FxHashSet::default();
+        manifests.retain(|it| seen.insert(it.clone()));
+        let mut cache = ManifestCache::default();
+        self.requested.lock().extend(
+            manifests
+                .iter()
+                .flat_map(|it| [it.clone(), cache.workspace_root(it)]),
+        );
+        *self.roots.write() = roots
+            .iter()
+            .filter_map(|it| it.as_local().map(ToOwned::to_owned))
+            .collect();
         self.cargo_projects
             .set_content_roots(roots.iter().filter(|it| it.is_local()).cloned().collect());
         if manifests.is_empty() {
@@ -193,7 +292,82 @@ impl ProjectModel {
         }
         tracing::info!("attaching Cargo projects {manifests:?}");
         self.emit(ProjectEvent::Loading);
-        self.cargo_projects.attach_cargo_projects(&manifests);
+        // The projects of the folders load together; every other workspace loads on its own,
+        // so that a slow or failing one doesn't hold back the others.
+        let (primary, nested): (Vec<Utf8PathBuf>, Vec<Utf8PathBuf>) =
+            manifests.into_iter().partition(|manifest| {
+                linked_projects.contains(manifest)
+                    || roots
+                        .iter()
+                        .filter_map(VfsPath::as_local)
+                        .any(|root| manifest.parent() == Some(root))
+            });
+        let projects = self.cargo_projects.all_projects();
+        self.attaching.lock().extend(
+            primary
+                .iter()
+                .chain(&nested)
+                .filter(|manifest| !is_loaded(&projects, manifest))
+                .cloned(),
+        );
+        if !primary.is_empty() {
+            self.cargo_projects.attach_cargo_projects(&primary);
+        }
+        for manifest in &nested {
+            self.cargo_projects.attach_cargo_project(manifest);
+        }
+    }
+
+    /// A file was opened: loads the workspace of its package unless a loaded project already
+    /// contains the package, e.g. for a nested workspace that the workspace of the folder
+    /// doesn't include. Only files in the workspace folders start a project, and never those
+    /// that Cargo or rustup manage.
+    pub fn file_opened(&self, path: &VfsPath) {
+        if !self.discover_workspaces.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(path) = path.as_local() else {
+            return;
+        };
+        let in_roots = self.roots.read().iter().any(|root| {
+            path.strip_prefix(root)
+                .is_ok_and(|relative| !is_managed_location(relative))
+        });
+        if !in_roots || !(path.extension() == Some("rs") || path.file_name() == Some("Cargo.toml"))
+        {
+            return;
+        }
+        let Some(package_manifest) = package_manifest_of(path) else {
+            return;
+        };
+        let Some(package_dir) = package_manifest.parent() else {
+            return;
+        };
+        let workspace_manifest = ManifestCache::default().workspace_root(&package_manifest);
+        if self.requested.lock().contains(&workspace_manifest) {
+            return;
+        }
+        // A package that another workspace depends on through a path is loaded again with
+        // its own workspace, which has the right target and features, unless it has none.
+        let standalone = workspace_manifest == package_manifest;
+        let projects = self.cargo_projects.all_projects();
+        let loaded = projects.iter().any(|project| {
+            project.manifest() == workspace_manifest
+                || project.workspace().is_some_and(|workspace| {
+                    workspace.packages().any(|package| {
+                        package.root_directory() == package_dir
+                            && (standalone || package.origin() == PackageOrigin::Workspace)
+                    })
+                })
+        });
+        if loaded || !self.requested.lock().insert(workspace_manifest.clone()) {
+            return;
+        }
+        tracing::info!("attaching the Cargo project {workspace_manifest} of {path}");
+        self.emit(ProjectEvent::Loading);
+        self.attaching.lock().insert(workspace_manifest.clone());
+        self.cargo_projects
+            .attach_cargo_project(&workspace_manifest);
     }
 
     /// Detaches the projects outside of `roots` and loads the new ones.
@@ -201,6 +375,7 @@ impl ProjectModel {
         for project in self.cargo_projects.all_projects() {
             let manifest = VfsPath::new_local(project.manifest());
             if !roots.iter().any(|root| manifest.starts_with(root)) {
+                self.requested.lock().remove(project.manifest());
                 self.cargo_projects.detach_cargo_project(&project);
             }
         }
@@ -258,6 +433,19 @@ fn is_build_script_input(projects: &[Arc<CargoProject>], path: &VfsPath) -> bool
         })
 }
 
+/// Whether a project loads the workspace or package of `manifest`.
+fn is_loaded(projects: &[Arc<CargoProject>], manifest: &Utf8Path) -> bool {
+    projects.iter().any(|project| {
+        project.manifest() == manifest
+            || project.workspace().is_some_and(|workspace| {
+                workspace.packages().any(|package| {
+                    package.origin() == PackageOrigin::Workspace
+                        && manifest.parent() == Some(package.root_directory().as_path())
+                })
+            })
+    })
+}
+
 fn emit(events: &RwLock<Option<ProjectEventSink>>, event: ProjectEvent) {
     if let Some(sink) = &*events.read() {
         sink(event);
@@ -302,6 +490,7 @@ impl NotificationSink for EventNotificationSink {
 struct PackageIndexer {
     db: Weak<RoverDb>,
     events: Arc<RwLock<Option<ProjectEventSink>>>,
+    attaching: Arc<Mutex<FxHashSet<Utf8PathBuf>>>,
 }
 
 impl CargoEventListener for PackageIndexer {
@@ -384,17 +573,29 @@ impl CargoEventListener for PackageIndexer {
             tracing::error!("failed to index the packages: {error}");
         }
         tracing::info!("indexed {files} files of {} Cargo projects", projects.len());
+        let pending = {
+            let mut attaching = self.attaching.lock();
+            attaching.retain(|manifest| !is_loaded(projects, manifest));
+            attaching.len()
+        };
         emit(
             &self.events,
             ProjectEvent::Loaded {
-                projects: projects.len(),
+                projects: projects
+                    .iter()
+                    .map(|project| ProjectSummary::new(project))
+                    .collect(),
                 files,
+                pending,
             },
         );
         build_open_files_def_maps(&db);
     }
 
     fn on_refresh_finished(&self, status: CargoRefreshStatus) {
+        if status != CargoRefreshStatus::Success {
+            self.attaching.lock().clear();
+        }
         if status == CargoRefreshStatus::Failure {
             emit(
                 &self.events,

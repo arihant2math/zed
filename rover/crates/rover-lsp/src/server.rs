@@ -1434,6 +1434,7 @@ impl Server {
                 edited: false,
             },
         );
+        self.hooks.did_open(&self.db, file_id);
         self.update_document_diagnostics(&document.uri, structure_changed);
         self.update_banners();
     }

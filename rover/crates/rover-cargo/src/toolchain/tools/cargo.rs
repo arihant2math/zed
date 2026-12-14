@@ -1576,7 +1576,34 @@ fn parse_cargo_config(
             }
         })
         .collect();
-    Ok(CargoConfig { build_targets, env })
+    let rustflags = |table: Option<&toml::Value>| -> Option<Vec<String>> {
+        match table?.get("rustflags")? {
+            toml::Value::String(flags) => {
+                Some(flags.split_whitespace().map(str::to_owned).collect())
+            }
+            toml::Value::Array(flags) => Some(
+                flags
+                    .iter()
+                    .filter_map(|it| it.as_str().map(str::to_owned))
+                    .collect(),
+            ),
+            _ => None,
+        }
+    };
+    let build_rustflags = rustflags(tree.get("build")).unwrap_or_default();
+    let target_rustflags = tree
+        .get("target")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flatten()
+        .filter_map(|(target, table)| Some((target.clone(), rustflags(Some(table))?)))
+        .collect();
+    Ok(CargoConfig {
+        build_targets,
+        env,
+        build_rustflags,
+        target_rustflags,
+    })
 }
 
 fn get_build_targets(tree: &toml::Table) -> Vec<String> {
@@ -1986,6 +2013,19 @@ mod tests {
         let config = parse_cargo_config("build.target = \"wasm32\"", Utf8Path::new("/p")).unwrap();
         assert_eq!(config.build_targets, ["wasm32"]);
         assert!(config.env.is_empty());
+
+        let output = r#"
+            build.target = "thumbv8m.main-none-eabihf"
+            build.rustflags = "--cfg host_build"
+            target."thumbv8m.main-none-eabihf".runner = ["probe-rs", "run"]
+            target."thumbv8m.main-none-eabihf".rustflags = ["-C", "target-cpu=cortex-m55"]
+        "#;
+        let config = parse_cargo_config(output, Utf8Path::new("/p")).unwrap();
+        assert_eq!(config.build_rustflags, ["--cfg", "host_build"]);
+        assert_eq!(
+            config.target_rustflags["thumbv8m.main-none-eabihf"],
+            ["-C", "target-cpu=cortex-m55"]
+        );
 
         assert!(parse_cargo_config("[", Utf8Path::new("/p")).is_err());
         assert!(parse_cargo_config("env.FOO = { force = true }", Utf8Path::new("/p")).is_err());

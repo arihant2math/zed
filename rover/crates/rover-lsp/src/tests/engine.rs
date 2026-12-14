@@ -33,7 +33,7 @@ fn session() -> MutexGuard<'static, Session> {
     session
 }
 
-fn copy_dir(from: &Path, to: &Path) {
+pub(super) fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
@@ -186,7 +186,7 @@ impl Session {
 }
 
 /// The position of the first `needle` in `text`, moved by `shift` characters.
-fn position_of(text: &str, needle: &str, shift: usize) -> Value {
+pub(super) fn position_of(text: &str, needle: &str, shift: usize) -> Value {
     let offset = text.find(needle).unwrap_or_else(|| panic!("no `{needle}`")) + shift;
     let line = text[..offset].matches('\n').count();
     let line_start = text[..offset].rfind('\n').map_or(0, |it| it + 1);
@@ -198,7 +198,7 @@ fn line_of(text: &str, needle: &str) -> u64 {
     position_of(text, needle, 0)["line"].as_u64().unwrap()
 }
 
-fn at(uri: &str, text: &str, needle: &str, shift: usize) -> Value {
+pub(super) fn at(uri: &str, text: &str, needle: &str, shift: usize) -> Value {
     json!({ "textDocument": { "uri": uri }, "position": position_of(text, needle, shift) })
 }
 
@@ -246,7 +246,7 @@ fn messages(diagnostics: &Value) -> Vec<String> {
         .collect()
 }
 
-fn find<'a>(items: &'a Value, key: &str, value: &str) -> &'a Value {
+pub(super) fn find<'a>(items: &'a Value, key: &str, value: &str) -> &'a Value {
     items
         .as_array()
         .unwrap_or_else(|| panic!("not an array: {items}"))

@@ -2133,3 +2133,113 @@ cd rover/tools/qa/repro/u3 && python3 ../../repro.py --binary $CARGO_TARGET_DIR/
 Install the pinned toolchains first (`rustup toolchain install 1.94 1.99.1 nightly --profile minimal -c rust-src`, plus the
 `thumbv7em-none-eabi(hf)`, `thumbv8m.main-none-eabihf` and `aarch64-unknown-none-softfloat` targets), otherwise rover loads
 nothing for those projects (U3F04). The plans sample the owner's code; keep them and the raw runs outside the repository.
+
+# User report: nested embedded workspace
+
+**Report.** The project owner opened a private embedded repository (macOS, release build) and got no completion, hover, goto or
+diagnostics in the firmware crates. The repository root is a Cargo workspace (host-side protocol crates and sensor drivers).
+Nested inside it, and not a member of it, are independent workspaces: `e5/m55-he` (members `hal`, `he-daemon`, `pac`;
+edition 2024, resolver 3) with `.cargo/config.toml` setting `build.target = "thumbv8m.main-none-eabihf"` (no_std, cortex-m,
+embassy, a 7.4 MB generated PAC, `build.rs` + `memory.x`), `e5/a32` (host), and `mcu` (a package with an empty `[workspace]`,
+the same target, target rustflags, `[env]` and a `rust-toolchain.toml`). Zed's log showed one loaded Cargo project.
+
+## Findings
+
+1. **Discovery.** `ProjectModel::load` only attached `Cargo.toml` of a workspace folder (or of its direct subdirectories when the
+   folder had none), and nothing ever attached a project for an opened file outside the loaded ones. The nested workspaces were
+   never loaded: their files belonged to no crate, so every feature returned nothing. rust-analyzer behaves the same way here
+   (same session: no completion, hover or goto, no diagnostics published for the nested files).
+2. **A failing workspace looked like success.** In the copy we received, `cargo metadata` of the root workspace fails
+   (`library target names cannot contain hyphens` in one member; every toolchain from 1.90 to 1.100 rejects it). The server still
+   reported `Loaded 1 Cargo project(s), 0 files` with health `ok`, and the reason was nowhere.
+3. **All projects of a sync wait for the slowest.** The projects attached together are synced one after the other and published
+   at the end; `mcu` fetches a git dependency (96 s here), which would have held back the firmware workspace.
+4. **Target config** was mostly handled already (ported from intellij-rust): `cargo config get` gives `build.target` and `[env]`,
+   `cargo metadata --filter-platform <target>`, and `cargo rustc -- --print cfg` honours the target and its rustflags. The fallback
+   for when `cargo rustc` fails (older Cargo, several targets) used host cfgs except for `.json` targets.
+5. **The full stdlib for bare-metal targets.** Every package got `std`, `proc_macro` and `test` as implicit dependencies.
+   `#![no_std]` keeps `std` out of the extern prelude, but `extern crate std;` resolved and the std crates were analysed for a
+   target that has none.
+6. **False positive:** `use panic_halt as _;` was reported as an unused import. rustc doesn't report `use <extern crate> as _`
+   (it links the crate), only underscore imports of other items.
+
+## Changes
+
+- `rover-cargo/src/project/model/workspace_discovery.rs`: Cargo's workspace-root lookup without running Cargo (`[workspace]`,
+  `package.workspace`, the closest ancestor `[workspace]` whose `exclude` doesn't exclude the package), and
+  `discover_workspaces(root)`: the folder's manifest plus the roots of independent workspaces and standalone packages below it
+  (depth ≤ 4, ≤ 20,000 entries, skipping hidden directories, `target`, `node_modules`). Packages Cargo would put into an
+  enclosing workspace are not separate projects.
+- `ProjectModel` (`rover-lsp/src/engine/project.rs`): loads the folder's projects as one batch and every nested workspace on its
+  own, so a slow or failing one doesn't hold back the others; on `didOpen` (new `EngineHooks::did_open`), loads the workspace of
+  the file's package unless a loaded project contains the package. Only files inside a workspace folder start a project, and
+  never files in the Cargo registry, git checkouts, the sysroot or a `target/` below the folder: a project outside the folders
+  would be detached again by the next `didChangeWorkspaceFolders` anyway. New option `cargo.discoverWorkspaces` (default
+  `true`) turns both off.
+- serverStatus reports every project: `Loaded 4 Cargo project(s), 6588 files: sensortag-v2 failed: Failed to run Cargo: library
+  target names cannot contain hyphens: alif-proto; a32 (1 member); m55-he (thumbv8m.main-none-eabihf, 3 members); mcu
+  (thumbv8m.main-none-eabihf, 1 member)`, health `warning` when one failed, not quiescent while more are loading
+  (`…, loading 2 more`). The failure reason now carries Cargo's root cause (also shown in the Cargo projects view).
+- cfg fallback: `rustc --print cfg --target <build.target>` with the cfg-affecting flags (`--cfg`, `-C target-cpu`,
+  `-C target-feature`) of `CARGO_ENCODED_RUSTFLAGS` / `RUSTFLAGS` / `target.<triple>.rustflags` / `build.rustflags`
+  (`CargoConfig` keeps the rustflags of `cargo config get`).
+- Bare-metal targets (`target_os = "none"`): packages compiled for the target (members and their normal/dev dependencies, not
+  proc macros or build dependencies) get only `core` and `alloc` from the stdlib; `std`, `proc_macro` and `test` stay available to
+  their build scripts, and proc macros and build dependencies keep the whole stdlib. `extern crate std;` is now E0463 like rustc.
+- `RsUnusedImportInspection`: `use <crate> as _` / `use ::<crate> as _` of a crate root is used.
+- `tools/qa/repro.py`: `--at FILE:LINE:COL` probes (no edits of private code), `--quiescent`, `--settle`, `--status`; they combine
+  with `--strict` (probe failures and missing `--expect`ed labels count as failures).
+
+**Second attempt.** The first version also attached the workspace of files opened outside the workspace folders. In the shared
+engine test session, `analyzes_cargo_manifests` opens a stray `Cargo.toml` next to the fixture; attaching it started a sync
+that the next feature toggles queued behind, so `enables_default_features_and_resets_toggled_ones` and the two cfg-disabled-code
+tests read stale project state (reproducible with `--test-threads=1 analyzes_cargo_manifests enables_default_features
+reports_no_errors_in_cfg`). Discovery on open is now limited to the workspace folders, and the nested-workspace test opens a
+package outside the folder and checks that it isn't loaded.
+
+## Verification on the user's project (private copy, not in the repo)
+
+Scripted LSP session (`repro.py`) on the repository root, then on `e5/m55-he` as the root:
+
+| | before | after |
+|---|---|---|
+| projects loaded from the root | 1 (failed, reported as `ok`, 0 files) | 4, firmware usable after 3.2 s, all after 7.4 s; the failing root reported with its cause |
+| `he-daemon/src/main.rs` diagnostics | none (file in no crate) | 0, like `cargo check` (thumbv8m) |
+| completion / hover / goto `hal::init`, `Se::new`, `se.process_toc_entry` | empty | correct items, signature + docs, `hal/src/*.rs` |
+| `#[embassy_executor::main]` | — | resolves to `main_cortex_m` (the `platform-cortex-m` feature) |
+| `hal/src/{lib,gpio,uart,se,i2c,spi,pinmux,time_driver}.rs` | none | no errors or warnings; weak warnings / hints only (unsafe call hints, impl member order, elidable lifetimes) |
+| PAC items (`pac::CLKCTL_PER_SLV`, `crate::pac::LPGPIO`), `cortex_m::interrupt::InterruptNumber`, `crate::interrupt` (macro-generated module) | — | hover and goto into `pac/src/lib.rs` / the registry |
+| `he-daemon/build.rs` (`std::env::var_os`) | — | resolves into std (build scripts keep the stdlib) |
+| `e5/m55-he` opened directly | worked, but `use panic_halt as _` was a false "unused import" | 1 project `m55-he (thumbv8m.main-none-eabihf, 3 members)`, 0 diagnostics |
+| rust-analyzer, root opened | — | no diagnostics published, no completion / hover / goto in the nested workspace |
+
+Root workspace files, on a private copy with the one invalid manifest fixed: `drivers/bma400`, `crates/pipeline`, `crates/profile` have
+no diagnostics; `crates/alif-proto` reports `Unresolved reference: String`, the same error `cargo check` reports (E0425).
+
+Rerun of the second attempt (release build, same session; `repro.py --quiescent --status --at …`): from the repository root,
+4 projects (root failed with its cause, `a32`, `m55-he` and `mcu` for thumbv8m) quiescent after 9.7 s; `he-daemon/src/main.rs`
+and `hal/src/{lib,gpio,se,uart,time_driver}.rs` have no errors or warnings, `he-daemon/build.rs` none either; completion, hover and
+goto work on HAL functions, methods and types, on PAC peripherals and modules, on `cortex_m` and `core` items and on
+`#[embassy_executor::main]`; the `mcu` firmware sources and `e5/a32` have no errors. `cargo check` in `e5/m55-he` and `mcu`
+(thumbv8m) is clean too. With `e5/m55-he` as the folder: 1 project, quiescent after 1.7 s, same results.
+
+Synthetic regression tests (no user code): `rover-lsp/testdata/nested_embedded` (a root workspace, a nested firmware workspace
+with `build.target = "thumbv8m.main-none-eabihf"`, target rustflags with `--cfg` and `-C target-cpu`, `[env]`, three no_std crates;
+a broken nested workspace; a workspace too deep for the up-front search) driven by `tests::nested_workspaces` through the real
+engine (the repository as the folder, with a package outside it that must not load, and the firmware workspace as the folder), plus unit tests of the discovery, the rustflags/cfg, the bare-metal stdlib dependencies, Cargo's error causes, and
+`unused_import_tests` in rover-tests. serde (`test_suite/no_std`) and ripgrep (`fuzz`) now also load their nested workspaces
+(+3 s each until quiescent).
+
+## Known limitations
+
+- Packages shared by workspaces with different targets (the stdlib, or crates.io crates used by host and firmware workspaces)
+  are one crate per root module file, as in intellij-rust, so they get the cfgs of the first project that loads them (the
+  folder's own project first). Package-local cfgs from build scripts are per package and unaffected.
+- The 7.4 MB generated PAC file takes 83 s to get its first diagnostics, 11,606 "Unnecessary cast" weak warnings, although its
+  manifest allows all clippy lints (`[lints.clippy]` isn't read yet).
+- Host crates with `#![cfg_attr(not(test), no_std)]` get a false `Unresolved reference: std` in their `#[cfg(test)]` modules
+  (one root-workspace crate here). `cfg(test)` is unknown for workspace crates, so the `cfg_attr` applies `no_std` while the test
+  module stays enabled. Pre-existing and unrelated to the target config; fix in `stdlib_attributes`
+  (`rover-core/src/resolve/name_resolution.rs`) and `file_stdlib_attributes` (`resolve2/facade_build_def_map.rs`) by honouring
+  `no_std` only when its `cfg_attr` condition is true.
+- Running Cargo in `mcu/` lets rustup install the components of its `rust-toolchain.toml`; this happens with Cargo itself too.

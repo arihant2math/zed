@@ -119,6 +119,8 @@ case "$*" in
     if [ "$RUSTC_BOOTSTRAP" = 1 ]; then echo bootstrap; fi ;;
 "--print target-list")
     printf 'x86_64-unknown-linux-gnu\nwasm32-unknown-unknown\n' ;;
+"--print cfg --target thumbv7em-none-eabihf -Z unstable-options --cfg board -C target-cpu=cortex-m7")
+    printf 'target_os="none"\ntarget_arch="arm"\nboard\n' ;;
 *)
     exit 1 ;;
 esac

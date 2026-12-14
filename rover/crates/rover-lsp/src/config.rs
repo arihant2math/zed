@@ -176,6 +176,9 @@ pub struct CargoOptions {
     /// How long a `Cargo.toml` must stay unchanged before the projects are reloaded.
     pub auto_reload_delay_ms: u64,
     pub features: CargoFeaturesOption,
+    /// Loads the independent workspaces nested in the workspace folders, and the workspace of
+    /// an opened file that no loaded project contains.
+    pub discover_workspaces: bool,
 }
 
 impl Default for CargoOptions {
@@ -184,6 +187,7 @@ impl Default for CargoOptions {
             auto_reload: true,
             auto_reload_delay_ms: DEFAULT_AUTO_UPDATE_DELAY_MS,
             features: CargoFeaturesOption::default(),
+            discover_workspaces: true,
         }
     }
 }
@@ -336,6 +340,13 @@ pub fn schema() -> Value {
                                 "default": "default",
                                 "description": "The Cargo features of workspace members that are enabled initially: the `default` features like Cargo, or all features.",
                             }),
+                        ),
+                        (
+                            "discoverWorkspaces",
+                            boolean(
+                                true,
+                                "Loads the independent Cargo workspaces nested in the workspace folders (e.g. firmware next to host tools), and the workspace of an opened file that no loaded project contains.",
+                            ),
                         ),
                     ],
                     "Loading of Cargo projects.",
