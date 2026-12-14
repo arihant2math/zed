@@ -11,6 +11,8 @@ mod editing;
 mod generate;
 mod notifications;
 mod refactoring;
+#[cfg(test)]
+mod server_tests;
 mod ssr;
 
 pub use cargo::*;

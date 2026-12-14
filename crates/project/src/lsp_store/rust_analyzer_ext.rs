@@ -24,6 +24,8 @@ enum ServerStatus {}
 struct ServerStatusParams {
     pub health: ServerHealth,
     pub message: Option<String>,
+    #[serde(default)]
+    pub quiescent: bool,
 }
 
 impl lsp::notification::Notification for ServerStatus {
@@ -62,6 +64,12 @@ pub fn register_notifications(lsp_store: WeakEntity<LspStore>, language_server: 
                         proto::ServerHealth::Error
                     }
                 };
+                let message = rover_ext::displayed_status_message(
+                    &name,
+                    &params.health,
+                    params.quiescent,
+                    message,
+                );
 
                 lsp_store
                     .update(cx, |_, cx| {

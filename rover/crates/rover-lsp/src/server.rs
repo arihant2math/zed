@@ -2,7 +2,7 @@
 //!
 //! The main loop owns the database and applies every document change to it. Requests run on a
 //! bounded worker pool, each with its own [`DbSnapshot`](rover_db::DbSnapshot). A change cancels
-//! the snapshots of all running requests, which then answer with `RequestCancelled`; requests
+//! the snapshots of all running requests, which then answer with `ContentModified`; requests
 //! that start after a change they were not sent for are cancelled the same way.
 //!
 //! Requests whose engine actions edit the database while computing their result (code action
@@ -1613,7 +1613,7 @@ impl Server {
                 });
             };
             let report = |error: ResponseError| {
-                if error.code == error_code::REQUEST_CANCELLED {
+                if error.code == error_code::CONTENT_MODIFIED {
                     tracing::debug!("the diagnostics of {uri} were cancelled")
                 } else {
                     tracing::error!("failed to compute diagnostics of {uri}: {}", error.message)
@@ -1644,7 +1644,7 @@ impl Server {
                 match partial {
                     Ok(Some(diagnostics)) => send(diagnostics, true),
                     Ok(None) => {}
-                    Err(error) if error.code == error_code::REQUEST_CANCELLED => {
+                    Err(error) if error.code == error_code::CONTENT_MODIFIED => {
                         return report(error);
                     }
                     Err(error) => report(error),
@@ -1847,9 +1847,11 @@ fn to_value(value: impl Serialize) -> Value {
     serde_json::to_value(value).expect("LSP results serialize to JSON")
 }
 
+/// The error of a request a change made obsolete: `ContentModified`, which clients drop
+/// silently or retry, unlike the `RequestCancelled` they only expect for their own cancellations.
 fn cancelled_error() -> ResponseError {
     ResponseError {
-        code: error_code::REQUEST_CANCELLED,
+        code: error_code::CONTENT_MODIFIED,
         message: "the request was cancelled by a change".to_owned(),
         data: None,
     }

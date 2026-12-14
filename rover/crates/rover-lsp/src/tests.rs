@@ -1083,7 +1083,7 @@ fn did_change_cancels_running_requests() {
         }),
     );
     let response = client.response(&id);
-    assert_eq!(response.error.unwrap().code, error_code::REQUEST_CANCELLED);
+    assert_eq!(response.error.unwrap().code, error_code::CONTENT_MODIFIED);
 
     assert_eq!(client.diagnostics(MAIN_RS, 2).as_array().unwrap().len(), 1);
     assert_eq!(client.text(MAIN_RS), "fn main() { bad }");

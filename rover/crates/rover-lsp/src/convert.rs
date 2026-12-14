@@ -498,6 +498,11 @@ pub(crate) fn inlay_hint(
 ) -> anyhow::Result<lsp::InlayHint> {
     let mut parts = Vec::new();
     inlay_hint_parts(db, &hint.presentation, None, None, &mut parts)?;
+    // The padding of an IntelliJ hint is a few pixels of inset, a whole space in LSP clients: a
+    // hint like `: i32` attaches to the binding before it, as in `let x: i32`.
+    let attaches_to_preceding_text = parts
+        .first()
+        .is_some_and(|(value, _, _)| value.starts_with(':'));
     let label = if parts
         .iter()
         .all(|(_, tooltip, location)| tooltip.is_none() && location.is_none())
@@ -527,7 +532,7 @@ pub(crate) fn inlay_hint(
         kind,
         text_edits: None,
         tooltip: None,
-        padding_left: Some(hint.padding_left),
+        padding_left: Some(hint.padding_left && !attaches_to_preceding_text),
         padding_right: Some(hint.padding_right),
         data: None,
     })

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+
+# Builds the release `rover-lsp` and runs the Zed-side Rover tests against it: the adapter unit
+# tests, the end-to-end tests in `crates/languages/src/rover_e2e.rs`, which drive the real server
+# through Zed's project, buffer and LSP plumbing, and the check of the `rover/*` models of
+# `crates/rover_ui` against the real server (`crates/rover_ui/src/protocol/server_tests.rs`).
+#
+# Usage: script/rover-e2e [extra `cargo test` arguments]
+# Set ROVER_LSP_PATH to test an existing binary instead of building one.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cargo="${CARGO:-cargo}"
+
+if [[ -z "${ROVER_LSP_PATH:-}" ]]; then
+    echo "Building rover-lsp (release)..." >&2
+    (cd "$root/rover" && "$cargo" build --release --package rover-lsp)
+    target_dir="$(cd "$root/rover" && "$cargo" metadata --format-version 1 --no-deps |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+    ROVER_LSP_PATH="$target_dir/release/rover-lsp"
+fi
+
+if [[ ! -x "$ROVER_LSP_PATH" ]]; then
+    echo "rover-lsp is not executable: $ROVER_LSP_PATH" >&2
+    exit 1
+fi
+export ROVER_LSP_PATH
+echo "Using $("$ROVER_LSP_PATH" --version) at $ROVER_LSP_PATH" >&2
+
+log="$(mktemp -t rover-e2e.XXXXXX)"
+trap 'rm -f "$log"' EXIT
+
+cd "$root"
+"$cargo" test --package languages --lib rover "$@" -- --show-output 2>&1 | tee "$log"
+"$cargo" test --package rover_ui --lib protocol::server_tests "$@" -- --show-output 2>&1 | tee -a "$log"
+
+# Guard against the end-to-end tests being filtered out or skipped silently.
+if grep -q "skipping the rover-lsp" "$log"; then
+    echo "the end-to-end tests were skipped" >&2
+    exit 1
+fi
+for test in \
+    rover_e2e::test_rover_lsp_end_to_end \
+    rover_e2e::test_rover_lsp_binary_discovery \
+    protocol::server_tests::rover_requests_match_the_real_server; do
+    if ! grep -q "^test $test ... ok$" "$log"; then
+        echo "$test did not pass" >&2
+        exit 1
+    fi
+done
+echo "rover-e2e: all end-to-end tests passed" >&2

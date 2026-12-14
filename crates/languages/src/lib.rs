@@ -28,6 +28,8 @@ mod npm;
 mod package_json;
 mod python;
 mod rover;
+#[cfg(test)]
+mod rover_e2e;
 mod rust;
 mod tailwind;
 mod tailwindcss;

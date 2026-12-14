@@ -1,0 +1,305 @@
+#!/usr/bin/env bash
+
+# GUI smoke test of the Zed fork with the real rover-lsp on a headless Linux box.
+#
+# Builds release `zed` and `rover-lsp`, starts Zed under Xvfb with Mesa's lavapipe Vulkan driver
+# on a small Cargo fixture with isolated config and data directories, drives it with xdotool,
+# takes screenshots of the editor with diagnostics and with a completion menu, and checks Zed's
+# log: the Rover adapter must start rover-lsp (and not rust-analyzer) without errors.
+#
+# Usage: script/rover-gui-smoke [--install-deps] [--no-build] [--out DIR]
+#
+# Environment:
+#   ZED_BINARY       use this zed binary instead of building one
+#   ROVER_LSP_PATH   use this rover-lsp binary instead of building one
+#   ROVER_GUI_KEEP   keep the scratch directory (fixture, config, logs)
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cargo="${CARGO:-cargo}"
+out="$root/target/rover-gui-smoke"
+build=1
+install_deps=0
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --install-deps) install_deps=1 ;;
+        --no-build) build=0 ;;
+        --out) out="$2"; shift ;;
+        -h|--help) sed -n '3,16p' "$0"; exit 0 ;;
+        *) echo "unknown argument: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+packages=(xvfb xdotool x11-apps x11-utils imagemagick mesa-vulkan-drivers libvulkan1)
+if [[ $install_deps == 1 ]]; then
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+fi
+for tool in Xvfb xdotool xwd convert; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "$tool is missing; run with --install-deps or install: ${packages[*]}" >&2
+        exit 1
+    fi
+done
+lavapipe_icd="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n1 || true)"
+if [[ -z "$lavapipe_icd" ]]; then
+    echo "Mesa's lavapipe Vulkan driver is missing; install mesa-vulkan-drivers" >&2
+    exit 1
+fi
+
+target_dir() {
+    (cd "$1" && "$cargo" metadata --format-version 1 --no-deps |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+}
+
+if [[ -z "${ROVER_LSP_PATH:-}" ]]; then
+    if [[ $build == 1 ]]; then
+        (cd "$root/rover" && "$cargo" build --release --package rover-lsp)
+    fi
+    ROVER_LSP_PATH="$(target_dir "$root/rover")/release/rover-lsp"
+fi
+if [[ -z "${ZED_BINARY:-}" ]]; then
+    if [[ $build == 1 ]]; then
+        (cd "$root" && "$cargo" build --release --package zed)
+    fi
+    ZED_BINARY="$(target_dir "$root")/release/zed"
+fi
+for binary in "$ROVER_LSP_PATH" "$ZED_BINARY"; do
+    [[ -x "$binary" ]] || { echo "not executable: $binary" >&2; exit 1; }
+done
+
+scratch="$(mktemp -d -t rover-gui-smoke.XXXXXX)"
+xvfb_pid=""
+zed_pid=""
+cleanup() {
+    [[ -n "$zed_pid" ]] && kill -TERM -- "-$zed_pid" 2>/dev/null || true
+    [[ -n "$xvfb_pid" ]] && kill "$xvfb_pid" 2>/dev/null || true
+    if [[ -n "${ROVER_GUI_KEEP:-}" ]]; then
+        echo "kept $scratch" >&2
+    else
+        rm -rf "$scratch"
+    fi
+}
+trap cleanup EXIT
+
+fail() {
+    echo "rover-gui-smoke: FAILED: $*" >&2
+    [[ -f "$scratch/home/data/zed/logs/Zed.log" ]] && cp "$scratch/home/data/zed/logs/Zed.log" "$out/Zed.log"
+    exit 1
+}
+
+# The fixture: the same Cargo project as the end-to-end tests in crates/languages/src/rover_e2e.rs.
+project="$scratch/rover_e2e"
+mkdir -p "$project/src"
+cat > "$project/Cargo.toml" <<'EOF'
+[package]
+name = "rover_e2e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+EOF
+cat > "$project/src/main.rs" <<'EOF'
+mod shapes;
+
+use shapes::Circle;
+
+fn main() {
+    let circle = Circle::new(2.0);
+    let area = circle.area();
+    let label = "héllo 🦀"; let doubled = area * 2.0;
+    println!("{label} {doubled}");
+    let mismatch: i32 = "text";
+    let unused = 1;
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn it_works() {}
+}
+EOF
+cat > "$project/src/shapes.rs" <<'EOF'
+pub struct Circle {
+    pub radius: f64,
+}
+
+impl Circle {
+    pub fn new(radius: f64) -> Circle {
+        Circle { radius }
+    }
+
+    pub fn area(&self) -> f64 {
+        3.14 * self.radius * self.radius
+    }
+}
+EOF
+
+home="$scratch/home"
+mkdir -p "$home/config/zed" "$home/data" "$home/state" "$home/cache"
+cat > "$home/config/zed/settings.json" <<'EOF'
+{
+  "auto_update": false,
+  "disable_ai": true,
+  "telemetry": { "diagnostics": false, "metrics": false },
+  "session": { "trust_all_worktrees": true, "restore_unsaved_buffers": false },
+  "restore_on_startup": "empty_tab",
+  "diagnostics": { "inline": { "enabled": true } },
+  "inlay_hints": { "enabled": true },
+  "buffer_font_size": 15,
+  "ui_font_size": 15
+}
+EOF
+
+mkdir -p "$out"
+rm -f "$out"/*.png "$out/Zed.log"
+
+display=90
+while [[ -e "/tmp/.X11-unix/X$display" || -e "/tmp/.X$display-lock" ]]; do
+    display=$((display + 1))
+done
+Xvfb ":$display" -screen 0 1600x1000x24 -nolisten tcp >"$scratch/xvfb.log" 2>&1 &
+xvfb_pid=$!
+for _ in $(seq 50); do
+    [[ -e "/tmp/.X11-unix/X$display" ]] && break
+    sleep 0.1
+done
+[[ -e "/tmp/.X11-unix/X$display" ]] || fail "Xvfb did not start: $(cat "$scratch/xvfb.log")"
+export DISPLAY=":$display"
+echo "Xvfb running on $DISPLAY" >&2
+
+screenshot() {
+    xwd -root -silent | convert xwd:- "$out/$1.png"
+    echo "screenshot: $out/$1.png" >&2
+}
+
+setsid env \
+    XDG_CONFIG_HOME="$home/config" \
+    XDG_DATA_HOME="$home/data" \
+    XDG_STATE_HOME="$home/state" \
+    XDG_CACHE_HOME="$home/cache" \
+    VK_ICD_FILENAMES="$lavapipe_icd" \
+    ZED_ALLOW_EMULATED_GPU=1 \
+    ROVER_LSP_PATH="$ROVER_LSP_PATH" \
+    RUST_LOG="${RUST_LOG:-info}" \
+    "$ZED_BINARY" "$project" "$project/src/main.rs" \
+    >"$scratch/zed.stdout" 2>&1 &
+zed_pid=$!
+log="$home/data/zed/logs/Zed.log"
+
+wait_for() {
+    local what="$1" seconds="$2"
+    shift 2
+    for _ in $(seq $((seconds * 2))); do
+        "$@" && return 0
+        kill -0 "$zed_pid" 2>/dev/null || fail "zed exited while waiting for $what: $(tail -n 20 "$scratch/zed.stdout")"
+        sleep 0.5
+    done
+    fail "timed out waiting for $what"
+}
+
+window=""
+find_window() { window="$(xdotool search --onlyvisible --name 'main.rs' 2>/dev/null | head -n1)" && [[ -n "$window" ]]; }
+wait_for "the Zed window" 60 find_window
+xdotool windowmove "$window" 0 0 windowsize "$window" 1600 1000 windowactivate --sync "$window" 2>/dev/null ||
+    xdotool windowfocus --sync "$window"
+
+rover_started() { grep -q "starting language server process. binary path: \"$ROVER_LSP_PATH\"" "$log" 2>/dev/null; }
+wait_for "Zed to start rover-lsp" 60 rover_started
+rover_running() { pgrep -f -- "^$ROVER_LSP_PATH" >/dev/null; }
+wait_for "the rover-lsp process" 30 rover_running
+echo "rover-lsp started: $(pgrep -af -- "^$ROVER_LSP_PATH" | head -n1)" >&2
+
+# rover-lsp loads the Cargo project, publishes diagnostics and Zed renders them inline.
+sleep 12
+screenshot diagnostics
+
+# A completion menu after typing `circle.` on a new line.
+xdotool key --window "$window" ctrl+g
+sleep 1
+xdotool type --delay 50 "11"
+xdotool key Return
+sleep 1
+xdotool key End Return
+xdotool type --delay 80 "let r = circle."
+sleep 5
+screenshot completion
+
+# Accept the first item; the server's diagnostics follow the edit.
+xdotool key Return
+sleep 6
+screenshot completion-applied
+
+# Hover over `doubled`, after the crab emoji (UTF-16 positions).
+xdotool key Escape ctrl+g
+sleep 1
+xdotool type --delay 50 "8:36"
+xdotool key Return
+sleep 1
+xdotool key --window "$window" ctrl+k ctrl+i
+sleep 4
+screenshot hover
+
+# Rover's own UI (crates/rover_ui), backed by rover/* requests.
+xdotool key Escape ctrl+g
+sleep 1
+xdotool type --delay 50 "7:22"
+xdotool key Return
+sleep 1
+xdotool key ctrl+alt+shift+y
+sleep 4
+screenshot expression-type
+
+xdotool key Escape ctrl+g
+sleep 1
+xdotool type --delay 50 "9:6"
+xdotool key Return
+sleep 1
+xdotool key ctrl+alt+shift+m
+sleep 5
+screenshot macro-expansion
+
+xdotool key Escape ctrl+shift+p
+sleep 2
+xdotool type --delay 50 "rover: toggle cargo panel"
+sleep 2
+xdotool key Return
+sleep 5
+screenshot cargo-panel
+
+kill -TERM -- "-$zed_pid" 2>/dev/null || true
+wait "$zed_pid" 2>/dev/null || true
+zed_pid=""
+cp "$log" "$out/Zed.log"
+
+if ! grep -q "found user-installed language server for rover. path: \"$ROVER_LSP_PATH\"" "$log"; then
+    fail "the Rover adapter did not discover rover-lsp through ROVER_LSP_PATH"
+fi
+echo "--- language servers Zed started ---" >&2
+grep "starting language server process" "$log" >&2 || true
+if grep "starting language server process" "$log" | grep -q "rust-analyzer"; then
+    fail "Zed started rust-analyzer next to rover-lsp"
+fi
+
+# Errors caused by the sandbox rather than by Zed or Rover: no mouse device under Xvfb and no
+# network access to model providers or the extension registry.
+environment_errors='Found no xinput mouse pointers|language_models/src/provider|connection refused|Connection refused|dns error|error sending request for url'
+errors="$(grep -E '^[0-9TZ:+-]+ ERROR' "$log" | grep -Ev "$environment_errors" || true)"
+ignored="$(grep -E '^[0-9TZ:+-]+ ERROR' "$log" | grep -E "$environment_errors" || true)"
+if [[ -n "$ignored" ]]; then
+    echo "--- ignored environment errors ---" >&2
+    echo "$ignored" >&2
+fi
+if [[ -n "$errors" ]]; then
+    echo "--- errors ---" >&2
+    echo "$errors" >&2
+    fail "Zed logged errors"
+fi
+if grep -q "sent unhandled notification" "$log"; then
+    grep -A3 "sent unhandled notification" "$log" >&2
+    fail "rover-lsp sent notifications Zed does not handle"
+fi
+
+echo "rover-gui-smoke: OK; screenshots and Zed.log in $out" >&2

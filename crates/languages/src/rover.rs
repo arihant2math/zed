@@ -12,8 +12,8 @@ use collections::{HashMap, HashSet};
 use futures::lock::OwnedMutexGuard;
 use gpui::{App, AppContext as _, AsyncApp};
 use language::{
-    ClientCommand, CodeLabel, DynLspInstaller as _, Language, LanguageName, LanguageServerName,
-    LspAdapter, LspAdapterDelegate, LspInstaller, Symbol, Toolchain,
+    ClientCommand, CodeLabel, CodeLabelExt as _, DynLspInstaller as _, Language, LanguageName,
+    LanguageServerName, LspAdapter, LspAdapterDelegate, LspInstaller, Symbol, Toolchain,
 };
 use lsp::{InitializeParams, LanguageServerBinary, LanguageServerBinaryOptions, LanguageServerId};
 use project::project_settings::ProjectSettings;
@@ -111,6 +111,66 @@ fn url_argument(arguments: &[Value]) -> Option<String> {
         Value::Object(object) => object.get("url")?.as_str().map(str::to_owned),
         _ => None,
     }
+}
+
+/// Reshapes a `rover-lsp` completion item into what [`RustLspAdapter`] expects from
+/// rust-analyzer, returning the text to show after its label.
+///
+/// `rover-lsp` follows the LSP meaning of `labelDetails`: `detail` is shown right after the label
+/// (`(&self)`, `(self) of Into<_>`, ` { ... } (std::collections::HashMap)`) and `description` is
+/// the type. rust-analyzer puts the whole function signature (`fn(&self) -> f64`) in
+/// `description` and import hints in `detail`, which the Rust adapter wraps in parentheses.
+fn rust_analyzer_shaped(completion: &lsp::CompletionItem) -> (lsp::CompletionItem, Option<String>) {
+    let mut completion = completion.clone();
+    let Some(label_details) = completion.label_details.as_mut() else {
+        return (completion, None);
+    };
+    let Some(tail) = label_details.detail.take().filter(|tail| !tail.is_empty()) else {
+        return (completion, None);
+    };
+    let is_function = matches!(
+        completion.kind,
+        Some(lsp::CompletionItemKind::FUNCTION | lsp::CompletionItemKind::METHOD)
+    );
+    let Some(parameters_end) = is_function.then(|| closing_parenthesis(&tail)).flatten() else {
+        return (completion, Some(tail));
+    };
+    let (parameters, rest) = tail.split_at(parameters_end + 1);
+    let mut signature = format!("fn{parameters}");
+    if let Some(return_type) = label_details
+        .description
+        .as_deref()
+        .or(completion.detail.as_deref())
+        .map(str::trim)
+        .filter(|return_type| !return_type.is_empty() && *return_type != "()")
+    {
+        signature.push_str(" -> ");
+        signature.push_str(return_type);
+    }
+    label_details.description = Some(signature.clone());
+    completion.detail = Some(signature);
+    (completion, (!rest.is_empty()).then(|| rest.to_owned()))
+}
+
+/// The byte index of the parenthesis closing the one `text` starts with.
+fn closing_parenthesis(text: &str) -> Option<usize> {
+    if !text.starts_with('(') {
+        return None;
+    }
+    let mut depth = 0usize;
+    for (index, char) in text.char_indices() {
+        match char {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 impl LspInstaller for RoverLspAdapter {
@@ -220,9 +280,18 @@ impl LspAdapter for RoverLspAdapter {
         if language.name().as_ref() != "Rust" {
             return None;
         }
-        RustLspAdapter
-            .label_for_completion(completion, language)
+        let (completion, tail) = rust_analyzer_shaped(completion);
+        let mut label = match RustLspAdapter
+            .label_for_completion(&completion, language)
             .await
+        {
+            Some(label) => label,
+            None => CodeLabel::fallback_for_completion(&completion, Some(language)),
+        };
+        if let Some(tail) = tail {
+            label.text.push_str(&tail);
+        }
+        Some(label)
     }
 
     async fn label_for_symbol(
@@ -646,6 +715,91 @@ mod tests {
         let (found, tried) = discover(&["/env/broken"], None, &[]);
         assert_eq!(found, None);
         assert_eq!(tried, [PathBuf::from("/env/broken")]);
+    }
+
+    #[gpui::test]
+    async fn test_rover_completion_labels(cx: &mut TestAppContext) {
+        let rust = crate::language("rust", tree_sitter_rust::LANGUAGE.into());
+        let item = |label: &str, kind, detail: Option<&str>, description: Option<&str>| {
+            lsp::CompletionItem {
+                label: label.to_owned(),
+                kind: Some(kind),
+                detail: description.map(str::to_owned),
+                label_details: Some(lsp::CompletionItemLabelDetails {
+                    detail: detail.map(str::to_owned),
+                    description: description.map(str::to_owned),
+                }),
+                ..lsp::CompletionItem::default()
+            }
+        };
+        let cases = [
+            (
+                item(
+                    "area",
+                    lsp::CompletionItemKind::METHOD,
+                    Some("(&self)"),
+                    Some("f64"),
+                ),
+                "area(&self) -> f64",
+            ),
+            (
+                item(
+                    "into",
+                    lsp::CompletionItemKind::METHOD,
+                    Some("(self) of Into<_>"),
+                    Some("_"),
+                ),
+                "into(self) -> _ of Into<_>",
+            ),
+            (
+                item(
+                    "main",
+                    lsp::CompletionItemKind::FUNCTION,
+                    Some("()"),
+                    Some("()"),
+                ),
+                "main()",
+            ),
+            (
+                item(
+                    "map",
+                    lsp::CompletionItemKind::METHOD,
+                    Some("(self, f: impl FnOnce(T) -> U)"),
+                    Some("Option<U>"),
+                ),
+                "map(self, f: impl FnOnce(T) -> U) -> Option<U>",
+            ),
+            (
+                item(
+                    "HashMap",
+                    lsp::CompletionItemKind::STRUCT,
+                    Some(" { ... } (std::collections::HashMap)"),
+                    None,
+                ),
+                "HashMap { ... } (std::collections::HashMap)",
+            ),
+            (
+                item("radius", lsp::CompletionItemKind::FIELD, None, Some("f64")),
+                "radius: f64",
+            ),
+            (
+                item("shapes", lsp::CompletionItemKind::MODULE, None, None),
+                "shapes",
+            ),
+        ];
+        for (completion, expected) in cases {
+            let label = RoverLspAdapter
+                .label_for_completion(&completion, &rust)
+                .await
+                .unwrap();
+            assert_eq!(label.text, expected);
+            assert_eq!(
+                &label.text[label.filter_range.clone()],
+                completion.label,
+                "{expected}"
+            );
+        }
+        cx.run_until_parked();
     }
 
     #[gpui::test]

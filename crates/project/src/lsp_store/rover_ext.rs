@@ -1,7 +1,7 @@
 use anyhow::{Context as _, Result, anyhow};
 use client::TypedEnvelope;
 use gpui::{App, AppContext as _, AsyncApp, Entity, Task, WeakEntity};
-use language::Buffer;
+use language::{Buffer, ServerHealth};
 use lsp::{LanguageServer, LanguageServerId, LanguageServerName};
 use rpc::proto;
 use serde_json::Value;
@@ -57,6 +57,23 @@ pub fn register_notifications(lsp_store: WeakEntity<LspStore>, language_server: 
                     .ok();
             })
             .detach();
+    }
+}
+
+/// The part of an `experimental/serverStatus` message Zed shows in its activity indicator.
+///
+/// `rover-lsp` also reports a healthy, quiescent state with a summary of the loaded workspace,
+/// which belongs in the log only: Zed shows every status message as a warning.
+pub(crate) fn displayed_status_message(
+    name: &LanguageServerName,
+    health: &ServerHealth,
+    quiescent: bool,
+    message: Option<String>,
+) -> Option<String> {
+    if *name == ROVER_SERVER_NAME && *health == ServerHealth::Ok && quiescent {
+        None
+    } else {
+        message
     }
 }
 
@@ -310,6 +327,21 @@ mod tests {
         }
         cx.executor().run_until_parked();
         (project, buffer, handle, fake_servers)
+    }
+
+    #[test]
+    fn test_displayed_status_message() {
+        let message = || Some("Loaded 1 Cargo project(s), 12 files".to_owned());
+        let shown = |name, health, quiescent| {
+            displayed_status_message(&name, &health, quiescent, message())
+        };
+        assert_eq!(shown(ROVER_SERVER_NAME, ServerHealth::Ok, true), None);
+        assert_eq!(shown(ROVER_SERVER_NAME, ServerHealth::Ok, false), message());
+        assert_eq!(
+            shown(ROVER_SERVER_NAME, ServerHealth::Warning, true),
+            message()
+        );
+        assert_eq!(shown(RUST_ANALYZER_NAME, ServerHealth::Ok, true), message());
     }
 
     #[gpui::test]

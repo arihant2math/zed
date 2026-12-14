@@ -161,7 +161,7 @@ impl Session {
         loop {
             let response = self.client.request(method, params.clone());
             match response.error {
-                Some(error) if error.code == error_code::REQUEST_CANCELLED => continue,
+                Some(error) if error.code == error_code::CONTENT_MODIFIED => continue,
                 Some(error) => return error.message,
                 None => panic!("`{method}` unexpectedly succeeded: {:?}", response.result),
             }
@@ -174,7 +174,7 @@ impl Session {
         loop {
             let response = self.client.request(method, params.clone());
             match response.error {
-                Some(error) if error.code == error_code::REQUEST_CANCELLED => continue,
+                Some(error) if error.code == error_code::CONTENT_MODIFIED => continue,
                 Some(error) => panic!("`{method}` failed: {error:?}"),
                 None => return response.result.unwrap_or(Value::Null),
             }
@@ -977,7 +977,7 @@ fn shows_type_and_parameter_inlay_hints() {
             "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 10, "character": 0 } }
         }),
     );
-    let rendered: Vec<(Value, String)> = hints
+    let rendered: Vec<(Value, String, (bool, bool))> = hints
         .as_array()
         .unwrap()
         .iter()
@@ -991,18 +991,26 @@ fn shows_type_and_parameter_inlay_hints() {
                     .map(|part| part["value"].as_str().unwrap())
                     .collect(),
             };
-            (hint["position"].clone(), label)
+            let padding = (
+                hint["paddingLeft"].as_bool().unwrap(),
+                hint["paddingRight"].as_bool().unwrap(),
+            );
+            (hint["position"].clone(), label, padding)
         })
         .collect();
     for expected in [
-        (position_of(&main, "circle =", 6), ": Circle"),
-        (position_of(&main, "2.0", 0), "radius:"),
-        (position_of(&main, "sum =", 3), ": i32"),
-        (position_of(&main, "1, 2", 0), "left:"),
-        (position_of(&main, "2)", 0), "right:"),
+        (
+            position_of(&main, "circle =", 6),
+            ": Circle",
+            (false, false),
+        ),
+        (position_of(&main, "2.0", 0), "radius:", (false, true)),
+        (position_of(&main, "sum =", 3), ": i32", (false, false)),
+        (position_of(&main, "1, 2", 0), "left:", (false, true)),
+        (position_of(&main, "2)", 0), "right:", (false, true)),
     ] {
         assert!(
-            rendered.contains(&(expected.0.clone(), expected.1.to_owned())),
+            rendered.contains(&(expected.0.clone(), expected.1.to_owned(), expected.2)),
             "missing {expected:?} in {rendered:?}"
         );
     }
