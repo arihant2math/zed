@@ -67,6 +67,8 @@ mod q4_builtin_attribute_tests;
 #[cfg(test)]
 mod q4_doctest_tests;
 #[cfg(test)]
+mod q4_empty_match_tests;
+#[cfg(test)]
 mod q4_method_probe_tests;
 #[cfg(test)]
 mod q4_stale_psi_tests;

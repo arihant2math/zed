@@ -212,6 +212,7 @@ impl Constructor {
                     Ok(Box::new(std::iter::once(Constructor::Single)))
                 }
             },
+            TyKind::Never => Ok(Box::new(std::iter::empty())),
             TyKind::Array(_) | TyKind::Slice(_) => Err(CheckMatchException::new(
                 "Slice and array constructors are not supported",
             )),
