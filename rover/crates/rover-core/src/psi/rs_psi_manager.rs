@@ -320,9 +320,10 @@ pub fn rust_structure_modification_tracker(db: &RoverDb) -> &AtomicModificationC
 }
 
 /// The dependency of values cached for `element`: the Rust structure of workspace files for
-/// elements of the workspace, the Rust structure of dependencies for other elements, and any
-/// change for elements injected into other files (whose changes are only seen as changes of
-/// the host file).
+/// elements of workspace crates (macro expansions included: they belong to the crate they were
+/// expanded in and refer to its items), the Rust structure of dependencies for other
+/// elements, and any change for elements injected into other files (whose changes are only
+/// seen as changes of the host file).
 pub fn rust_structure_or_any_psi_modification_tracker(
     db: &RoverDb,
     element: &impl PsiElement,
@@ -337,14 +338,22 @@ pub fn rust_structure_or_any_psi_modification_tracker(
     if is_injected {
         return Deps::PSI_ANY;
     }
-    match file
-        .rs_file_skipping_code_fragments(db)
-        .and_then(|file| file.file_id())
-    {
-        Some(file_id) if db.source_root(file_id) == SourceRootKind::Workspace => {
+    let Some(file) = file.rs_file_skipping_code_fragments(db) else {
+        return Deps::DEPS_STRUCTURE;
+    };
+    match file.file_id() {
+        Some(file_id) if is_workspace_file(db, file_id, db.source_root(file_id)) => {
             Deps::RUST_STRUCTURE
         }
-        _ => Deps::DEPS_STRUCTURE,
+        Some(_) => Deps::DEPS_STRUCTURE,
+        // An in-memory file, like the expansion of a macro call in a function body, belongs
+        // to the crate of its context
+        None => match file.psi().context(db) {
+            Some(context) if context.tree_id() != file.tree_id() => {
+                rust_structure_or_any_psi_modification_tracker(db, &context)
+            }
+            _ => Deps::DEPS_STRUCTURE,
+        },
     }
 }
 

@@ -31,11 +31,11 @@ use crate::psi::ext::{
     AnyOverloadableBinaryOperator, AnyRsAbstractable, AnyRsAttrProcMacroOwner,
     AnyRsGenericDeclaration, AnyRsPossibleMacroCall, AnyRsTraitOrImpl, OverloadableBinaryOperator,
     PathKind, RsAbstractableExt, RsAbstractableOwner, RsElementExt, RsFieldDecl, RsFieldsOwnerExt,
-    RsFunctionExt, RsGenericDeclaration, RsGenericDeclarationExt, RsMacroCallExt, RsMembersExt,
-    RsNamedElement, RsPathExt, RsPolyboundExt, RsPossibleMacroCallExt, RsReferenceElement,
-    RsStructItemExt, RsStructKind, RsStructOrEnumItemElementExt, RsTraitItemBoundElementExt,
-    RsTraitItemExt, RsTraitOrImpl, RsTraitRefExt, RsTypeDeclarationElement, RsTypeParameterExt,
-    RsTypeReferenceExt,
+    RsFunctionExt, RsGenericDeclaration, RsGenericDeclarationExt, RsImplItemExt, RsMacroCallExt,
+    RsMembersExt, RsNamedElement, RsPathExt, RsPolyboundExt, RsPossibleMacroCallExt,
+    RsReferenceElement, RsStructItemExt, RsStructKind, RsStructOrEnumItemElementExt,
+    RsTraitItemBoundElementExt, RsTraitItemExt, RsTraitOrImpl, RsTraitRefExt,
+    RsTypeDeclarationElement, RsTypeParameterExt, RsTypeReferenceExt,
 };
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
 use crate::resolve::known_items::{KnownItems, KnownItemsRsElementExt};
@@ -171,7 +171,9 @@ impl TraitImplSource {
 
     pub fn implemented_trait(&self, db: &RoverDb) -> Option<BoundElement<PsiNode<RsTraitItem>>> {
         match self {
-            TraitImplSource::ExplicitImpl(cached_impl) => cached_impl.implemented_trait(db),
+            TraitImplSource::ExplicitImpl(cached_impl) => {
+                current_cached_impl(db, cached_impl).implemented_trait(db)
+            }
             _ => self.value().implemented_trait(db),
         }
     }
@@ -234,12 +236,21 @@ impl TraitImplSource {
     /// The self type of an [`TraitImplSource::ExplicitImpl`].
     pub fn type_(&self, db: &RoverDb) -> Option<Ty> {
         match self {
-            TraitImplSource::ExplicitImpl(cached_impl) => cached_impl
+            TraitImplSource::ExplicitImpl(cached_impl) => current_cached_impl(db, cached_impl)
                 .type_and_generics(db)
                 .map(|(type_, _, _)| type_.clone()),
             _ => None,
         }
     }
+}
+
+/// The cached impl of the impl of `cached_impl` in the current version of the project. A
+/// source outlives its cached impl when a type inference result holding it is moved to the
+/// reparsed tree of an edited file: the trait and the self type the cached impl computed
+/// lazily may be nodes the edit moved. (The members are only read from the sources ImplLookup
+/// has just found, whose cached impls are current.)
+fn current_cached_impl(db: &RoverDb, cached_impl: &Arc<RsCachedImplItem>) -> Arc<RsCachedImplItem> {
+    cached_impl.impl_.cached_impl_item(db)
 }
 
 /// The members of `trait_` grouped by name.

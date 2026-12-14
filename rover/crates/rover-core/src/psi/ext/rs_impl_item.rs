@@ -127,6 +127,11 @@ impl RsImplItemExt for PsiNode<RsImplItem> {
 
     fn cached_impl_item(&self, db: &RoverDb) -> Arc<RsCachedImplItem> {
         let key = CacheKey::new(CACHED_IMPL_ITEM_KEY, self.node_key());
+        // The dependencies only matter for a new value, and computing them takes longer than
+        // finding the cached one
+        if let Some(cached) = db.caches().get(db.revisions(), &key) {
+            return cached;
+        }
         let containing_crate = self.containing_crate(db);
         let (_, deps) = RsCachedImplItem::to_cached_result(db, self, Some(&containing_crate), ());
         db.cached(key, deps, || {
