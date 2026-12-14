@@ -576,11 +576,22 @@ struct PendingDiagnostics {
     /// Set once a newer computation replaces this one, which is then skipped if it has not
     /// started yet.
     superseded: Arc<AtomicBool>,
+    /// Whether the diagnostics were published, after which the computation still highlights
+    /// the document.
+    published: bool,
+}
+
+impl PendingDiagnostics {
+    fn publish(mut self) {
+        self.published = true;
+    }
 }
 
 impl Drop for PendingDiagnostics {
     fn drop(&mut self) {
-        self.superseded.store(true, Ordering::Release);
+        if !self.published {
+            self.superseded.store(true, Ordering::Release);
+        }
     }
 }
 
@@ -1639,6 +1650,7 @@ impl Server {
         document.diagnostics = Some(PendingDiagnostics {
             generation,
             superseded: superseded.clone(),
+            published: false,
         });
         let file_id = document.file_id;
         let version = document.version;
@@ -1759,8 +1771,8 @@ impl Server {
         {
             return;
         }
-        if !partial {
-            document.diagnostics = None;
+        if !partial && let Some(pending) = document.diagnostics.take() {
+            pending.publish();
         }
         if document.version != version {
             return;
