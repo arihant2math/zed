@@ -6,7 +6,9 @@ use rover_base::openapiext::utils::is_unit_test_mode;
 use rover_base::text::TextRange;
 use rover_core::lang_core::compiler_feature::{CompilerFeature, FeatureAvailability};
 use rover_core::macros::macro_expansion_manager::{MacroExpansionMode, macro_expansion_manager};
-use rover_core::presentation::rs_psi_renderer::RsPsiRendererRsTraitRefExt;
+use rover_core::presentation::rs_psi_renderer::{
+    PsiRenderingOptions, RsPsiRendererExt, TypeSubstitutingPsiRenderer,
+};
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode};
 use rover_core::psi::ext::*;
 use rover_core::resolve::known_items::KnownItemsRsElementExt;
@@ -151,7 +153,14 @@ impl Checker<'_, '_> {
             let can_select =
                 lookup.can_select(&TraitRef::new(type_.clone(), locally_bound_trait), 0);
             if !can_select {
-                let missing_trait = required_trait.get_stub_only_text(db, &substitution, true);
+                let missing_trait = TypeSubstitutingPsiRenderer::new(
+                    PsiRenderingOptions {
+                        short_paths: false,
+                        ..PsiRenderingOptions::default()
+                    },
+                    substitution.clone(),
+                )
+                .render_trait_ref(db, &required_trait);
                 let fix = if fix_registered {
                     None
                 } else {

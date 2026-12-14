@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/ty/TyTraitObject.kt
 
 use rover_db::RoverDb;
+use rustc_hash::FxHashSet;
 use rover_syntax::generated::nodes::RsTraitItem;
 
 use crate::psi::completion_utils::original_or_self;
@@ -66,5 +67,34 @@ impl TyTraitObject {
 
     pub fn has_non_auto_trait(&self, db: &RoverDb) -> bool {
         self.traits.iter().any(|it| !it.element.is_auto(db))
+    }
+
+    /// Whether both objects have the same auto traits, including those implied by supertraits:
+    /// `dyn Error + Send + Sync` and `dyn Error + Sync + Send` do, `dyn Error + Send` and
+    /// `dyn Error` don't. Objects with an unresolved bound match any auto traits.
+    pub fn has_same_auto_traits(&self, db: &RoverDb, other: &TyTraitObject) -> bool {
+        if self.has_unresolved_bound || other.has_unresolved_bound {
+            return true;
+        }
+        let explicit = |object: &TyTraitObject| {
+            object
+                .traits
+                .iter()
+                .filter(|it| it.element.is_auto(db))
+                .map(|it| it.element.clone())
+                .collect::<FxHashSet<_>>()
+        };
+        if explicit(self) == explicit(other) {
+            return true;
+        }
+        let transitive = |object: &TyTraitObject| {
+            object
+                .get_trait_bounds_transitively(db)
+                .into_iter()
+                .filter(|it| it.element.is_auto(db))
+                .map(|it| it.element)
+                .collect::<FxHashSet<_>>()
+        };
+        transitive(self) == transitive(other)
     }
 }
