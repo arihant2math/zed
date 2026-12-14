@@ -7,13 +7,14 @@ use rover_base::constants::is_rust_file;
 use rover_base::ids::FileId;
 use rover_base::text::LineIndex;
 use rover_base::vfs::VfsPath;
-use rover_syntax::parser::{Parse, RsFile, parse_file};
+use rover_syntax::parser::{Parse, RsFile, decode_file_tree, encode_file_tree, parse_file};
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::{TomlFile, parse_toml_file};
 use rustc_hash::FxHashSet;
 
 use crate::cache::drop_in_background;
 use crate::index::SourceRootKind;
+use crate::persistent::{PersistentCache, content_hash};
 use crate::stubs::{
     PersistentStubCache, PrebuiltStubsFn, SharedStubCache, StubBuilderFn, StubTree,
 };
@@ -144,8 +145,12 @@ impl FileData {
         self.rust.read().is_some() || self.toml.get().is_some()
     }
 
-    /// The parsed Rust file, and whether it was parsed by this call.
-    fn rust_parse(&self) -> Option<(Parse<RsFile>, bool)> {
+    /// The parsed Rust file, and whether it was parsed by this call. Library files are taken
+    /// from and stored in the persistent syntax cache.
+    fn rust_parse(
+        &self,
+        syntax_cache: &RwLock<Option<Arc<PersistentSyntaxCache>>>,
+    ) -> Option<(Parse<RsFile>, bool)> {
         if self.kind != FileKind::Rust {
             return None;
         }
@@ -156,7 +161,13 @@ impl FileData {
         if let Some(parse) = &*rust {
             return Some((parse.clone(), false));
         }
-        let parse = parse_file(&self.text, self.file_id);
+        let cache = (self.source_root == SourceRootKind::Library && !self.ephemeral)
+            .then(|| syntax_cache.read().clone())
+            .flatten();
+        let parse = match cache {
+            Some(cache) => cache.parse(&self.text, self.file_id),
+            None => parse_file(&self.text, self.file_id),
+        };
         *rust = Some(parse.clone());
         Some((parse, true))
     }
@@ -282,6 +293,51 @@ impl fmt::Debug for FileData {
     }
 }
 
+/// The syntax trees of library files kept in a [`PersistentCache`] across restarts, keyed by the
+/// hash of the file text: decoding a tree takes a fraction of the time parsing the file takes,
+/// which matters for the large files of the standard library the first time documentation or
+/// navigation needs one of them. Registered with [`crate::RoverDb::set_persistent_syntax_cache`].
+#[derive(Debug)]
+pub struct PersistentSyntaxCache {
+    cache: Arc<PersistentCache>,
+    /// The number of trees added in this session, which are kept in memory until the cache is
+    /// saved.
+    added: AtomicUsize,
+}
+
+/// Bounds the memory taken by the trees added to a [`PersistentSyntaxCache`] in a session.
+const MAX_ADDED_TREES: usize = 512;
+
+impl PersistentSyntaxCache {
+    pub fn new(cache: Arc<PersistentCache>) -> PersistentSyntaxCache {
+        PersistentSyntaxCache {
+            cache,
+            added: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn cache(&self) -> &Arc<PersistentCache> {
+        &self.cache
+    }
+
+    /// The parse of the file `file_id` with `text`, decoded from the cache or parsed and stored
+    /// in the cache.
+    pub fn parse(&self, text: &str, file_id: FileId) -> Parse<RsFile> {
+        let key = content_hash(text.as_bytes());
+        if let Some(parse) = self
+            .cache
+            .get(key, |bytes| decode_file_tree(text, file_id, bytes))
+        {
+            return parse;
+        }
+        let parse = parse_file(text, file_id);
+        if self.added.fetch_add(1, Ordering::Relaxed) < MAX_ADDED_TREES {
+            self.cache.insert(key, encode_file_tree(&parse));
+        }
+        parse
+    }
+}
+
 /// Decides whether the full syntax tree of a file may be materialized.
 pub type AstLoadFilter = Arc<dyn Fn(FileId) -> bool + Send + Sync>;
 
@@ -374,7 +430,7 @@ impl<T: Default> DenseSlots<T> {
 type FileSlot = RwLock<Option<Arc<FileData>>>;
 
 /// The default of [`FileStore::set_max_loaded_asts`].
-pub(crate) const DEFAULT_MAX_LOADED_ASTS: usize = 32;
+pub(crate) const DEFAULT_MAX_LOADED_ASTS: usize = 128;
 
 /// All files known to the database, in a slot per [`FileId`].
 pub struct FileStore {
@@ -386,6 +442,7 @@ pub struct FileStore {
     max_loaded_asts: AtomicUsize,
     /// Advanced whenever a syntax tree is loaded, orders the accesses of the trees.
     ast_clock: AtomicU64,
+    syntax_cache: RwLock<Option<Arc<PersistentSyntaxCache>>>,
 }
 
 impl Default for FileStore {
@@ -397,6 +454,7 @@ impl Default for FileStore {
             loaded_asts: Mutex::new(FxHashSet::default()),
             max_loaded_asts: AtomicUsize::new(DEFAULT_MAX_LOADED_ASTS),
             ast_clock: AtomicU64::new(0),
+            syntax_cache: RwLock::new(None),
         }
     }
 }
@@ -502,6 +560,14 @@ impl FileStore {
         &self.ast_load_guard
     }
 
+    pub fn set_persistent_syntax_cache(&self, cache: Option<Arc<PersistentSyntaxCache>>) {
+        *self.syntax_cache.write() = cache;
+    }
+
+    pub fn persistent_syntax_cache(&self) -> Option<Arc<PersistentSyntaxCache>> {
+        self.syntax_cache.read().clone()
+    }
+
     pub(crate) fn insert(&self, data: Arc<FileData>) -> Option<Arc<FileData>> {
         let has_ast = data.rust.read().is_some();
         let tracked = data.clone();
@@ -548,7 +614,7 @@ impl FileStore {
             return None;
         }
         self.ast_load_guard.check(file_id, data.path());
-        let (parse, parsed_now) = data.rust_parse()?;
+        let (parse, parsed_now) = data.rust_parse(&self.syntax_cache)?;
         if parsed_now {
             self.ast_loaded(&data);
         } else {
@@ -599,6 +665,45 @@ mod tests {
     use std::panic::{self, AssertUnwindSafe};
 
     use super::*;
+
+    #[test]
+    fn library_trees_come_from_the_persistent_syntax_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let fingerprint = rover_base::stdext::HashCode::compute("syntax");
+        let text = "/// Docs.\npub fn f() -> u8 { 1 }\nstruct S;\n";
+        let parse = |source_root, cache: &Arc<PersistentSyntaxCache>| {
+            let store = FileStore::new();
+            store.set_persistent_syntax_cache(Some(cache.clone()));
+            let file_id = FileId(1);
+            store.insert(Arc::new(FileData::new(
+                file_id,
+                VfsPath::new_memory("/lib.rs"),
+                source_root,
+                text.into(),
+            )));
+            store.parse_rust(file_id).unwrap()
+        };
+        let open = || {
+            Arc::new(PersistentSyntaxCache::new(Arc::new(PersistentCache::open(
+                dir.path(),
+                "syntax",
+                fingerprint,
+            ))))
+        };
+
+        let cache = open();
+        parse(SourceRootKind::Workspace, &cache);
+        assert_eq!(cache.cache().stats().added, 0);
+        let parsed = parse(SourceRootKind::Library, &cache);
+        assert_eq!(cache.cache().stats().added, 1);
+        assert!(cache.cache().save().unwrap());
+
+        let reopened = open();
+        let decoded = parse(SourceRootKind::Library, &reopened);
+        assert_eq!(reopened.cache().stats().hits, 1);
+        assert!(decoded.green() == parsed.green());
+        assert_eq!(decoded.syntax_node().text(), text);
+    }
 
     fn store_with(path: &str, text: &str) -> (FileStore, FileId) {
         let store = FileStore::new();

@@ -27,7 +27,7 @@ use crate::events::{
     CargoProjectsChanged, DumbModeChanged, EventBus, FilesChanged, RustPsiChanged,
     RustStructureChanged,
 };
-use crate::files::{FileData, FileKind, FileStore};
+use crate::files::{FileData, FileKind, FileStore, PersistentSyntaxCache};
 use crate::index::{
     ErasedFileIndexer, FileBasedIndex, FileContent, GlobalSearchScope, IndexEntry, IndexKeyCodec,
     IndexNotReady, IndexScope, IndexSink, IndexStorage, IndexValueCodec, SourceRootKind, StubIndex,
@@ -1111,6 +1111,16 @@ impl RoverDb {
 
     pub fn persistent_stub_cache(&self) -> Option<Arc<PersistentStubCache>> {
         self.hooks.read().persistent_stubs.clone()
+    }
+
+    /// Makes the syntax trees of library files come from `cache` when it has them, and stores
+    /// the trees parsed for them there. `None` detaches the current cache.
+    pub fn set_persistent_syntax_cache(&self, cache: Option<Arc<PersistentSyntaxCache>>) {
+        self.files.set_persistent_syntax_cache(cache);
+    }
+
+    pub fn persistent_syntax_cache(&self) -> Option<Arc<PersistentSyntaxCache>> {
+        self.files.persistent_syntax_cache()
     }
 
     /// Makes the stubs of files come from `provider` when it has them, which must be the trees

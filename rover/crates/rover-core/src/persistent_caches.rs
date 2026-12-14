@@ -1,6 +1,7 @@
-//! The on-disk caches of a workspace: the stubs of library files (the standard library and
-//! the dependencies) and the macro expansions with their stubs. Reopening an unchanged
-//! workspace decodes them instead of parsing the libraries and expanding their macros again.
+//! The on-disk caches of a workspace: the stubs and the syntax trees of library files (the
+//! standard library and the dependencies) and the macro expansions with their stubs. Reopening
+//! an unchanged workspace decodes them instead of parsing the libraries and expanding their
+//! macros again.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,8 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rover_base::openapiext::RsPathManager;
 use rover_base::stdext::HashCode;
 use rover_db::RoverDb;
+use rover_db::files::PersistentSyntaxCache;
 use rover_db::persistent::PersistentCache;
 use rover_db::stubs::PersistentStubCache;
+use rover_syntax::parser::{PARSER_VERSION, TREE_ENCODING_VERSION};
 
 use crate::macros::errors::MacroExpansionError;
 use crate::macros::expanded_macro_storage::MACRO_STORAGE_VERSION;
@@ -20,6 +23,7 @@ use crate::stubs::stub_serialization::{RS_STUB_TREE_CODEC, STUB_SERIALIZATION_VE
 
 const STUBS_CACHE_NAME: &str = "stubs";
 const MACROS_CACHE_NAME: &str = "macros";
+const SYNTAX_CACHE_NAME: &str = "syntax";
 
 /// What the cached data depends on besides the cache keys, which are hashes of file texts and
 /// of macro definitions and calls.
@@ -62,6 +66,14 @@ impl PersistentCacheKey {
         ))
     }
 
+    /// Syntax trees depend on the file texts and the parser only.
+    fn syntax_fingerprint(&self) -> HashCode {
+        HashCode::compute(&format!(
+            "syntax {} {PARSER_VERSION} {TREE_ENCODING_VERSION}",
+            self.engine
+        ))
+    }
+
     fn macros_fingerprint(&self) -> HashCode {
         HashCode::compute(&format!(
             "macros {} {STUB_SERIALIZATION_VERSION} {MACRO_STORAGE_VERSION} {} {}",
@@ -76,6 +88,7 @@ pub struct PersistentCaches {
     dir: PathBuf,
     key: PersistentCacheKey,
     stubs: Arc<PersistentStubCache>,
+    syntax: Arc<PersistentSyntaxCache>,
     macros: Arc<PersistentCache>,
     saved_after_load: AtomicBool,
 }
@@ -111,6 +124,11 @@ impl PersistentCaches {
                 )),
                 RS_STUB_TREE_CODEC,
             )),
+            syntax: Arc::new(PersistentSyntaxCache::new(Arc::new(PersistentCache::open(
+                dir,
+                SYNTAX_CACHE_NAME,
+                key.syntax_fingerprint(),
+            )))),
             macros: Arc::new(PersistentCache::open(
                 dir,
                 MACROS_CACHE_NAME,
@@ -120,13 +138,15 @@ impl PersistentCaches {
             saved_after_load: AtomicBool::new(false),
         });
         db.set_persistent_stub_cache(Some(caches.stubs.clone()));
+        db.set_persistent_syntax_cache(Some(caches.syntax.clone()));
         MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db)
             .attach_persistent(Some(caches.macros.clone()));
         db.register_service(caches.clone());
         tracing::info!(
-            "attached the persistent caches in {}: {:?} stubs, {:?} macros",
+            "attached the persistent caches in {}: {:?} stubs, {:?} syntax trees, {:?} macros",
             dir.display(),
             caches.stubs.cache().stats(),
+            caches.syntax.cache().stats(),
             caches.macros.stats()
         );
         caches
@@ -139,6 +159,7 @@ impl PersistentCaches {
         };
         caches.save_logging_errors();
         db.set_persistent_stub_cache(None);
+        db.set_persistent_syntax_cache(None);
         MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db).attach_persistent(None);
     }
 
@@ -152,21 +173,33 @@ impl PersistentCaches {
     /// Saves the caches the first time the macros of the workspace are expanded after they
     /// were attached, so that a crash does not lose the work of the initial load. Later
     /// changes are saved by [`PersistentCaches::save`] when the workspace is closed, rather
-    /// than rewriting the caches on every edit.
+    /// than rewriting the caches on every edit. The syntax trees are left out: a save drops the
+    /// entries not used since the cache was opened, and the trees a session needs are only known
+    /// at its end.
     pub fn save_after_load(&self) {
         if !self.saved_after_load.swap(true, Ordering::AcqRel) {
-            self.save_logging_errors();
+            self.log_error(self.save_loaded());
         }
     }
 
     pub fn save(&self) -> io::Result<()> {
+        self.save_loaded()?;
+        self.syntax.cache().save()?;
+        Ok(())
+    }
+
+    fn save_loaded(&self) -> io::Result<()> {
         self.stubs.cache().save()?;
         self.macros.save()?;
         Ok(())
     }
 
     fn save_logging_errors(&self) {
-        if let Err(error) = self.save() {
+        self.log_error(self.save());
+    }
+
+    fn log_error(&self, result: io::Result<()>) {
+        if let Err(error) = result {
             tracing::warn!(
                 "failed to save the persistent caches in {}: {error}",
                 self.dir.display()
@@ -180,6 +213,10 @@ impl PersistentCaches {
 
     pub fn stubs(&self) -> &Arc<PersistentStubCache> {
         &self.stubs
+    }
+
+    pub fn syntax(&self) -> &Arc<PersistentSyntaxCache> {
+        &self.syntax
     }
 
     pub fn macros(&self) -> &Arc<PersistentCache> {

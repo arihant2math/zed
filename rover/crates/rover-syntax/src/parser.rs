@@ -4,6 +4,7 @@
 //! [`PsiBuilder`]s and the entry points parsing files, macro bodies and arguments, code
 //! fragments and macro expansions into lossless syntax trees.
 
+mod codec;
 pub mod generated_parser;
 pub mod rust_parser_util;
 pub mod util;
@@ -34,6 +35,7 @@ use crate::red::{SyntaxElement, SyntaxNode, SyntaxToken, TreeOrigin};
 use crate::token_set::TokenSet;
 use crate::token_type::{RS_ALL_STRING_LITERALS, RS_COMMENTS, RS_DOC_COMMENTS, token_set_of};
 
+pub use self::codec::{TREE_ENCODING_VERSION, decode_file_tree, encode_file_tree};
 pub use self::util::{create_adapted_rust_psi_builder, create_rust_psi_builder};
 
 /// Should be increased after any change of lexer rules.

@@ -1,8 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/hints/type/RsTypeHintsPresentationFactory.kt
 
-use rover_base::text::TextSize;
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::presentation::TypeRenderingExt;
-use rover_core::psi::element::{AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode};
+use rover_core::psi::element::{
+    AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, PsiNodeRepr, RsNode,
+};
 use rover_core::psi::ext::{
     AnyRsStructOrEnumItemElement, RsGenericDeclarationExt, RsNamedElement, RsTraitOrImpl,
 };
@@ -18,6 +21,8 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::support;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsConstParameter, RsTraitItem, RsTypeAlias, RsTypeParameter};
+use rover_syntax::lexer::{Lexer, RsLexer};
+use rover_syntax::red::SyntaxNode;
 
 use crate::framework::{InlayHintPresentation, NavigationTarget};
 
@@ -603,9 +608,9 @@ impl<'db> RsTypeHintsPresentationFactory<'db> {
         let name = AnyRsNamedElement::from_psi_node(psi.clone())
             .and_then(|it| it.name(self.db))
             .unwrap_or_default();
+        let focus_range = name_identifier_range(self.db, &psi, &name);
         let mut target = NavigationTarget::new(file_id, psi.text_range(), name);
-        target.focus_range = support::token(&psi.syntax(self.db), SyntaxKind::IDENTIFIER.raw())
-            .map(|it| it.text_range());
+        target.focus_range = focus_range;
         target.element = Some(psi.node_key());
         InlayHintPresentation::Navigable {
             target: Box::new(target),
@@ -633,5 +638,125 @@ impl<'db> RsTypeHintsPresentationFactory<'db> {
 
     fn text(&self, text: Option<&str>) -> InlayHintPresentation {
         InlayHintPresentation::text(text.unwrap_or("?"))
+    }
+}
+
+/// The range of the first `IDENTIFIER` child of `psi`, its name. The syntax tree of a stub-backed
+/// element is not loaded for it when lexing the start of the element finds the name.
+fn name_identifier_range(db: &RoverDb, psi: &PsiNode<RsNode>, name: &str) -> Option<TextRange> {
+    let identifier = |node: SyntaxNode| {
+        support::token(&node, SyntaxKind::IDENTIFIER.raw()).map(|it| it.text_range())
+    };
+    if let Some(node) = psi.loaded_syntax(db) {
+        return identifier(node);
+    }
+    if let &PsiNodeRepr::Stub { file_id, ptr, .. } = psi.repr()
+        && let Some(range) = lexed_name_identifier_range(db, file_id, ptr.range, name)
+    {
+        return Some(range);
+    }
+    identifier(psi.syntax(db))
+}
+
+/// Identifiers the parser turns into keywords in some positions, so that an identifier with
+/// the text of the name may precede the name.
+const CONTEXTUAL_KEYWORDS: &[&str] = &["auto", "async", "default", "dyn", "raw", "try", "union"];
+
+/// The range of `name` among the tokens of the element at `range` that are not enclosed in
+/// brackets (attributes, visibility restrictions), if it comes before the generics, the body or
+/// the bounds of the element.
+fn lexed_name_identifier_range(
+    db: &RoverDb,
+    file_id: FileId,
+    range: TextRange,
+    name: &str,
+) -> Option<TextRange> {
+    if name.is_empty() || CONTEXTUAL_KEYWORDS.contains(&name) {
+        return None;
+    }
+    let text = db.file_text(file_id)?;
+    let element = text.get(std::ops::Range::<usize>::from(range))?;
+    let mut lexer = RsLexer::new(element);
+    lexer.start_text(element);
+    let mut depth = 0usize;
+    while let Some(kind) = lexer.token_type() {
+        match kind {
+            SyntaxKind::LPAREN | SyntaxKind::LBRACK => depth += 1,
+            SyntaxKind::RPAREN | SyntaxKind::RBRACK => depth = depth.checked_sub(1)?,
+            _ if depth > 0 => {}
+            SyntaxKind::IDENTIFIER if lexer.token_text() == name => {
+                let start = range.start() + TextSize::try_from(lexer.token_start()).ok()?;
+                return Some(TextRange::at(start, TextSize::of(name)));
+            }
+            SyntaxKind::LBRACE
+            | SyntaxKind::RBRACE
+            | SyntaxKind::LT
+            | SyntaxKind::SEMICOLON
+            | SyntaxKind::EQ
+            | SyntaxKind::COLON => return None,
+            _ => {}
+        }
+        lexer.advance();
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::vfs::VfsPath;
+    use rover_db::Change;
+
+    use super::*;
+
+    #[test]
+    fn lexed_name_identifiers_are_the_name_children() {
+        let text = r#"
+/// Docs mentioning Foo.
+#[cfg_attr(feature = "x", derive(Foo))]
+#[doc = "struct Foo"]
+pub(in crate::a) struct Foo<T: Clone = Vec<u8>, const N: usize>(T);
+pub(crate) enum Bar where Self: Sized { A, B }
+union Baz { a: u8 }
+union union { a: u8 }
+pub unsafe auto trait Qux {}
+trait Quux<#[may_dangle] U>: Sized { type Assoc<'a>: Clone where Self: 'a; }
+type Alias</* T */ T> = Option<T>;
+struct r#Raw;
+struct auto;
+struct /* Foo */ Unit;
+"#;
+        let db = RoverDb::new();
+        let path = VfsPath::new_memory("/main.rs");
+        db.apply_change(Change::new().set_file_text(path.clone(), text).clone())
+            .unwrap();
+        let file_id = db.vfs().file_id(&path).unwrap();
+        let root = db.rust_syntax(file_id).unwrap();
+        let mut lexed = 0;
+        for node in root.descendants() {
+            let kind = SyntaxKind::from_raw(node.kind());
+            if !matches!(
+                kind,
+                Some(
+                    SyntaxKind::STRUCT_ITEM
+                        | SyntaxKind::ENUM_ITEM
+                        | SyntaxKind::TRAIT_ITEM
+                        | SyntaxKind::TYPE_ALIAS
+                        | SyntaxKind::TYPE_PARAMETER
+                        | SyntaxKind::CONST_PARAMETER
+                )
+            ) {
+                continue;
+            }
+            let identifier = support::token(&node, SyntaxKind::IDENTIFIER.raw()).unwrap();
+            let range =
+                lexed_name_identifier_range(&db, file_id, node.text_range(), identifier.text());
+            if let Some(range) = range {
+                assert_eq!(range, identifier.text_range(), "{node:?}");
+                lexed += 1;
+            } else {
+                assert!(CONTEXTUAL_KEYWORDS.contains(&identifier.text()), "{node:?}");
+            }
+        }
+        assert_eq!(lexed, 13);
     }
 }

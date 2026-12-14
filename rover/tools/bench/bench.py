@@ -609,6 +609,8 @@ def run(args):
                                  {"textDocument": doc, "position": position, "context": {"triggerKind": 1, "isRetrigger": False}})
                 rec["signature"] = bool(res and res.get("signatures")) if not err else None
         out["positions"].append(rec)
+    if args.stop_after == "positions":
+        return finish(s, out, args, log)
 
     # References at definition sites.
     out["refs"] = []
@@ -736,6 +738,10 @@ def run(args):
         })
     log(f"precision: {sum(f['errors'] for f in out['precision'])} errors in {len(out['precision'])} files")
 
+    finish(s, out, args, log)
+
+
+def finish(s, out, args, log):
     out["peak_rss_kb"] = max(s.tree_peak_kb, s.client.hwm_kb() or 0)
     out["cpu_total_s"] = s.cpu_s()
     out["rss_timeline_kb"] = s.tree_samples[:: max(1, len(s.tree_samples) // 80)]
@@ -743,7 +749,7 @@ def run(args):
     out["exit_code"] = s.client.shutdown()
     out["panics"] = count_panics(s.stderr_path)
     out["wall_s"] = round(time.monotonic() - s.t0, 1)
-    out["errors"] = dict(errors)
+    out["errors"] = dict(out["errors"])
     with open(args.out, "w") as f:
         json.dump(out, f, indent=1)
     log(f"done: wall {out['wall_s']}s, peak {out['peak_rss_kb'] // 1024} MiB")
@@ -770,6 +776,7 @@ def main():
     p.add_argument("--diag-timeout", type=float, default=60)
     p.add_argument("--request-timeout", type=float, default=30)
     p.add_argument("--tabs", type=int, default=8, help="documents kept open after the steady-state RSS measurement")
+    p.add_argument("--stop-after", choices=["positions"], help="end the run after the given step (for profiling)")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args)
