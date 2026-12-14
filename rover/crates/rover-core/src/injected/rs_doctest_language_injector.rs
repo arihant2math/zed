@@ -1,10 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/injected/RsDoctestLanguageInjector.kt
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
+use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
+use rover_base::openapiext::utils::UtilsVirtualFileExt as _;
 use rover_base::text::{TextRange, TextSize};
+use rover_base::vfs::VirtualFile;
 use rover_cargo::project::settings::RustProjectSettingsService;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_cargo::util::AutoInjectedCrates;
@@ -28,6 +31,16 @@ use crate::psi::rs_file::RsFileBase;
 static LANG_SPLIT_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[^\w-]+").expect("invariant: the pattern is valid"));
 
+/// A line that consists of an `include!` of a string literal path, e.g. the hidden
+/// `# include!("../doctest_setup.rs");` line of a doctest.
+static INCLUDE_LINE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"^\s*(?:(?:::)?(?:std|core)::)?include!\s*\(\s*"([^"\\]*)"\s*,?\s*\)\s*;?\s*$"#)
+        .expect("invariant: the pattern is valid")
+});
+
+/// The maximal depth of nested `include!`s expanded into a doctest.
+const MAX_INCLUDE_DEPTH: usize = 16;
+
 const RUST_LANG_ALIASES: &[&str] = &[
     "rust",
     "allow_fail",
@@ -47,6 +60,21 @@ impl RsDoctestLanguageInjector {
     pub const INJECTED_MAIN_NAME: &'static str = "__main";
 }
 
+/// A file whose text is `include!`d into a doctest, with the text it had then.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoctestInclude {
+    pub file: FileId,
+    pub text: Arc<str>,
+}
+
+impl DoctestInclude {
+    /// Whether the file still has the text it was included with.
+    pub fn is_up_to_date(&self, db: &RoverDb) -> bool {
+        db.file_text(self.file)
+            .is_some_and(|text| Arc::ptr_eq(&text, &self.text) || text == self.text)
+    }
+}
+
 impl MultiHostInjector for RsDoctestLanguageInjector {
     fn elements_to_inject_in(&self) -> &'static [SyntaxKind] {
         &[SyntaxKind::DOC_CODE_FENCE]
@@ -58,8 +86,26 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
         registrar: &mut MultiHostRegistrar,
         context: &PsiNode<RsNode>,
     ) {
+        self.inject_doctest(db, registrar, context);
+    }
+}
+
+impl RsDoctestLanguageInjector {
+    /// Injects the doctest of the code fence `context`, returning the files its `include!`s
+    /// expanded.
+    ///
+    /// Like rustdoc, which compiles the doctest with the source file as its location, an
+    /// `include!` line of the doctest is replaced with the text of the file it names, relative to
+    /// the directory of the documented file, so that the items of a shared setup file are in scope.
+    pub fn inject_doctest(
+        &self,
+        db: &RoverDb,
+        registrar: &mut MultiHostRegistrar,
+        context: &PsiNode<RsNode>,
+    ) -> Vec<DoctestInclude> {
+        let mut includes = Vec::new();
         let Some(context) = context.cast::<RsDocCodeFence>() else {
-            return;
+            return includes;
         };
         let is_valid_host =
             RsDocCodeFenceImpl::cast(context.syntax(db)).is_some_and(|fence| fence.is_valid_host());
@@ -68,17 +114,17 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
                 .service::<RustProjectSettingsService>()
                 .doctest_injection_enabled()
         {
-            return;
+            return includes;
         }
 
         let krate = context.containing_crate(db);
         if !krate.are_doctests_enabled() {
-            return;
+            return includes;
         }
         let crate_name = krate.norm_name();
 
         let Some(info) = DoctestInfo::from_code_fence(db, &context.syntax_node(db)) else {
-            return;
+            return includes;
         };
         let text = info.text.as_str();
 
@@ -106,7 +152,7 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
             .collect();
 
         if ranges.is_empty() {
-            return;
+            return includes;
         }
 
         let full_injection_text: String =
@@ -156,6 +202,11 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
         // Crate attributes like `#![no_std]` should always be at the start of the file
         let (attrs_end_index, crates_end_index) = partition_source(text, &ranges);
 
+        let include_directory = context
+            .syntax(db)
+            .file_id()
+            .and_then(|file| db.vfs().file(file)?.parent());
+
         let host = context.node_key();
         let injection = registrar.start_injecting(InjectedLanguage::Rust);
         for (index, range) in ranges.iter().enumerate() {
@@ -183,9 +234,19 @@ impl MultiHostInjector for RsDoctestLanguageInjector {
 
             let suffix = (is_last_iteration && !already_has_main).then_some("\n}");
 
-            injection.add_place(prefix.as_deref(), suffix, host, *range);
+            let mut range = *range;
+            if let Some(included) = include_directory.and_then(|directory| {
+                let path = include_path(range.substring(text))?;
+                expand_include(db, directory, path, &mut Vec::new(), &mut includes)
+            }) {
+                prefix.get_or_insert_with(String::new).push_str(&included);
+                range = TextRange::empty(range.start());
+            }
+
+            injection.add_place(prefix.as_deref(), suffix, host, range);
         }
         injection.done_injecting();
+        includes
     }
 }
 
@@ -260,6 +321,11 @@ impl DoctestInfo {
         }
         let fence = PsiNode::new(code_fence.clone());
         if !fence.containing_crate(db).are_doctests_enabled() {
+            return None;
+        }
+        // Rustdoc only sees the doc comments of the items a macro expands to; in the definition
+        // they are templates, which may be completed by metavariables like `#[$doc]`
+        if is_in_macro_definition(code_fence.syntax()) {
             return None;
         }
         if DoctestInfo::has_unbalanced_code_fences_before(db, code_fence) {
@@ -433,6 +499,66 @@ fn is_in_injected_file(db: &RoverDb, element: &impl PsiElement) -> bool {
         }
     }
     false
+}
+
+fn is_in_macro_definition(node: &SyntaxNode) -> bool {
+    node.ancestors().any(|ancestor| {
+        matches!(
+            SyntaxKind::from_raw(ancestor.kind()),
+            Some(
+                SyntaxKind::MACRO_BODY
+                    | SyntaxKind::MACRO_CASE
+                    | SyntaxKind::MACRO_PATTERN_CONTENTS
+                    | SyntaxKind::MACRO_EXPANSION_CONTENTS
+            )
+        )
+    })
+}
+
+/// The path of the `include!` that `line` consists of.
+fn include_path(line: &str) -> Option<&str> {
+    let captures = INCLUDE_LINE_REGEX.captures(line)?;
+    Some(captures.get(1)?.as_str())
+}
+
+/// The text of the file at `path` relative to `directory`, with its own `include!` lines
+/// expanded relative to its directory. `stack` holds the files being expanded, `includes`
+/// collects every expanded file.
+fn expand_include(
+    db: &RoverDb,
+    directory: VirtualFile<'_>,
+    path: &str,
+    stack: &mut Vec<FileId>,
+    includes: &mut Vec<DoctestInclude>,
+) -> Option<String> {
+    let file = directory.find_file_by_maybe_relative_path(path)?;
+    let file_id = file.file_id();
+    if stack.len() >= MAX_INCLUDE_DEPTH || stack.contains(&file_id) {
+        return None;
+    }
+    let text = db.file_text(file_id)?;
+    if !includes.iter().any(|include| include.file == file_id) {
+        includes.push(DoctestInclude {
+            file: file_id,
+            text: text.clone(),
+        });
+    }
+    let file_directory = file.parent()?;
+    stack.push(file_id);
+    let mut result = String::with_capacity(text.len() + 1);
+    for line in text.split_inclusive('\n') {
+        match include_path(line)
+            .and_then(|path| expand_include(db, file_directory, path, stack, includes))
+        {
+            Some(included) => result.push_str(&included),
+            None => result.push_str(line),
+        }
+    }
+    stack.pop();
+    if !result.ends_with('\n') {
+        result.push('\n');
+    }
+    Some(result)
 }
 
 fn offset(size: TextSize) -> usize {

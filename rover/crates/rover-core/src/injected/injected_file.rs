@@ -17,7 +17,8 @@ use rover_syntax::text_edit::TextEdit;
 
 use crate::doc::psi::impl_::psi::RsDocCodeFenceImpl;
 use crate::injected::{
-    InjectedLanguage, Injection, MultiHostInjector, MultiHostRegistrar, RsDoctestLanguageInjector,
+    DoctestInclude, InjectedLanguage, Injection, MultiHostInjector, MultiHostRegistrar,
+    RsDoctestLanguageInjector,
 };
 use crate::psi::element::{PsiNode, RsNode};
 
@@ -339,22 +340,39 @@ pub fn injected_files(db: &RoverDb, root: &SyntaxNode) -> Vec<InjectedFile> {
     // The cache belongs to the tree of the file, which is parsed again once its syntax tree
     // was dropped to save memory; a stale tree may be passed as well
     let key = CacheKey::new(INJECTED_FILES, root.tree_id());
-    let is_valid =
-        |files: &Arc<Vec<InjectedFile>>| files.iter().all(|file| file.data.host.root() == *root);
+    let is_valid = |injected: &Arc<InjectedFiles>| {
+        injected
+            .files
+            .iter()
+            .all(|file| file.data.host.root() == *root)
+            && injected
+                .includes
+                .iter()
+                .all(|include| include.is_up_to_date(db))
+    };
     let previous = db
         .caches()
-        .get::<Arc<Vec<InjectedFile>>>(db.revisions(), &key)
-        .filter(|files| !is_valid(files));
+        .get::<Arc<InjectedFiles>>(db.revisions(), &key)
+        .filter(|injected| !is_valid(injected));
     db.cached_validated(key, Deps::CARGO, is_valid, || {
         Arc::new(compute_injected_files(
             db,
             host_file,
             root,
-            previous.as_deref().map_or(&[], Vec::as_slice),
+            previous
+                .as_ref()
+                .map_or(&[], |previous| previous.files.as_slice()),
         ))
     })
-    .as_ref()
+    .files
     .clone()
+}
+
+/// The files injected into a tree, with the files their doctests `include!`.
+#[derive(Debug)]
+struct InjectedFiles {
+    files: Vec<InjectedFile>,
+    includes: Vec<DoctestInclude>,
 }
 
 /// The files injected into the tree `root` of `host_file`.
@@ -368,7 +386,7 @@ fn compute_injected_files(
     host_file: FileId,
     root: &SyntaxNode,
     previous: &[InjectedFile],
-) -> Vec<InjectedFile> {
+) -> InjectedFiles {
     let reused_tree_id = |host_range: TextRange, text: &str| {
         previous
             .iter()
@@ -377,6 +395,7 @@ fn compute_injected_files(
     };
     let injector = RsDoctestLanguageInjector;
     let mut result = Vec::new();
+    let mut includes: Vec<DoctestInclude> = Vec::new();
     // The traversal descends into the parsed contents of doc comments
     for host in root
         .descendants_with_tokens()
@@ -390,7 +409,11 @@ fn compute_injected_files(
     {
         let mut registrar = MultiHostRegistrar::new();
         let context = PsiNode::new(RsNode::from(host.clone()));
-        injector.get_languages_to_inject(db, &mut registrar, &context);
+        for include in injector.inject_doctest(db, &mut registrar, &context) {
+            if !includes.contains(&include) {
+                includes.push(include);
+            }
+        }
         result.extend(
             registrar
                 .into_injections()
@@ -404,7 +427,10 @@ fn compute_injected_files(
     for file in &result {
         db.add_derived_tree(file.data.host.node_key(), file.root.tree_id());
     }
-    result
+    InjectedFiles {
+        files: result,
+        includes,
+    }
 }
 
 #[cfg(test)]

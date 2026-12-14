@@ -59,6 +59,8 @@ mod precise_capturing_tests;
 mod proc_macro_tests;
 mod psi_util;
 #[cfg(test)]
+mod q4_doctest_tests;
+#[cfg(test)]
 mod qa_q3_regression_tests;
 #[cfg(test)]
 mod raw_borrow_and_const_tests;
