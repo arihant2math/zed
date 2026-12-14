@@ -183,9 +183,8 @@ impl RsErrorAnnotatorRsMethodCallExt for PsiNode<RsMethodCall> {
             .resolve(db)?
             .cast::<PsiNode<RsFunction>>()?;
         let count = function
-            .value_parameter_list(db)?
             .value_parameter_list(db)
-            .len();
+            .map(|_| function.value_parameters(db).len())?;
         let function_type = if function.is_variadic(db) {
             FunctionType::VariadicFunction
         } else {

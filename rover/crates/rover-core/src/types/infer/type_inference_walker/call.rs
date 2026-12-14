@@ -39,27 +39,29 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             self.ctx
                 .add_diagnostic(RsDiagnostic::expected_function(db, expr.clone()));
         }
-        let arg_exprs = value_arguments(
-            expr.syntax_node(db)
-                .value_argument_list()
-                .map(|it| it.expr_list()),
-        );
+        let (arguments, disabled_arguments) =
+            partition_arguments_by_cfg(db, expr.syntax_node(db).value_argument_list().as_ref());
         let callee_ty = match deref_ty {
             Some(it) => self.register(it),
-            None => Ty::from(Self::unknown_ty_function(arg_exprs.len())),
+            None => Ty::from(Self::unknown_ty_function(arguments.len())),
         };
         let callee_ty = self
             .ctx
             .resolve_type_vars_if_possible(&self.normalize_associated_types_deeply(&callee_ty));
         let fn_sig = fn_sig_of(&callee_ty)
             .cloned()
-            .unwrap_or_else(|| Self::unknown_ty_function(arg_exprs.len()).fn_sig);
+            .unwrap_or_else(|| Self::unknown_ty_function(arguments.len()).fn_sig);
         let expected_input_tys = self.expected_inputs_for_expected_output(
             &expected,
             &fn_sig.ret_type,
             &fn_sig.param_types,
         );
-        self.infer_argument_types(&fn_sig.param_types, &expected_input_tys, &arg_exprs);
+        self.infer_cfg_argument_types(
+            &fn_sig.param_types,
+            &expected_input_tys,
+            &arguments,
+            &disabled_arguments,
+        );
         fn_sig.ret_type
     }
 
@@ -98,11 +100,9 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         expected: Expectation,
     ) -> Ty {
         let db = self.db();
-        let arg_exprs = value_arguments(
-            method_call
-                .syntax_node(db)
-                .value_argument_list()
-                .map(|it| it.expr_list()),
+        let (arguments, disabled_arguments) = partition_arguments_by_cfg(
+            db,
+            method_call.syntax_node(db).value_argument_list().as_ref(),
         );
         let callee = {
             let variants = resolve_method_call_reference_with_receiver_type(
@@ -123,9 +123,14 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             callee.or_else(|| variants.first().map(MethodPick::from))
         };
         let Some(callee) = callee else {
-            let method_type = Self::unknown_ty_function(arg_exprs.len());
+            let method_type = Self::unknown_ty_function(arguments.len());
             let param_types = method_type.fn_sig.param_types;
-            self.infer_argument_types(&param_types, &param_types, &arg_exprs);
+            self.infer_cfg_argument_types(
+                &param_types,
+                &param_types,
+                &arguments,
+                &disabled_arguments,
+            );
             return method_type.fn_sig.ret_type;
         };
 
@@ -215,7 +220,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         );
         let fn_sig = fn_sig_of(&method_type)
             .cloned()
-            .unwrap_or_else(|| Self::unknown_ty_function(arg_exprs.len() + 1).fn_sig);
+            .unwrap_or_else(|| Self::unknown_ty_function(arguments.len() + 1).fn_sig);
         // Drop the first parameter type because it's the type of `self`, and it doesn't have a
         // value in the argument list.
         let formal_input_tys = fn_sig.param_types.get(1..).unwrap_or_default();
@@ -224,7 +229,12 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         } else {
             Vec::new()
         };
-        self.infer_argument_types(formal_input_tys, &expected_input_tys, &arg_exprs);
+        self.infer_cfg_argument_types(
+            formal_input_tys,
+            &expected_input_tys,
+            &arguments,
+            &disabled_arguments,
+        );
         self.ctx
             .write_resolved_method_subst(method_call, new_subst, method_type);
 
@@ -403,6 +413,23 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
             Ty::unknown(),
             Unsafety::Normal,
         ))
+    }
+
+    /// Infers the types of the arguments of a call: the cfg-enabled `arguments` matched with
+    /// parameters (see [`match_cfg_arguments`]) against them, the rest and `disabled_arguments`
+    /// without expectation.
+    fn infer_cfg_argument_types(
+        &mut self,
+        formal_input_tys: &[Ty],
+        expected_input_tys: &[Ty],
+        arguments: &[CfgListElement<PsiNode<RsExpr>>],
+        disabled_arguments: &[PsiNode<RsExpr>],
+    ) {
+        let (matched, unmatched) = match_cfg_arguments(arguments, formal_input_tys.len());
+        self.infer_argument_types(formal_input_tys, expected_input_tys, &matched);
+        for expr in unmatched.iter().chain(disabled_arguments) {
+            self.infer_type(expr);
+        }
     }
 
     fn infer_argument_types(
@@ -740,12 +767,6 @@ impl TypeFolder for SelfTypeReplacer {
             ty.super_fold_with(self)
         }
     }
-}
-
-fn value_arguments(exprs: Option<impl Iterator<Item = RsExpr>>) -> Vec<PsiNode<RsExpr>> {
-    exprs
-        .map(|exprs| exprs.map(PsiNode::new).collect())
-        .unwrap_or_default()
 }
 
 /// `list` itself if it has less than two items, the items matching `predicate` otherwise.

@@ -93,6 +93,8 @@ mod trait_upcasting_tests;
 #[cfg(test)]
 mod u3_attr_edit_latency_tests;
 #[cfg(test)]
+mod u3_cfg_params_args_tests;
+#[cfg(test)]
 mod u3_dyn_static_impl_tests;
 #[cfg(test)]
 mod u3_metadata_failure_tests;

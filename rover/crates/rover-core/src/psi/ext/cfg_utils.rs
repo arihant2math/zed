@@ -4,7 +4,9 @@ use parking_lot::Mutex;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::{RsFunction, RsMetaItem, RsModDeclItem};
+use rover_syntax::generated::nodes::{
+    RsExpr, RsFunction, RsMetaItem, RsModDeclItem, RsValueArgumentList,
+};
 use rover_syntax::red::SyntaxNode;
 use rustc_hash::FxHashMap;
 
@@ -12,9 +14,9 @@ use crate::crate_::CrateRef;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsFileNode, RsNode, StubRef};
 use crate::psi::ext::rs_attr_proc_macro_owner::has_expanded_attr_macro;
 use crate::psi::ext::{
-    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, AnyRsMod, LazyCfgEvaluator, PsiElementExt,
-    RsAttr, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
-    RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt, RsMod, RsModExt,
+    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, AnyRsMod, AnyRsOuterAttributeOwner,
+    LazyCfgEvaluator, PsiElementExt, RsAttr, RsDocAndAttributeOwner, RsDocAndAttributeOwnerExt,
+    RsElementExt, RsFunctionExt, RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt, RsMod, RsModExt,
 };
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
 use crate::psi::rs_file::{RsFile, RsFileBase};
@@ -384,4 +386,108 @@ impl<T: RsAttr + ?Sized> CfgUtilsRsAttrExt for T {
         CfgEvaluator::for_crate(db, &**crate_).evaluate_condition(db, &condition)
             == ThreeValuedLogic::False
     }
+}
+
+/// An element of a list (a call argument, a struct literal field) that is not disabled by its own
+/// `#[cfg()]` attributes.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CfgListElement<T> {
+    pub element: T,
+    /// Whether the `#[cfg()]` attributes of the element evaluate to unknown.
+    pub cfg_unknown: bool,
+}
+
+/// The elements of `elements` that their own `#[cfg()]` attributes do not disable.
+pub fn cfg_enabled_elements<T: PsiElement>(
+    db: &RoverDb,
+    elements: impl IntoIterator<Item = T>,
+) -> Vec<CfgListElement<T>> {
+    partition_by_cfg(db, elements).0
+}
+
+/// Splits `elements` into those their own `#[cfg()]` attributes do not disable and those they
+/// disable.
+pub fn partition_by_cfg<T: PsiElement>(
+    db: &RoverDb,
+    elements: impl IntoIterator<Item = T>,
+) -> (Vec<CfgListElement<T>>, Vec<T>) {
+    partition_by_cfg_of(db, elements, |element| element.psi())
+}
+
+/// Splits the arguments of a call into those their `#[cfg()]` attributes do not disable and
+/// those they disable.
+pub fn partition_arguments_by_cfg(
+    db: &RoverDb,
+    arguments: Option<&RsValueArgumentList>,
+) -> (Vec<CfgListElement<PsiNode<RsExpr>>>, Vec<PsiNode<RsExpr>>) {
+    let exprs = arguments
+        .into_iter()
+        .flat_map(|it| it.expr_list().map(PsiNode::new));
+    partition_by_cfg_of(db, exprs, |expr| {
+        PsiNode::new(RsNode::from(leading_attribute_owner(expr.syntax(db))))
+    })
+}
+
+/// The arguments of a call that their `#[cfg()]` attributes do not disable.
+pub fn cfg_enabled_arguments(
+    db: &RoverDb,
+    arguments: Option<&RsValueArgumentList>,
+) -> Vec<CfgListElement<PsiNode<RsExpr>>> {
+    partition_arguments_by_cfg(db, arguments).0
+}
+
+fn partition_by_cfg_of<T>(
+    db: &RoverDb,
+    elements: impl IntoIterator<Item = T>,
+    attribute_owner: impl Fn(&T) -> PsiNode<RsNode>,
+) -> (Vec<CfgListElement<T>>, Vec<T>) {
+    let mut enabled = Vec::new();
+    let mut disabled = Vec::new();
+    for element in elements {
+        let cfg = match AnyRsOuterAttributeOwner::from_psi_node(attribute_owner(&element)) {
+            Some(owner) => owner.evaluate_cfg(db, None),
+            None => ThreeValuedLogic::True,
+        };
+        match cfg {
+            ThreeValuedLogic::False => disabled.push(element),
+            _ => enabled.push(CfgListElement {
+                element,
+                cfg_unknown: cfg == ThreeValuedLogic::Unknown,
+            }),
+        }
+    }
+    (enabled, disabled)
+}
+
+/// The expression that holds the outer attributes written before `expr`: the attributes of
+/// `#[cfg(unix)] self.field` belong to the path expression `self`, but apply to the whole
+/// expression.
+fn leading_attribute_owner(expr: SyntaxNode) -> SyntaxNode {
+    let mut node = expr;
+    while let Some(child) = node.first_child()
+        && RsExpr::can_cast(child.kind())
+        && child.text_range().start() == node.text_range().start()
+    {
+        node = child;
+    }
+    node
+}
+
+/// Splits `arguments` into those matched with `parameter_count` parameters, in order, and the
+/// rest. All of them are matched unless their number differs from `parameter_count` and the
+/// number of those whose cfg is known does not: then the ones under an unknown cfg are left out.
+pub fn match_cfg_arguments<T: Clone>(
+    arguments: &[CfgListElement<T>],
+    parameter_count: usize,
+) -> (Vec<T>, Vec<T>) {
+    let known_count = arguments.iter().filter(|it| !it.cfg_unknown).count();
+    if arguments.len() == parameter_count || known_count != parameter_count {
+        let all = arguments.iter().map(|it| it.element.clone()).collect();
+        return (all, Vec::new());
+    }
+    let (known, unknown): (Vec<_>, Vec<_>) = arguments.iter().partition(|it| !it.cfg_unknown);
+    (
+        known.into_iter().map(|it| it.element.clone()).collect(),
+        unknown.into_iter().map(|it| it.element.clone()).collect(),
+    )
 }

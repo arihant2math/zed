@@ -72,7 +72,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
     ) -> Ty {
         let db = self.db();
         let body = expr.syntax_node(db).struct_literal_body();
-        let fields = struct_literal_fields(db, expr);
+        let (fields, disabled_fields) = struct_literal_fields(db, expr);
         let update_expr = body.and_then(|it| it.expr()).map(PsiNode::new);
 
         let reference = expr.path(db).and_then(|it| it.reference(db));
@@ -92,7 +92,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         });
 
         let Some(BoundElement { element, subst, .. }) = bound_element else {
-            for field in &fields {
+            for field in fields.iter().chain(&disabled_fields) {
                 if let Some(field_expr) = field.syntax_node(db).expr() {
                     self.infer_type(&PsiNode::new(field_expr));
                 }
@@ -128,7 +128,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         }
         .substitute(&type_parameters);
 
-        self.infer_struct_type_arguments(expr, &type_parameters);
+        self.infer_struct_type_arguments(&fields, &type_parameters);
 
         if struct_item.is_some_and(|it| it.struct_kind(db) == RsStructKind::Union)
             && fields.len() != 1
@@ -150,19 +150,24 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
         if let Some(update_expr) = update_expr {
             self.infer_type_coercable_to(&update_expr, ty.clone());
         }
+        for field in &disabled_fields {
+            if let Some(field_expr) = field.syntax_node(db).expr() {
+                self.infer_type(&PsiNode::new(field_expr));
+            }
+        }
 
         ty
     }
 
     fn infer_struct_type_arguments(
         &mut self,
-        literal: &PsiNode<RsStructLiteral>,
+        fields: &[PsiNode<RsStructLiteralField>],
         type_parameters: &Substitution,
     ) {
         let db = self.db();
-        for field in struct_literal_fields(db, literal) {
+        for field in fields {
             let field_ty = self
-                .struct_literal_field_type(&field)
+                .struct_literal_field_type(field)
                 .substitute(type_parameters);
             match field.syntax_node(db).expr() {
                 Some(expr) => {
@@ -173,7 +178,7 @@ impl<'a, 'db> RsTypeInferenceWalker<'a, 'db> {
                         .resolve_to_binding(db)
                         .map(|it| self.ctx.get_binding_type(db, &it))
                         .unwrap_or_else(Ty::unknown);
-                    self.coerce(&any_element(&field), binding_ty, field_ty);
+                    self.coerce(&any_element(field), binding_ty, field_ty);
                 }
             }
         }
@@ -778,15 +783,22 @@ fn fresh_generics(db: &RoverDb, declaration: &AnyRsGenericDeclaration) -> Substi
     Substitution::new(type_subst, FxIndexMap::default(), const_subst)
 }
 
+/// The fields of `literal` that their own `#[cfg()]` attributes do not disable, and those they
+/// disable.
 fn struct_literal_fields(
     db: &RoverDb,
     literal: &PsiNode<RsStructLiteral>,
-) -> Vec<PsiNode<RsStructLiteralField>> {
-    literal
+) -> (
+    Vec<PsiNode<RsStructLiteralField>>,
+    Vec<PsiNode<RsStructLiteralField>>,
+) {
+    let fields = literal
         .syntax_node(db)
         .struct_literal_body()
-        .map(|body| body.struct_literal_field_list().map(PsiNode::new).collect())
-        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|body| body.struct_literal_field_list().map(PsiNode::new));
+    let (enabled, disabled) = partition_by_cfg(db, fields);
+    (enabled.into_iter().map(|it| it.element).collect(), disabled)
 }
 
 /// The overloadable operator `op` is, if it is one.

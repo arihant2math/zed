@@ -5,6 +5,7 @@ use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_core::psi::ext::{
     AnyRsFieldDecl, AnyRsFieldsOwner, CfgUtilsExt, RsFieldsOwnerExt, RsNamedElement,
     RsReferenceElement, RsReferenceElementBase, RsStructItemExt, RsStructKind, RsTupleFieldDeclExt,
+    cfg_enabled_elements,
 };
 use rover_core::resolve::ref_::RsPathReferenceImplExt;
 use rover_db::RoverDb;
@@ -76,9 +77,14 @@ fn check_struct_literal(
     else {
         return;
     };
-    let fields = struct_literal_fields(db, &body);
+    let fields = cfg_enabled_elements(db, struct_literal_fields(db, &body));
+    let fields_with_known_cfg: Vec<_> = fields
+        .iter()
+        .filter(|it| !it.cfg_unknown)
+        .map(|it| it.element.clone())
+        .collect();
 
-    for field in &fields {
+    for field in fields.iter().map(|it| &it.element) {
         let resolves_to_field_decl = field
             .reference(db)
             .map(|reference| reference.multi_resolve(db))
@@ -109,7 +115,7 @@ fn check_struct_literal(
             .create();
     }
 
-    for field in find_duplicate_references(db, &fields) {
+    for field in find_duplicate_references(db, &fields_with_known_cfg) {
         let Some(name_element) = field.reference_name_element(db) else {
             continue;
         };
@@ -326,10 +332,11 @@ pub fn calculate_missing_fields(
     expr: &PsiNode<RsStructLiteralBody>,
     decl: &AnyRsFieldsOwner,
 ) -> Vec<AnyRsFieldDecl> {
-    let declared_fields: FxHashSet<SmolStr> = struct_literal_fields(db, expr)
-        .iter()
-        .filter_map(|field| field.reference_name(db))
-        .collect();
+    let declared_fields: FxHashSet<SmolStr> =
+        cfg_enabled_elements(db, struct_literal_fields(db, expr))
+            .iter()
+            .filter_map(|field| field.element.reference_name(db))
+            .collect();
     decl.fields(db)
         .into_iter()
         .filter(|field| field_name(db, field).is_none_or(|name| !declared_fields.contains(&name)))

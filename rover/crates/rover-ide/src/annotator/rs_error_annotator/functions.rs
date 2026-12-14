@@ -21,7 +21,6 @@ use rover_core::utils::rs_diagnostic::{
     SUPPORTED_CALLING_CONVENTIONS, TypeError,
 };
 use rover_db::RoverDb;
-use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsBlockExpr, RsCallExpr, RsDotExpr, RsExpr, RsExternAbi, RsFieldLookup, RsFunction, RsMetaItem,
     RsPathExpr, RsRetExpr, RsValueArgumentList, RsValueParameterList,
@@ -59,14 +58,25 @@ impl Checker<'_, '_> {
         };
 
         let node = args.syntax_node(db);
-        let exprs: Vec<RsExpr> = node.expr_list().collect();
-        let real_count = exprs.len();
+        let arguments = cfg_enabled_arguments(db, Some(&node));
+        let all_arguments_enabled = arguments.len() == node.expr_list().count()
+            && arguments.iter().all(|it| !it.cfg_unknown);
+        // The arguments under unknown cfgs may or may not be passed
+        let known_exprs: Vec<PsiNode<RsExpr>> = arguments
+            .iter()
+            .filter(|it| !it.cfg_unknown)
+            .map(|it| it.element.clone())
+            .collect();
+        let max_count = arguments.len();
+        let min_count = known_exprs.len();
         let fixes: Vec<Arc<dyn LocalQuickFix>> = match &function {
-            Some(function) => ChangeFunctionSignatureFix::create_if_compatible(db, args, function)
-                .into_iter()
-                .map(|it| Arc::new(it) as Arc<dyn LocalQuickFix>)
-                .collect(),
-            None => Vec::new(),
+            Some(function) if all_arguments_enabled => {
+                ChangeFunctionSignatureFix::create_if_compatible(db, args, function)
+                    .into_iter()
+                    .map(|it| Arc::new(it) as Arc<dyn LocalQuickFix>)
+                    .collect()
+            }
+            _ => Vec::new(),
         };
         let with_range = |fix: Arc<dyn LocalQuickFix>| {
             QuickFixWithRange::new(
@@ -75,10 +85,12 @@ impl Checker<'_, '_> {
             )
         };
 
-        if real_count < expected_count {
-            let fixes_with_range =
-                std::iter::once(Arc::new(FillFunctionArgumentsFix::new(args.upcast()))
-                    as Arc<dyn LocalQuickFix>)
+        if max_count < expected_count {
+            let fill_fix = all_arguments_enabled.then(|| {
+                Arc::new(FillFunctionArgumentsFix::new(args.upcast())) as Arc<dyn LocalQuickFix>
+            });
+            let fixes_with_range = fill_fix
+                .into_iter()
                 .chain(fixes.iter().cloned())
                 .map(with_range)
                 .collect();
@@ -89,40 +101,45 @@ impl Checker<'_, '_> {
                 element,
                 RsDiagnosticKind::IncorrectFunctionArgumentCountError {
                     expected_count,
-                    real_count,
+                    real_count: max_count,
                     function_type,
                     fixes: fixes_with_range,
                 },
             ));
-        } else if !function_type.variadic() && real_count > expected_count {
-            let extra_args = &exprs[expected_count..];
-            let fixes_with_range = std::iter::once(Arc::new(
-                RemoveRedundantFunctionArgumentsFix::new(args.clone(), expected_count),
-            ) as Arc<dyn LocalQuickFix>)
-            .chain(fixes.iter().cloned())
-            .map(with_range)
-            .collect();
+        } else if !function_type.variadic() && min_count > expected_count {
+            let extra_args = &known_exprs[expected_count..];
+            let remove_fix = all_arguments_enabled.then(|| {
+                Arc::new(RemoveRedundantFunctionArgumentsFix::new(
+                    args.clone(),
+                    expected_count,
+                )) as Arc<dyn LocalQuickFix>
+            });
+            let fixes_with_range = remove_fix
+                .into_iter()
+                .chain(fixes.iter().cloned())
+                .map(with_range)
+                .collect();
             let element = extra_args
                 .first()
-                .map_or_else(|| args.node_key(), |it| it.syntax().node_key());
+                .map_or_else(|| args.node_key(), |it| it.node_key());
             let end_element = if extra_args.len() <= 1 {
                 None
             } else {
-                extra_args.last().map(|it| it.syntax().node_key())
+                extra_args.last().map(|it| it.node_key())
             };
             self.add(RsDiagnostic::with_end_element(
                 element,
                 end_element,
                 RsDiagnosticKind::IncorrectFunctionArgumentCountError {
                     expected_count,
-                    real_count,
+                    real_count: min_count,
                     function_type,
                     fixes: fixes_with_range,
                 },
             ));
         }
 
-        if real_count == expected_count && !fixes.is_empty() {
+        if max_count == expected_count && !fixes.is_empty() {
             let element = node_element(args, db);
             let range = element.text_range();
             let fixes = fixes.into_iter().map(|it| boxed(SharedFix(it))).collect();
