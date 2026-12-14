@@ -1,0 +1,2308 @@
+{
+ "projects": {
+  "axum": {
+   "false_errors": 13,
+   "files_with_errors": 9,
+   "precision_files": 103,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "axum/src/routing/tests/mod.rs",
+     "ms": 1946
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "axum-macros/src/from_request/mod.rs",
+     "ms": 1387
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "axum/src/routing/method_routing.rs",
+     "ms": 1332
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "tower-serve/src/serve.rs",
+     "ms": 1204
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "axum/src/extract/path/de.rs",
+     "ms": 1167
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "axum/src/routing/tests/nest.rs",
+     "ms": 1109
+    }
+   ],
+   "error_details": [
+    {
+     "kind": "completion",
+     "at": "axum/src/extract/connect_info.rs:395:26",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/extract/connect_info.rs:395:27",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/extract/path/mod.rs:883:24",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/extract/path/mod.rs:883:25",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/handler/mod.rs:441:52",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/routing/tests/nest.rs:176:23",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/routing/tests/nest.rs:176:24",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "axum/src/routing/tests/nest.rs:269:35",
+     "error": "the request was cancelled by a change"
+    }
+   ],
+   "errors": {
+    "completion": 8
+   },
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "clap": {
+   "false_errors": 2,
+   "files_with_errors": 1,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "clap_builder/src/builder/arg.rs",
+     "ms": 2229
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "tests/builder/help.rs",
+     "ms": 1755
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "clap_builder/src/builder/command.rs",
+     "ms": 1627
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "clap_derive/src/item.rs",
+     "ms": 1492
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "clap_builder/src/builder/value_parser.rs",
+     "ms": 1285
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "clap_derive/src/derives/subcommand.rs",
+     "ms": 1033
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "diesel": {
+   "false_errors": 2182,
+   "files_with_errors": 42,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/reexport_ambiguities.rs",
+     "ms": 49565
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/connection/transaction_manager.rs",
+     "ms": 40045
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_derives/tests/multiconnection.rs:467:34",
+     "ms": 22040
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_tests/tests/deserialization.rs",
+     "ms": 17834
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/multiconnection.rs",
+     "ms": 13965
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/pg/expression/expression_methods.rs",
+     "ms": 11926
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/connection/sqlite_value.rs",
+     "ms": 10159
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/table.rs",
+     "ms": 7455
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel_derives/src/multiconnection.rs",
+     "ms": 6759
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/types/date_and_time/chrono.rs",
+     "ms": 6025
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/sql_function.rs",
+     "ms": 5804
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/types/json.rs",
+     "ms": 5030
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/lib.rs",
+     "ms": 4503
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/connection/bind.rs",
+     "ms": 3402
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/expression/operators.rs",
+     "ms": 3259
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/connection/raw.rs",
+     "ms": 3022
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/type_impls/json.rs",
+     "ms": 2992
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_tests/tests/types.rs",
+     "ms": 2907
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/connection/mod.rs",
+     "ms": 2863
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/connection/raw.rs",
+     "ms": 2735
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel/src/pg/expression/expression_methods.rs",
+     "ms": 2636
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/sqlite/connection/pragmas.rs",
+     "ms": 2538
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_tests/tests/expressions/mod.rs",
+     "ms": 2444
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/query_builder/query_fragment_impls.rs",
+     "ms": 2414
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/sql_type.rs",
+     "ms": 2408
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/pg/connection/mod.rs",
+     "ms": 2297
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/connection/stmt/iterator.rs",
+     "ms": 2261
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_async/src/pg/mod.rs",
+     "ms": 2165
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "examples/sqlite/relations/src/main.rs",
+     "ms": 2154
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel_derives/src/lib.rs",
+     "ms": 2056
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_tests/tests/order.rs",
+     "ms": 2014
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_cli/src/print_schema.rs",
+     "ms": 1839
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/raw.rs:1043:57",
+     "ms": 1777
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_cli/src/migrations/diff_schema.rs",
+     "ms": 1713
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/types/mod.rs",
+     "ms": 1633
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_tests/tests/select.rs",
+     "ms": 1628
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/pg/types/integers.rs",
+     "ms": 1554
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "dsl_auto_type/src/auto_type/expression_type_inference.rs",
+     "ms": 1484
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_cli/tests/database_setup.rs",
+     "ms": 1466
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/pg/types/array.rs",
+     "ms": 1406
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/types.rs:1578:20",
+     "ms": 1335
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_attribute_parser/src/deprecated/postgres_type.rs",
+     "ms": 1218
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "examples/postgres/custom_arrays/src/model/service/service_impl.rs",
+     "ms": 1175
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel/src/connection/transaction_manager.rs",
+     "ms": 1068
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/deserialization.rs:35:22",
+     "ms": 1041
+    }
+   ],
+   "error_details": [
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/connection/statement_cache/strategy.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/query_builder/query_id.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/tests/auto_type.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/tests/multiconnection.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_migrations/migrations_macros/src/lib.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "examples/sqlite/getting_started_step_3/tests/step_3.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel/src/connection/statement_cache/strategy.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "inlay_hints",
+     "at": "diesel/src/connection/statement_cache/strategy.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel/src/query_builder/query_id.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "inlay_hints",
+     "at": "diesel/src/query_builder/query_id.rs",
+     "error": "timeout"
+    },
+    {
+     "kind": "hover",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs:11:93",
+     "error": "timeout"
+    },
+    {
+     "kind": "definition",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs:11:93",
+     "error": "timeout"
+    },
+    {
+     "kind": "signature_help",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs:11:97",
+     "error": "timeout"
+    },
+    {
+     "kind": "hover",
+     "at": "examples/sqlite/getting_started_step_3/tests/step_3.rs:21:41",
+     "error": "timeout"
+    },
+    {
+     "kind": "definition",
+     "at": "examples/sqlite/getting_started_step_3/tests/step_3.rs:21:41",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/connection/statement_cache/strategy.rs:436:33",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/connection/statement_cache/strategy.rs:436:34",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/connection/transaction_manager.rs:1230:48",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/connection/transaction_manager.rs:1230:49",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1060:40",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1060:41",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1296:36",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1296:37",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1979:37",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1979:38",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/stmt/iterator.rs:391:44",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/stmt/iterator.rs:391:45",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/types/mod.rs:374:18",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/types/mod.rs:374:19",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/connection/mod.rs:1306:70",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/connection/mod.rs:1306:71",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/array.rs:288:45",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/array.rs:288:46",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/integers.rs:11:43",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/integers.rs:11:44",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/json.rs:145:41",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/json.rs:145:42",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/money.rs:28:48",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/money.rs:28:49",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/query_builder/query_id.rs:150:20",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/query_builder/query_id.rs:150:21",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/limits.rs:417:64",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/limits.rs:417:65",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:991:16",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:991:17",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:1069:9",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:1069:10",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/pragmas.rs:380:21",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/pragmas.rs:380:22",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/sqlite_value.rs:672:44",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/sqlite_value.rs:672:45",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/date_and_time/chrono.rs:534:23",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/date_and_time/chrono.rs:534:24",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/json.rs:1552:23",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/json.rs:1552:24",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/errors.rs:89:24",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/errors.rs:89:25",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/print_schema.rs:87:46",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/print_schema.rs:87:47",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/print_schema.rs:651:79",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/src/print_schema.rs:651:80",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/tests/support/project_builder.rs:151:27",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_cli/tests/support/project_builder.rs:151:28",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_derives/tests/multiconnection.rs:467:33",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_migrations/migrations_macros/src/lib.rs:7:13",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_migrations/migrations_macros/src/lib.rs:7:14",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/order.rs:136:25",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/order.rs:136:26",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/select.rs:156:40",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_tests/tests/select.rs:156:41",
+     "error": "the request was cancelled by a change"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs:11:90",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/getting_started_step_2/tests/step_2.rs:11:91",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/getting_started_step_3/tests/step_3.rs:21:38",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/getting_started_step_3/tests/step_3.rs:21:39",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/relations/src/main.rs:125:31",
+     "error": "timeout"
+    },
+    {
+     "kind": "completion",
+     "at": "examples/sqlite/relations/src/main.rs:125:32",
+     "error": "timeout"
+    }
+   ],
+   "errors": {
+    "open_diagnostics": 7,
+    "semantic_tokens": 2,
+    "inlay_hints": 2,
+    "hover": 2,
+    "definition": 2,
+    "signature_help": 1,
+    "completion": 61
+   },
+   "precision_timeouts": [
+    "diesel/src/connection/statement_cache/strategy.rs",
+    "diesel/src/query_builder/delete_statement/mod.rs",
+    "diesel/src/query_builder/query_id.rs",
+    "diesel_tests/tests/migrations.rs",
+    "examples/postgres/all_about_inserts/src/lib.rs",
+    "examples/postgres/getting_started_step_1/tests/step_1.rs",
+    "examples/sqlite/getting_started_step_1/tests/step_1.rs",
+    "examples/sqlite/getting_started_step_2/tests/step_2.rs"
+   ],
+   "panics": 0,
+   "crashed": false
+  },
+  "helix": {
+   "false_errors": 46,
+   "files_with_errors": 12,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-term/src/commands.rs",
+     "ms": 5411
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-lsp-types/src/lib.rs",
+     "ms": 3151
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-term/src/commands/typed.rs",
+     "ms": 2775
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-view/src/editor.rs",
+     "ms": 2163
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-view/src/document.rs",
+     "ms": 1657
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-core/src/movement.rs",
+     "ms": 1235
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-view/src/keyboard.rs",
+     "ms": 1096
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-term/src/commands/lsp.rs",
+     "ms": 1074
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-lsp/src/client.rs",
+     "ms": 1003
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "nushell": {
+   "false_errors": 94,
+   "files_with_errors": 16,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/tests/completions/mod.rs",
+     "ms": 6548
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-protocol/src/value/mod.rs",
+     "ms": 4878
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-parser/tests/test_parser.rs",
+     "ms": 4836
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-tui/src/session.rs",
+     "ms": 4700
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/platform/input/list.rs",
+     "ms": 3775
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/src/completions/completer.rs",
+     "ms": 3709
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-dap/tests/dap.rs",
+     "ms": 3000
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/src/repl.rs",
+     "ms": 2544
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "tests/modules/mod.rs",
+     "ms": 2401
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "src/command.rs",
+     "ms": 2244
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/src/reedline_config.rs",
+     "ms": 1846
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/filesystem/ls.rs",
+     "ms": 1588
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/network/http/client.rs",
+     "ms": 1547
+    },
+    {
+     "kind": "completion",
+     "at": "src/main.rs:501:46",
+     "ms": 1474
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-protocol/src/value/range.rs",
+     "ms": 1462
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-parser/src/parse_expressions.rs",
+     "ms": 1460
+    },
+    {
+     "kind": "completion",
+     "at": "src/main.rs:501:47",
+     "ms": 1404
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-plugin/src/plugin/interface/tests.rs",
+     "ms": 1402
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/strings/ansi/ansi_.rs",
+     "ms": 1306
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-plugin-core/src/interface/stream/tests.rs",
+     "ms": 1103
+    },
+    {
+     "kind": "completion",
+     "at": "src/command.rs:1546:20",
+     "ms": 1101
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-plugin-engine/src/interface/tests.rs",
+     "ms": 1094
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-lsp/src/ast.rs",
+     "ms": 1091
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "tests/repl/test_config_path.rs",
+     "ms": 1090
+    },
+    {
+     "kind": "completion",
+     "at": "src/command.rs:1546:21",
+     "ms": 1074
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/date/formats.rs",
+     "ms": 1073
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-protocol/src/datetime/format.rs",
+     "ms": 1067
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu_plugin_polars/src/dataframe/command/computation/math/bitwise_xor.rs:50:22",
+     "ms": 1037
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-parser/src/parse_module.rs",
+     "ms": 1030
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/src/util.rs",
+     "ms": 1003
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "rayon": {
+   "false_errors": 12,
+   "files_with_errors": 6,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "src/iter/test.rs",
+     "ms": 2089
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "src/iter/mod.rs",
+     "ms": 1450
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "regex": {
+   "false_errors": 7,
+   "files_with_errors": 5,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "regex-syntax/src/ast/parse.rs",
+     "ms": 2222
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "regex-automata/src/dfa/dense.rs",
+     "ms": 1522
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "regex-automata/src/meta/regex.rs",
+     "ms": 1209
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "regex-syntax/src/hir/mod.rs",
+     "ms": 1074
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "regex-syntax/src/hir/translate.rs",
+     "ms": 1072
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "ripgrep": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 101,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/core/flags/defs.rs",
+     "ms": 2177
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/globset/src/glob.rs",
+     "ms": 1473
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/printer/src/standard.rs",
+     "ms": 1221
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "rustlings-sol": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 95,
+   "slow": [],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "serde": {
+   "false_errors": 3,
+   "files_with_errors": 1,
+   "precision_files": 87,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "test_suite/tests/test_annotations.rs",
+     "ms": 3076
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_core/src/de/impls.rs",
+     "ms": 2943
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "test_suite/tests/test_gen.rs",
+     "ms": 2600
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde/src/private/de.rs",
+     "ms": 1993
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_derive/src/ser.rs",
+     "ms": 1780
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_core/src/de/value.rs",
+     "ms": 1445
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_derive/src/de/identifier.rs",
+     "ms": 1340
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_derive/src/de/struct_.rs",
+     "ms": 1231
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "test_suite/tests/test_de.rs",
+     "ms": 1193
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "tokio": {
+   "false_errors": 2,
+   "files_with_errors": 2,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "tokio/tests/macros_select.rs",
+     "ms": 2760
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "tokio/src/fs/file/tests.rs",
+     "ms": 1120
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  }
+ },
+ "groups": [
+  {
+   "code": "None",
+   "message": "Unresolved reference: `_`",
+   "count": 891,
+   "where": [
+    "axum:axum/src/handler/mod.rs:185",
+    "axum:tower-serve/src/serve.rs:809",
+    "diesel:diesel/src/associations/belongs_to.rs:75",
+    "diesel:diesel/src/associations/belongs_to.rs:77",
+    "diesel:diesel/src/associations/belongs_to.rs:77",
+    "diesel:diesel/src/associations/belongs_to.rs:84",
+    "diesel:diesel/src/associations/belongs_to.rs:84",
+    "diesel:diesel/src/associations/belongs_to.rs:84",
+    "diesel:diesel/src/associations/belongs_to.rs:101",
+    "diesel:diesel/src/associations/belongs_to.rs:102",
+    "diesel:diesel/src/associations/belongs_to.rs:103",
+    "diesel:diesel/src/associations/belongs_to.rs:175",
+    "diesel:diesel/src/associations/belongs_to.rs:177",
+    "diesel:diesel/src/associations/belongs_to.rs:177",
+    "diesel:diesel/src/associations/belongs_to.rs:184",
+    "diesel:diesel/src/associations/belongs_to.rs:184",
+    "diesel:diesel/src/associations/belongs_to.rs:184",
+    "diesel:diesel/src/associations/belongs_to.rs:201",
+    "diesel:diesel/src/associations/belongs_to.rs:202",
+    "diesel:diesel/src/associations/belongs_to.rs:203",
+    "diesel:diesel/src/associations/mod.rs:9",
+    "diesel:diesel/src/associations/mod.rs:11",
+    "diesel:diesel/src/associations/mod.rs:11",
+    "diesel:diesel/src/associations/mod.rs:18",
+    "diesel:diesel/src/associations/mod.rs:18",
+    "diesel:diesel/src/associations/mod.rs:18",
+    "diesel:diesel/src/associations/mod.rs:36",
+    "diesel:diesel/src/associations/mod.rs:37",
+    "diesel:diesel/src/associations/mod.rs:38",
+    "diesel:diesel/src/associations/mod.rs:39",
+    "diesel:diesel/src/associations/mod.rs:65",
+    "diesel:diesel/src/associations/mod.rs:68",
+    "diesel:diesel/src/associations/mod.rs:75",
+    "diesel:diesel/src/associations/mod.rs:107",
+    "diesel:diesel/src/associations/mod.rs:108",
+    "diesel:diesel/src/associations/mod.rs:110",
+    "diesel:diesel/src/associations/mod.rs:110",
+    "diesel:diesel/src/associations/mod.rs:116",
+    "diesel:diesel/src/associations/mod.rs:116",
+    "diesel:diesel/src/associations/mod.rs:116",
+    "diesel:diesel/src/associations/mod.rs:130",
+    "diesel:diesel/src/associations/mod.rs:131",
+    "diesel:diesel/src/associations/mod.rs:133",
+    "diesel:diesel/src/associations/mod.rs:201",
+    "diesel:diesel/src/associations/mod.rs:203",
+    "diesel:diesel/src/associations/mod.rs:203",
+    "diesel:diesel/src/associations/mod.rs:209",
+    "diesel:diesel/src/associations/mod.rs:209",
+    "diesel:diesel/src/associations/mod.rs:209",
+    "diesel:diesel/src/associations/mod.rs:217",
+    "diesel:diesel/src/associations/mod.rs:217",
+    "diesel:diesel/src/associations/mod.rs:217",
+    "diesel:diesel/src/associations/mod.rs:231",
+    "diesel:diesel/src/associations/mod.rs:233",
+    "diesel:diesel/src/associations/mod.rs:242",
+    "diesel:diesel/src/associations/mod.rs:244",
+    "diesel:diesel/src/deserialize.rs:57",
+    "diesel:diesel/src/deserialize.rs:72",
+    "diesel:diesel/src/deserialize.rs:73",
+    "diesel:diesel/src/deserialize.rs:74",
+    "diesel:diesel/src/deserialize.rs:75",
+    "diesel:diesel/src/deserialize.rs:75",
+    "diesel:diesel/src/deserialize.rs:92",
+    "diesel:diesel/src/deserialize.rs:101",
+    "diesel:diesel/src/deserialize.rs:116",
+    "diesel:diesel/src/deserialize.rs:117",
+    "diesel:diesel/src/deserialize.rs:118",
+    "diesel:diesel/src/deserialize.rs:119",
+    "diesel:diesel/src/deserialize.rs:119",
+    "diesel:diesel/src/deserialize.rs:119",
+    "diesel:diesel/src/deserialize.rs:119",
+    "diesel:diesel/src/deserialize.rs:136",
+    "diesel:diesel/src/deserialize.rs:141",
+    "diesel:diesel/src/deserialize.rs:156",
+    "diesel:diesel/src/deserialize.rs:157",
+    "diesel:diesel/src/deserialize.rs:158",
+    "diesel:diesel/src/deserialize.rs:159",
+    "diesel:diesel/src/deserialize.rs:160",
+    "diesel:diesel/src/deserialize.rs:161",
+    "diesel:diesel/src/deserialize.rs:162",
+    "diesel:diesel/src/deserialize.rs:163",
+    "diesel:diesel/src/deserialize.rs:164",
+    "diesel:diesel/src/deserialize.rs:164",
+    "diesel:diesel/src/deserialize.rs:164",
+    "diesel:diesel/src/deserialize.rs:164",
+    "diesel:diesel/src/deserialize.rs:165",
+    "diesel:diesel/src/deserialize.rs:165",
+    "diesel:diesel/src/deserialize.rs:204",
+    "diesel:diesel/src/deserialize.rs:245",
+    "diesel:diesel/src/deserialize.rs:246",
+    "diesel:diesel/src/deserialize.rs:247",
+    "diesel:diesel/src/deserialize.rs:248",
+    "diesel:diesel/src/deserialize.rs:266",
+    "diesel:diesel/src/deserialize.rs:277",
+    "diesel:diesel/src/deserialize.rs:277",
+    "diesel:diesel/src/deserialize.rs:297",
+    "diesel:diesel/src/expression/sql_literal.rs:45",
+    "diesel:diesel/src/expression/sql_literal.rs:53",
+    "diesel:diesel/src/expression/sql_literal.rs:56",
+    "diesel:diesel/src/expression/sql_literal.rs:57",
+    "diesel:diesel/src/expression/sql_literal.rs:58",
+    "diesel:diesel/src/expression/sql_literal.rs:65",
+    "diesel:diesel/src/expression/sql_literal.rs:75",
+    "diesel:diesel/src/expression/sql_literal.rs:88",
+    "diesel:diesel/src/expression/sql_literal.rs:91",
+    "diesel:diesel/src/expression/sql_literal.rs:92",
+    "diesel:diesel/src/expression/sql_literal.rs:92",
+    "diesel:diesel/src/expression/sql_literal.rs:93",
+    "diesel:diesel/src/expression/sql_literal.rs:94",
+    "diesel:diesel/src/expression/sql_literal.rs:95",
+    "diesel:diesel/src/expression/sql_literal.rs:133",
+    "diesel:diesel/src/expression/sql_literal.rs:146",
+    "diesel:diesel/src/expression/sql_literal.rs:149",
+    "diesel:diesel/src/expression/sql_literal.rs:150",
+    "diesel:diesel/src/expression/sql_literal.rs:150",
+    "diesel:diesel/src/expression/sql_literal.rs:151",
+    "diesel:diesel/src/expression/sql_literal.rs:152",
+    "diesel:diesel/src/expression/sql_literal.rs:153",
+    "diesel:diesel/src/expression/sql_literal.rs:247",
+    "diesel:diesel/src/expression/sql_literal.rs:248",
+    "diesel:diesel/src/expression/sql_literal.rs:251",
+    "diesel:diesel/src/expression/sql_literal.rs:252",
+    "diesel:diesel/src/expression/sql_literal.rs:260",
+    "diesel:diesel/src/expression/sql_literal.rs:261",
+    "diesel:diesel/src/expression/sql_literal.rs:264",
+    "diesel:diesel/src/expression/sql_literal.rs:265",
+    "diesel:diesel/src/expression/sql_literal.rs:266",
+    "diesel:diesel/src/expression/sql_literal.rs:267",
+    "diesel:diesel/src/expression/sql_literal.rs:268",
+    "diesel:diesel/src/expression/sql_literal.rs:269",
+    "diesel:diesel/src/expression/sql_literal.rs:325",
+    "diesel:diesel/src/expression/sql_literal.rs:338",
+    "diesel:diesel/src/expression/sql_literal.rs:341",
+    "diesel:diesel/src/expression/sql_literal.rs:342",
+    "diesel:diesel/src/expression/sql_literal.rs:342",
+    "diesel:diesel/src/expression/sql_literal.rs:343",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:69",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:71",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:73",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:74",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:75",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:76",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:76",
+    "diesel:diesel/src/mariadb/returning/old_impl.rs:77",
+    "diesel:diesel/src/mysql_like/query_builder/insert_returning_id.rs:36",
+    "diesel:diesel/src/mysql_like/query_builder/insert_returning_id.rs:37",
+    "diesel:diesel/src/mysql_like/query_builder/insert_returning_id.rs:39",
+    "diesel:diesel/src/mysql_like/query_builder/insert_returning_id.rs:40",
+    "diesel:diesel/src/mysql_like/query_builder/insert_returning_id.rs:41",
+    "diesel:diesel/src/pg/connection/mod.rs:1175",
+    "diesel:diesel/src/pg/connection/mod.rs:1176",
+    "diesel:diesel/src/pg/connection/mod.rs:1197",
+    "diesel:diesel/src/pg/connection/mod.rs:1203",
+    "diesel:diesel/src/pg/connection/mod.rs:1282",
+    "diesel:diesel/src/pg/connection/mod.rs:1283",
+    "diesel:diesel/src/pg/connection/mod.rs:1306",
+    "diesel:diesel/src/pg/connection/mod.rs:1312",
+    "diesel:diesel/src/pg/connection/mod.rs:452",
+    "diesel:diesel/src/pg/connection/mod.rs:453",
+    "diesel:diesel/src/pg/connection/mod.rs:454",
+    "diesel:diesel/src/pg/connection/mod.rs:482",
+    "diesel:diesel/src/pg/connection/mod.rs:483",
+    "diesel:diesel/src/pg/connection/mod.rs:685",
+    "diesel:diesel/src/pg/connection/mod.rs:686",
+    "diesel:diesel/src/pg/connection/mod.rs:689",
+    "diesel:diesel/src/pg/connection/mod.rs:692",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:20",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:21",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:22",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:25",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:25",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:49",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:50",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:51",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:53",
+    "diesel:diesel/src/pg/expression/array_comparison.rs:53",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:126",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:137",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:139",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:142",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:144",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:151",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:151",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:152",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:152",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:154",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:192",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:203",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:204",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:206",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:208",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:210",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:211",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:212",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:214",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:215",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:219",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:220",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:254",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:265",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:266",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:267",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:268",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:270",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:273",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:275",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:276",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:277",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:279",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:281",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:281",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:282",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:286",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:286",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:287",
+    "diesel:diesel/src/pg/expression/expression_methods.rs:291",
+    "diesel:diesel/src/query_builder/functions.rs:31",
+    "diesel:diesel/src/query_builder/functions.rs:32",
+    "diesel:diesel/src/query_builder/functions.rs:33",
+    "diesel:diesel/src/query_builder/functions.rs:33",
+    "diesel:diesel/src/query_builder/functions.rs:34",
+    "diesel:diesel/src/query_builder/functions.rs:35",
+    "diesel:diesel/src/query_builder/functions.rs:54",
+    "diesel:diesel/src/query_builder/functions.rs:64",
+    "diesel:diesel/src/query_builder/functions.rs:65",
+    "diesel:diesel/src/query_builder/functions.rs:66",
+    "diesel:diesel/src/query_builder/functions.rs:70",
+    "diesel:diesel/src/query_builder/functions.rs:71",
+    "diesel:diesel/src/query_builder/functions.rs:73",
+    "diesel:diesel/src/query_builder/functions.rs:73",
+    "diesel:diesel/src/query_builder/functions.rs:74",
+    "diesel:diesel/src/query_builder/functions.rs:74",
+    "diesel:diesel/src/query_builder/functions.rs:75",
+    "diesel:diesel/src/query_builder/functions.rs:100",
+    "diesel:diesel/src/query_builder/functions.rs:109",
+    "diesel:diesel/src/query_builder/functions.rs:110",
+    "diesel:diesel/src/query_builder/functions.rs:114",
+    "diesel:diesel/src/query_builder/functions.rs:119",
+    "diesel:diesel/src/query_builder/functions.rs:121",
+    "diesel:diesel/src/query_builder/functions.rs:121",
+    "diesel:diesel/src/query_builder/functions.rs:136",
+    "diesel:diesel/src/query_builder/functions.rs:136",
+    "diesel:diesel/src/query_builder/functions.rs:138",
+    "diesel:diesel/src/query_builder/functions.rs:138",
+    "diesel:diesel/src/query_builder/functions.rs:160",
+    "diesel:diesel/src/query_builder/functions.rs:169",
+    "diesel:diesel/src/query_builder/functions.rs:170",
+    "diesel:diesel/src/query_builder/functions.rs:174",
+    "diesel:diesel/src/query_builder/functions.rs:179",
+    "diesel:diesel/src/query_builder/functions.rs:181",
+    "diesel:diesel/src/query_builder/functions.rs:181",
+    "diesel:diesel/src/query_builder/functions.rs:195",
+    "diesel:diesel/src/query_builder/functions.rs:195",
+    "diesel:diesel/src/query_builder/functions.rs:197",
+    "diesel:diesel/src/query_builder/functions.rs:197",
+    "diesel:diesel/src/query_builder/functions.rs:239",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:20",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:29",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:30",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:31",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:32",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:33",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:35",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:36",
+    "diesel:diesel/src/query_dsl/combine_dsl.rs:37",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:15",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:16",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:53",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:55",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:59",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:68",
+    "diesel:diesel/src/query_source/aliasing/macros.rs:68",
+    "diesel:diesel/src/sqlite/connection/limits.rs:219",
+    "diesel:diesel/src/sqlite/connection/limits.rs:255",
+    "diesel:diesel/src/sqlite/connection/limits.rs:300",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:39",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:40",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:41",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:42",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:43",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:44",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:79",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:80",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:81",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:82",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:83",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:84",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:120",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:139",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:140",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:143",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:144",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:149",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:159",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:160",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:163",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:164",
+    "diesel:diesel/src/sqlite/expression/expression_methods.rs:165",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:608",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:609",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:619",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:644",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:645",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:652",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:653",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:660",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:661",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:668",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:669",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:680",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:682",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:686",
+    "diesel:diesel_async/src/lib.rs:47",
+    "diesel:diesel_async/src/lib.rs:49",
+    "diesel:diesel_async/src/lib.rs:264",
+    "diesel:diesel_async/src/lib.rs:265",
+    "diesel:diesel_async/src/lib.rs:266",
+    "diesel:diesel_async/src/lib.rs:268",
+    "diesel:diesel_async/src/lib.rs:269",
+    "diesel:diesel_async/src/lib.rs:273",
+    "diesel:diesel_async/src/lib.rs:273",
+    "diesel:diesel_async/src/lib.rs:280",
+    "diesel:diesel_async/src/lib.rs:281",
+    "diesel:diesel_async/src/lib.rs:285",
+    "diesel:diesel_async/src/lib.rs:285",
+    "diesel:diesel_async/src/lib.rs:293",
+    "diesel:diesel_async/src/lib.rs:293",
+    "diesel:diesel_async/src/lib.rs:353",
+    "diesel:diesel_async/src/lib.rs:354",
+    "diesel:diesel_async/src/lib.rs:355",
+    "diesel:diesel_async/src/lib.rs:357",
+    "diesel:diesel_async/src/lib.rs:358",
+    "diesel:diesel_async/src/lib.rs:362",
+    "diesel:diesel_async/src/lib.rs:362",
+    "diesel:diesel_async/src/lib.rs:369",
+    "diesel:diesel_async/src/lib.rs:369",
+    "diesel:diesel_cli/tests/support/project_builder.rs:106",
+    "diesel:diesel_cli/tests/support/project_builder.rs:108",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:204",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:205",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:288",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:289",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:311",
+    "diesel:diesel_dynamic_schema/tests/dynamic_values.rs:312",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:13",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:13",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:13",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:44",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:45",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:58",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:59",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:78",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:79",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:96",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:97",
+    "diesel:diesel_dynamic_schema/tests/lib.rs:98",
+    "diesel:diesel_tests/tests/alias.rs:24",
+    "diesel:diesel_tests/tests/alias.rs:25",
+    "diesel:diesel_tests/tests/alias.rs:27",
+    "diesel:diesel_tests/tests/alias.rs:41",
+    "diesel:diesel_tests/tests/alias.rs:42",
+    "diesel:diesel_tests/tests/alias.rs:42",
+    "diesel:diesel_tests/tests/alias.rs:42",
+    "diesel:diesel_tests/tests/alias.rs:43",
+    "diesel:diesel_tests/tests/alias.rs:43",
+    "diesel:diesel_tests/tests/alias.rs:47",
+    "diesel:diesel_tests/tests/alias.rs:48",
+    "diesel:diesel_tests/tests/alias.rs:50",
+    "diesel:diesel_tests/tests/alias.rs:50",
+    "diesel:diesel_tests/tests/alias.rs:75",
+    "diesel:diesel_tests/tests/alias.rs:75",
+    "diesel:diesel_tests/tests/alias.rs:75",
+    "diesel:diesel_tests/tests/alias.rs:75",
+    "diesel:diesel_tests/tests/alias.rs:77",
+    "diesel:diesel_tests/tests/alias.rs:78",
+    "diesel:diesel_tests/tests/alias.rs:80",
+    "diesel:diesel_tests/tests/alias.rs:81",
+    "diesel:diesel_tests/tests/alias.rs:81",
+    "diesel:diesel_tests/tests/alias.rs:91",
+    "diesel:diesel_tests/tests/alias.rs:92",
+    "diesel:diesel_tests/tests/alias.rs:93",
+    "diesel:diesel_tests/tests/alias.rs:93",
+    "diesel:diesel_tests/tests/alias.rs:101",
+    "diesel:diesel_tests/tests/alias.rs:104",
+    "diesel:diesel_tests/tests/alias.rs:105",
+    "diesel:diesel_tests/tests/alias.rs:108",
+    "diesel:diesel_tests/tests/alias.rs:109",
+    "diesel:diesel_tests/tests/alias.rs:110",
+    "diesel:diesel_tests/tests/alias.rs:117",
+    "diesel:diesel_tests/tests/alias.rs:119",
+    "diesel:diesel_tests/tests/alias.rs:120",
+    "diesel:diesel_tests/tests/alias.rs:120",
+    "diesel:diesel_tests/tests/alias.rs:127",
+    "diesel:diesel_tests/tests/alias.rs:127",
+    "diesel:diesel_tests/tests/alias.rs:135",
+    "diesel:diesel_tests/tests/alias.rs:136",
+    "diesel:diesel_tests/tests/boxed_queries.rs:12",
+    "diesel:diesel_tests/tests/boxed_queries.rs:16",
+    "diesel:diesel_tests/tests/boxed_queries.rs:17",
+    "diesel:diesel_tests/tests/boxed_queries.rs:18",
+    "diesel:diesel_tests/tests/boxed_queries.rs:19",
+    "diesel:diesel_tests/tests/boxed_queries.rs:36",
+    "diesel:diesel_tests/tests/boxed_queries.rs:48",
+    "diesel:diesel_tests/tests/boxed_queries.rs:48",
+    "diesel:diesel_tests/tests/boxed_queries.rs:49",
+    "diesel:diesel_tests/tests/boxed_queries.rs:49",
+    "diesel:diesel_tests/tests/boxed_queries.rs:50",
+    "diesel:diesel_tests/tests/boxed_queries.rs:51",
+    "diesel:diesel_tests/tests/boxed_queries.rs:52",
+    "diesel:diesel_tests/tests/boxed_queries.rs:81",
+    "diesel:diesel_tests/tests/boxed_queries.rs:83",
+    "diesel:diesel_tests/tests/boxed_queries.rs:84",
+    "diesel:diesel_tests/tests/boxed_queries.rs:96",
+    "diesel:diesel_tests/tests/boxed_queries.rs:100",
+    "diesel:diesel_tests/tests/boxed_queries.rs:102",
+    "diesel:diesel_tests/tests/boxed_queries.rs:103",
+    "diesel:diesel_tests/tests/boxed_queries.rs:104",
+    "diesel:diesel_tests/tests/boxed_queries.rs:116",
+    "diesel:diesel_tests/tests/boxed_queries.rs:119",
+    "diesel:diesel_tests/tests/boxed_queries.rs:132",
+    "diesel:diesel_tests/tests/boxed_queries.rs:136",
+    "diesel:diesel_tests/tests/boxed_queries.rs:149",
+    "diesel:diesel_tests/tests/boxed_queries.rs:151",
+    "diesel:diesel_tests/tests/boxed_queries.rs:168",
+    "diesel:diesel_tests/tests/boxed_queries.rs:170",
+    "diesel:diesel_tests/tests/boxed_queries.rs:184",
+    "diesel:diesel_tests/tests/boxed_queries.rs:185",
+    "diesel:diesel_tests/tests/boxed_queries.rs:199",
+    "diesel:diesel_tests/tests/boxed_queries.rs:201",
+    "diesel:diesel_tests/tests/boxed_queries.rs:202",
+    "diesel:diesel_tests/tests/boxed_queries.rs:203",
+    "diesel:diesel_tests/tests/boxed_queries.rs:220",
+    "diesel:diesel_tests/tests/boxed_queries.rs:221",
+    "diesel:diesel_tests/tests/boxed_queries.rs:223",
+    "diesel:diesel_tests/tests/boxed_queries.rs:227",
+    "diesel:diesel_tests/tests/boxed_queries.rs:228",
+    "diesel:diesel_tests/tests/combination.rs:11",
+    "diesel:diesel_tests/tests/combination.rs:19",
+    "diesel:diesel_tests/tests/combination.rs:20",
+    "diesel:diesel_tests/tests/combination.rs:20",
+    "diesel:diesel_tests/tests/combination.rs:30",
+    "diesel:diesel_tests/tests/combination.rs:31",
+    "diesel:diesel_tests/tests/combination.rs:32",
+    "diesel:diesel_tests/tests/combination.rs:32",
+    "diesel:diesel_tests/tests/combination.rs:45",
+    "diesel:diesel_tests/tests/combination.rs:53",
+    "diesel:diesel_tests/tests/combination.rs:54",
+    "diesel:diesel_tests/tests/combination.rs:54",
+    "diesel:diesel_tests/tests/combination.rs:65",
+    "diesel:diesel_tests/tests/combination.rs:66",
+    "diesel:diesel_tests/tests/combination.rs:67",
+    "diesel:diesel_tests/tests/combination.rs:67",
+    "diesel:diesel_tests/tests/combination.rs:142",
+    "diesel:diesel_tests/tests/combination.rs:150",
+    "diesel:diesel_tests/tests/combination.rs:151",
+    "diesel:diesel_tests/tests/combination.rs:151",
+    "diesel:diesel_tests/tests/combination.rs:156",
+    "diesel:diesel_tests/tests/combination.rs:157",
+    "diesel:diesel_tests/tests/combination.rs:158",
+    "diesel:diesel_tests/tests/combination.rs:158",
+    "diesel:diesel_tests/tests/combination.rs:174",
+    "diesel:diesel_tests/tests/combination.rs:182",
+    "diesel:diesel_tests/tests/combination.rs:183",
+    "diesel:diesel_tests/tests/combination.rs:183",
+    "diesel:diesel_tests/tests/combination.rs:188",
+    "diesel:diesel_tests/tests/combination.rs:189",
+    "diesel:diesel_tests/tests/combination.rs:190",
+    "diesel:diesel_tests/tests/combination.rs:190",
+    "diesel:diesel_tests/tests/combination.rs:213",
+    "diesel:diesel_tests/tests/combination.rs:218",
+    "diesel:diesel_tests/tests/combination.rs:219",
+    "diesel:diesel_tests/tests/combination.rs:220",
+    "diesel:diesel_tests/tests/combination.rs:223",
+    "diesel:diesel_tests/tests/combination.rs:224",
+    "diesel:diesel_tests/tests/combination.rs:225",
+    "diesel:diesel_tests/tests/combination.rs:243",
+    "diesel:diesel_tests/tests/debug/mod.rs:6",
+    "diesel:diesel_tests/tests/debug/mod.rs:7",
+    "diesel:diesel_tests/tests/debug/mod.rs:17",
+    "diesel:diesel_tests/tests/debug/mod.rs:18",
+    "diesel:diesel_tests/tests/debug/mod.rs:18",
+    "diesel:diesel_tests/tests/debug/mod.rs:18",
+    "diesel:diesel_tests/tests/debug/mod.rs:35",
+    "diesel:diesel_tests/tests/debug/mod.rs:38",
+    "diesel:diesel_tests/tests/debug/mod.rs:38",
+    "diesel:diesel_tests/tests/debug/mod.rs:39",
+    "diesel:diesel_tests/tests/debug/mod.rs:39",
+    "diesel:diesel_tests/tests/debug/mod.rs:41",
+    "diesel:diesel_tests/tests/debug/mod.rs:45",
+    "diesel:diesel_tests/tests/expressions/mod.rs:7",
+    "diesel:diesel_tests/tests/expressions/mod.rs:35",
+    "diesel:diesel_tests/tests/expressions/mod.rs:35",
+    "diesel:diesel_tests/tests/expressions/mod.rs:38",
+    "diesel:diesel_tests/tests/expressions/mod.rs:48",
+    "diesel:diesel_tests/tests/expressions/mod.rs:51",
+    "diesel:diesel_tests/tests/expressions/mod.rs:148",
+    "diesel:diesel_tests/tests/expressions/mod.rs:148",
+    "diesel:diesel_tests/tests/expressions/mod.rs:155",
+    "diesel:diesel_tests/tests/expressions/mod.rs:201",
+    "diesel:diesel_tests/tests/expressions/mod.rs:202",
+    "diesel:diesel_tests/tests/expressions/mod.rs:203",
+    "diesel:diesel_tests/tests/expressions/mod.rs:204",
+    "diesel:diesel_tests/tests/expressions/mod.rs:205",
+    "diesel:diesel_tests/tests/expressions/mod.rs:207",
+    "diesel:diesel_tests/tests/expressions/mod.rs:208",
+    "diesel:diesel_tests/tests/expressions/mod.rs:210",
+    "diesel:diesel_tests/tests/expressions/mod.rs:211",
+    "diesel:diesel_tests/tests/expressions/mod.rs:212",
+    "diesel:diesel_tests/tests/expressions/mod.rs:213",
+    "diesel:diesel_tests/tests/expressions/mod.rs:214",
+    "diesel:diesel_tests/tests/expressions/mod.rs:216",
+    "diesel:diesel_tests/tests/expressions/mod.rs:217",
+    "diesel:diesel_tests/tests/expressions/mod.rs:248",
+    "diesel:diesel_tests/tests/expressions/mod.rs:255",
+    "diesel:diesel_tests/tests/expressions/mod.rs:261",
+    "diesel:diesel_tests/tests/expressions/mod.rs:262",
+    "diesel:diesel_tests/tests/expressions/mod.rs:262",
+    "diesel:diesel_tests/tests/expressions/mod.rs:263",
+    "diesel:diesel_tests/tests/expressions/mod.rs:369",
+    "diesel:diesel_tests/tests/expressions/mod.rs:369",
+    "diesel:diesel_tests/tests/expressions/ops.rs:6",
+    "diesel:diesel_tests/tests/expressions/ops.rs:11",
+    "diesel:diesel_tests/tests/expressions/ops.rs:11",
+    "diesel:diesel_tests/tests/expressions/ops.rs:11",
+    "diesel:diesel_tests/tests/expressions/ops.rs:15",
+    "diesel:diesel_tests/tests/expressions/ops.rs:15",
+    "diesel:diesel_tests/tests/expressions/ops.rs:15",
+    "diesel:diesel_tests/tests/expressions/ops.rs:22",
+    "diesel:diesel_tests/tests/expressions/ops.rs:25",
+    "diesel:diesel_tests/tests/expressions/ops.rs:25",
+    "diesel:diesel_tests/tests/expressions/ops.rs:34",
+    "diesel:diesel_tests/tests/expressions/ops.rs:39",
+    "diesel:diesel_tests/tests/expressions/ops.rs:39",
+    "diesel:diesel_tests/tests/expressions/ops.rs:39",
+    "diesel:diesel_tests/tests/expressions/ops.rs:39",
+    "diesel:diesel_tests/tests/expressions/ops.rs:45",
+    "diesel:diesel_tests/tests/expressions/ops.rs:50",
+    "diesel:diesel_tests/tests/expressions/ops.rs:50",
+    "diesel:diesel_tests/tests/expressions/ops.rs:50",
+    "diesel:diesel_tests/tests/expressions/ops.rs:56",
+    "diesel:diesel_tests/tests/expressions/ops.rs:61",
+    "diesel:diesel_tests/tests/expressions/ops.rs:61",
+    "diesel:diesel_tests/tests/expressions/ops.rs:61",
+    "diesel:diesel_tests/tests/expressions/ops.rs:67",
+    "diesel:diesel_tests/tests/expressions/ops.rs:72",
+    "diesel:diesel_tests/tests/expressions/ops.rs:72",
+    "diesel:diesel_tests/tests/expressions/ops.rs:72",
+    "diesel:diesel_tests/tests/expressions/ops.rs:78",
+    "diesel:diesel_tests/tests/expressions/ops.rs:83",
+    "diesel:diesel_tests/tests/expressions/ops.rs:83",
+    "diesel:diesel_tests/tests/expressions/ops.rs:83",
+    "diesel:diesel_tests/tests/expressions/ops.rs:89",
+    "diesel:diesel_tests/tests/expressions/ops.rs:94",
+    "diesel:diesel_tests/tests/expressions/ops.rs:94",
+    "diesel:diesel_tests/tests/expressions/ops.rs:94",
+    "diesel:diesel_tests/tests/expressions/ops.rs:100",
+    "diesel:diesel_tests/tests/expressions/ops.rs:104",
+    "diesel:diesel_tests/tests/expressions/ops.rs:104",
+    "diesel:diesel_tests/tests/expressions/ops.rs:108",
+    "diesel:diesel_tests/tests/expressions/ops.rs:109",
+    "diesel:diesel_tests/tests/find.rs:160",
+    "diesel:diesel_tests/tests/find.rs:168",
+    "diesel:diesel_tests/tests/find.rs:169",
+    "diesel:diesel_tests/tests/find.rs:170",
+    "diesel:diesel_tests/tests/find.rs:208",
+    "diesel:diesel_tests/tests/find.rs:227",
+    "diesel:diesel_tests/tests/find.rs:228",
+    "diesel:diesel_tests/tests/find.rs:235",
+    "diesel:diesel_tests/tests/find.rs:239",
+    "diesel:diesel_tests/tests/find.rs:243",
+    "diesel:diesel_tests/tests/find.rs:247",
+    "diesel:diesel_tests/tests/find.rs:257",
+    "diesel:diesel_tests/tests/find.rs:260",
+    "diesel:diesel_tests/tests/find.rs:260",
+    "diesel:diesel_tests/tests/find.rs:261",
+    "diesel:diesel_tests/tests/find.rs:261",
+    "diesel:diesel_tests/tests/find.rs:273",
+    "diesel:diesel_tests/tests/find.rs:276",
+    "diesel:diesel_tests/tests/find.rs:280",
+    "diesel:diesel_tests/tests/group_by.rs:9",
+    "diesel:diesel_tests/tests/group_by.rs:10",
+    "diesel:diesel_tests/tests/group_by.rs:11",
+    "diesel:diesel_tests/tests/group_by.rs:12",
+    "diesel:diesel_tests/tests/group_by.rs:34",
+    "diesel:diesel_tests/tests/group_by.rs:35",
+    "diesel:diesel_tests/tests/group_by.rs:36",
+    "diesel:diesel_tests/tests/group_by.rs:36",
+    "diesel:diesel_tests/tests/group_by.rs:37",
+    "diesel:diesel_tests/tests/group_by.rs:59",
+    "diesel:diesel_tests/tests/group_by.rs:60",
+    "diesel:diesel_tests/tests/group_by.rs:61",
+    "diesel:diesel_tests/tests/group_by.rs:63",
+    "diesel:diesel_tests/tests/group_by.rs:82",
+    "diesel:diesel_tests/tests/group_by.rs:83",
+    "diesel:diesel_tests/tests/group_by.rs:84",
+    "diesel:diesel_tests/tests/group_by.rs:85",
+    "diesel:diesel_tests/tests/group_by.rs:109",
+    "diesel:diesel_tests/tests/group_by.rs:110",
+    "diesel:diesel_tests/tests/group_by.rs:110",
+    "diesel:diesel_tests/tests/group_by.rs:111",
+    "diesel:diesel_tests/tests/group_by.rs:112",
+    "diesel:diesel_tests/tests/group_by.rs:136",
+    "diesel:diesel_tests/tests/group_by.rs:137",
+    "diesel:diesel_tests/tests/group_by.rs:137",
+    "diesel:diesel_tests/tests/group_by.rs:138",
+    "diesel:diesel_tests/tests/group_by.rs:138",
+    "diesel:diesel_tests/tests/group_by.rs:138",
+    "diesel:diesel_tests/tests/group_by.rs:139",
+    "diesel:diesel_tests/tests/group_by.rs:170",
+    "diesel:diesel_tests/tests/group_by.rs:171",
+    "diesel:diesel_tests/tests/group_by.rs:171",
+    "diesel:diesel_tests/tests/group_by.rs:172",
+    "diesel:diesel_tests/tests/group_by.rs:172",
+    "diesel:diesel_tests/tests/group_by.rs:173",
+    "diesel:diesel_tests/tests/group_by.rs:173",
+    "diesel:diesel_tests/tests/group_by.rs:173",
+    "diesel:diesel_tests/tests/group_by.rs:174",
+    "diesel:diesel_tests/tests/group_by.rs:202",
+    "diesel:diesel_tests/tests/group_by.rs:203",
+    "diesel:diesel_tests/tests/having.rs:6",
+    "diesel:diesel_tests/tests/having.rs:7",
+    "diesel:diesel_tests/tests/having.rs:8",
+    "diesel:diesel_tests/tests/having.rs:9",
+    "diesel:diesel_tests/tests/having.rs:10",
+    "diesel:diesel_tests/tests/having.rs:10",
+    "diesel:diesel_tests/tests/having.rs:54",
+    "diesel:diesel_tests/tests/having.rs:55",
+    "diesel:diesel_tests/tests/having.rs:55",
+    "diesel:diesel_tests/tests/having.rs:56",
+    "diesel:diesel_tests/tests/having.rs:56",
+    "diesel:diesel_tests/tests/having.rs:57",
+    "diesel:diesel_tests/tests/having.rs:58",
+    "diesel:diesel_tests/tests/having.rs:58",
+    "diesel:diesel_tests/tests/having.rs:88",
+    "diesel:diesel_tests/tests/having.rs:89",
+    "diesel:diesel_tests/tests/having.rs:89",
+    "diesel:diesel_tests/tests/having.rs:90",
+    "diesel:diesel_tests/tests/having.rs:90",
+    "diesel:diesel_tests/tests/having.rs:91",
+    "diesel:diesel_tests/tests/having.rs:92",
+    "diesel:diesel_tests/tests/having.rs:92",
+    "diesel:diesel_tests/tests/having.rs:123",
+    "diesel:diesel_tests/tests/having.rs:124",
+    "diesel:diesel_tests/tests/having.rs:124",
+    "diesel:diesel_tests/tests/having.rs:125",
+    "diesel:diesel_tests/tests/having.rs:125",
+    "diesel:diesel_tests/tests/having.rs:126",
+    "diesel:diesel_tests/tests/having.rs:126",
+    "diesel:diesel_tests/tests/having.rs:127",
+    "diesel:diesel_tests/tests/having.rs:127",
+    "diesel:diesel_tests/tests/having.rs:127",
+    "diesel:diesel_tests/tests/having.rs:157",
+    "diesel:diesel_tests/tests/having.rs:158",
+    "diesel:diesel_tests/tests/having.rs:158",
+    "diesel:diesel_tests/tests/having.rs:159",
+    "diesel:diesel_tests/tests/having.rs:159",
+    "diesel:diesel_tests/tests/having.rs:159",
+    "diesel:diesel_tests/tests/having.rs:160",
+    "diesel:diesel_tests/tests/having.rs:160",
+    "diesel:diesel_tests/tests/insert.rs:15",
+    "diesel:diesel_tests/tests/insert.rs:22",
+    "diesel:diesel_tests/tests/insert.rs:26",
+    "diesel:diesel_tests/tests/insert.rs:26",
+    "diesel:diesel_tests/tests/insert.rs:49",
+    "diesel:diesel_tests/tests/insert.rs:62",
+    "diesel:diesel_tests/tests/insert.rs:66",
+    "diesel:diesel_tests/tests/insert.rs:89",
+    "diesel:diesel_tests/tests/insert.rs:102",
+    "diesel:diesel_tests/tests/insert.rs:106",
+    "diesel:diesel_tests/tests/insert.rs:129",
+    "diesel:diesel_tests/tests/insert.rs:142",
+    "diesel:diesel_tests/tests/insert.rs:146",
+    "diesel:diesel_tests/tests/insert.rs:169",
+    "diesel:diesel_tests/tests/insert.rs:182",
+    "diesel:diesel_tests/tests/insert.rs:186",
+    "diesel:diesel_tests/tests/insert.rs:209",
+    "diesel:diesel_tests/tests/insert.rs:216",
+    "diesel:diesel_tests/tests/insert.rs:220",
+    "diesel:diesel_tests/tests/insert.rs:220",
+    "diesel:diesel_tests/tests/insert.rs:243",
+    "diesel:diesel_tests/tests/insert.rs:250",
+    "diesel:diesel_tests/tests/insert.rs:254",
+    "diesel:diesel_tests/tests/insert.rs:254",
+    "diesel:diesel_tests/tests/insert.rs:277",
+    "diesel:diesel_tests/tests/insert.rs:284",
+    "diesel:diesel_tests/tests/insert.rs:288",
+    "diesel:diesel_tests/tests/insert.rs:288",
+    "diesel:diesel_tests/tests/insert.rs:311",
+    "diesel:diesel_tests/tests/insert.rs:318",
+    "diesel:diesel_tests/tests/insert.rs:322",
+    "diesel:diesel_tests/tests/insert.rs:322",
+    "diesel:diesel_tests/tests/insert.rs:345",
+    "diesel:diesel_tests/tests/insert.rs:352",
+    "diesel:diesel_tests/tests/insert.rs:356",
+    "diesel:diesel_tests/tests/insert.rs:356",
+    "diesel:diesel_tests/tests/insert.rs:379",
+    "diesel:diesel_tests/tests/insert.rs:386",
+    "diesel:diesel_tests/tests/insert_from_select.rs:10",
+    "diesel:diesel_tests/tests/insert_from_select.rs:12",
+    "diesel:diesel_tests/tests/insert_from_select.rs:13",
+    "diesel:diesel_tests/tests/insert_from_select.rs:14",
+    "diesel:diesel_tests/tests/insert_from_select.rs:14",
+    "diesel:diesel_tests/tests/insert_from_select.rs:14",
+    "diesel:diesel_tests/tests/insert_from_select.rs:18",
+    "diesel:diesel_tests/tests/insert_from_select.rs:19",
+    "diesel:diesel_tests/tests/insert_from_select.rs:19",
+    "diesel:diesel_tests/tests/insert_from_select.rs:19",
+    "diesel:diesel_tests/tests/insert_from_select.rs:20",
+    "diesel:diesel_tests/tests/insert_from_select.rs:35",
+    "diesel:diesel_tests/tests/insert_from_select.rs:37",
+    "diesel:diesel_tests/tests/insert_from_select.rs:38",
+    "diesel:diesel_tests/tests/insert_from_select.rs:39",
+    "diesel:diesel_tests/tests/insert_from_select.rs:39",
+    "diesel:diesel_tests/tests/insert_from_select.rs:39",
+    "diesel:diesel_tests/tests/insert_from_select.rs:43",
+    "diesel:diesel_tests/tests/insert_from_select.rs:44",
+    "diesel:diesel_tests/tests/insert_from_select.rs:44",
+    "diesel:diesel_tests/tests/insert_from_select.rs:44",
+    "diesel:diesel_tests/tests/insert_from_select.rs:45",
+    "diesel:diesel_tests/tests/insert_from_select.rs:60",
+    "diesel:diesel_tests/tests/insert_from_select.rs:61",
+    "diesel:diesel_tests/tests/insert_from_select.rs:64",
+    "diesel:diesel_tests/tests/insert_from_select.rs:65",
+    "diesel:diesel_tests/tests/insert_from_select.rs:65",
+    "diesel:diesel_tests/tests/insert_from_select.rs:66",
+    "diesel:diesel_tests/tests/insert_from_select.rs:67",
+    "diesel:diesel_tests/tests/insert_from_select.rs:67",
+    "diesel:diesel_tests/tests/insert_from_select.rs:71",
+    "diesel:diesel_tests/tests/insert_from_select.rs:72",
+    "diesel:diesel_tests/tests/insert_from_select.rs:73",
+    "diesel:diesel_tests/tests/insert_from_select.rs:86",
+    "diesel:diesel_tests/tests/insert_from_select.rs:87",
+    "diesel:diesel_tests/tests/insert_from_select.rs:90",
+    "diesel:diesel_tests/tests/insert_from_select.rs:90",
+    "diesel:diesel_tests/tests/insert_from_select.rs:90",
+    "diesel:diesel_tests/tests/insert_from_select.rs:91",
+    "diesel:diesel_tests/tests/insert_from_select.rs:93",
+    "diesel:diesel_tests/tests/internal_details.rs:19",
+    "diesel:diesel_tests/tests/internal_details.rs:24",
+    "diesel:diesel_tests/tests/joins.rs:28",
+    "diesel:diesel_tests/tests/joins.rs:28",
+    "diesel:diesel_tests/tests/joins.rs:28",
+    "diesel:diesel_tests/tests/joins.rs:51",
+    "diesel:diesel_tests/tests/joins.rs:51",
+    "diesel:diesel_tests/tests/joins.rs:52",
+    "diesel:diesel_tests/tests/joins.rs:52",
+    "diesel:diesel_tests/tests/joins.rs:53",
+    "diesel:diesel_tests/tests/joins.rs:53",
+    "diesel:diesel_tests/tests/joins.rs:83",
+    "diesel:diesel_tests/tests/joins.rs:84",
+    "diesel:diesel_tests/tests/joins.rs:85",
+    "diesel:diesel_tests/tests/joins.rs:85",
+    "diesel:diesel_tests/tests/joins.rs:91",
+    "diesel:diesel_tests/tests/joins.rs:113",
+    "diesel:diesel_tests/tests/joins.rs:115",
+    "diesel:diesel_tests/tests/joins.rs:116",
+    "diesel:diesel_tests/tests/joins.rs:116",
+    "diesel:diesel_tests/tests/joins.rs:122",
+    "diesel:diesel_tests/tests/joins.rs:139",
+    "diesel:diesel_tests/tests/joins.rs:140",
+    "diesel:diesel_tests/tests/joins.rs:141",
+    "diesel:diesel_tests/tests/joins.rs:176",
+    "diesel:diesel_tests/tests/joins.rs:177",
+    "diesel:diesel_tests/tests/joins.rs:178",
+    "diesel:diesel_tests/tests/joins.rs:178",
+    "diesel:diesel_tests/tests/joins.rs:206",
+    "diesel:diesel_tests/tests/joins.rs:207",
+    "diesel:diesel_tests/tests/joins.rs:208",
+    "diesel:diesel_tests/tests/joins.rs:208",
+    "diesel:diesel_tests/tests/joins.rs:209",
+    "diesel:diesel_tests/tests/joins.rs:209",
+    "diesel:diesel_tests/tests/joins.rs:233",
+    "diesel:diesel_tests/tests/joins.rs:234",
+    "diesel:diesel_tests/tests/joins.rs:235",
+    "diesel:diesel_tests/tests/joins.rs:235",
+    "diesel:diesel_tests/tests/joins.rs:236",
+    "diesel:diesel_tests/tests/joins.rs:265",
+    "diesel:diesel_tests/tests/joins.rs:266",
+    "diesel:diesel_tests/tests/schema/mod.rs:162",
+    "diesel:diesel_tests/tests/schema/mod.rs:165",
+    "diesel:diesel_tests/tests/schema/mod.rs:326",
+    "diesel:diesel_tests/tests/schema/mod.rs:331",
+    "diesel:diesel_tests/tests/schema/mod.rs:384",
+    "diesel:diesel_tests/tests/schema/mod.rs:390",
+    "diesel:diesel_tests/tests/schema/mod.rs:395",
+    "diesel:diesel_tests/tests/schema/mod.rs:398",
+    "diesel:diesel_tests/tests/schema/mod.rs:401",
+    "diesel:diesel_tests/tests/schema/mod.rs:482",
+    "diesel:diesel_tests/tests/schema/mod.rs:488",
+    "diesel:diesel_tests/tests/schema/mod.rs:495",
+    "diesel:diesel_tests/tests/schema/mod.rs:501",
+    "diesel:diesel_tests/tests/schema/mod.rs:508",
+    "diesel:diesel_tests/tests/schema/mod.rs:527",
+    "diesel:diesel_tests/tests/schema/mod.rs:535",
+    "diesel:diesel_tests/tests/schema/mod.rs:543",
+    "diesel:diesel_tests/tests/schema/mod.rs:544",
+    "diesel:diesel_tests/tests/schema/mod.rs:545",
+    "diesel:diesel_tests/tests/schema_inference.rs:341",
+    "diesel:diesel_tests/tests/schema_inference.rs:345",
+    "helix:helix-term/src/application.rs:1080",
+    "helix:helix-term/src/application.rs:1117",
+    "helix:helix-term/src/commands.rs:3311",
+    "helix:helix-term/src/commands/typed.rs:1980",
+    "helix:helix-term/src/handlers/document_highlight.rs:57",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1808",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1821",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1879",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1952",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1953",
+    "nushell:crates/nu-command/src/platform/input/list.rs:1954",
+    "nushell:crates/nu-command/src/platform/input/list.rs:2171",
+    "nushell:crates/nu-command/src/platform/input/list.rs:2172",
+    "nushell:crates/nu-command/src/platform/input/list.rs:2173",
+    "nushell:crates/nu-command/tests/commands/bytes/at.rs:5",
+    "nushell:crates/nu-command/tests/commands/bytes/at.rs:17",
+    "nushell:crates/nu-command/tests/commands/bytes/at.rs:24",
+    "nushell:crates/nu-command/tests/commands/save.rs:170",
+    "nushell:crates/nu-command/tests/commands/save.rs:184",
+    "nushell:crates/nu-command/tests/commands/save.rs:372",
+    "nushell:crates/nu-command/tests/commands/save.rs:396",
+    "nushell:crates/nu-command/tests/commands/save.rs:413",
+    "nushell:crates/nu-command/tests/commands/save.rs:678",
+    "nushell:crates/nu-command/tests/commands/save.rs:706",
+    "nushell:crates/nu-command/tests/commands/save.rs:741",
+    "nushell:crates/nu-command/tests/commands/save.rs:800",
+    "nushell:crates/nu-command/tests/commands/update.rs:283",
+    "nushell:crates/nu-command/tests/commands/update.rs:295",
+    "nushell:crates/nu-command/tests/commands/update.rs:307",
+    "nushell:crates/nu-command/tests/commands/utouch.rs:646",
+    "nushell:crates/nu-command/tests/commands/which.rs:150",
+    "nushell:crates/nu-command/tests/commands/which.rs:161",
+    "nushell:crates/nu-command/tests/commands/with_env.rs:40",
+    "nushell:crates/nu-command/tests/commands/with_env.rs:64",
+    "nushell:crates/nu-protocol/src/config/table.rs:347",
+    "nushell:crates/nu-protocol/src/config/table.rs:430",
+    "nushell:crates/nu-utils/src/locale.rs:92",
+    "nushell:tests/parsing/escaping.rs:72",
+    "nushell:tests/parsing/escaping.rs:83",
+    "nushell:tests/shell/pipeline/commands/external.rs:48",
+    "nushell:tests/shell/pipeline/commands/external.rs:54",
+    "nushell:tests/shell/pipeline/commands/external.rs:67",
+    "nushell:tests/shell/pipeline/commands/external.rs:78",
+    "nushell:tests/shell/pipeline/commands/external.rs:86",
+    "nushell:tests/shell/pipeline/commands/external.rs:94",
+    "nushell:tests/shell/pipeline/commands/external.rs:139",
+    "nushell:tests/shell/pipeline/commands/external.rs:178",
+    "nushell:tests/shell/pipeline/commands/external.rs:190",
+    "nushell:tests/shell/pipeline/commands/external.rs:205",
+    "nushell:tests/shell/pipeline/commands/external.rs:217",
+    "nushell:tests/shell/pipeline/commands/external.rs:237",
+    "nushell:tests/shell/pipeline/commands/external.rs:255",
+    "nushell:tests/shell/pipeline/commands/external.rs:263",
+    "nushell:tests/shell/pipeline/commands/external.rs:288",
+    "nushell:tests/shell/pipeline/commands/external.rs:295",
+    "nushell:tests/shell/pipeline/commands/external.rs:307",
+    "nushell:tests/shell/pipeline/commands/external.rs:315",
+    "nushell:tests/shell/pipeline/commands/external.rs:321",
+    "nushell:tests/shell/pipeline/commands/external.rs:374",
+    "nushell:tests/shell/pipeline/commands/external.rs:382",
+    "nushell:tests/shell/pipeline/commands/external.rs:390",
+    "nushell:tests/shell/pipeline/commands/external.rs:396",
+    "nushell:tests/shell/pipeline/commands/external.rs:407",
+    "nushell:tests/shell/pipeline/commands/external.rs:422",
+    "nushell:tests/shell/pipeline/commands/external.rs:431",
+    "nushell:tests/shell/pipeline/commands/external.rs:444",
+    "nushell:tests/shell/pipeline/commands/external.rs:453",
+    "nushell:tests/shell/pipeline/commands/external.rs:463",
+    "nushell:tests/shell/pipeline/commands/external.rs:476",
+    "nushell:tests/shell/pipeline/commands/external.rs:490",
+    "nushell:tests/shell/pipeline/commands/external.rs:501",
+    "nushell:tests/shell/pipeline/commands/external.rs:507",
+    "nushell:tests/shell/pipeline/commands/external.rs:514",
+    "nushell:tests/shell/pipeline/commands/external.rs:521",
+    "nushell:tests/shell/pipeline/commands/external.rs:529",
+    "nushell:tests/shell/pipeline/commands/external.rs:550",
+    "nushell:tests/shell/pipeline/commands/external.rs:561",
+    "nushell:tests/shell/pipeline/commands/external.rs:572",
+    "nushell:tests/shell/pipeline/commands/external.rs:583",
+    "rayon:rayon-core/tests/stack_overflow_crash.rs:22",
+    "rayon:src/compile_fail/must_use.rs:18",
+    "rayon:src/compile_fail/must_use.rs:18",
+    "rayon:src/compile_fail/must_use.rs:18",
+    "rayon:src/compile_fail/must_use.rs:18",
+    "rayon:src/compile_fail/must_use.rs:20",
+    "rayon:src/compile_fail/must_use.rs:21",
+    "rayon:src/compile_fail/must_use.rs:21",
+    "serde:test_suite/tests/test_annotations.rs:1706",
+    "serde:test_suite/tests/test_annotations.rs:1714",
+    "serde:test_suite/tests/test_annotations.rs:1715",
+    "tokio:tokio/tests/macros_test.rs:24",
+    "tokio:tokio/tests/rt_blocking_thread_exhaust.rs:46"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "mismatched types",
+   "count": 32,
+   "where": [
+    "axum:axum-macros/src/debug_handler.rs:266",
+    "axum:axum-macros/src/lib.rs:708",
+    "axum:axum/src/middleware/from_extractor.rs:291",
+    "diesel:diesel/src/query_source/aliasing/joins.rs:44",
+    "diesel:diesel_async/src/lib.rs:55",
+    "helix:helix-term/src/commands/typed.rs:2323",
+    "helix:helix-tui/src/widgets/block.rs:167",
+    "helix:helix-tui/src/widgets/block.rs:172",
+    "helix:helix-tui/src/widgets/block.rs:177",
+    "helix:helix-tui/src/widgets/block.rs:182",
+    "helix:helix-tui/src/widgets/block.rs:40",
+    "helix:helix-view/src/graphics.rs:818",
+    "helix:helix-view/src/graphics.rs:819",
+    "helix:helix-view/src/graphics.rs:528",
+    "helix:helix-view/src/graphics.rs:539",
+    "helix:helix-view/src/graphics.rs:567",
+    "helix:helix-view/src/graphics.rs:714",
+    "helix:helix-view/src/input.rs:842",
+    "helix:helix-view/src/input.rs:850",
+    "nushell:crates/nu-cli/src/reedline_config.rs:650",
+    "nushell:crates/nu-cli/src/repl.rs:2901",
+    "nushell:crates/nu-protocol/src/engine/overlay.rs:258",
+    "nushell:crates/nu-protocol/src/engine/overlay.rs:262",
+    "nushell:crates/nu-protocol/src/value/mod.rs:1455",
+    "nushell:crates/nu-protocol/src/value/mod.rs:1480",
+    "nushell:crates/nu-utils/src/locale.rs:92",
+    "nushell:crates/nu-utils/src/locale.rs:92",
+    "rayon:src/iter/mod.rs:1894",
+    "regex:regex-automata/src/dfa/minimize.rs:163",
+    "regex:regex-syntax/src/hir/print.rs:318",
+    "regex:regex-syntax/src/hir/print.rs:326",
+    "regex:regex-syntax/src/hir/translate.rs:833"
+   ]
+  },
+  {
+   "code": "None",
+   "message": "Cannot borrow immutable local variable `_` as mutable",
+   "count": 22,
+   "where": [
+    "helix:helix-tui/src/backend/termina.rs:675",
+    "helix:helix-tui/src/widgets/block.rs:167",
+    "helix:helix-tui/src/widgets/block.rs:172",
+    "helix:helix-tui/src/widgets/block.rs:177",
+    "helix:helix-tui/src/widgets/block.rs:182",
+    "helix:helix-view/src/input.rs:176",
+    "helix:helix-view/src/input.rs:181",
+    "helix:helix-view/src/input.rs:186",
+    "helix:helix-view/src/input.rs:191",
+    "helix:helix-view/src/input.rs:321",
+    "helix:helix-view/src/input.rs:324",
+    "helix:helix-view/src/input.rs:327",
+    "helix:helix-view/src/input.rs:330",
+    "helix:helix-view/src/input.rs:561",
+    "helix:helix-view/src/keyboard.rs:22",
+    "helix:helix-view/src/keyboard.rs:25",
+    "helix:helix-view/src/keyboard.rs:28",
+    "helix:helix-view/src/keyboard.rs:31",
+    "helix:helix-view/src/keyboard.rs:46",
+    "helix:helix-view/src/keyboard.rs:49",
+    "helix:helix-view/src/keyboard.rs:52",
+    "helix:helix-view/src/keyboard.rs:55"
+   ]
+  },
+  {
+   "code": "None",
+   "message": "Extern blocks must be unsafe",
+   "count": 11,
+   "where": [
+    "diesel:diesel/src/expression/functions/aggregate_folding.rs:7",
+    "diesel:diesel/src/expression/functions/aggregate_ordering.rs:7",
+    "diesel:diesel/src/expression/functions/date_and_time.rs:32",
+    "diesel:diesel/src/pg/connection/mod.rs:1628",
+    "diesel:diesel/src/sqlite/connection/stmt.rs:1027",
+    "diesel:diesel/src/sqlite/types/date_and_time/time.rs:320",
+    "diesel:diesel_tests/tests/expressions/mod.rs:19",
+    "diesel:diesel_tests/tests/expressions/mod.rs:28",
+    "diesel:diesel_tests/tests/insert.rs:1683",
+    "diesel:diesel_tests/tests/joins.rs:411",
+    "diesel:diesel_tests/tests/schema/mod.rs:478"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "`_` doesn't implement `_` (required by {:#x})",
+   "count": 6,
+   "where": [
+    "diesel:diesel/src/mysql_like/connection/url.rs:17",
+    "helix:helix-lsp-types/src/lib.rs:2505",
+    "helix:helix-stdx/src/faccess.rs:12",
+    "helix:helix-tui/src/widgets/mod.rs:31",
+    "helix:helix-view/src/graphics.rs:491",
+    "helix:helix-view/src/keyboard.rs:6"
+   ]
+  },
+  {
+   "code": "E0004",
+   "message": "Match must be exhaustive",
+   "count": 5,
+   "where": [
+    "axum:axum-core/src/response/into_response.rs:137",
+    "axum:axum/src/handler/mod.rs:346",
+    "axum:axum/src/middleware/from_fn.rs:351",
+    "axum:axum/src/routing/route.rs:252",
+    "axum:tower-serve/src/serve.rs:801"
+   ]
+  },
+  {
+   "code": "None",
+   "message": "Use of moved value",
+   "count": 4,
+   "where": [
+    "clap:clap_bench/benches/ripgrep.rs:292",
+    "clap:clap_bench/benches/ripgrep.rs:293",
+    "nushell:crates/nu-cmd-extra/src/extra/math/mod.rs:39",
+    "regex:regex-lite/src/hir/parse.rs:1416"
+   ]
+  },
+  {
+   "code": "E0044",
+   "message": "Foreign items may not have type parameters",
+   "count": 4,
+   "where": [
+    "diesel:diesel/src/expression/functions/aggregate_folding.rs:79",
+    "diesel:diesel/src/expression/functions/aggregate_folding.rs:202",
+    "diesel:diesel/src/expression/functions/aggregate_ordering.rs:80",
+    "diesel:diesel/src/expression/functions/aggregate_ordering.rs:153"
+   ]
+  },
+  {
+   "code": "E0616",
+   "message": "Field `_` of struct `_` is private",
+   "count": 4,
+   "where": [
+    "diesel:diesel_async/src/transaction_manager.rs:163",
+    "diesel:diesel_async/src/transaction_manager.rs:290",
+    "diesel:diesel_async/src/transaction_manager.rs:292",
+    "diesel:diesel_async/src/transaction_manager.rs:302"
+   ]
+  },
+  {
+   "code": "E0428",
+   "message": "The name `_` is defined multiple times",
+   "count": 4,
+   "where": [
+    "diesel:diesel_cli/tests/print_schema.rs:715",
+    "diesel:diesel_cli/tests/print_schema.rs:717",
+    "diesel:diesel_cli/tests/print_schema.rs:719",
+    "diesel:diesel_cli/tests/print_schema.rs:721"
+   ]
+  },
+  {
+   "code": "E0201",
+   "message": "Duplicate definitions with name `_`",
+   "count": 4,
+   "where": [
+    "diesel:diesel_cli/tests/support/project_builder.rs:117",
+    "diesel:diesel_cli/tests/support/project_builder.rs:122",
+    "diesel:diesel_cli/tests/support/project_builder.rs:127",
+    "diesel:diesel_cli/tests/support/project_builder.rs:133"
+   ]
+  },
+  {
+   "code": "E0191",
+   "message": "The value of the associated type `_` (from trait `_`) must be specified",
+   "count": 3,
+   "where": [
+    "axum:axum/src/boxed.rs:142",
+    "axum:axum/src/boxed.rs:168",
+    "axum:axum/src/boxed.rs:175"
+   ]
+  },
+  {
+   "code": "None",
+   "message": "'.' unexpected",
+   "count": 2,
+   "where": [
+    "nushell:crates/nu-protocol/src/config/table.rs:347",
+    "nushell:crates/nu-protocol/src/config/table.rs:430"
+   ]
+  },
+  {
+   "code": "None",
+   "message": "Duplicate field",
+   "count": 2,
+   "where": [
+    "regex:regex-automata/tests/gen/dense/multi_pattern_v2.rs:20",
+    "regex:regex-automata/tests/gen/dense/multi_pattern_v2.rs:34"
+   ]
+  },
+  {
+   "code": "E0703",
+   "message": "Invalid ABI: found SQL",
+   "count": 1,
+   "where": [
+    "diesel:diesel_tests/tests/insert.rs:1683"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 3 parameters but 2 parameters were supplied",
+   "count": 1,
+   "where": [
+    "nushell:crates/nu-cli/src/repl.rs:2901"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 1 parameter but 2 parameters were supplied",
+   "count": 1,
+   "where": [
+    "nushell:crates/nu-utils/src/locale.rs:46"
+   ]
+  },
+  {
+   "code": "E0554",
+   "message": "`_` may not be used on the stable release channel",
+   "count": 1,
+   "where": [
+    "rayon:rayon-demo/src/main.rs:1"
+   ]
+  },
+  {
+   "code": "E0505",
+   "message": "A value was moved out while it was still borrowed",
+   "count": 1,
+   "where": [
+    "rayon:rayon-demo/src/tsp/parser.rs:154"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "the trait bound `_` is not satisfied",
+   "count": 1,
+   "where": [
+    "rayon:src/iter/interleave.rs:295"
+   ]
+  }
+ ]
+}

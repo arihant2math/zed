@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "rover-qa-q4"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+dead_code = "allow"
+unused = "allow"
+
+[dependencies]
+bitflags = "=2.13.0"
+libc = "0.2"
+rover-qa-q4-attr = { path = "attr_macro" }

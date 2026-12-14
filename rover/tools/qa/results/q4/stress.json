@@ -1,0 +1,4803 @@
+{
+ "axum.ra": {
+  "server": "ra",
+  "project": "axum",
+  "requests": 170,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1835
+   },
+   {
+    "kind": "diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1187
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "serve.rs",
+    "ms": 1021
+   },
+   {
+    "kind": "diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1184
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "serve.rs",
+    "ms": 1127
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "serve.rs",
+    "ms": 1048
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "serve.rs",
+    "ms": 1029
+   },
+   {
+    "kind": "diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1209
+   },
+   {
+    "kind": "diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1321
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   2195892,
+   2584008,
+   2779584,
+   2987856,
+   3187604,
+   3701628
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.94,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.03,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.53
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.13,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.52
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.1,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.85,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.58,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 1.22,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 5.338,
+  "files": [
+   "tower-serve/src/serve.rs",
+   "axum/src/routing/method_routing.rs",
+   "axum/src/extract/ws.rs",
+   "axum-macros/src/from_request/mod.rs",
+   "axum-extra/src/response/file_stream.rs",
+   "axum/src/extract/path/mod.rs"
+  ],
+  "peak_rss_kb": 3701620,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 65.7
+ },
+ "axum.rover": {
+  "server": "rover",
+  "project": "axum",
+  "requests": 170,
+  "request_errors": [
+   {
+    "kind": "completion",
+    "at": "mod.rs:914:4",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "method_routing.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "tower-serve/src/serve.rs",
+    "ms": 1570
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "axum/src/routing/method_routing.rs",
+    "ms": 1740
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1369
+   },
+   {
+    "kind": "diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1480
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "ms": 1082
+   },
+   {
+    "kind": "diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1281
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum/src/extract/path/mod.rs",
+    "ms": 1252
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum/src/routing/method_routing.rs",
+    "ms": 1036
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1129
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1272
+   },
+   {
+    "kind": "diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1376
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1204
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1483
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1456
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1495
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "ms": 1341
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1694
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1830
+   },
+   {
+    "kind": "diagnostics",
+    "at": "axum-macros/src/from_request/mod.rs",
+    "ms": 1498
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1918936,
+   2053652,
+   2134072,
+   2234444,
+   2270896,
+   2372936
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.87,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.85,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.88,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.9,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 3.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 1.598,
+  "files": [
+   "tower-serve/src/serve.rs",
+   "axum/src/routing/method_routing.rs",
+   "axum/src/extract/ws.rs",
+   "axum-macros/src/from_request/mod.rs",
+   "axum-extra/src/response/file_stream.rs",
+   "axum/src/extract/path/mod.rs"
+  ],
+  "peak_rss_kb": 2376940,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 136.4
+ },
+ "clap.ra": {
+  "server": "ra",
+  "project": "clap",
+  "requests": 189,
+  "request_errors": [],
+  "slow": [],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1474152,
+   1844592,
+   2086604,
+   2190188,
+   2413400,
+   2898352
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.83,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.06,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.49
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.07,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.49
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.04,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.52,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.57,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 1.04,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 3.49,
+  "files": [
+   "clap_builder/src/builder/command.rs",
+   "clap_builder/src/builder/arg.rs",
+   "clap_builder/src/builder/value_parser.rs",
+   "clap_builder/src/parser/matches/arg_matches.rs",
+   "clap_builder/src/parser/parser.rs",
+   "clap_derive/src/item.rs"
+  ],
+  "peak_rss_kb": 2899064,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 52.9
+ },
+ "clap.rover": {
+  "server": "rover",
+  "project": "clap",
+  "requests": 189,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "clap_builder/src/builder/command.rs",
+    "ms": 2471
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "clap_builder/src/builder/arg.rs",
+    "ms": 1961
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "clap_builder/src/builder/value_parser.rs",
+    "ms": 1386
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1484
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_builder/src/builder/command.rs",
+    "ms": 1088
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "item.rs",
+    "ms": 1039
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1261
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1325
+   },
+   {
+    "kind": "diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1305
+   },
+   {
+    "kind": "diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1303
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1097
+   },
+   {
+    "kind": "diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1208
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "arg.rs",
+    "ms": 1045
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "arg.rs",
+    "ms": 1073
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1098
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1495
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1711
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1494
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "item.rs",
+    "ms": 1216
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "item.rs",
+    "ms": 1174
+   },
+   {
+    "kind": "diagnostics",
+    "at": "clap_derive/src/item.rs",
+    "ms": 1665
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   2403980,
+   2541032,
+   2532236,
+   2581580,
+   2489124,
+   2542332
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.61,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.7
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.63,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.7
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.57,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.58,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 3.57,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 3.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 1.439,
+  "files": [
+   "clap_builder/src/builder/command.rs",
+   "clap_builder/src/builder/arg.rs",
+   "clap_builder/src/builder/value_parser.rs",
+   "clap_builder/src/parser/matches/arg_matches.rs",
+   "clap_builder/src/parser/parser.rs",
+   "clap_derive/src/item.rs"
+  ],
+  "peak_rss_kb": 2619448,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 138.9
+ },
+ "diesel.ra": {
+  "server": "ra",
+  "project": "diesel",
+  "requests": 89,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 2941
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1032
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 2163
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 1758
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 1653
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "lib.rs",
+    "ms": 1795
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2474
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 1868
+   },
+   {
+    "kind": "completion",
+    "at": "bind.rs:831:41",
+    "ms": 2064
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "bind.rs",
+    "ms": 1804
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 2206
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 5108
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 1141
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 3097
+   },
+   {
+    "kind": "completion",
+    "at": "multiconnection.rs:190:2",
+    "ms": 4803
+   },
+   {
+    "kind": "hover",
+    "at": "multiconnection.rs:973:3",
+    "ms": 1282
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 3796
+   },
+   {
+    "kind": "completion",
+    "at": "sql_function.rs:1016:7",
+    "ms": 1881
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 1513
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 1580
+   },
+   {
+    "kind": "completion",
+    "at": "sql_function.rs:1513:13",
+    "ms": 2641
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 1469
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "sql_function.rs",
+    "ms": 1120
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1707
+   },
+   {
+    "kind": "completion",
+    "at": "raw.rs:1305:8",
+    "ms": 1960
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "raw.rs",
+    "ms": 1867
+   },
+   {
+    "kind": "completion",
+    "at": "raw.rs:1756:4",
+    "ms": 1688
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1977
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 1630
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 1807
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 1658
+   },
+   {
+    "kind": "definition",
+    "at": "lib.rs:1618:4",
+    "ms": 1598
+   },
+   {
+    "kind": "definition",
+    "at": "lib.rs:3049:48",
+    "ms": 2145
+   },
+   {
+    "kind": "hover",
+    "at": "lib.rs:105:4",
+    "ms": 1626
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 1932
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "bind.rs",
+    "ms": 1690
+   },
+   {
+    "kind": "completion",
+    "at": "bind.rs:1415:4",
+    "ms": 1804
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "bind.rs",
+    "ms": 1588
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 2137
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "multiconnection.rs",
+    "ms": 3177
+   },
+   {
+    "kind": "completion",
+    "at": "multiconnection.rs:911:23",
+    "ms": 3617
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 4364
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "multiconnection.rs",
+    "ms": 2224
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 2984
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 3602
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1029
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1537
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "raw.rs",
+    "ms": 1957
+   },
+   {
+    "kind": "completion",
+    "at": "raw.rs:1713:2",
+    "ms": 2086
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 2223
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/lib.rs",
+    "ms": 1123
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/q4_probe.rs",
+    "ms": 1659
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   3528264,
+   7348464,
+   9444056,
+   10434344
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 1.12,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.92,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.7
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.29,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.79
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.3,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 1.66,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 3.67,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 4.62,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 10.472,
+  "files": [
+   "diesel/src/pg/expression/expression_methods.rs",
+   "diesel_derives/src/lib.rs",
+   "diesel/src/mysql_like/connection/bind.rs",
+   "diesel_derives/src/multiconnection.rs",
+   "diesel_derives/src/sql_function.rs",
+   "diesel/src/sqlite/connection/raw.rs"
+  ],
+  "peak_rss_kb": 10434900,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 157.7
+ },
+ "diesel.rover": {
+  "server": "rover",
+  "project": "diesel",
+  "requests": 89,
+  "request_errors": [
+   {
+    "kind": "completion",
+    "at": "bind.rs:831:41",
+    "error": "timeout"
+   },
+   {
+    "kind": "completion",
+    "at": "bind.rs:1601:28",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "bind.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "completion",
+    "at": "multiconnection.rs:190:2",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 17387
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 4385
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 3049
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 11045
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 3861
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1636
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 2934
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 3175
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 4882
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2615
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2288
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 3104
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2721
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2699
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "lib.rs",
+    "ms": 2799
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 2684
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 1452
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 4476
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "bind.rs",
+    "ms": 17772
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 3273
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 10032
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 10968
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 10911
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 2587
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 10949
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 5147
+   },
+   {
+    "kind": "hover",
+    "at": "multiconnection.rs:973:3",
+    "ms": 1408
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 8885
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 10978
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 3438
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 3899
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 4717
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 4987
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 6117
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "sql_function.rs",
+    "ms": 3458
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 5590
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "sql_function.rs",
+    "ms": 1951
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 5472
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 3433
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "raw.rs",
+    "ms": 1147
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1365
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1213
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 2368
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 1764
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/pg/expression/expression_methods.rs",
+    "ms": 5313
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 3417
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 3513
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/lib.rs",
+    "ms": 4277
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 1180
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 1425
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/mysql_like/connection/bind.rs",
+    "ms": 4589
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "multiconnection.rs",
+    "ms": 5613
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 4976
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 2166
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 11074
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 1284
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 3583
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 4538
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "multiconnection.rs",
+    "ms": 3217
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "multiconnection.rs",
+    "ms": 6281
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/multiconnection.rs",
+    "ms": 10658
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1978
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 1845
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel_derives/src/sql_function.rs",
+    "ms": 3251
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "raw.rs",
+    "ms": 1060
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1170
+   },
+   {
+    "kind": "diagnostics",
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "ms": 1041
+   }
+  ],
+  "stale": [
+   {
+    "at": "diesel_derives/src/multiconnection.rs",
+    "when": "round 1",
+    "extra": [],
+    "missing": [
+     "Parameter `ident` is never used @164",
+     "Binding `conn_backend` is never used @170",
+     "Binding `multi_conn_helper` is never used @171",
+     "Binding `await_token` is never used @172",
+     "Binding `conn_load` is never used @174"
+    ]
+   },
+   {
+    "at": "diesel_derives/src/sql_function.rs",
+    "when": "round 1",
+    "extra": [],
+    "missing": [
+     "Variable `return_types_module_name` is never used @142",
+     "Binding `ident` is never used @241",
+     "Variable `name2` is never used @446",
+     "Binding `name` is never used @456",
+     "Variable `query_fragment_impl` is never used @486"
+    ]
+   },
+   {
+    "at": "diesel_derives/src/multiconnection.rs",
+    "when": "round 2",
+    "extra": [],
+    "missing": [
+     "Parameter `ident` is never used @164",
+     "Binding `conn_backend` is never used @170",
+     "Binding `multi_conn_helper` is never used @171",
+     "Binding `await_token` is never used @172",
+     "Binding `conn_load` is never used @174"
+    ]
+   },
+   {
+    "at": "diesel_derives/src/sql_function.rs",
+    "when": "round 2",
+    "extra": [
+     "Parameter `backend` is never used @1768",
+     "Parameter `backend_bound` is never used @1769",
+     "Parameter `impl_generics` is never used @1770",
+     "Parameter `ty_generics` is never used @1771",
+     "Parameter `fn_name` is never used @1772"
+    ],
+    "missing": [
+     "Binding `ident` is never used @241",
+     "Variable `name2` is never used @446",
+     "Binding `name` is never used @456",
+     "Variable `query_fragment_impl` is never used @486",
+     "Variable `function_parameter_iter` is never used @495"
+    ]
+   },
+   {
+    "at": "diesel/src/sqlite/connection/raw.rs",
+    "when": "round 2",
+    "extra": [
+     "Binding `side` is never used @1499"
+    ],
+    "missing": []
+   }
+  ],
+  "diag_timeouts": [],
+  "rss_kb": [
+   3546820,
+   4865700,
+   5757200,
+   5570276
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 1.39,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 2.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 1.37,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.5
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.77,
+    "errors": [
+     "Unresolved reference: `schema`",
+     "Unresolved reference: `QueryResult`",
+     "Unresolved reference: `establish_connection`",
+     "Unresolved reference: `comments`",
+     "Unresolved reference: `posts`"
+    ]
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.88,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 6.55,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 6.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 2.641,
+  "files": [
+   "diesel/src/pg/expression/expression_methods.rs",
+   "diesel_derives/src/lib.rs",
+   "diesel/src/mysql_like/connection/bind.rs",
+   "diesel_derives/src/multiconnection.rs",
+   "diesel_derives/src/sql_function.rs",
+   "diesel/src/sqlite/connection/raw.rs"
+  ],
+  "peak_rss_kb": 5823032,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 430.8
+ },
+ "helix.ra": {
+  "server": "ra",
+  "project": "helix",
+  "requests": 179,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 1539
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1134
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 2054
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1291
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1204
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 1642
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 2043
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1227
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1193
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 2201
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1249
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1174
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 1389
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 2146
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1345
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   2464920,
+   3216616,
+   3683580,
+   3911608,
+   4166992,
+   4441936
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.69,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.44
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.13,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.45
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.13,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.51,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 1.65,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 1.15,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 6.092,
+  "files": [
+   "helix-term/src/commands.rs",
+   "helix-term/src/commands/typed.rs",
+   "helix-view/src/document.rs",
+   "helix-lsp-types/src/lib.rs",
+   "helix-view/src/editor.rs",
+   "helix-core/src/movement.rs"
+  ],
+  "peak_rss_kb": 4441892,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 101.7
+ },
+ "helix.rover": {
+  "server": "rover",
+  "project": "helix",
+  "requests": 179,
+  "request_errors": [
+   {
+    "kind": "semantic_tokens",
+    "at": "editor.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "lib.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "lib.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "editor.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "lib.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "editor.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "completion",
+    "at": "editor.rs:1911:2",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "lib.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "editor.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 8380
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 2800
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1915
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-lsp-types/src/lib.rs",
+    "ms": 3337
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 2335
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 1109
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1885
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1669
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1663
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "typed.rs",
+    "ms": 1613
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1411
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 1517
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "document.rs",
+    "ms": 1317
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "document.rs",
+    "ms": 1151
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1115
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1125
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1730
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 2575
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 1482
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 4146
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1093
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 3266
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 2162
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1179
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6214
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6500
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6484
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6073
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1646
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "commands.rs",
+    "ms": 2445
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1499
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 1876
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1932
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 1459
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1155
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6838
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6530
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6330
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-core/src/movement.rs",
+    "ms": 6755
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 4754
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "commands.rs",
+    "ms": 1258
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1111
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1086
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1064
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1220
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands.rs",
+    "ms": 1789
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1745
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "typed.rs",
+    "ms": 1712
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "typed.rs",
+    "ms": 1624
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-term/src/commands/typed.rs",
+    "ms": 1300
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "document.rs",
+    "ms": 1184
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1373
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1509
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/document.rs",
+    "ms": 1334
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "editor.rs",
+    "ms": 1028
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1383
+   },
+   {
+    "kind": "diagnostics",
+    "at": "helix-view/src/editor.rs",
+    "ms": 1030
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   2376808,
+   2550968,
+   2472836,
+   2498784,
+   2543668,
+   2580348
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.71,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.74,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.86,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.58,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 3.55,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 3.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 2.341,
+  "files": [
+   "helix-term/src/commands.rs",
+   "helix-term/src/commands/typed.rs",
+   "helix-view/src/document.rs",
+   "helix-lsp-types/src/lib.rs",
+   "helix-view/src/editor.rs",
+   "helix-core/src/movement.rs"
+  ],
+  "peak_rss_kb": 2635332,
+  "crashed": false,
+  "panics": 6,
+  "wall_s": 264.3
+ },
+ "nushell.ra": {
+  "server": "ra",
+  "project": "nushell",
+  "requests": 187,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "diagnostics",
+    "at": "src/main.rs",
+    "ms": 11733
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1756
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 22134
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1131
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 2353
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "mod.rs",
+    "ms": 2110
+   },
+   {
+    "kind": "completion",
+    "at": "mod.rs:1638:16",
+    "ms": 1037
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1851
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 1072
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:715:22",
+    "ms": 1030
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:2295:9",
+    "ms": 1247
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 2135
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2364
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1286
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1112
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1632
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1421
+   },
+   {
+    "kind": "completion",
+    "at": "mod.rs:6837:5",
+    "ms": 1031
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1809
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 1826
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 1753
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:2940:3",
+    "ms": 1113
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2634
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1612
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1450
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1703
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 3215
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1885
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1423
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "ms": 1141
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 2204
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:3473:2",
+    "ms": 2044
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "list.rs",
+    "ms": 1276
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2721
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 1075
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1837
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1529
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1400
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1286
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1888
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 1936
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:4236:5",
+    "ms": 1894
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:3993:6",
+    "ms": 1764
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "list.rs",
+    "ms": 1968
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 1547
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 1470
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2625
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1643
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1460
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1833
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1510
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/main.rs",
+    "ms": 2916
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/main.rs",
+    "ms": 2496
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/main.rs",
+    "ms": 2355
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/q4_probe.rs",
+    "ms": 3101
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   7781828,
+   9823488,
+   11098064,
+   11560092,
+   12382040,
+   13562380
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 2.92,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 2.5
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.55,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 2.35
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.51,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 3.1,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 11.72,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 11.15,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 10.943,
+  "files": [
+   "crates/nu-protocol/src/value/mod.rs",
+   "crates/nu-command/src/platform/input/list.rs",
+   "crates/nu-tui/src/session.rs",
+   "crates/nu-cli/src/completions/completer.rs",
+   "crates/nu-cli/src/repl.rs",
+   "crates/nu-cli/src/reedline_config.rs"
+  ],
+  "peak_rss_kb": 13535608,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 243.5
+ },
+ "nushell.rover": {
+  "server": "rover",
+  "project": "nushell",
+  "requests": 187,
+  "request_errors": [
+   {
+    "kind": "inlay_hints",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "completion",
+    "at": "mod.rs:3086:38",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "completion",
+    "at": "completer.rs:3287:7",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "completer.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "completer.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 15325
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 4493
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 5504
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3505
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2667
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1888
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1626
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1574
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 2870
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 1025
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 2491
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 1771
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2462
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 2344
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 3566
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 1988
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 1663
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1326
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1554
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 2393
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 6924
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "completer.rs",
+    "ms": 1152
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 4144
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "completer.rs",
+    "ms": 1495
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3398
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "repl.rs",
+    "ms": 1860
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "repl.rs",
+    "ms": 2153
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1331
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 1994
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1200
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 1609
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1684
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2449
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "reedline_config.rs",
+    "ms": 1151
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1679
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3390
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3692
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3431
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3366
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 3382
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2585
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 2083
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1580
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 2566
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 1803
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 1730
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 1803
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 2254
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "completer.rs",
+    "ms": 1975
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "completer.rs",
+    "ms": 1630
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3763
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1107
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1057
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "repl.rs",
+    "ms": 1737
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 1373
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2166
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1634
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1511
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "reedline_config.rs",
+    "ms": 1513
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 2174
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "ms": 2290
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 4603
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "ms": 1719
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3447
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 1245
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2497
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "list.rs",
+    "ms": 2276
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2892
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 2165
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "session.rs",
+    "ms": 2635
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1171
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 1746
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 2071
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1304
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 2504
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "completer.rs",
+    "ms": 1199
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3327
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3730
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "repl.rs",
+    "ms": 2109
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 1515
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2051
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2268
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1014
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1298
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1321
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1275
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1309
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1836
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 2174
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 2855
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3402
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 1018
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-protocol/src/value/mod.rs",
+    "ms": 3891
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 2003
+   },
+   {
+    "kind": "completion",
+    "at": "list.rs:4236:5",
+    "ms": 1072
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 2140
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 2484
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "list.rs",
+    "ms": 2773
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 2258
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "list.rs",
+    "ms": 1980
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "list.rs",
+    "ms": 1488
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-command/src/platform/input/list.rs",
+    "ms": 3279
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "session.rs",
+    "ms": 2252
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 2437
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-tui/src/session.rs",
+    "ms": 2403
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 3126
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "completer.rs",
+    "ms": 1298
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 1356
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/completions/completer.rs",
+    "ms": 4228
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 1965
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 2345
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "repl.rs",
+    "ms": 1936
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "repl.rs",
+    "ms": 2288
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2736
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/repl.rs",
+    "ms": 2148
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1867
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "reedline_config.rs",
+    "ms": 1239
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/nu-cli/src/reedline_config.rs",
+    "ms": 1532
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   5182068,
+   5204624,
+   5555656,
+   5656264,
+   5752476,
+   6064352
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.97,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.83,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 1.34,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 1.45,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 13.06,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 9.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 5.351,
+  "files": [
+   "crates/nu-protocol/src/value/mod.rs",
+   "crates/nu-command/src/platform/input/list.rs",
+   "crates/nu-tui/src/session.rs",
+   "crates/nu-cli/src/completions/completer.rs",
+   "crates/nu-cli/src/repl.rs",
+   "crates/nu-cli/src/reedline_config.rs"
+  ],
+  "peak_rss_kb": 6135736,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 420.6
+ },
+ "rayon.ra": {
+  "server": "ra",
+  "project": "rayon",
+  "requests": 160,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1093
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1037
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1488
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1109
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1267
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1362
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1086
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1117
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1324
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   2008376,
+   2288180,
+   2455996,
+   2584180,
+   2768928,
+   3289244
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.63,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.5
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.11,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.49
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.07,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 1.0,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.55,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 1.18,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 4.931,
+  "files": [
+   "src/iter/mod.rs",
+   "src/iter/test.rs",
+   "rayon-core/src/registry.rs",
+   "rayon-core/src/lib.rs",
+   "src/str.rs",
+   "src/iter/extend.rs"
+  ],
+  "peak_rss_kb": 3289244,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 52.5
+ },
+ "rayon.rover": {
+  "server": "rover",
+  "project": "rayon",
+  "requests": 160,
+  "request_errors": [
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "src/iter/mod.rs",
+    "ms": 2756
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 2140
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1243
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "test.rs",
+    "ms": 1161
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1047
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1332
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1164
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1180
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1196
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1285
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "test.rs",
+    "ms": 1208
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1463
+   },
+   {
+    "kind": "diagnostics",
+    "at": "src/iter/test.rs",
+    "ms": 1422
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1832880,
+   1902228,
+   1917812,
+   1940600,
+   1965924,
+   2037804
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.6,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.95
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.62,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.65
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.57,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.57,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.55,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 2.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 1.138,
+  "files": [
+   "src/iter/mod.rs",
+   "src/iter/test.rs",
+   "rayon-core/src/registry.rs",
+   "rayon-core/src/lib.rs",
+   "src/str.rs",
+   "src/iter/extend.rs"
+  ],
+  "peak_rss_kb": 2040612,
+  "crashed": false,
+  "panics": 6,
+  "wall_s": 99.6
+ },
+ "regex.ra": {
+  "server": "ra",
+  "project": "regex",
+  "requests": 171,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 1302
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1263736,
+   1733280,
+   2002452,
+   2142764,
+   2313996,
+   2706752
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.57,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.47
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.07,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.43
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.08,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.74,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.56,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 0.51,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 3.224,
+  "files": [
+   "regex-syntax/src/ast/parse.rs",
+   "regex-automata/src/dfa/dense.rs",
+   "regex-syntax/src/unicode_tables/general_category.rs",
+   "regex-automata/src/meta/regex.rs",
+   "regex-syntax/src/hir/mod.rs",
+   "regex-automata/src/dfa/onepass.rs"
+  ],
+  "peak_rss_kb": 2706752,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 44.4
+ },
+ "regex.rover": {
+  "server": "rover",
+  "project": "regex",
+  "requests": 171,
+  "request_errors": [
+   {
+    "kind": "semantic_tokens",
+    "at": "onepass.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "onepass.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 2351
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "regex-automata/src/dfa/dense.rs",
+    "ms": 1516
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "regex-automata/src/meta/regex.rs",
+    "ms": 1210
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "regex-syntax/src/hir/mod.rs",
+    "ms": 1127
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 1194
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/unicode_tables/general_category.rs",
+    "ms": 1322
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 1695
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/unicode_tables/general_category.rs",
+    "ms": 1393
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 1265
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/unicode_tables/general_category.rs",
+    "ms": 1356
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/ast/parse.rs",
+    "ms": 1346
+   },
+   {
+    "kind": "diagnostics",
+    "at": "regex-syntax/src/unicode_tables/general_category.rs",
+    "ms": 1710
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1056060,
+   1136312,
+   1143292,
+   1165812,
+   1170760,
+   1192020
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.83,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.9
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.72,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.9
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.71,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.54,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.05,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 2.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 0.959,
+  "files": [
+   "regex-syntax/src/ast/parse.rs",
+   "regex-automata/src/dfa/dense.rs",
+   "regex-syntax/src/unicode_tables/general_category.rs",
+   "regex-automata/src/meta/regex.rs",
+   "regex-syntax/src/hir/mod.rs",
+   "regex-automata/src/dfa/onepass.rs"
+  ],
+  "peak_rss_kb": 1192020,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 118.7
+ },
+ "ripgrep.ra": {
+  "server": "ra",
+  "project": "ripgrep",
+  "requests": 165,
+  "request_errors": [],
+  "slow": [],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1324300,
+   1663712,
+   1901220,
+   1981724,
+   2099380,
+   2546756
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.78,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.48
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.08,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.45
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.23,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.49,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.59,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 0.59,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 3.129,
+  "files": [
+   "crates/core/flags/defs.rs",
+   "crates/printer/src/standard.rs",
+   "crates/ignore/src/walk.rs",
+   "crates/globset/src/glob.rs",
+   "crates/core/flags/hiargs.rs",
+   "crates/ignore/src/dir.rs"
+  ],
+  "peak_rss_kb": 2546756,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 48.1
+ },
+ "ripgrep.rover": {
+  "server": "rover",
+  "project": "ripgrep",
+  "requests": 165,
+  "request_errors": [
+   {
+    "kind": "semantic_tokens",
+    "at": "glob.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/core/flags/defs.rs",
+    "ms": 2285
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/printer/src/standard.rs",
+    "ms": 1268
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/ignore/src/walk.rs",
+    "ms": 1012
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "crates/globset/src/glob.rs",
+    "ms": 1501
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/core/flags/defs.rs",
+    "ms": 13192
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/core/flags/defs.rs",
+    "ms": 1144
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/core/flags/defs.rs",
+    "ms": 4401
+   },
+   {
+    "kind": "diagnostics",
+    "at": "crates/core/flags/defs.rs",
+    "ms": 1102
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/printer/src/standard.rs",
+    "ms": 3891
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "crates/printer/src/standard.rs",
+    "ms": 4379
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1074376,
+   1123096,
+   1141132,
+   1149984,
+   1102336,
+   1175856
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.83,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.87,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.77,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.76,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.52,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.05,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 2.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 0.617,
+  "files": [
+   "crates/core/flags/defs.rs",
+   "crates/printer/src/standard.rs",
+   "crates/ignore/src/walk.rs",
+   "crates/globset/src/glob.rs",
+   "crates/core/flags/hiargs.rs",
+   "crates/ignore/src/dir.rs"
+  ],
+  "peak_rss_kb": 1214152,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 139.8
+ },
+ "rustlings-sol.ra": {
+  "server": "ra",
+  "project": "rustlings-sol",
+  "requests": 171,
+  "request_errors": [],
+  "slow": [],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   958956,
+   988840,
+   1000240,
+   1011520,
+   1023616,
+   1339792
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.36,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.36
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.05,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.35
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.07,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.61,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.56,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 0.5,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 3.055,
+  "files": [
+   "solutions/18_iterators/iterators5.rs",
+   "solutions/23_conversions/conversions4.rs",
+   "solutions/19_smart_pointers/smart_pointers2.rs",
+   "solutions/23_conversions/conversions3.rs",
+   "solutions/quizzes/quiz2.rs",
+   "solutions/11_hashmaps/hashmaps2.rs"
+  ],
+  "peak_rss_kb": 1339792,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 18.7
+ },
+ "rustlings-sol.rover": {
+  "server": "rover",
+  "project": "rustlings-sol",
+  "requests": 171,
+  "request_errors": [],
+  "slow": [],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   668912,
+   702552,
+   706064,
+   707744,
+   715332,
+   711488
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.62,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.6
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.59,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.6
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.56,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.05,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 2.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 0.442,
+  "files": [
+   "solutions/18_iterators/iterators5.rs",
+   "solutions/23_conversions/conversions4.rs",
+   "solutions/19_smart_pointers/smart_pointers2.rs",
+   "solutions/23_conversions/conversions3.rs",
+   "solutions/quizzes/quiz2.rs",
+   "solutions/11_hashmaps/hashmaps2.rs"
+  ],
+  "peak_rss_kb": 715332,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 61.4
+ },
+ "serde.ra": {
+  "server": "ra",
+  "project": "serde",
+  "requests": 178,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1173
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1195
+   },
+   {
+    "kind": "completion",
+    "at": "ser.rs:976:36",
+    "ms": 1239
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1294
+   },
+   {
+    "kind": "completion",
+    "at": "attr.rs:1621:14",
+    "ms": 1128
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1074
+   },
+   {
+    "kind": "hover",
+    "at": "impls.rs:2121:46",
+    "ms": 3316
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1333
+   },
+   {
+    "kind": "completion",
+    "at": "attr.rs:1247:4",
+    "ms": 1002
+   },
+   {
+    "kind": "completion",
+    "at": "ser.rs:223:34",
+    "ms": 1053
+   },
+   {
+    "kind": "completion",
+    "at": "ser.rs:293:2",
+    "ms": 1051
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1061
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1013
+   },
+   {
+    "kind": "completion",
+    "at": "impls.rs:2209:17",
+    "ms": 14743
+   },
+   {
+    "kind": "completion",
+    "at": "impls.rs:2249:22",
+    "ms": 15723
+   },
+   {
+    "kind": "completion",
+    "at": "impls.rs:330:7",
+    "ms": 15177
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 1483
+   },
+   {
+    "kind": "completion",
+    "at": "ser.rs:18:29",
+    "ms": 1209
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1232812,
+   1774088,
+   2059620,
+   2498540,
+   2708204,
+   3009248
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.67,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.02,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.39
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.12,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.38
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.04,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.42,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 0.03,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 0.5,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 3.001,
+  "files": [
+   "serde/src/private/de.rs",
+   "serde_core/src/de/impls.rs",
+   "serde_core/src/de/mod.rs",
+   "serde_derive/src/internals/attr.rs",
+   "serde_core/src/de/value.rs",
+   "serde_derive/src/ser.rs"
+  ],
+  "peak_rss_kb": 3397880,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 110.2
+ },
+ "serde.rover": {
+  "server": "rover",
+  "project": "serde",
+  "requests": 178,
+  "request_errors": [
+   {
+    "kind": "semantic_tokens",
+    "at": "value.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "value.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "impls.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "impls.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "value.rs",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "mod.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "serde/src/private/de.rs",
+    "ms": 2144
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "serde_core/src/de/impls.rs",
+    "ms": 3336
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "serde_core/src/de/value.rs",
+    "ms": 1629
+   },
+   {
+    "kind": "open_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1894
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_core/src/de/mod.rs",
+    "ms": 1027
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "ser.rs",
+    "ms": 1105
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "ser.rs",
+    "ms": 1144
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1104
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1267
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1931
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "ser.rs",
+    "ms": 1421
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1402
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "ser.rs",
+    "ms": 1221
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1528
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1008
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1296
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1025
+   },
+   {
+    "kind": "diagnostics",
+    "at": "serde_derive/src/ser.rs",
+    "ms": 1056
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1099112,
+   1325140,
+   1365172,
+   1412276,
+   1389708,
+   1383540
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.58,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.6
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": false,
+    "s": null,
+    "errors": [
+     "file not found for module `q4_stress_a`\nhelp: to create the module `q4_stress_a`, create file \"serde/src/q4_stress_a.rs\" or \"serde/src/q4_stress_a/mod.rs\"\nnote: if there is a `mod q4_stress_a` elsewhere in the crate already, import it with `use crate::...` instead"
+    ]
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.6
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": false,
+    "s": null,
+    "errors": [
+     "file not found for module `q4_stress_a`\nhelp: to create the module `q4_stress_a`, create file \"serde/src/q4_stress_a.rs\""
+    ]
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.56,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 2.05,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 2.05,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 0.602,
+  "files": [
+   "serde/src/private/de.rs",
+   "serde_core/src/de/impls.rs",
+   "serde_core/src/de/mod.rs",
+   "serde_derive/src/internals/attr.rs",
+   "serde_core/src/de/value.rs",
+   "serde_derive/src/ser.rs"
+  ],
+  "peak_rss_kb": 1457776,
+  "crashed": false,
+  "panics": 537,
+  "wall_s": 169.8
+ },
+ "tokio.ra": {
+  "server": "ra",
+  "project": "tokio",
+  "requests": 181,
+  "request_errors": [],
+  "slow": [
+   {
+    "kind": "diagnostics",
+    "at": "tokio/src/lib.rs",
+    "ms": 1051
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "udp.rs",
+    "ms": 2101
+   },
+   {
+    "kind": "inlay_hints",
+    "at": "pipe.rs",
+    "ms": 1540
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "pipe.rs",
+    "ms": 1708
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/net/unix/pipe.rs",
+    "ms": 1503
+   },
+   {
+    "kind": "hover",
+    "at": "pipe.rs:709:21",
+    "ms": 1477
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/net/unix/pipe.rs",
+    "ms": 1494
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/net/unix/pipe.rs",
+    "ms": 4206
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "pipe.rs",
+    "ms": 1468
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/net/unix/pipe.rs",
+    "ms": 1504
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1761652,
+   2318700,
+   2650040,
+   2839664,
+   3248720,
+   3704960
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.78,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.0,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 0.55
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.21,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 0.68
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.3,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.6,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 1.58,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 1.23,
+    "errors": [
+     "expected u32, found &str"
+    ]
+   }
+  ],
+  "ready_s": 5.102,
+  "files": [
+   "tokio/src/net/udp.rs",
+   "tokio/src/sync/broadcast.rs",
+   "tokio/src/net/unix/pipe.rs",
+   "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+   "tokio/src/sync/watch.rs",
+   "tokio/src/sync/semaphore.rs"
+  ],
+  "peak_rss_kb": 4159532,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 73.4
+ },
+ "tokio.rover": {
+  "server": "rover",
+  "project": "tokio",
+  "requests": 181,
+  "request_errors": [
+   {
+    "kind": "completion",
+    "at": "udp.rs:6:10",
+    "error": "the request was cancelled by a change"
+   },
+   {
+    "kind": "semantic_tokens",
+    "at": "udp.rs",
+    "error": "the request was cancelled by a change"
+   }
+  ],
+  "slow": [
+   {
+    "kind": "open_diagnostics",
+    "at": "tokio/src/net/udp.rs",
+    "ms": 1711
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/sync/semaphore.rs",
+    "ms": 1027
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/sync/semaphore.rs",
+    "ms": 1090
+   },
+   {
+    "kind": "edit_diagnostics",
+    "at": "tokio/src/sync/semaphore.rs",
+    "ms": 1065
+   }
+  ],
+  "stale": [],
+  "diag_timeouts": [],
+  "rss_kb": [
+   1776044,
+   1969800,
+   2026008,
+   2106656,
+   2134300,
+   2252340
+  ],
+  "file_ops": [
+   {
+    "step": "create: root resolves the new module",
+    "ok": true,
+    "s": 0.86,
+    "errors": []
+   },
+   {
+    "step": "create: new file is error-free",
+    "ok": true,
+    "s": 0.52,
+    "errors": []
+   },
+   {
+    "step": "rename: stale `mod q4_stress_a` is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "rename: root resolves the renamed module",
+    "ok": true,
+    "s": 0.87,
+    "errors": []
+   },
+   {
+    "step": "delete: missing module file is reported",
+    "ok": true,
+    "s": 1.0
+   },
+   {
+    "step": "delete: root diagnostics back to the baseline",
+    "ok": true,
+    "s": 0.91,
+    "errors": []
+   }
+  ],
+  "feature": [
+   {
+    "step": "feature off: the type error is reported",
+    "ok": true,
+    "s": 0.73,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   },
+   {
+    "step": "Cargo.toml enables the feature: the error disappears",
+    "ok": true,
+    "s": 4.55,
+    "errors": []
+   },
+   {
+    "step": "Cargo.toml reverted: the error is back",
+    "ok": true,
+    "s": 3.55,
+    "errors": [
+     "mismatched types\nexpected `u32`, found `&str`"
+    ]
+   }
+  ],
+  "ready_s": 1.786,
+  "files": [
+   "tokio/src/net/udp.rs",
+   "tokio/src/sync/broadcast.rs",
+   "tokio/src/net/unix/pipe.rs",
+   "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+   "tokio/src/sync/watch.rs",
+   "tokio/src/sync/semaphore.rs"
+  ],
+  "peak_rss_kb": 2253464,
+  "crashed": false,
+  "panics": 0,
+  "wall_s": 121.6
+ }
+}

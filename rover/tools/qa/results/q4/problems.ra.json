@@ -1,0 +1,495 @@
+{
+ "projects": {
+  "axum": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 103,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "tower-serve/src/serve.rs",
+     "ms": 1037
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "clap": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 150,
+   "slow": [],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "diesel": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:1069:10",
+     "ms": 4110
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/multiconnection.rs",
+     "ms": 2896
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel/src/mysql_like/query_builder/query_fragment_impls.rs",
+     "ms": 2692
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/connection/mod.rs:1306:71",
+     "ms": 2465
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/pragmas.rs:380:22",
+     "ms": 2380
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/stmt/iterator.rs:391:45",
+     "ms": 2371
+    },
+    {
+     "kind": "inlay_hints",
+     "at": "diesel/src/connection/statement_cache/strategy.rs",
+     "ms": 2344
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:1069:9",
+     "ms": 2173
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/pragmas.rs:380:21",
+     "ms": 2069
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/date_and_time/chrono.rs:534:23",
+     "ms": 2015
+    },
+    {
+     "kind": "semantic_tokens",
+     "at": "diesel_derives/src/multiconnection.rs",
+     "ms": 1972
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/query_builder/query_id.rs:150:21",
+     "ms": 1916
+    },
+    {
+     "kind": "inlay_hints",
+     "at": "diesel/src/sqlite/types/date_and_time/chrono.rs",
+     "ms": 1882
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:991:16",
+     "ms": 1851
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/connection/mod.rs:991:17",
+     "ms": 1847
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/sqlite/types/json.rs:1552:24",
+     "ms": 1816
+    },
+    {
+     "kind": "completion",
+     "at": "diesel_derives/src/sql_function.rs:1578:20",
+     "ms": 1710
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/connection/bind.rs:1979:38",
+     "ms": 1530
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/pg/types/json.rs:145:42",
+     "ms": 1504
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/table.rs",
+     "ms": 1412
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/mysql_like/types/mod.rs:374:19",
+     "ms": 1108
+    },
+    {
+     "kind": "completion",
+     "at": "diesel/src/expression/operators.rs:710:54",
+     "ms": 1106
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "diesel_derives/src/sql_function.rs",
+     "ms": 1024
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "helix": {
+   "false_errors": 56,
+   "files_with_errors": 31,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "hover",
+     "at": "helix-term/src/ui/completion.rs:57:51",
+     "ms": 7871
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "helix-lsp-types/src/lib.rs",
+     "ms": 1524
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "nushell": {
+   "false_errors": 1,
+   "files_with_errors": 1,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-command/src/bytes/ends_with.rs",
+     "ms": 21456
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu-command/tests/commands/save.rs:458:22",
+     "ms": 5754
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu-command/tests/commands/uniq_by.rs:203:20",
+     "ms": 5310
+    },
+    {
+     "kind": "workspace_symbol",
+     "at": "UiReply",
+     "ms": 3386
+    },
+    {
+     "kind": "completion",
+     "at": "tests/modules/mod.rs:99:17",
+     "ms": 2922
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/src/completions/completer.rs",
+     "ms": 2419
+    },
+    {
+     "kind": "completion",
+     "at": "src/main.rs:501:46",
+     "ms": 1736
+    },
+    {
+     "kind": "references",
+     "at": "crates/nu-plugin-protocol/src/lib.rs:84:12",
+     "ms": 1679
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu-command/tests/commands/uniq_by.rs:203:21",
+     "ms": 1286
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "crates/nu-cli/tests/completions/mod.rs",
+     "ms": 1120
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu-command/tests/commands/save.rs:458:23",
+     "ms": 1085
+    },
+    {
+     "kind": "completion",
+     "at": "crates/nu_plugin_polars/src/dataframe/command/boolean/is_duplicated.rs:142:9",
+     "ms": 1015
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "rayon": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "src/iter/test.rs",
+     "ms": 1043
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "regex": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 150,
+   "slow": [],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "ripgrep": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 101,
+   "slow": [],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "rustlings-sol": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 95,
+   "slow": [],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "serde": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 87,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "test_suite/tests/test_annotations.rs",
+     "ms": 1887
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "test_suite/tests/test_gen.rs",
+     "ms": 1161
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "serde_core/src/de/impls.rs",
+     "ms": 1157
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  },
+  "tokio": {
+   "false_errors": 0,
+   "files_with_errors": 0,
+   "precision_files": 150,
+   "slow": [
+    {
+     "kind": "open_diagnostics",
+     "at": "tokio/tests/macros_select.rs",
+     "ms": 3578
+    },
+    {
+     "kind": "open_diagnostics",
+     "at": "benches/net_accept.rs",
+     "ms": 1986
+    }
+   ],
+   "error_details": [],
+   "errors": {},
+   "precision_timeouts": [],
+   "panics": 0,
+   "crashed": false
+  }
+ },
+ "groups": [
+  {
+   "code": "E0308",
+   "message": "expected Result<(), Error>, found ()",
+   "count": 16,
+   "where": [
+    "helix:helix-core/src/config.rs:33",
+    "helix:helix-core/src/diagnostic.rs:90",
+    "helix:helix-core/src/uri.rs:76",
+    "helix:helix-core/src/uri.rs:79",
+    "helix:helix-dap/src/registry.rs:113",
+    "helix:helix-stdx/src/env.rs:173",
+    "helix:helix-tui/src/backend/termina.rs:307",
+    "helix:helix-tui/src/backend/termina.rs:559",
+    "helix:helix-tui/src/backend/termina.rs:574",
+    "helix:helix-tui/src/backend/termina.rs:584",
+    "helix:helix-tui/src/backend/termina.rs:592",
+    "helix:helix-tui/src/backend/termina.rs:636",
+    "helix:helix-view/src/document.rs:2612",
+    "helix:helix-view/src/document.rs:2619",
+    "helix:helix-view/src/editor.rs:137",
+    "helix:helix-view/src/graphics.rs:321"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected bool, found ()",
+   "count": 13,
+   "where": [
+    "helix:helix-core/src/chars.rs:81",
+    "helix:helix-loader/src/workspace_trust.rs:84",
+    "helix:helix-lsp/src/transport.rs:413",
+    "helix:helix-lsp/src/transport.rs:418",
+    "helix:helix-term/src/commands.rs:1594",
+    "helix:helix-term/src/commands.rs:5277",
+    "helix:helix-term/src/handlers/code_action_hint.rs:73",
+    "helix:helix-term/src/handlers/completion.rs:169",
+    "helix:helix-tui/src/backend/termina.rs:340",
+    "helix:helix-view/src/annotations/diagnostics.rs:72",
+    "helix:helix-view/src/editor.rs:510",
+    "helix:helix-view/src/editor.rs:515",
+    "helix:helix-view/src/theme.rs:85"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected String, found ()",
+   "count": 10,
+   "where": [
+    "helix:helix-core/src/increment/integer.rs:113",
+    "helix:helix-term/src/commands.rs:3533",
+    "helix:helix-term/src/commands.rs:6966",
+    "helix:helix-term/src/commands.rs:664",
+    "helix:helix-term/src/handlers/completion/path.rs:174",
+    "helix:helix-term/src/ui/lsp/hover.rs:170",
+    "helix:helix-term/src/ui/lsp/signature_help.rs:67",
+    "helix:helix-view/src/input.rs:110",
+    "helix:xtask/src/docgen.rs:26",
+    "helix:xtask/src/docgen.rs:30"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected !, found ()",
+   "count": 5,
+   "where": [
+    "helix:helix-event/src/registry.rs:57",
+    "helix:helix-term/src/handlers/completion/path.rs:252",
+    "helix:helix-term/src/handlers/completion/path.rs:255",
+    "helix:helix-term/src/ui/picker.rs:774",
+    "helix:helix-tui/src/backend/termina.rs:343"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected (), found String",
+   "count": 3,
+   "where": [
+    "helix:helix-loader/build.rs:23",
+    "helix:helix-term/src/commands/typed.rs:1537",
+    "helix:helix-term/src/ui/statusline.rs:181"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected Vec<String, Global>, found ()",
+   "count": 3,
+   "where": [
+    "helix:helix-term/src/commands.rs:1491",
+    "helix:helix-view/src/editor.rs:1160",
+    "helix:helix-view/src/editor.rs:1162"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected Vec<Style, Global>, found ()",
+   "count": 2,
+   "where": [
+    "helix:helix-view/src/graphics.rs:821",
+    "helix:helix-view/src/theme.rs:387"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected Vec<Range, Global>, found ()",
+   "count": 1,
+   "where": [
+    "helix:helix-core/src/object.rs:89"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected usize, found ()",
+   "count": 1,
+   "where": [
+    "helix:helix-core/src/snippets/active.rs:173"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected (), found Vec<TextDocumentContentChangeEvent, Global>",
+   "count": 1,
+   "where": [
+    "helix:helix-lsp/src/client.rs:1130"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "expected Cell<'_>, found ()",
+   "count": 1,
+   "where": [
+    "helix:helix-term/src/commands.rs:3613"
+   ]
+  },
+  {
+   "code": "unresolved-extern-crate",
+   "message": "unresolved extern crate",
+   "count": 1,
+   "where": [
+    "nushell:crates/nu-cli/src/lib.rs:47"
+   ]
+  }
+ ]
+}

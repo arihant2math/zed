@@ -5,6 +5,10 @@ Usage: repro.py [--server rover|ra] [--binary PATH] PROJECT FILE...
 
 Each FILE (relative to PROJECT) is opened and its diagnostics printed. A `$0` marker in a file
 is removed before opening; completion, hover and go-to-definition are requested there.
+
+With `--strict` the exit status is 1 if a file gets an error-severity diagnostic, its diagnostics do not
+arrive within `--diag-timeout` seconds, a request at `$0` fails, or the server logs a panic: the
+acceptance check for a reproduction of a false positive, hang or crash.
 """
 
 import argparse
@@ -26,6 +30,8 @@ def main():
     parser.add_argument("--items", type=int, default=15)
     parser.add_argument("--init-options", default="{}", help="JSON initializationOptions for rover")
     parser.add_argument("--expect", action="append", default=[], help="report the rank of this completion label")
+    parser.add_argument("--strict", action="store_true", help="exit with 1 on errors, timeouts or panics")
+    parser.add_argument("--diag-timeout", type=float, default=60)
     parser.add_argument("project")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
@@ -34,6 +40,7 @@ def main():
     s.initialize({"checkOnSave": False} if args.server == "ra" else json.loads(args.init_options))
     s.pump(120, lambda: s.ready_at is not None)
     s.pump(2)
+    failures = []
     for rel in args.files:
         path = os.path.realpath(os.path.join(project, rel))
         with open(path) as f:
@@ -45,8 +52,12 @@ def main():
             "textDocument/didOpen",
             {"textDocument": {"uri": path_to_uri(path), "languageId": "rust", "version": s.versions[path], "text": text}},
         )
-        _, diags = s.wait_diagnostics(path, s.versions[path], timeout=60, settle=1.0)
+        latency, diags = s.wait_diagnostics(path, s.versions[path], timeout=args.diag_timeout, settle=1.0)
         lines = text.split("\n")
+        if latency is None:
+            failures.append(f"{rel}: no diagnostics within {args.diag_timeout:.0f} s")
+        failures.extend(f"{rel}:{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]}"
+                        for d in diags or [] if d.get("severity", 1) == 1)
         print(f"== {rel}: {len(diags or [])} diagnostics")
         for d in diags or []:
             line = d["range"]["start"]["line"]
@@ -64,6 +75,7 @@ def main():
                 latency, res = s.client.request(method, params, timeout=30)
             except (LspError, LspTimeout) as e:
                 print(f"  {method}: error {e}")
+                failures.append(f"{rel}: {method}: {e}")
                 continue
             if method.endswith("completion"):
                 items = res.get("items", []) if isinstance(res, dict) else (res or [])
@@ -82,6 +94,10 @@ def main():
         panics = [l for l in f if "panicked" in l]
     if panics:
         print(f"{len(panics)} panic lines in {s.stderr_path}")
+        failures.append(f"{len(panics)} panics")
+    if args.strict and failures:
+        print(f"FAILED ({len(failures)}):", *failures[:20], sep="\n  ")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

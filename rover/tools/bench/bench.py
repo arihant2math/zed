@@ -362,6 +362,7 @@ class BenchSession(Session):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.pull = False
+        self.extra_workspace_caps = {}
         self.tree_peak_kb = 0
         self.tree_samples = []
         self.sampler = threading.Thread(target=self._sample_tree, daemon=True)
@@ -394,6 +395,7 @@ class BenchSession(Session):
                 "inlayHint": {"refreshSupport": True},
                 "semanticTokens": {"refreshSupport": True},
                 "diagnostics": {"refreshSupport": True},
+                **self.extra_workspace_caps,
             },
             "textDocument": {
                 "synchronization": {"didSave": True},
@@ -502,6 +504,19 @@ def completion_rank(result, name, prefix):
     return rank, len(items), len(shown)
 
 
+SLOW_REQUEST_S = 1.0
+
+
+def request_site(project, params):
+    """`file:line:col` (or the query) a request was made at, for the slow-request and error lists."""
+    uri = (params.get("textDocument") or {}).get("uri")
+    if not uri:
+        return params.get("query")
+    where = os.path.relpath(uri_to_path(uri), project)
+    pos = params.get("position")
+    return f"{where}:{pos['line'] + 1}:{pos['character'] + 1}" if pos else where
+
+
 def run(args):
     with open(args.plan) as f:
         plan = json.load(f)
@@ -512,16 +527,20 @@ def run(args):
     s = BenchSession(args.server, project, args.binary, args.log_dir, name + ".bench", target_dir)
     init_options = {"checkOnSave": False} if args.server == "ra" else json.loads(args.init_options)
     out = {"server": args.server, "project": name, "pull_diagnostics": None, "lat": collections.defaultdict(list),
-           "errors": collections.Counter()}
+           "errors": collections.Counter(), "slow": [], "error_details": []}
     log = lambda msg: print(f"[{name}/{args.server} {time.monotonic() - s.t0:6.1f}s] {msg}", file=sys.stderr, flush=True)  # noqa: E731
     lat, errors = out["lat"], out["errors"]
 
     def timed(kind, method, params, timeout=None):
         latency, result, error = s.request(method, params, timeout or args.request_timeout)
+        where = request_site(project, params)
         if error:
             errors[kind] += 1
+            out["error_details"].append({"kind": kind, "at": where, "error": error})
             return None, error
         lat[kind].append(round(latency * 1000, 2))
+        if latency > SLOW_REQUEST_S:
+            out["slow"].append({"kind": kind, "at": where, "ms": round(latency * 1000)})
         return result, None
 
     def abspath(rel):
@@ -572,7 +591,12 @@ def run(args):
     # Open all sampled files, then keep only the most recent `--tabs` of them open for the rest.
     open_files = [abspath(rel) for rel in plan["open_files"]]
     for path in open_files:
-        s.diagnostics_of(path, s.open(path), timeout=args.diag_timeout)
+        latency, _ = s.diagnostics_of(path, s.open(path), timeout=args.diag_timeout)
+        if latency is None:
+            errors["open_diagnostics"] += 1
+            out["error_details"].append({"kind": "open_diagnostics", "at": os.path.relpath(path, project), "error": "timeout"})
+        elif latency > SLOW_REQUEST_S:
+            out["slow"].append({"kind": "open_diagnostics", "at": os.path.relpath(path, project), "ms": round(latency * 1000)})
     s.pump(3)
     out["steady_rss_kb"] = s.rss_kb()
     log(f"opened {len(open_files)} files, rss {out['steady_rss_kb'] // 1024} MiB")
@@ -734,7 +758,7 @@ def run(args):
             "lines": s.texts[path].count("\n") + 1,
             "timeout": latency is None,
             "errors": len(errs),
-            "examples": [(d["range"]["start"]["line"], str(d.get("code")), d["message"][:100]) for d in errs[:5]],
+            "examples": [(d["range"]["start"]["line"], str(d.get("code")), d["message"][:160]) for d in errs[:40]],
         })
     log(f"precision: {sum(f['errors'] for f in out['precision'])} errors in {len(out['precision'])} files")
 

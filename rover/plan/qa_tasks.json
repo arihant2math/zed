@@ -1,0 +1,226 @@
+[
+ {
+  "id": "Q4F01-trait-selection-blowup",
+  "title": "Stop runaway trait selection on diesel: diagnostics of files using diesel's query/migration traits never arrive and requests time out",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+   "rover/crates/rover-core/src/resolve/impl_lookup",
+   "rover/crates/rover-core/src/types/infer",
+   "rover/crates/rover-core/src/types/infer.rs",
+   "rover/crates/rover-tests/src/q4_trait_selection_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_trait_selection_tests && cargo test -p rover-core --lib && cargo build --release -p rover-lsp && cd tools/qa/repro/q4_diesel && python3 ../../repro.py --strict --diag-timeout 30 --binary $CARGO_TARGET_DIR/release/rover-lsp . src/lib.rs",
+  "timeoutMin": 150,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Problem R1 of Q4.4: on the diesel workspace rover never publishes diagnostics for some files (60 s timeouts on 7 of 59 opened files, 40 request timeouts, completion recall 24% vs rust-analyzer 68%). Reproduction `rover/tools/qa/repro/q4_diesel/src/lib.rs` (diesel 2.4.1 + diesel_migrations 2.4.0, `sqlite`): `conn.run_pending_migrations(migrations).unwrap()` with `conn: &mut SqliteConnection` gets no diagnostics within 600 s (an empty file in the same crate: <1 s). Thread dumps (`lsp-profiling` skill, `sudo eu-stack`) show a worker in a >256-frame recursion `ImplLookup::select_without_confirm` → `select_candidate` → `can_evaluate_obligations` → `FulfillmentContext::select_until_error` → `process_predicate` → `select_without_confirm` ... ending in `RsInferenceContext::combine_types`/`combine_type_pairs`. Find out why the recursion does not terminate or explodes (missing recursion depth limit / overflow handling as in intellij-rust's `ImplLookup` and rustc's `recursion_limit`, missing evaluation cache for nested `can_evaluate_obligations`, or cyclic blanket impls of `MigrationHarness`/`Connection`/`LoadConnection`), and fix it in the selection machinery, not by special-casing diesel. Compare with the Kotlin `ImplLookup.kt` (`~/src/intellij-rust/src/main/kotlin/org/rust/lang/core/resolve/ImplLookup.kt`) depth handling. Add regression tests that fail before the fix to a new module `q4_trait_selection_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_trait_selection_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). The regression test must reduce the diesel shape to a self-contained snippet (blanket impls whose where clauses recurse through associated types) that hangs or exceeds a few seconds before the fix; guard it with a timeout as in `hang_regression_tests.rs`. Acceptance: the tests pass and `repro.py --strict --diag-timeout 30` on `repro/q4_diesel` gets diagnostics (none of them errors). Re-measure diesel with `bench.py run` (plan from `scoreboard.sh diesel`) and report request errors, timeouts and completion recall before/after."
+ },
+ {
+  "id": "Q4F02-stale-psi-after-edits",
+  "title": "Fix stale stub-backed PSI panics after syntax-breaking edits (549 panics in the round-4 stress test)",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/psi",
+   "rover/crates/rover-core/src/resolve/impl_lookup",
+   "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+   "rover/crates/rover-core/src/stubs",
+   "rover/crates/rover-db/src",
+   "rover/crates/rover-ide/src/inspections",
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-tests/src/engine/incremental.rs",
+   "rover/crates/rover-tests/src/q4_stale_psi_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_stale_psi_tests && cargo test -p rover-tests engine::incremental && cargo build --release -p rover-lsp && cd .. && (test -d /tmp/qa/serde || (git clone -q https://github.com/serde-rs/serde /tmp/qa/serde && git -C /tmp/qa/serde checkout -q 0233d41)) && out=$(mktemp -d) && python3 rover/tools/qa/stress.py --server rover --binary $CARGO_TARGET_DIR/release/rover-lsp --project /tmp/qa/serde --entry serde/src/lib.rs --open serde_core/src/de/mod.rs,serde/src/private/de.rs --rounds 2 --edits 25 --out $out/s.json --log-dir $out && python3 -c \"import json,sys; d=json.load(open('$out/s.json')); print('panics', d['panics']); sys.exit(d['panics'] != 0 or d['crashed'])\"",
+  "timeoutMin": 150,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Q4.5: the new edit-loop stress test (`rover/tools/qa/stress.py`, random small edits such as `{`, `}`, `\"`, newlines, then undo) produces `PsiNode(TRAIT_ITEM@.. TreeId(file N) stub) does not exist in the current file version` panics (`rover-core/src/psi/element.rs:295` and `:276`): serde 537, helix 6, rayon 6 (signatures in `rover/tools/qa/results/q4/panics.stress.txt`). Paths: `ParamEnv::build_for` → `TraitRef::flatten_hierarchy` → `where_clause` of a stub `RsTraitItem` (from path-usage analysis); `ImplLookup::assemble_candidates_from_impls` → `derived_traits` → `query_attributes` of a stub `RsStructItem`; `RsFunction::name` in the auto-import fix of the unresolved-reference inspection. It needs two open files: one whose stub tree changes and another whose analysis holds stub-backed nodes of it (one open file does not trigger it). Deterministic reproduction on serde `0233d41`: `stress.py --project SERDE --entry serde/src/lib.rs --open serde_core/src/de/mod.rs,serde/src/private/de.rs --rounds 1 --edits 10` → 1 panic (`--edits 25` → 6; the JSON output has the exact `edit_log`). Find which cache keeps stub-backed `PsiNode`s (or `TraitRef`s/`ParamEnv`s containing them) across a revision in which the owning file's stub tree changed, and invalidate or re-resolve them (do not just catch the panic). See the `kotlin-port-divergences` skill (node identity by text range, stub-only AST guard) and the RW4 stale-node fix referenced in the `lsp-profiling` skill. Add regression tests that fail before the fix to a new module `q4_stale_psi_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_stale_psi_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Write the regression test in the `rover-tests` `engine::incremental` stale-node style: two files, edit the trait file so its stub tree changes (e.g. insert an unbalanced `{`), analyze the other file, revert. Acceptance: the tests pass and the serde stress command in `verify` (2 rounds × 25 edits) logs 0 panics. Report the panic counts of `stress.py` with the default settings on serde, helix and rayon before/after."
+ },
+ {
+  "id": "Q4F03-doctest-include-and-macro-docs",
+  "title": "Doc-test injection: expand `include!` in (hidden) doc-test lines and do not inject doc comments of macro_rules! bodies",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/injected",
+   "rover/crates/rover-ide/src/annotator/rs_doctest_annotator.rs",
+   "rover/crates/rover-core/src/macros",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-tests/src/q4_doctest_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_doctest_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/doctests.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group A of Q4.3, 1,178 false errors (85% of the round): (1) diesel starts almost every doc test with `# include!(\"../doctest_setup.rs\");` followed by `# fn main() { .. }`; rustdoc expands the `include!` (path relative to the documented source file) so the setup's items and `use` declarations are in scope, rover leaves it unexpanded and reports every name it provides as unresolved (`establish_connection`, `schema`, `users`, `Queryable`, `QueryResult`, ...: 1,171 errors in diesel). (2) rayon's `src/compile_fail/must_use.rs` documents items generated by a `macro_rules!` body whose doc comments are templates completed by a `#[$expr]` metavariable; rover injects that doc comment as it stands, so prose (`Now trigger the must_use`) and the fence info string (`compile_fail`) become code (7 errors). A doc comment inside a macro definition must not be injected as a doc test (rustdoc only sees the expanded item). Reproduction `repro/q4/src/doctests.rs` (+ `src/doctest_setup.rs`), both cases. Start from `rover-core/src/injected/rs_doctest_language_injector.rs` (Kotlin `RsDoctestLanguageInjector.kt`): how the injected file is built and how macro calls in it are expanded; `include!` is handled for ordinary files in the macro expansion code. Add regression tests that fail before the fix to a new module `q4_doctest_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_doctest_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Acceptance: tests pass and `repro.py --strict` on `src/doctests.rs` reports no error. Re-measure diesel false errors (`bench.py run` precision) before/after."
+ },
+ {
+  "id": "Q4F04-builtin-attributes-by-path",
+  "title": "Built-in attributes reached by path (`::core::prelude::v1::derive`, `std::prelude::v1::test`) and shadowed by #[macro_use] attribute macros",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/psi/builtin_attributes.rs",
+   "rover/crates/rover-core/src/psi/proc_macro_attribute.rs",
+   "rover/crates/rover-core/src/psi/rs_proc_macro_psi_util.rs",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-core/src/stubs",
+   "rover/crates/rover-core/src/macros",
+   "rover/crates/rover-ide/src/inspections",
+   "rover/crates/rover-tests/src/q4_builtin_attribute_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_builtin_attribute_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/libc_struct.rs tests/custom_test_attr.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group B of Q4.3, 72 false errors, and every `libc` struct is unresolved. (1) An item with `#[::core::prelude::v1::derive(Clone, Copy)]` disappears from name resolution and `derive` is unresolved. libc 0.2.191 declares all its structs through `s! { pub struct rlimit { .. } }`, whose expansion carries exactly that attribute, so `libc::stat`, `libc::timespec`, `libc::rlimit` are unresolved (tokio, rayon). (2) `#[std::prelude::v1::test]` is unresolved (tokio `macros_test.rs`). (3) `#[macro_use] extern crate nu_test_support;` brings an attribute macro named `test` into the macro_use prelude, which shadows the built-in `#[test]` (macro_use prelude has precedence over built-in attributes); rover still treats `#[test]` as built-in, so the helper attributes the custom macro consumes (`#[deps(..)]`, `#[exp(..)]`) are unresolved (nushell 69). Reproductions `repro/q4/src/libc_struct.rs` (libc and a local struct) and `repro/q4/tests/custom_test_attr.rs` (with the proc-macro crate `repro/q4/attr_macro`). Built-in attribute recognition must accept the paths of the built-ins in `core::prelude::v1`/`std::prelude::v1` (rustc resolves them as regular paths to the built-in macros), both in the stub/def-map phase (cfg/derive processing, `is_proc_macro_attribute` checks) and in resolve, and must respect shadowing by attribute macros from the macro_use prelude. Check the 2023 Kotlin tables these come from (`RsProcMacroPsiUtil.kt`, `BuiltinAttributes`). Add regression tests that fail before the fix to a new module `q4_builtin_attribute_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_builtin_attribute_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Acceptance: tests pass and `repro.py --strict` on both files reports no error."
+ },
+ {
+  "id": "Q4F05-bitflags2-expansion",
+  "title": "bitflags 2.x: generated inherent methods and operator/fmt impls are missing",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/macros",
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-core/src/resolve",
+   "rover/crates/rover-core/src/psi",
+   "rover/crates/rover-core/src/stubs",
+   "rover/crates/rover-tests/src/q4_bitflags_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_bitflags_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/bitflags2.rs",
+  "timeoutMin": 150,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group C of Q4.3, 52 false errors (helix 41, nushell 10, diesel 1). With bitflags 2.13 (`bitflags! { pub struct Mods: u8 { const SHIFT = 1; } }`) rover does not find the generated inherent methods (hover on `m.contains(..)` is empty; `contains`, `insert`, `empty`, `bits`, ...), reports `E0277 Self doesn't implement LowerHex (required by {:#x})` on the struct and `E0308` on `Mods::A | Mods::B`. Where `itertools` is a dependency the call falls back to `Itertools::contains(&mut self)` (a trait that is not even in scope) and reports `Cannot borrow immutable local variable as mutable` (helix `keyboard.rs`, `input.rs`, `block.rs`). A hand-written `macro_rules!` with `&$self` parameters and impls in `const _: () = { .. }` blocks resolves fine (checked), so the cause is somewhere in bitflags' macro chain (`bitflags!` → `__declare_public_bitflags!` / `__impl_public_bitflags_forward!` / `__impl_bitflags!` with `$crate::` paths, internal `struct` named by `<T as PublicFlags>::Internal`, `__bitflags_expr_safe_attrs!`). Bisect the expansion with the `rover-core` expansion tests or by copying bitflags' macros into a test crate. Also check why an out-of-scope trait method (`Itertools::contains`) is picked when the inherent method is missing; if that is a separate bug, fix it too or report it. Reproduction `repro/q4/src/bitflags2.rs` (bitflags pinned to `=2.13.0`). Add regression tests that fail before the fix to a new module `q4_bitflags_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_bitflags_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). The test should contain the relevant bitflags macros inline (the test harness has no crates.io). Acceptance: tests pass, `repro.py --strict` on `src/bitflags2.rs` reports no error, and hover on `m.contains` names `Mods::contains`."
+ },
+ {
+  "id": "Q4F06-assoc-type-bounds",
+  "title": "Use associated-type bounds and bindings declared on traits and supertraits (Service::Future, IntoIterator, subtrait Item, Fn sugar, impl-Trait bindings)",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/types/infer",
+   "rover/crates/rover-core/src/types/infer.rs",
+   "rover/crates/rover-core/src/resolve/impl_lookup",
+   "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+   "rover/crates/rover-core/src/types/ty",
+   "rover/crates/rover-ide/src/inspections/rs_wrong_assoc_type_arguments_inspection.rs",
+   "rover/crates/rover-tests/src/q4_assoc_bound_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_assoc_bound_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/assoc_bound_projection.rs src/impl_into_iter.rs src/fn_supertrait.rs",
+  "timeoutMin": 150,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group D of Q4.3 (axum 6, regex 1, rayon 1 false errors; wrong types in any tower/`Service` or iterator-generic code). All are associated-type equalities that rustc derives from declarations rather than from where clauses of the current item: (1) `trait Service { type Future: Future<Output = Result<Self::Response, Self::Error>>; }` ⇒ `<S::Future as Future>::Output` normalizes to `Result<..>` (`fut.poll(cx).map(|r| r.map(..))` gets E0308; axum `from_extractor.rs`, `tower-serve/serve.rs` `.await.unwrap_or_else`); (2) `I: IntoIterator<Item = char>` ⇒ `<I::IntoIter as Iterator>::Item == char` through `type IntoIter: Iterator<Item = Self::Item>` (regex-lite: a Copy `char` reported as `Use of moved value`); (3) `J: DoubleEndedIterator<Item = X> + ExactSizeIterator<Item = X>` ⇒ `J: Iterator<Item = X>` (rayon `interleave.rs`: E0277 `Both<I, J>: Iterator` not satisfied); (4) `fn new(iter: impl IntoIterator<IntoIter = I>)` must infer `I` from the argument (axum `debug_handler.rs`: closure parameter types stay unknown, so match ergonomics bind by value, E0308 `&PatType` vs `PatType`); (5) `trait LayerFn<E, E2>: FnOnce(E) -> E2` binds `Output` through the supertrait, so `dyn LayerFn<E, E2>` needs no `Output = ..` (E0191 in axum `boxed.rs`). Reproductions `repro/q4/src/{assoc_bound_projection,impl_into_iter,fn_supertrait}.rs`. Look at how the Kotlin port elaborates bounds (`ImplLookup` param env / `lookupAssocTypeInBounds`, `RsWrongAssocTypeArgumentsInspection`) and at `rover-core/src/types/infer/type_inference/normalize.rs`. Add regression tests that fail before the fix to a new module `q4_assoc_bound_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_assoc_bound_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Prefer `RsTypificationTestBase`-style tests that check the inferred type at a marker. Acceptance: tests pass and `repro.py --strict` on the three files reports no error."
+ },
+ {
+  "id": "Q4F07-method-and-operator-probing",
+  "title": "Method/operator selection on references: inherent &self vs by-value trait method, Not for &bool, blanket TryFrom",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/types/infer",
+   "rover/crates/rover-core/src/types/infer.rs",
+   "rover/crates/rover-core/src/resolve/name_resolution",
+   "rover/crates/rover-core/src/resolve/name_resolution.rs",
+   "rover/crates/rover-core/src/resolve/impl_lookup",
+   "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+   "rover/crates/rover-core/src/resolve/ref_",
+   "rover/crates/rover-tests/src/q4_method_probe_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_method_probe_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/method_probe.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group E of Q4.3, 9 false errors (nushell 4, regex 4, rayon 1), all `E0308`: (1) for `p: &StateSet` where `StateSet: Ord` has an inherent `fn min(&self) -> u32`, `p.min()` resolves to `Ord::min` on `&StateSet` (found `&StateSet`); rustc's probe matches the inherent `&self` method at the first autoderef step (receiver type `&StateSet`) before any trait method (regex `dfa/minimize.rs`); (2) `!x` with `x: &bool` is typed `&bool` instead of `<&bool as Not>::Output = bool` (rayon `iter/mod.rs`, nushell `overlay.rs`, `value/mod.rs`); (3) `char::try_from(b)` with `b: u8` picks `impl TryFrom<u32> for char` instead of the blanket `impl<T, U: Into<T>> TryFrom<U> for T` (`char: From<u8>`) (regex-syntax `print.rs`, `translate.rs`). Reproduction `repro/q4/src/method_probe.rs`. Compare with the Kotlin method lookup (`MethodResolve`/`lookupMethodsAndFieldsInScope`, autoderef steps with inherent-before-trait per step) and unary operator inference (`inferUnaryExprType`). Add regression tests that fail before the fix to a new module `q4_method_probe_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_method_probe_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Acceptance: tests pass and `repro.py --strict` on `src/method_probe.rs` reports no error."
+ },
+ {
+  "id": "Q4F08-attribute-macro-input-diagnostics",
+  "title": "Do not report errors on the input of an attribute macro; analyze its expansion",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-ide/src/framework/annotator.rs",
+   "rover/crates/rover-ide/src/annotator",
+   "rover/crates/rover-ide/src/annotator.rs",
+   "rover/crates/rover-ide/src/inspections",
+   "rover/crates/rover-ide/src/inspections.rs",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-core/src/psi/rs_proc_macro_psi_util.rs",
+   "rover/crates/rover-lsp/src/engine/diagnostics.rs",
+   "rover/crates/rover-tests/src/q4_attr_macro_input_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_attr_macro_input_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/attr_macro_input.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group F of Q4.3, 14 false errors in diesel: `#[declare_sql_function] extern \"SQL\" { fn max<ST>(expr: ST) -> ST; }` gets `Extern blocks must be unsafe`, `E0703 Invalid ABI: found SQL` and `E0044 Foreign items may not have type parameters` although rustc never sees that block (the proc macro replaces it); diesel's `#[__diesel_public_if(feature = .., public_fields(..))]` makes fields public in its expansion, and rover reports `E0616 Field .. is private` from diesel_async (check whether this is the same cause: visibility read from the macro input instead of the expansion). intellij-rust skips error annotation inside items that are attribute-macro calls when the macro is expanded (`RsProcMacroPsiUtil`, `isEnabledByCfg`/`existsAfterExpansion`-style checks in annotators and inspections); the error annotators and the inspections that produced these must check the same thing. Reproduction `repro/q4/src/attr_macro_input.rs` with the proc-macro crate `repro/q4/attr_macro` (`#[sql_functions]` turns the block into modules). Keep diagnostics for attribute macros that are not expanded (unresolved or disabled proc macros) as the Kotlin code does. Add regression tests that fail before the fix to a new module `q4_attr_macro_input_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_attr_macro_input_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Acceptance: tests pass and `repro.py --strict` on `src/attr_macro_input.rs` reports no error."
+ },
+ {
+  "id": "Q4F09-spurious-request-cancellation",
+  "title": "Requests are cancelled by a change that was sent before them",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-lsp/src/server.rs",
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-lsp/src/engine.rs",
+   "rover/crates/rover-lsp/src/tests",
+   "rover/crates/rover-lsp/src/tests.rs",
+   "rover/crates/rover-base/src/cancel.rs",
+   "rover/crates/rover-db/src"
+  ],
+  "verify": "cd rover && cargo test -p rover-lsp --lib && cargo build --release -p rover-lsp && cd .. && bash rover/tools/bench/scoreboard.sh --no-report axum && python3 -c \"import json,sys; d=json.load(open('/tmp/qa/bench-full/axum.rover.json')); e=[x for x in d['error_details'] if 'cancelled' in x['error']]; print(len(e), 'cancelled'); sys.exit(bool(e))\"",
+  "timeoutMin": 150,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Problem R2 of Q4.4 (the Q3 problem 12): `the request was cancelled by a change` for completion (axum 8: `axum/src/extract/connect_info.rs:395`, `extract/path/mod.rs:883`, `handler/mod.rs:441`, `routing/tests/nest.rs:176/269`; diesel 30) and for semantic tokens, inlay hints and completion in the stress test (33 over 8 projects). In every case the client sent `didChange` *before* the request and nothing after it until the response, so there is no newer document version: a request must only be cancelled by changes that arrive after it. Rust-analyzer never fails these. Single-file probes do not reproduce it (`rover/tools/qa/complete_after_edit.py axum axum/src/extract/connect_info.rs 394 25 11` answers 3 of 3), so it needs the scoreboard's state: 8 open documents with background diagnostics, and (for axum) positions inside `#[crate::test]` attribute-macro functions. Suspects: the revision/cancellation token is bumped by work that follows a change (background diagnostics of other open files, attribute-macro re-expansion, the flycheck/Cargo reload) and the request snapshot taken in between sees it as a newer change; or requests are scheduled before the preceding `didChange` is applied. Add a protocol test in `rover-lsp/src/tests` that sends `didChange` immediately followed by a request while several documents are open and asserts a result (no `ContentModified`). Acceptance: the tests pass and `scoreboard.sh --no-report axum` (workdir `/tmp/qa`) has no `cancelled` entry in `error_details`; also report the stress test's request errors (`stress.py`) on axum and serde before/after."
+ },
+ {
+  "id": "Q4F10-large-workspace-latency",
+  "title": "Edit-to-diagnostics, first-open diagnostics and completion latency on large workspaces (nushell 2.5-2.9x rust-analyzer)",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-lsp/src/engine.rs",
+   "rover/crates/rover-lsp/src/server.rs",
+   "rover/crates/rover-db/src",
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-core/src/resolve",
+   "rover/crates/rover-ide/src/completion",
+   "rover/crates/rover-ide/src/framework",
+   "rover/tools/bench"
+  ],
+  "verify": "cd rover && cargo test -p rover-lsp --lib && cargo test -p rover-tests engine::incremental && cargo build --release -p rover-lsp && cd .. && bash rover/tools/bench/scoreboard.sh --no-report nushell && python3 rover/tools/bench/micro.py edit-loop --project nushell",
+  "timeoutMin": 180,
+  "prompt": "Read the `lsp-profiling` skill, `rover/docs/PERF.md` and `rover/docs/QA_REALWORLD.md` \"QA round 4\" (Q4.2, R3 of Q4.4) first. On nushell (2,000-file workspace, commit `61c81b13d2`) rover is 2.5× slower than rust-analyzer after a 1-character edit in a string literal of `crates/nu-protocol/src/value/mod.rs` (407 vs 161 ms p50), 2.9× after a seeded error (272 vs 95 ms; 625 ms in 50–200-line `nu_plugin_polars` files, so the cost follows the crate/workspace, not the file), completion p50 1.7× (362 vs 212 ms; `src/main.rs:501` 1.5 s), and first diagnostics of a freshly opened file exceed 1 s for 25 of 68 files (6.5 s `nu-cli/tests/completions/mod.rs`); on all eleven projects \"diagnostics of the loaded project\" is 1.6× rust-analyzer's. Profile with `perf` (frame pointers) on `micro.py edit-loop --project nushell` and `micro.py edit-diag`, find what scales with the workspace (def-map or index invalidation per edit, per-crate work for every open document, out-of-scope completion candidates over all crates), fix the largest contributor, and re-measure. Targets: nushell edit-to-diagnostics p50 (1-char edit and seeded error) ≤ 1.2× rust-analyzer in the same session, completion p50 ≤ rust-analyzer, no regression on the five scoreboard projects (`scoreboard.sh --quick`). The plan for nushell is created by `scoreboard.sh nushell` in `/tmp/qa` (it knows the project since round 4). Speed-ups must not change results: run the affected corpus areas (`rover-corpus` skill) and the incremental stale-node tests. Report before/after numbers for both servers, back to back."
+ },
+ {
+  "id": "Q4F11-empty-match-infallible",
+  "title": "E0004 false positive on `match x {}` for `core::convert::Infallible` and other foreign empty enums",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/check_match",
+   "rover/crates/rover-ide/src/inspections/check_match",
+   "rover/crates/rover-core/src/types/ty",
+   "rover/crates/rover-tests/src/q4_empty_match_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib q4_empty_match_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/empty_match.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group G of Q4.3: `match x {}` with `x: std::convert::Infallible` (and `Err(e) => match e {}` on `Result<T, Infallible>`) is reported as `E0004 Match must be exhaustive` (axum 5: `into_response.rs`, `handler/mod.rs`, `from_fn.rs`, `route.rs`, `tower-serve/serve.rs`; every tower-style `match err {}`). A local `enum Void {}` is fine, so the uninhabitedness check fails for an empty enum from another crate (stub-only enum without variants? the `#[stable]`/`#[rustc_..]` attributes of `core::convert::Infallible`? the `Infallible` in `core::convert` being reached through `std::convert`?). Reproduction `repro/q4/src/empty_match.rs`. Start from `rover-ide/src/inspections/check_match/rs_non_exhaustive_match_inspection.rs` and `rover-core/src/check_match` (Kotlin `RsNonExhaustiveMatchInspection`, `CheckMatch.kt`). Add regression tests that fail before the fix to a new module `q4_empty_match_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_empty_match_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). The test needs a stdlib-backed fixture (`Infallible`) as other `rover-tests` inspection tests with `WithStdlib` do. Acceptance: tests pass and `repro.py --strict` on `src/empty_match.rs` reports no error."
+ },
+ {
+  "id": "Q4F12-brace-macro-method-receiver",
+  "title": "Parser: brace-delimited macro call as the receiver of a method call in tail position (`record! { .. }.into_value(span)`)",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-syntax/src/parser",
+   "rover/crates/rover-grammar-gen",
+   "rover/crates/rover-syntax/src/parser.rs",
+   "rover/crates/rover-tests/src/q4_parser_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-syntax && cargo test -p rover-tests --lib q4_parser_tests && cargo test -p rover-tests --test syntax && cargo build --release -p rover-lsp && cd tools/qa/repro/q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/brace_macro_method.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"QA round 4\" (Q4.3–Q4.5) first; the reproduction crate is `rover/tools/qa/repro/q4` (it passes `cargo check --all-targets` and `cargo test --doc`, and rust-analyzer reports no error on it, so every rover error there is a false positive). Group H of Q4.3: nushell's `record! { \"left\" => .., \"right\" => .. }.into_value(span)` as the last expression of a block is a parse error in rover (`'.' unexpected`, then `Unresolved reference: into_value`; 4 errors in `nu-protocol/src/config/table.rs` and broken highlighting after them). rustc parses a brace-delimited macro call in statement position as a statement *unless* it is followed by `.`/`?` (and similar postfix/binary continuations), in which case it is the receiver of an expression (`parse_stmt_mac`). Reproduction `repro/q4/src/brace_macro_method.rs`. Check what the Kotlin grammar does (`RustParser.bnf` `MacroExpr`/`ExprStmt`, `RustParserUtil.kt` `parseMacroCall`/block-like expression handling), whether intellij-rust has the same bug, and fix it in the grammar or parser utilities; regenerate the parser with `rover-grammar-gen` if the grammar changes. Add regression tests that fail before the fix to a new module `q4_parser_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod q4_parser_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsInspectionsTestBase`/`RsResolveTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). Add a parser test with the PSI tree as well. Acceptance: tests pass (including the syntax corpus, `cargo test -p rover-tests --test syntax`) and `repro.py --strict` on `src/brace_macro_method.rs` reports no error."
+ }
+]

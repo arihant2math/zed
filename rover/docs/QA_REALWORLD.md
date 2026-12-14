@@ -1629,3 +1629,284 @@ bash rover/tools/corpus.sh /tmp/corpus.jsonl    # full corpus, ~4 min; summary i
 ```
 
 `scoreboard.sh` writes `results/<date>.{json,md}`; rename or move the files of an earlier run of the same day first.
+
+# QA round 4: eleven projects (2026-12-13)
+
+Real-world QA of `rover-lsp` beyond the five scoreboard projects: six new workspaces with different Rust (async extractor
+traits, heavy generics and proc macros, regex engines, data parallelism, a 2,000-file workspace, an editor), the
+scoreboard measurements on all eleven, and a new edit-loop stress test. Nothing was fixed; every problem is clustered by
+root cause with a minimal reproduction in `rover/tools/qa/repro/q4` (and `repro/q4_diesel`), and the fix tasks are in
+`rover/plan/qa_tasks.json` (`Q4F01`–`Q4F12`).
+
+Setup: release `rover-lsp` of worktree HEAD `643b3d38e9` (the Scoreboard round 2 commit) against rust-analyzer 1.100.1
+(`20ddd01 2026-11-25`), rustc/cargo 1.100.1, both with default settings (rust-analyzer `checkOnSave: false`). Raw runs
+in `/tmp/s5-q4/bench-full/`; kept in the repository: `rover/tools/bench/results/2026-12-13-q4.{json,md}` (the full
+scoreboard, per-project tables with a winner per metric) and `rover/tools/qa/results/q4/` (`problems.{rover,ra}.json`:
+every false error, slow request and request error; `stress.json`: the edit-loop results; `panics.stress.txt`).
+
+Caveats:
+
+- **Three projects ran concurrently** (one server per project at a time, rover then rust-analyzer per project, never both
+  servers of a project at once) because diesel's rover run alone took 78 min. The host has 96 CPUs and the load average was 3–20.
+  Compare ratios to rust-analyzer per project, not absolute times with earlier rounds.
+- **diesel cannot pass `cargo check --workspace --all-targets` with any feature set**: its test targets need exactly one
+  database backend, and unifying the members' features enables all of them (E0428/E0425 in `diesel` lib tests,
+  `diesel_derives`, `diesel_cli` tests). The check used is `cargo check --workspace --lib --bins --examples` plus
+  `cargo check -p diesel --all-targets --features sqlite`, both clean. Because the first (failed) all-target check
+  left dep-info behind, the diesel precision set contains 39 integration-test files that only compile with exactly one
+  backend feature. Their 973 errors (19 files: `diesel_tests` 945 and `diesel_dynamic_schema` 18 unresolved schema items,
+  since rover enables only default features, i.e. no backend; `diesel_cli` 10 duplicate definitions, since its *default*
+  features enable all three backends) are configuration, not false positives, and are excluded below. The scoreboard
+  tables include them.
+- ripgrep (2), regex and rayon (1 each) have nightly-only targets (`#![feature(test)]` benches, `rayon-demo` tests); the
+  checks use `--keep-going` and everything else compiles. The `E0554` rover reports in `rayon-demo/src/main.rs`
+  (`#![cfg_attr(test, feature(test))]`) is correct for that test target.
+- rust-analyzer reports 56 errors on helix (`expected Result<(), Error>, found ()` and similar in ordinary code); they
+  are rust-analyzer's problem and not investigated.
+- The existing scoreboard plans were recomputed (`--replan`) for all eleven projects with the same seeds; sample sizes are
+  those of SB1.1 (51 positions, 15 reference targets, 10 symbol queries, 10 seeded errors, ≤150 precision files).
+
+## Q4.1 Projects
+
+| Project | Commit | Precision files (of those `cargo check` compiled) | Entry | Notes |
+|---|---|---|---|---|
+| `BurntSushi/ripgrep` | `3e85c6c` | 101 | `crates/core/main.rs` | as before |
+| `serde-rs/serde` | `0233d41` | 87 | `serde/src/lib.rs` | as before |
+| `tokio-rs/tokio` | `b1ad429` | 150 of 705 | `tokio/src/lib.rs` | as before |
+| `clap-rs/clap` | `275db34` | 150 of 249 | `src/lib.rs` | as before |
+| `rustlings-sol` | `e636ebe` | 95 | `solutions/00_intro/intro1.rs` | as before |
+| **`tokio-rs/axum`** | `ad697e7a04` | 103 | `axum/src/lib.rs` | async, extractor traits, `#[debug_handler]`, `tower` services |
+| **`diesel-rs/diesel`** | `951e705cfb` | 150 of 660 | `diesel/src/lib.rs` | heavy generics (query DSL), proc macros (`table!`, derives, `#[declare_sql_function]`), doc tests with `include!` |
+| **`rust-lang/regex`** | `fde4946d4a` | 150 of 213 | `src/lib.rs` | regex-syntax, regex-automata, regex-lite |
+| **`rayon-rs/rayon`** | `599425d4a4` | 150 of 187 | `src/lib.rs` | parallel iterator adapters, deep trait hierarchies |
+| **`nushell/nushell`** | `61c81b13d2` | 150 of 2,017 | `src/main.rs` | 2,000-file workspace, custom test harness, polars plugin |
+| **`helix-editor/helix`** | `ffcec2edeb` | 150 of 230 | `helix-term/src/main.rs` | bitflags 2, ropey, tree-sitter |
+
+All are clones under a slot directory (`scoreboard.sh --workdir`); `scoreboard.sh` knows the new projects (repository,
+commit, entry, diesel's check command) and runs all eleven with `--all`.
+
+## Q4.2 Headline
+
+Aggregate over the eleven projects (`results/2026-12-13-q4.md`): **rover 28 wins, rust-analyzer 15, ties 15** (round 2 on
+five projects: 32 / 6 / 20). Without diesel (10 projects): rover 31 / 10 / 17.
+
+| | rover | rust-analyzer |
+|---|---:|---:|
+| ready (geomean) | **2.65 s** | 4.74 s |
+| diagnostics of the loaded project (geomean) | 8.65 s | **5.38 s** (rover slower on all 11) |
+| peak RSS (geomean) | **2,366 MiB** | 2,985 MiB (nushell 6.3 vs 12.4 GiB) |
+| completion recall / top-1 with one char (10 projects without diesel) | **94.1%** / 54.1% | 84.3% / **55.1%** |
+| completion recall / top-1, diesel | 24.0% / 14.0% | **68.0% / 44.0%** (rover's requests time out) |
+| go-to-definition present / hover shows a type | **93.2% / 92.9%** | 87.7% / 88.9% |
+| false errors on compiling code (excl. diesel configuration, Q4 caveats) | **1,387** in 74 of 1,397 files (diesel 1,209) | 57 (56 helix, rust-analyzer's own) |
+| – without diesel | **178** in 51 files (nushell 94, helix 46, axum 13, rayon 11, regex 7) | |
+| request errors and timeouts (scoreboard) | **85** (diesel 77, axum 8; 38 of them `cancelled by a change`) | 0 |
+| requests or first-open diagnostics > 1 s | 117 (diesel 45, nushell 30) | 44 |
+| panics (scoreboard / stress) | 0 / **549** (serde 537, helix 6, rayon 6) | 0 / 0 |
+| stale diagnostics after undo (stress) | 5 (diesel, warnings only, Q4.5) | 0 |
+| crashes | 0 | 0 |
+
+Readout: rover is still ahead on every navigation and recall metric and on startup and memory, and is clean on the five
+known projects (7 false errors, as in round 2). The new projects expose four serious problems: **diesel is unusable**
+(diagnostics of some files never arrive, completion/hover time out, 1,171 false errors in doc tests), **stale-PSI panics
+are back under syntax-breaking edits** (549 in the stress test), **nushell is 2–3× slower than rust-analyzer after an edit**,
+and several mid-size false-positive families (built-in attributes by path / custom `#[test]`, bitflags 2, associated-type
+bounds, method/operator probing).
+
+Per project (rover / rust-analyzer):
+
+| | ripgrep | serde | tokio | clap | sol | axum | diesel | regex | rayon | nushell | helix |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| false errors (files) | 0 / 0 | 3 (1) / 0 | 2 (2) / 0 | 2 (1) / 0 | 0 / 0 | 13 (9) / 0 | 1,209 (23) / 0 | 7 (5) / 0 | 11 (5) / 0 | 94 (16) / 1 | 46 (12) / 56 (31) |
+| ready (s) | 1.7 / 3.0 | 2.1 / 2.9 | 3.0 / 5.0 | 4.0 / 3.5 | 0.7 / 2.8 | 3.0 / 5.9 | 5.6 / 10.4 | 1.0 / 3.1 | 2.6 / 4.8 | 10.1 / 11.0 | 3.5 / 6.1 |
+| diagnostics of the loaded project (s) | 5.8 / 3.8 | 5.5 / 3.0 | 8.8 / 6.1 | 8.9 / 3.8 | 4.0 / 2.8 | 8.9 / 6.0 | 18.4 / 10.4 | 5.0 / 3.2 | 8.3 / 4.8 | 29.8 / 22.9 | 9.9 / 6.8 |
+| peak RSS (MiB) | 1,459 / 1,983 | 1,827 / 2,162 | 2,386 / 2,679 | 3,073 / 2,316 | 794 / 1,110 | 2,516 / 3,314 | 4,838 / 8,205 | 1,620 / 2,051 | 2,226 / 2,504 | 6,338 / 12,449 | 3,012 / 3,265 |
+| completion recall | 98 / 86 | 90 / 92 | 90 / 77 | 92 / 78 | 100 / 98 | 87 / 64 | **24 / 68** | 100 / 88 | 96 / 94 | 100 / 84 | 88 / 82 |
+| completion p50 (ms) | 30 / 42 | 31 / 70 | 46 / 68 | 41 / 43 | 16 / 17 | 70 / 139 | 70 / 144 | 30 / 46 | 24 / 40 | **362 / 212** | 88 / 85 |
+| edit-to-diagnostics p50, 1-char edit (ms) | 65 / 108 | 44 / 69 | 39 / 48 | 24 / 36 | 14 / 9 | 73 / 68 | – | 25 / 688 | 42 / 30 | **407 / 161** | 124 / 137 |
+| edit-to-diagnostics p50 after a seeded error (ms) | 29 / 42 | 24 / 59 | 24 / 42 | 27 / 22 | 14 / 8 | 42 / 89 | **464 / 136** | 22 / 53 | 22 / 21 | **272 / 95** | 28 / 53 |
+| semantic tokens p95 (ms) | 92 / 46 | 363 / 111 | 136 / 54 | 476 / 138 | 5 / 4 | 266 / 102 | 2,636 / 1,972 (max) | 220 / 96 | 111 / 94 | 244 / 210 | 170 / 97 |
+| request errors + timeouts | 0 | 0 | 0 | 0 | 0 | 8 / 0 | **77** / 0 | 0 | 0 | 0 | 0 |
+| requests > 1 s, incl. first-open diagnostics | 3 / 0 | 9 / 3 | 2 / 2 | 6 / 0 | 0 / 0 | 6 / 1 | 45 / 23 | 5 / 0 | 2 / 1 | 30 / 12 | 9 / 2 |
+
+(diesel's edit site is in a file whose diagnostics never arrive, so its 1-char edit latency is missing; its false errors
+exclude the 973 configuration errors of the caveats.)
+
+## Q4.3 False errors by root cause
+
+Rover errors on files that `cargo check` compiles, without the diesel configuration errors and rayon's correct `E0554` (1,387 in total). Each
+reproduction is a file of `repro/q4` (a crate that passes `cargo check --all-targets` and `cargo test --doc`; rust-analyzer
+reports 0 errors on all of it) and lists the rover error it gets as a comment. Run them with
+`cd rover/tools/qa/repro/q4 && python3 ../../repro.py --binary $CARGO_TARGET_DIR/release/rover-lsp . src/*.rs tests/*.rs`.
+
+| # | Root cause | Errors (projects) | Reproduction | Task |
+|---|---|---|---|---|
+| A | **Doc tests: hidden `# include!("../doctest_setup.rs");` is not expanded**, so everything it declares (`establish_connection`, `schema`, the `diesel::prelude::*` imports: `Queryable`, `QueryResult`, ...) is unresolved; and **doc comments inside `macro_rules!` bodies** (templates completed by `#[$expr]`) are injected as they are, so prose and fence info strings become code | **1,178** (diesel 1,171, rayon 7) | `doctests.rs` | Q4F03 |
+| B | **Built-in attributes reached by path or shadowed**: `#[::core::prelude::v1::derive(..)]` makes the item vanish (libc 0.2.191 declares *every* struct through `s! {}` with that attribute, so `libc::stat`, `timespec`, `rlimit` are unresolved); `#[std::prelude::v1::test]` is unresolved; an attribute macro named `test` from `#[macro_use] extern crate` (nushell's test harness) does not shadow the built-in `#[test]`, so its helper attributes `#[deps(..)]`, `#[exp(..)]` are unresolved | **72** (nushell 69, tokio 2, rayon 1) | `libc_struct.rs`, `tests/custom_test_attr.rs` | Q4F04 |
+| C | **bitflags 2.x**: the inherent methods of the generated struct (`contains`, `insert`, `empty`, ...) are not found (hover on `m.contains` is empty) and its `|`/`LowerHex` impls are missing (`E0277 Self doesn't implement LowerHex`, `E0308` on `A \| B`); where `itertools` is a dependency the call falls back to `Itertools::contains(&mut self)` and reports `Cannot borrow immutable local variable as mutable` (helix 31 of them) | **52** (helix 41, nushell 10, diesel 1) | `bitflags2.rs` | Q4F05 |
+| D | **Associated-type bounds and bindings are not used**: the bound on an associated type in its trait (`type Future: Future<Output = Result<..>>`, tower's `Service`), `IntoIterator::IntoIter`'s `Iterator<Item = Self::Item>`, a binding on a subtrait (`J: DoubleEndedIterator<Item = X> + ExactSizeIterator<Item = X>` ⇒ `J: Iterator<Item = X>`), a type parameter inferred only through `impl IntoIterator<IntoIter = I>`, and the `Output` bound by an `FnOnce(E) -> E2` supertrait (`E0191` on `dyn LayerFn<E, E2>`) | **8** (axum 6, regex 1, rayon 1) plus wrong types elsewhere | `assoc_bound_projection.rs`, `impl_into_iter.rs`, `fn_supertrait.rs` | Q4F06 |
+| E | **Method and operator selection**: an inherent `&self` method of `T` loses against a by-value trait method on `&T` (`p.min()` → `Ord::min`); `!x` for `x: &bool` (`impl Not for &bool`) is `&bool`; `char::try_from(u8)` picks `TryFrom<u32>` instead of the blanket `TryFrom<U> where U: Into<T>` | **9** (nushell 4, regex 4, rayon 1) | `method_probe.rs` | Q4F07 |
+| F | **Errors reported on the input of an attribute macro** instead of its expansion: diesel's `#[declare_sql_function] extern "SQL" { fn max<ST>(..); }` gets `Extern blocks must be unsafe`, `E0044`, `E0703`; `#[__diesel_public_if(..)]` field visibility (`E0616` in diesel_async) | **14** (diesel) | `attr_macro_input.rs` | Q4F08 |
+| G | **`match x {}` on `core::convert::Infallible`** (an empty enum from another crate) is `E0004 Match must be exhaustive`; a local `enum Void {}` is fine | **5** (axum) | `empty_match.rs` | Q4F11 |
+| H | **Parser: a brace-delimited macro call as method receiver in tail position** (`record! { .. }.into_value(span)`): `'.' unexpected` and the method is unresolved | **4** (nushell) | `brace_macro_method.rs` | Q4F12 |
+| I | cfg on struct-literal fields and call arguments: two `#[cfg]`-exclusive initializers of one field are a `Duplicate field`; two cfg-exclusive call arguments are counted as two (`E0061`) (the Q3 `E0061` problem, still open) | 3 (regex 2, nushell 1) | `cfg_expr.rs` | – |
+| J | Borrow checker: `Lines::next()` result treated as borrowing the iterator (`E0505` when moving the iterator afterwards); `v @ Pat { val, .. }` matched through a reference reported as `Use of moved value` | 2 (rayon, nushell) | `borrowck_lines.rs`, `binding_at.rs` | – |
+| K | Not reduced: serde `TestTagged` alias (3, round 2), clap `ripgrep.rs` moved closure parameter (2, round 2), diesel `table!` columns in test modules of feature-gated files (23), diesel `aliasing/joins.rs` (1), nushell `Arc::make_mut(..).insert` (2) and `Cow` match `split` (3), helix `lsp::notification::DidChangeWatchedFiles::METHOD` in a pattern (2), `Vec::new()` + later `extend` (2), `response.map` (1), axum doc tests (a `#[derive(FromRef)]` state, `tower::limit` enabled only by a dev-dependency) (2) | 40 | `problems.rover.json` | – |
+
+Rover is clean on the round-2 reproductions (`repro/q3`: only the deliberate `cfg_unix.rs`/`features.rs` hints;
+`repro/diagnostics`: no error). Groups I–K (45 errors) are left for the next round; I and J have reductions.
+
+## Q4.4 Robustness: hangs, timeouts, request errors, latency
+
+**R1. diesel: trait selection that does not finish.** On diesel rover reported 7 diagnostics timeouts (60 s) on open,
+40 request timeouts (30 s: 31 completions, 2 semantic tokens, 2 inlay hints, 2 hovers, 2 definitions, 1 signature help)
+and 30 cancelled completions; opening the 59 sampled files took 11.5 min (rust-analyzer: 20 s), the whole run 78 min
+(rust-analyzer 2.4 min). Two `eu-stack` dumps 5 s apart show a worker in a >256-frame recursion
+`ImplLookup::select_without_confirm` → `select_candidate` → `can_evaluate_obligations` →
+`FulfillmentContext::select_until_error` → `process_predicate` → `select_without_confirm` …, ending in
+`RsInferenceContext::combine_types`/`combine_type_pairs` recursion. Reproduction `repro/q4_diesel` (diesel 2.4.1 from
+crates.io, `sqlite`):
+
+```rust
+use diesel::SqliteConnection;
+use diesel_migrations::{FileBasedMigrations, MigrationHarness};
+pub fn migrate(conn: &mut SqliteConnection, migrations: FileBasedMigrations) {
+    conn.run_pending_migrations(migrations).unwrap();   // diagnostics never published (600 s), hover times out
+}
+```
+
+An empty file in the same crate gets its diagnostics within 1 s. Files in the diesel workspace with the same behaviour:
+`connection/statement_cache/strategy.rs`, `query_builder/query_id.rs`, `diesel_derives/tests/{auto_type,multiconnection}.rs`,
+`migrations_macros/src/lib.rs`, `examples/sqlite/getting_started_step_{2,3}/tests/*.rs`, and 49.6 s / 40 s for
+`reexport_ambiguities.rs` / `transaction_manager.rs`.
+
+**R2. Requests cancelled by a change that was sent before them.** 8 completions in axum (`connect_info.rs:395`,
+`path/mod.rs:883`, `handler/mod.rs:441`, `routing/tests/nest.rs:176/269`, each both requests of the position), 30 in diesel,
+and 6–9 semantic tokens / inlay hints / completion requests per project in the stress test (axum 6, serde 6, helix 9,
+nushell 6) failed with `the request was cancelled by a change`. In every case the client sent the change *before* the
+request and nothing after it until the response, so no newer document version existed. The Q3 problem 12, now
+measurable: rust-analyzer never fails these. Not reproduced with `complete_after_edit.py` on a single file
+(`axum connect_info.rs 394 25 11`: 0 of 3), so it needs the scoreboard's several open documents and the background
+diagnostics they cause.
+
+**R3. Latency on the 2,000-file nushell workspace.** After a 1-character edit in a string literal of
+`nu-protocol/src/value/mod.rs` (7,220 lines) diagnostics take 407 ms p50 (rust-analyzer 161 ms); after a seeded error in
+small files 272 ms (95 ms), up to 669 ms in `nu_plugin_polars` files of 50–200 lines, i.e. the cost follows the crate or
+workspace, not the file. Completion p50 362 ms vs 212 ms (`src/main.rs:501` 1.5 s, `src/command.rs:1546` 1.1 s). First
+diagnostics of a freshly opened file exceed 1 s for 25 of 68 nushell files (6.5 s `nu-cli/tests/completions/mod.rs`,
+4.9 s `value/mod.rs`) and on large files of every project (helix `commands.rs` 5.4 s, serde `test_annotations.rs` 3.1 s,
+ripgrep `flags/defs.rs` 2.2 s); "diagnostics of the loaded project" is 1.6× rust-analyzer's on aggregate and slower on all
+eleven projects. Semantic tokens remain 1.5–2.4× slower (round 2's gap 1).
+
+No crash, no panic during the scoreboard runs (0 on all eleven).
+
+## Q4.5 Edit-loop stress
+
+New script `rover/tools/qa/stress.py` (both servers, same seed): after loading, the six largest library files of the plan
+are opened (baseline diagnostics), then 4 rounds × 6 files × 25 random small edits (inserting `{`, `}`, `"`, `'`, `;`,
+`::`, newlines, `let `, `fn `, `//`, `/*`, ... or deleting 1–5 characters), 30% of them followed by a random hover,
+definition, completion, semantic tokens, inlay hints or document symbols request and 15% by a diagnostics wait; then every
+edit is undone and the restored file's diagnostics must equal the baseline. Then file operations next to the crate root
+(create `q4_stress_a.rs` + `mod` declaration, rename to `q4_stress_b.rs`, delete; announced through
+`workspace/didChangeWatchedFiles` and `didCreate/Rename/DeleteFiles`) and a Cargo.toml feature change (a probe file whose
+type error disappears when `q4probe` is made a default feature and comes back when the manifest is reverted). Project files
+are restored afterwards. Results `results/q4/stress.json`:
+
+| | requests | errors | > 1 s | stale after undo | file ops | feature on / off (s) | panics | RSS start → end (MiB) |
+|---|---:|---:|---:|---:|---|---|---:|---|
+| ripgrep | 165 | 1 / 0 | 10 / 0 | 0 / 0 | ok | 2.1 / 2.1 vs 0.6 / 0.6 | 0 | 1,049 → 1,148 vs 1,293 → 2,487 |
+| serde | 178 | 6 / 0 | 18 / 18 | 0 / 0 | **2 failed** | 2.1 / 2.1 vs 0.0 / 0.5 | **537** | 1,073 → 1,351 vs 1,203 → 2,938 |
+| tokio | 181 | 2 / 0 | 4 / 10 | 0 / 0 | ok | 4.6 / 3.6 vs 1.6 / 1.2 | 0 | 1,734 → 2,199 vs 1,720 → 3,618 |
+| clap | 189 | 0 / 0 | 21 / 0 | 0 / 0 | ok | 3.6 / 3.6 vs 0.6 / 1.0 | 0 | 2,347 → 2,482 vs 1,439 → 2,830 |
+| rustlings-sol | 171 | 0 / 0 | 0 / 0 | 0 / 0 | ok | 2.1 / 2.1 vs 0.6 / 0.5 | 0 | 653 → 694 vs 936 → 1,308 |
+| axum | 170 | 6 / 0 | 19 / 9 | 0 / 0 | ok | 2.9 / 3.1 vs 0.6 / 1.2 | 0 | 1,873 → 2,317 vs 2,144 → 3,614 |
+| regex | 171 | 2 / 0 | 12 / 1 | 0 / 0 | ok | 2.1 / 2.1 vs 0.6 / 0.5 | 0 | 1,031 → 1,164 vs 1,234 → 2,643 |
+| rayon | 160 | 1 / 0 | 13 / 9 | 0 / 0 | ok | 2.6 / 2.6 vs 0.6 / 1.2 | **6** | 1,789 → 1,990 vs 1,961 → 3,212 |
+| nushell | 187 | 6 / 0 | 118 / 55 | 0 / 0 | ok | 13.1 / 9.1 vs 11.7 / 11.2 | 0 | 5,060 → 5,922 vs 7,599 → 13,244 |
+| helix | 179 | 9 / 0 | 57 / 15 | 0 / 0 | ok | 3.6 / 3.6 vs 1.7 / 1.2 | **6** | 2,321 → 2,519 vs 2,407 → 4,337 |
+| diesel (2 rounds) | 89 | 4 / 0 | 67 / 52 | **5** / 0 | ok | 6.6 / 6.6 vs 3.7 / 4.6 | 0 | 3,463 → 5,439 vs 3,445 → 10,189 |
+
+(rover / rust-analyzer; diesel ran 2 rounds instead of 4.) Findings:
+
+- **No stale diagnostics** after undo except on diesel (below), and file creation, rename, deletion and the Cargo.toml feature
+  change are followed correctly (rover takes a steady 2–4 s for the manifest change vs 0.5–1.7 s; on nushell both ~10 s).
+  serde's two file-operation "failures" are rover's `cargo check` on save (enabled by default, unlike the
+  rust-analyzer configuration) finishing after the rename and leaving `file not found for module q4_stress_a` until the
+  next save: expected behaviour, not counted.
+- **Memory under edits is better than rust-analyzer's** everywhere (rover +40…+860 MiB, rust-analyzer +370…+5,600 MiB over
+  the same edits; diesel +2.0 vs +6.7 GiB in two rounds).
+- **549 stale-PSI panics** (`PsiNode(TRAIT_ITEM@.. stub) does not exist in the current file version`, `psi/element.rs:295`
+  and `:276`): serde 537 (from `ParamEnv::build_for` → `TraitRef::flatten_hierarchy` → `where_clause` of a stub
+  `RsTraitItem` in path-usage analysis), helix 6 (`derived_traits` → `query_attributes` of a stub `RsStructItem` in
+  `ImplLookup::assemble_candidates_from_impls`), rayon 6 (`RsFunction::name` in the auto-import fix of the unresolved
+  reference inspection). Round 2 had none because the scoreboard edits only touch string literals; Q1 problem 4 is back
+  for edits that change the stub tree of one file while another open file's analysis holds stub-backed nodes of it.
+  Deterministic reproduction (serde `0233d41`; 1 panic with 10 edits, 6 with 25, 9 with 2 × 25):
+
+  ```
+  python3 rover/tools/qa/stress.py --server rover --binary $CARGO_TARGET_DIR/release/rover-lsp --project /path/to/serde \
+      --entry serde/src/lib.rs --open serde_core/src/de/mod.rs,serde/src/private/de.rs --rounds 1 --edits 10 \
+      --out /tmp/out.json --log-dir /tmp/logs        # out.json: "panics": 1, "edit_log": the exact edits
+  ```
+
+  With a single open file (`serde_core/src/de/mod.rs`) or on a synthetic two-file crate with the same trait shapes it does
+  not happen.
+- **History-dependent warnings on diesel** (5 "stale" files after undo, `diesel_derives/src/{multiconnection,sql_function}.rs`,
+  `diesel/src/sqlite/connection/raw.rs`): the baseline has "Binding `conn_backend` is never used" warnings for
+  variables that are only used as `#conn_backend` inside `quote! { .. }`, which are false; after the edits and their
+  undo some of them are gone and others ("Parameter `backend` is never used") appear. The unused-variable analysis of
+  `quote!` interpolations depends on what was expanded before. Warnings only (not in the false-error counts); not
+  reduced and not scheduled.
+- Requests slower than 1 s: mostly diagnostics after an edit and semantic tokens on large files (nushell 118, helix 57,
+  rust-analyzer 55 / 15), R3.
+
+## Q4.6 Completion and navigation
+
+Rover-only completion misses (rust-analyzer finds the item), beyond diesel's 31 positions whose completion timed out or was cancelled:
+axum 2 (cancelled, R2), helix 2 (`text.line_to_char` on a ropey `Rope`, `selection.primary().put_cursor`), rayon 2 (the
+nightly-only `rayon-demo` benches: `b.iter`, `test::Bencher`), and the round-2 trio (serde `state.end()`, tokio
+`is_terminated`, clap `Self::raw`). Rust-analyzer-only goto: tokio `is_terminated` (as before). Ranking with one typed
+character is behind on the new projects (top-1: axum 55 / 57%, regex 51 / 55%, rayon 50 / 56%, nushell 40 / 52%), ahead
+on ripgrep, tokio, clap and helix. Go-to-definition targets agree on 97% of positions both servers answer.
+
+## Q4.7 Prioritized problems and fix tasks
+
+`rover/plan/qa_tasks.json`, most impactful first; every task has a reproduction and an acceptance check (a regression
+test in `rover-tests` plus the reproduction passing):
+
+| Task | Problem | Impact (this run) |
+|---|---|---|
+| Q4F01 | Trait selection recursion on diesel (R1) | diesel unusable: diagnostics never arrive, 77 request errors, completion recall 24% |
+| Q4F02 | Stale stub-backed PSI after syntax-breaking edits | 549 panics in the stress test (serde, helix, rayon); results of the affected analysis lost |
+| Q4F03 | Doc tests: `include!` in hidden lines, doc comments inside `macro_rules!` bodies (A) | 1,178 false errors (85% of all) |
+| Q4F04 | Built-in attributes by path (`::core::prelude::v1::derive`, `std::prelude::v1::test`) and shadowing by `#[macro_use]` attribute macros (B) | 72 false errors; every `libc` struct unresolved |
+| Q4F05 | bitflags 2.x generated methods and impls (C) | 52 false errors (helix, nushell) and no completion/hover on flags |
+| Q4F06 | Associated-type bounds/bindings: trait-declared bounds, `IntoIterator`, subtrait bindings, `impl Trait<Assoc = I>` inference, `Fn` sugar supertraits (D) | 8 false errors; wrong types in tower/`Service` and iterator code |
+| Q4F07 | Method and operator selection on references (E) | 9 false errors |
+| Q4F08 | Diagnostics on attribute-macro inputs (F) | 14 false errors |
+| Q4F09 | Requests cancelled by an earlier change (R2) | 38 failed scoreboard requests (axum 8, diesel 30), 33 in the stress test |
+| Q4F10 | Edit-to-diagnostics, first-open diagnostics and completion latency on large workspaces (R3) | nushell 2.5–2.9× slower than rust-analyzer after edits; loaded-project diagnostics 1.6× on all projects |
+| Q4F11 | Empty `match` on `Infallible` (G) | 5 false errors (every `match err {}` of tower code) |
+| Q4F12 | Brace macro call as method receiver (H) | 4 parser errors, broken highlighting after them |
+
+Left for later: groups I–K of Q4.3 (45 errors), the history-dependent `quote!` warnings (Q4.5), semantic tokens latency (round 2 gap 1), ranking on the new projects
+(Q4.6), rover's 2–4 s manifest reload.
+
+## Q4.8 Repeating the round 4 run
+
+```
+W=/tmp/$(basename $(git rev-parse --show-toplevel))-q4      # slot-named work directory
+bash rover/tools/bench/scoreboard.sh --workdir $W --replan --all   # clones, checks, plans and runs all 11 projects (one at a time: ~4 h)
+python3 rover/tools/bench/problems.py $W/bench-full --json OUT.json          # every false error / slow request / request error
+python3 rover/tools/qa/stress.py --server rover --binary $W/rover-lsp-bench --plan $W/bench-full/NAME.plan.json \
+    --out NAME.rover.json --log-dir $W/stress-logs                           # edit-loop stress, per project and server
+python3 rover/tools/qa/panics.py $W/stress-logs
+cd rover/tools/qa/repro/q4 && python3 ../../repro.py --binary $CARGO_TARGET_DIR/release/rover-lsp . src/*.rs tests/*.rs
+cd rover/tools/qa/repro/q4_diesel && python3 ../../repro.py --binary $CARGO_TARGET_DIR/release/rover-lsp . src/lib.rs   # waits 60 s, then "0 diagnostics"
+python3 rover/tools/qa/complete_after_edit.py --binary ... PROJECT FILE LINE COL LEN                                # R2 probe
+```
+
+This run used three concurrent lanes of `bench.py prepare`/`run` (rover then rust-analyzer per project) to fit in
+about two hours; `scoreboard.sh` runs them sequentially. `bench.py run` now also records requests slower than 1 s (`slow`,
+including first-open diagnostics) and the site and message of every request error (`error_details`), and keeps up to 40
+error examples per precision file.

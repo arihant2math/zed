@@ -1,0 +1,12 @@
+[workspace]
+
+[package]
+name = "rover-qa-q4-diesel"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+diesel = { version = "=2.4.1", features = ["sqlite"] }
+diesel_migrations = "=2.4.0"
+libsqlite3-sys = { version = "0.35", features = ["bundled"] }
