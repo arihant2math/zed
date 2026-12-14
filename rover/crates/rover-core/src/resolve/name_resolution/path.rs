@@ -412,16 +412,25 @@ fn process_qualified_path_resolve_variants1(
             return false;
         }
 
+        // The restriction only concerns types: values (`Self::new()` in a trait impl, as
+        // offered by completion) come from every impl of the type.
         let result2 =
             process_with_shadowing(&prev_scope, ns, processor, |it| match &restricted_traits {
                 Some(restricted_traits) => {
                     process_type_as_trait_ufcs_qualified_path_resolve_variants(
                         db,
-                        ns,
+                        TYPES,
                         &base_ty,
                         restricted_traits,
                         it,
-                    )
+                    ) || ns.contains(VALUES)
+                        && process_type_qualified_path_resolve_variants(
+                            db,
+                            ctx,
+                            it,
+                            ns.difference(TYPES),
+                            &base_ty,
+                        )
                 }
                 None => process_type_qualified_path_resolve_variants(db, ctx, it, ns, &base_ty),
             });

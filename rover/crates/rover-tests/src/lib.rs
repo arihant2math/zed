@@ -21,6 +21,8 @@ mod core;
 #[cfg(test)]
 mod crate_def_map_impls_tests;
 #[cfg(test)]
+mod default_completion_tests;
+#[cfg(test)]
 mod dependency_test_macros_tests;
 #[cfg(test)]
 mod diagnostic_attribute_tests;

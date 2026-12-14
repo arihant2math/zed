@@ -296,7 +296,7 @@ impl RsCommonCompletionProvider {
             _ => {
                 let lookup = ImplLookup::relative_to(db, element);
                 let mut by_trait_bounds = filter_path_completion_variants_by_trait_bounds(
-                    Box::new(ByRef(processor)),
+                    deduplicate_path_completion_variants(db, Box::new(ByRef(processor))),
                     &lookup,
                 );
                 let mut without_proc_macros;
@@ -317,8 +317,9 @@ impl RsCommonCompletionProvider {
                 let mut filtered = filter_trait_ref_paths(db, element, filtered);
 
                 // `RsPathExpr` can become a macro by adding a trailing `!`, so macros are completed
-                // too
+                // too. A type-qualified path (`<T as Trait>::`) can't name a macro.
                 if parent_kind == Some(SyntaxKind::PATH_EXPR)
+                    && element.type_qual(db).is_none()
                     && !(element.has_colon_colon(db) && element.is_at_least_edition_2018(db))
                 {
                     process_macro_call_path_resolve_variants(db, element, true, &mut *filtered);
@@ -1088,6 +1089,24 @@ fn deduplicate_method_completion_variants<'a>(
         };
         let trait_ = method.source.implemented_trait(db).map(|it| it.element);
         processed_names_and_traits.insert((method.name.clone(), trait_))
+    })
+}
+
+/// The path counterpart of [`deduplicate_method_completion_variants`]: `Box::default` comes
+/// from the `Default` impls of `Box<T>`, `Box<str>`, `Box<[T]>` and more, which are identical
+/// for a user. Should be applied after [`filter_path_completion_variants_by_trait_bounds`].
+fn deduplicate_path_completion_variants<'a>(
+    db: &'a RoverDb,
+    processor: Box<RsResolveProcessor<'a>>,
+) -> Box<RsResolveProcessor<'a>> {
+    let mut processed_names_and_traits: FxHashSet<(SmolStr, Option<PsiNode<RsTraitItem>>)> =
+        FxHashSet::default();
+    wrap_boxed_with_filter(processor, move |it: &AnyScopeEntry| {
+        let AnyScopeEntry::AssocItem(entry) = it else {
+            return true;
+        };
+        let trait_ = entry.source.implemented_trait(db).map(|it| it.element);
+        processed_names_and_traits.insert((entry.name.clone(), trait_))
     })
 }
 

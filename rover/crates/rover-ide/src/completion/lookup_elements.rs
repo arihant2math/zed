@@ -50,7 +50,7 @@ use rustc_hash::FxHashSet;
 use crate::completion::rs_common_completion_provider::RsCompletionContext;
 use crate::completion::rs_keyword_completion_provider::RsKeywordCompletionProviderExt;
 use crate::completion::rs_lookup_element::{
-    ElementKind, KeywordKind, RsLookupElement, RsLookupElementProperties,
+    ConstructorKind, ElementKind, KeywordKind, RsLookupElement, RsLookupElementProperties,
 };
 use crate::framework::action::find_element_at;
 use crate::framework::completion::{InsertHandler, InsertionContext, LookupElement};
@@ -238,12 +238,19 @@ impl CompletionEntity for ScopedBaseCompletionEntity {
                     .is_some_and(|ty| matches!(ty.kind(), TyKind::TypeParameter(_)))
         });
 
+        // `impl<T> Trait for T { fn make(..) -> Self }` constructs every type, not this one
+        let constructor_kind = match &function {
+            Some(function) if !is_blanket_impl_member => constructor_kind(db, function),
+            _ => ConstructorKind::NotAConstructor,
+        };
+
         let constant = element.cast::<PsiNode<RsConstant>>();
         RsLookupElementProperties {
             is_self_type_compatible: !is_method_self_type_incompatible,
             is_local,
             element_kind,
             is_inherent_impl_member,
+            constructor_kind,
             is_operator_method,
             is_blanket_impl_member,
             is_unsafe_fn: function
@@ -267,6 +274,39 @@ impl CompletionEntity for ScopedBaseCompletionEntity {
             .map(|lookup| scope_entry_substitution(lookup.ctx(), lookup, &self.scope_entry))
             .unwrap_or_default();
         get_lookup_element_builder(db, &self.element, context, self.scope_entry.name(), &subst)
+    }
+}
+
+/// Whether `function` is an associated function returning the type of its impl or trait.
+fn constructor_kind(db: &RoverDb, function: &PsiNode<RsFunction>) -> ConstructorKind {
+    if function.has_self_parameters(db) {
+        return ConstructorKind::NotAConstructor;
+    }
+    let ret = function.raw_return_type(db);
+    let returns_self = match function.owner(db) {
+        RsAbstractableOwner::Trait(_) => ret.is_self(),
+        RsAbstractableOwner::Impl { impl_, .. } => {
+            ret.is_self()
+                || impl_
+                    .type_reference(db)
+                    .is_some_and(|it| same_type_constructor(&ret, &it.raw_type(db)))
+        }
+        RsAbstractableOwner::Free | RsAbstractableOwner::Foreign => false,
+    };
+    if !returns_self {
+        ConstructorKind::NotAConstructor
+    } else if function.value_parameters(db).is_empty() {
+        ConstructorKind::Nullary
+    } else {
+        ConstructorKind::WithParameters
+    }
+}
+
+fn same_type_constructor(ty: &Ty, other: &Ty) -> bool {
+    match (ty.kind(), other.kind()) {
+        (TyKind::Adt(a), TyKind::Adt(b)) => a.item == b.item,
+        (TyKind::Unknown, _) | (_, TyKind::Unknown) => false,
+        _ => ty == other,
     }
 }
 

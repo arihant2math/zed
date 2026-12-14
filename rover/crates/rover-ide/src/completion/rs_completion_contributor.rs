@@ -321,7 +321,7 @@ mod tests {
         let groups = split_into_groups();
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].anchor, "priority");
-        assert_eq!(groups[0].weighers.len(), 7);
+        assert_eq!(groups[0].weighers.len(), 8);
         let sorter = CompletionSorter::default_sorter()
             .weigh_after(groups[0].anchor, groups[0].weighers.clone());
         let ids: Vec<_> = sorter.weigher_ids().collect();

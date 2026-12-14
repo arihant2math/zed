@@ -109,6 +109,17 @@ pub struct RsLookupElementProperties {
     /// ```
     pub is_inherent_impl_member: bool,
 
+    /// Whether the lookup element is an associated function that returns its `Self` type.
+    ///
+    /// ```rust,ignore
+    /// impl S {
+    ///     fn new() -> Self;          // constructor_kind = Nullary
+    ///     fn with(x: i32) -> S;      // constructor_kind = WithParameters
+    ///     fn len(&self) -> usize;    // constructor_kind = NotAConstructor
+    /// }
+    /// ```
+    pub constructor_kind: ConstructorKind,
+
     /// Some classification of the element.
     pub element_kind: ElementKind,
 
@@ -206,6 +217,15 @@ pub enum KeywordKind {
     Keyword,
     #[default]
     NotAKeyword,
+}
+
+/// Constructor kinds, from the top priority to the least one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub enum ConstructorKind {
+    Nullary,
+    WithParameters,
+    #[default]
+    NotAConstructor,
 }
 
 /// Element kinds, from the top priority to the least one.

@@ -49,6 +49,11 @@ pub static RS_COMPLETION_WEIGHERS: LazyLock<Vec<RsCompletionWeigherEntry>> = Laz
             |p| p.element_kind as usize,
             "rust-prefer-by-kind",
         )),
+        // `S::new()`, `S::default()`: what is completed after a type path most of the time.
+        Weigher(prefer_upper_variant(
+            |p| p.constructor_kind as usize,
+            "rust-prefer-constructors",
+        )),
         Weigher(prefer_true(
             |p| p.is_inherent_impl_member,
             "rust-prefer-inherent-impl-member",
