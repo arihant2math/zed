@@ -1,0 +1,161 @@
+[
+ {
+  "id": "U3F01-proc-macro-doc-escaping",
+  "title": "Escape backslashes when lowering doc comments for proc macros, and keep the item when an attribute macro fails",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-syntax/src/escapes.rs",
+   "rover/crates/rover-core/src/macros",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-tests/src/u3_proc_macro_docs_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_proc_macro_docs_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/attr_doc_backslash.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_proc_macro_docs_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_proc_macro_docs_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). typst: about 1,120 to 1,390 of its 1,589 false errors (U3 cluster A), and every item carrying one of typst's attribute macros (`#[ty]`, `#[elem]`, `#[func]`, `#[scope]`) whose doc comment contains a backslash is missing for resolve, completion and navigation (its length, string and element types). `rover/expandMacro` on such an attribute returns `ExpansionError(Proc(ServerSideError(\"unsupported proc macro punctuation character '['\")))` (or `'\\\\'`). Cause: `rover-core/src/macros/docs_lowering.rs` lowers `/// text` to `#[doc=\"text\"]` with `rover_syntax::escapes::escape_rust_into`, which escapes quotes and control characters but not the backslash itself (IntelliJ's `StringUtil.escapeStringCharacters` does), so `/// a \\` becomes the unterminated literal `\"a \\\"` and the token stream sent to the proc-macro server is garbage. Fix the escaping (check every caller of `escape_rust_into` for the intended semantics; add a unit test in `escapes.rs`). Second, when an attribute proc macro fails to expand, rustc reports the error but rust-analyzer keeps the original item; rover drops it, so one failing macro makes the item and everything using it unresolved. Keep the unexpanded item (as for a disabled or unresolved attribute macro) when the expansion is an error, and check what intellij-rust does (`ProcMacroAttribute`, `RsProcMacroPsiUtil`). Reproduction: `repro/u3/src/attr_doc_backslash.rs` (identity attribute macro from `repro/u3/attr_macro`; rover reports 5 \"Unresolved reference\" errors, rust-analyzer none). Acceptance: tests pass and `repro.py --strict` on that file reports no error. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa typst` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F02-nostd-crate-cfg-test-std",
+  "title": "`#![cfg_attr(not(test), no_std)]` crates: `std` must be available in the `#[cfg(test)]` code rover analyzes",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-core/src/crate_",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-cargo/src/project",
+   "rover/crates/rover-tests/src/u3_nostd_test_cfg_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_nostd_test_cfg_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3_nostd && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/lib.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_nostd_test_cfg_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_nostd_test_cfg_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). moss (`libkernel`) and virtio-drivers are `#![cfg_attr(not(test), no_std)]` libraries whose unit tests use `std` (`std::sync::Mutex`, `HashMap`, `thread`, `vec!`, `println!`, `std::ops::Deref`). Rover analyzes the `#[cfg(test)]` modules but evaluates the crate attribute as if `test` were off, so `std` is not in the extern prelude: about 356 false errors (moss 272, virtio-drivers 84), and the lost `Deref`/`Mutex` impls cascade into wrong method resolution (40 E0061 \"takes 1 parameter but 2\" on a `Deref` wrapper in moss), missing completions (virtio-drivers completion recall 77% vs 98%) and hovers. The prelude/extern-prelude decision is in `rover-core/src/resolve2/facade_build_def_map.rs` (`file_stdlib_attributes` → `has_atom_attribute(\"no_std\")` through `cfg_attr`). Make it consistent with the cfg set used for the crate's code: when `cfg(test)` code is enabled for a workspace crate, `cfg_attr(not(test), no_std)` must not apply (rust-analyzer: 0 errors). Keep plain `#![no_std]` crates core/alloc-only. Task U1 (nested workspaces, embedded `build.target` with a core/alloc-only sysroot) touches the same area; if it has landed, make sure `std` for test code still resolves on a host-target sysroot and does not break U1's no_std target handling (moss also has `build.target = aarch64-unknown-none-softfloat`). Reproduction `repro/u3_nostd/src/lib.rs` (passes `cargo test`; rover reports 8 errors, rust-analyzer none). Acceptance: tests pass and `repro.py --strict` reports no error. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa moss virtio-drivers` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F03-attr-macro-edit-defmap-rebuild",
+  "title": "An edit inside an item with an attribute proc macro must not rebuild the crate's DefMaps on the diagnostics path",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/resolve2",
+   "rover/crates/rover-core/src/macros",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-core/src/psi/proc_macro_attribute.rs",
+   "rover/crates/rover-ide/src/annotator",
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-tests/src/u3_attr_edit_latency_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_attr_edit_latency_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3_attr_edit && rm -rf /tmp/u3f03 && python3 generate.py /tmp/u3f03 && (cd /tmp/u3f03 && cargo check -q) && python3 ../../edit_latency.py --binary $CARGO_TARGET_DIR/release/rover-lsp /tmp/u3f03 src/attr_body.rs 38 23 --compare src/plain_body.rs 37 23 --max-ratio 2",
+  "timeoutMin": 180,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_attr_edit_latency_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_attr_edit_latency_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). typst: a one-character edit in a string literal of a 2,800-line file of `typst-library` takes 2.5–2.9 s until diagnostics (rust-analyzer 96 ms; 27×), in every round, also after the U3F01 doc-escaping problem is removed. The edit site is inside an `impl` block under typst's `#[scope]` attribute, i.e. in the input of an attribute proc macro. Thread dumps: the diagnostics job (`engine::diagnostics::edited_item_annotations` → `annotator::is_attribute_macro_call` → `get_proc_macro_attribute` → `file_cached_data` → `find_file_inclusion_points_for` → `DefMapService::get_or_update_if_needed_list`) waits for `DefMapsBuilder::build` of the whole crate (`do_update_def_map_for_all_crates`) after every keystroke, while the macro expansion task re-expands. Synthetic reproduction: `repro/u3_attr_edit/generate.py` (6,400 attribute-macro structs; the same edit in a method body takes 12 ms in a plain `impl` and 134 ms when the `impl` carries the identity attribute macro, growing with the crate; rust-analyzer 10 vs 11 ms). Find why a body-only change inside an attribute-macro item invalidates the DefMap (file modification tracking/stub hash of macro inputs, `resolve2/file_modification_tracker.rs`), make the update incremental (re-expand only the changed macro call; the DefMap only changes when the expansion's item structure does) or keep the diagnostics path from blocking on it, without returning stale resolve results. Regression test: a modification-count/DefMap-rebuild assertion in the style of `performance_tests` or `crate_def_map_impls_tests.rs`. Acceptance: tests pass and the reproduction's `edit_latency.py --compare ... --max-ratio 2` succeeds. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa typst` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F04-cargo-metadata-failure-visible",
+  "title": "A failing `cargo metadata` must not leave a silently empty project: report it and fall back",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-cargo/src/project",
+   "rover/crates/rover-cargo/src/toolchain",
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-lsp/src/engine.rs",
+   "rover/crates/rover-lsp/src/protocol.rs",
+   "rover/crates/rover-lsp/src/tests",
+   "rover/crates/rover-tests/src/u3_metadata_failure_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_metadata_failure_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3_metadata && RUSTUP_AUTO_INSTALL=0 python3 ../../load_status.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp broken_manifest && RUSTUP_AUTO_INSTALL=0 python3 ../../load_status.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp missing_toolchain",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_metadata_failure_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_metadata_failure_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). When `cargo metadata` fails, rover reports `{\"health\": \"ok\", \"message\": \"Loaded 1 Cargo project(s), 0 files\"}`, sends no banner and analyzes nothing: no diagnostics, completion, hover or goto in any file, with nothing telling the user why. Seen on the owner's projects: rplug (a path dependency's package was renamed: \"no matching package named ...\"), and every project that pins a toolchain in `rust-toolchain.toml` that is not installed (nrf-802154 1.94, nrf-sdc 1.89, servo 1.99.1, mozjs 1.88 on this host: rover's `RsLocalToolchain::patch_command_line` drops `RUSTUP_TOOLCHAIN` for such directories, so it even ignores an explicit override that rust-analyzer honours). rust-analyzer reports `health: warning` with the cargo error and retries without dependencies (the broken-manifest workspace is still analyzed), and `health: error` \"Failed to load workspaces\" when the toolchain is missing. Make rover (1) report the failure through `experimental/serverStatus` (health warning/error with the cargo message) and a `rover/bannerState` banner, (2) fall back like rust-analyzer: `cargo metadata --no-deps` (or the manifest-only model) so the workspace's own crates are analyzed with the standard library, (3) when the pinned toolchain is not installed, say so and use the default toolchain rather than nothing (keep the rust-toolchain-wins rule when it is installed). Reproductions `repro/u3_metadata/{broken_manifest,missing_toolchain}` (the latter pins 1.81.0; do not install it) and `rover/tools/qa/load_status.py`, whose `--strict` fails when the file is not analyzed while the server reports health ok. Add LSP-level tests in `rover-lsp/src/tests` (protocol tests with a fake cargo failing) as well as the `rover-tests` module. Acceptance: tests pass and both `load_status.py --strict` runs succeed. Also run `load_status.py` on a few owner projects that load fine (e.g. `~/userqa/oss/clap`, copied) to show nothing regressed."
+ },
+ {
+  "id": "U3F05-reinference-latency-many-impls",
+  "title": "Re-inference of a long function after an edit: completion 5× and edit-to-diagnostics 4× slower than rust-analyzer on servo",
+  "difficulty": "hard",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/types",
+   "rover/crates/rover-core/src/resolve",
+   "rover/crates/rover-core/src/resolve2/crate_impls.rs",
+   "rover/crates/rover-ide/src/completion",
+   "rover/crates/rover-lsp/src/engine",
+   "rover/crates/rover-tests/src/performance_tests",
+   "rover/crates/rover-tests/src/performance_tests.rs",
+   "rover/crates/rover-tests/src/u3_inference_scale_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_inference_scale_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3_infer_scale && rm -rf /tmp/u3f05 && python3 generate.py /tmp/u3f05 && (cd /tmp/u3f05 && cargo check -q) && python3 ../../edit_latency.py --binary $CARGO_TARGET_DIR/release/rover-lsp /tmp/u3f05 src/lib.rs $(grep -n 'edit here' /tmp/u3f05/src/lib.rs | cut -d: -f1) 22 --max-p50 600",
+  "timeoutMin": 180,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_inference_scale_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_inference_scale_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). servo (91 packages; the `script` crate alone has ~1,000 files): completion p50 1,336 ms vs rust-analyzer 267 ms, edit-to-diagnostics 2,115 vs 475 ms, after a seeded error 1,208 vs 177 ms, 81 completions > 1 s; slint, graphbot and swiss-iroh show the same pattern at 3× (715/202, 450/135, 489/411 ms). Completion in an unchanged file is fast (60 ms in a 280-line function of servo's `script` crate), but after any edit, even a net-zero one, it takes 2.7 s: `completion::complete` → `expected_type_coercable` → `inference` re-infers the whole enclosing function, and thread dumps show the time in method/impl lookup (`ImplLookup::process_ty_fingerprints_with_aliases` → `RsImplIndexAndTypeAliasCache::find_potential_impls_in_def_map_of`, which flat-maps over every crate's `ImplsDefMap` and collects a fresh `Vec<Arc<RsCachedImplItem>>` per query), `assemble_candidates_from_impls`, `select_without_confirm`, and the CFG/borrow-check pass. Synthetic reproduction `repro/u3_infer_scale/generate.py` (3,000 structs with derives and ten trait impls each; one function of 300 statements): edit-to-diagnostics 1,612 ms vs rust-analyzer 527 ms, linear in the number of statements (~5 ms per statement). Profile it (`lsp-profiling` skill: frame-pointer build, `sudo perf`), then cut the per-call cost (index impls by type fingerprint per crate once per DefMap revision instead of collecting per query; cache per-function results that do not depend on the edited statement; for completion, infer only what the completion position needs if intellij-rust's reuse permits it, see `completion_inference_reuse_tests.rs`). Task Q4F10 (nushell latency) is related; coordinate rather than duplicate. Add a performance regression test. Acceptance: tests pass and the reproduction's `edit_latency.py --max-p50 600` succeeds (now 1,612 ms). Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa servo slint graphbot swiss-iroh` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F06-struct-pattern-field-attributes",
+  "title": "Parser: outer attributes (`#[cfg]`) on struct pattern fields",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-syntax",
+   "rover/crates/rover-grammar-gen",
+   "rover/crates/rover-core/src/psi",
+   "rover/crates/rover-core/src/resolve",
+   "rover/crates/rover-core/src/types",
+   "rover/crates/rover-ide/src/annotator",
+   "rover/crates/rover-tests/src/u3_pat_field_attr_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_pat_field_attr_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/cfg_field_pattern.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_pat_field_attr_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_pat_field_attr_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). `let Settings { home, #[cfg(unix)] cache_dir, .. } = settings;` is valid Rust (attributes on struct pattern fields, used with `#[cfg]` in typst-cli), but the 2023 grammar (`RustParser.bnf`: `PatField ::= PatFieldFull | box? PatBinding`) has no `OuterAttr*` there. Rover reports `'#' unexpected`, `':' expected, got '('`, then E0026 \"Extra field found in the struct pattern\", E0025 and E0416 (\"Identifier `unix` is bound more than once\"): 62 false errors in one function of typst-cli, and broken highlighting after it. Accept outer attributes on `PatField` (grammar and generated parser, PSI accessor like other attribute owners), and make cfg-disabled pattern fields invisible to the struct-pattern checks (E0026/E0027 missing fields), binding resolution and type inference, like cfg-disabled struct-literal fields. Reproduction `repro/u3/src/cfg_field_pattern.rs`. Add parser tests (rover-syntax test data) as well. Acceptance: tests pass and `repro.py --strict` on the file reports no error. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa typst` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F07-cfg-disabled-params-and-args",
+  "title": "`#[cfg]`-disabled function parameters and call arguments must not be counted",
+  "difficulty": "medium",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/types",
+   "rover/crates/rover-core/src/psi/ext",
+   "rover/crates/rover-ide/src/annotator",
+   "rover/crates/rover-ide/src/inspections",
+   "rover/crates/rover-tests/src/u3_cfg_params_args_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_cfg_params_args_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/cfg_params_args.rs && cd ../q4 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/cfg_expr.rs",
+  "timeoutMin": 120,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_cfg_params_args_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_cfg_params_args_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). A parameter disabled by `#[cfg]` (a method of slint's core whose second parameter is gated by a custom cfg) is still counted, so every call gets E0061 \"takes 1 parameter but 0 parameters were supplied\" (slint 12 errors: also `takes 2 but 1`, `3 but 4`, `4 but 5`); a call argument disabled by `#[cfg(target_os = \"macos\")]` against a parameter disabled the same way (an alacritty event-dispatch call) shifts the arguments and gives E0308 on each of them (alacritty 12 errors). Q4.3 group I (`repro/q4/src/cfg_expr.rs`: two cfg-exclusive initializers of one struct field are a \"Duplicate field\", two cfg-exclusive call arguments are counted as two, E0061) is the same family and has no task yet; fix all of them: parameters, arguments and struct-literal fields must be filtered by the crate's cfg options wherever arity and types are computed (signatures, type inference of calls, E0061/E0308/E0062/E0063 annotators, signature help). Reproductions `repro/u3/src/cfg_params_args.rs` and `repro/q4/src/cfg_expr.rs`. Acceptance: tests pass and `repro.py --strict` reports no error on both files. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa alacritty slint` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F08-self-path-completion-in-trait-impl",
+  "title": "Completion of `Self::` inside a trait impl must offer the type's inherent associated items",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-ide/src/completion",
+   "rover/crates/rover-core/src/resolve",
+   "rover/crates/rover-tests/src/u3_self_path_completion_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_self_path_completion_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3_completion && python3 ../../repro.py --strict --expect new --binary $CARGO_TARGET_DIR/release/rover-lsp . src/complete_self_in_trait_impl.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_self_path_completion_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_self_path_completion_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). In `impl Default for Builder { fn default() -> Self { Self::<caret>new() } }` rover offers only `default` (the trait's item); `new` and the other inherent associated functions and constants of `Builder` are missing (rust-analyzer offers `new` first; resolve and hover of `Self::new` work). This is the most common rover-only completion miss on the owner's projects: libffi-rs, moss, nrf70-rs (`Self::new()`), mwbot, oort_client and typst (0–5 items offered after `Self::`). Find where path completion restricts `Self::` in a trait impl to the trait's members (intellij-rust completes inherent items there too, check `RsPathCompletionProvider`/`processPathResolveVariants` in the Kotlin source) and include inherent impls of the self type, with trait items still offered. Task U2 (`::default` completion) works on `Foo::`/`Self::` completion of trait items; if it has landed, build on it; the cause here is different (inherent items under `Self::` in a trait impl). Reproduction `repro/u3_completion/src/complete_self_in_trait_impl.rs` (`repro.py --strict --expect new` fails while `new` is missing). Acceptance: tests pass and the reproduction succeeds. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa libffi-rs moss nrf70-rs mwbot oort_client typst` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ },
+ {
+  "id": "U3F09-impl-for-dyn-static",
+  "title": "Trait impls for `dyn Trait + 'static` must satisfy supertrait bounds of impls for the same type",
+  "difficulty": "easy",
+  "deps": [],
+  "scope": [
+   "rover/crates/rover-core/src/resolve/impl_lookup.rs",
+   "rover/crates/rover-core/src/types",
+   "rover/crates/rover-ide/src/annotator",
+   "rover/crates/rover-tests/src/u3_dyn_static_impl_tests.rs",
+   "rover/crates/rover-tests/src/lib.rs"
+  ],
+  "verify": "cd rover && cargo test -p rover-tests --lib u3_dyn_static_impl_tests && cargo build --release -p rover-lsp && cd tools/qa/repro/u3 && python3 ../../repro.py --strict --binary $CARGO_TARGET_DIR/release/rover-lsp . src/dyn_static_impl.rs",
+  "timeoutMin": 90,
+  "prompt": "Read the `realworld-qa` skill and `rover/docs/QA_REALWORLD.md` section \"User projects QA\" (U3) first. The owner's projects (`~/userqa/oss`) are private: never copy their source into the repository, tests or docs; reduce to synthetic code. Add regression tests that fail before the fix to a new module `u3_dyn_static_impl_tests` in `rover/crates/rover-tests/src/` (register it as `#[cfg(test)] mod u3_dyn_static_impl_tests;` in `rover/crates/rover-tests/src/lib.rs`; use the harness bases, e.g. `RsResolveTestBase`/`RsInspectionsTestBase`/`RsTypificationTestBase` as in `diagnostic_attribute_tests.rs` and `qa_q3_regression_tests.rs`, not a bare `RoverDb`). Check the ported corpus of the touched area before and after (`rover-corpus` skill; no test may go from pass to fail). tracing-core implements its sealed `Value` trait for error trait objects (`dyn Error + 'static`, also with `+ Send`, `+ Sync`, `+ Send + Sync`), with the sealing supertrait implemented for the same types. Rover reports E0277 \"the trait bound `dyn Error: ::Sealed` is not satisfied\" on every such impl (4 errors in tracing-core, which every tracing user has as a dependency): the supertrait obligation `dyn Error + 'static: Sealed` is not matched against the impl for the same `dyn` type, probably because the region bound of the trait object is dropped or compared on one side only. The message also prints the trait path as `::Sealed`; print it like rustc (`sealed::Sealed`). Reproduction `repro/u3/src/dyn_static_impl.rs`. Acceptance: tests pass and `repro.py --strict` on the file reports no error. Re-measure with `rover/tools/bench/userqa.sh --workdir /tmp/$(basename $(git rev-parse --show-toplevel))-userqa tracing` (or `bench.py run` with the plan it writes) before and after, back to back, and report the numbers."
+ }
+]

@@ -1,0 +1,11 @@
+[workspace]
+members = ["member"]
+
+[package]
+name = "rover-qa-u3-broken-manifest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rover-qa-u3-member = { path = "member" }

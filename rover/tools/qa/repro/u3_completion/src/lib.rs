@@ -1,0 +1,1 @@
+mod complete_self_in_trait_impl;

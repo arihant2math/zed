@@ -1,0 +1,11 @@
+[workspace]
+
+[package]
+name = "rover-qa-u3-nostd"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+dead_code = "allow"
+unused = "allow"

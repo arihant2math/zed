@@ -1,0 +1,1356 @@
+{
+ "date": "2026-12-14",
+ "rover_commit": "988254cd5f",
+ "ra": "rust-analyzer 1.100.1",
+ "inventory": {
+  "alacritty": "ok (a binary asset missing from the copy was replaced by a 1x1 PNG)",
+  "axum": "ok",
+  "clap": "ok",
+  "ext4plus": "ok",
+  "gpuacp": "ok (root package; ai_vendor/ holds independent nested workspaces)",
+  "graphbot": "ok",
+  "libffi-rs": "ok (libffi-sys builds the bundled C library)",
+  "memchr": "ok (benchmarks/ and fuzz/ are separate workspaces)",
+  "moonstone": "ok",
+  "moss": "ok with its pinned nightly and build.target aarch64-unknown-none-softfloat, excluding `usertest` (a std binary for aarch64 Linux)",
+  "mwbot": "ok",
+  "nrf-802154": "ok with its pinned 1.94 and build.target thumbv7em-none-eabi",
+  "nrf70-rs": "ok (build.target thumbv8m.main-none-eabihf)",
+  "oort_client": "ok (needs target/ for its build script; nested oort3 workspace)",
+  "servo": "partial with pinned 1.99.1: 2 of 91 packages fail (GStreamer and libudev system libraries missing: servoshell, libservo); script, layout, net, constellation compile",
+  "slint": "partial: slint-lsp (missing image asset in the copy) and the linuxkms backend (libudev) fail, the rest compiles",
+  "swiss-iroh": "ok",
+  "tracing": "ok",
+  "typst": "ok",
+  "virtio-drivers": "ok",
+  "nrf-sdc": "no: default features select no chip/architecture (build scripts panic); coverage only",
+  "rplug": "no: broken manifest (path dependency renamed); coverage only",
+  "githere": "no: Tauri needs GTK/WebKit system libraries; coverage only",
+  "searchx": "no: dependency milli fails on rustc 1.100 (E0605); coverage only",
+  "prontus": "no root manifest (crates/ is the workspace, ui/src-tauri and extensions/* separate); coverage only",
+  "btrfsplus": "ok (single file, coverage only)",
+  "lwext4-rs": "ok (single file, coverage only)",
+  "poker_ai": "ok (single file, coverage only)",
+  "mozjs": "skipped: SpiderMonkey C++ build",
+  "servo-media": "skipped: GStreamer system libraries",
+  "chess_rl, mcp_sandbox, moss-image, o_key, pi, primer-solid, pronto-source, prontum, servo-book, slop-code-bench, tests, unc_tts": "no Rust sources"
+ },
+ "projects": {
+  "alacritty": {
+   "false_errors": {
+    "rover": 364,
+    "ra": 0
+   },
+   "precision_files": 77,
+   "rover_false_errors_by_cluster": {
+    "Q4F05 bitflags 2": 348,
+    "U3 cfg-disabled parameters / arguments": 12,
+    "other": 4
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 4,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 10
+    }
+   }
+  },
+  "axum": {
+   "false_errors": {
+    "rover": 13,
+    "ra": 0
+   },
+   "precision_files": 78,
+   "rover_false_errors_by_cluster": {
+    "Q4 known (F04/F06/F11)": 8,
+    "other": 5
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 5
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 5,
+    "ra": 1
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 5,
+     "top1_one_char": 11
+    }
+   }
+  },
+  "clap": {
+   "false_errors": {
+    "rover": 1,
+    "ra": 0
+   },
+   "precision_files": 91,
+   "rover_false_errors_by_cluster": {
+    "other": 1
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 7,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    }
+   }
+  },
+  "ext4plus": {
+   "false_errors": {
+    "rover": 126,
+    "ra": 0
+   },
+   "precision_files": 58,
+   "rover_false_errors_by_cluster": {
+    "Q4F05 bitflags 2": 124,
+    "other": 2
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 14
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 2,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    },
+    "ra": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 8
+    }
+   }
+  },
+  "gpuacp": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 7,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 4,
+     "offered": 4,
+     "top1_one_char": 4
+    },
+    "ra": {
+     "n": 4,
+     "offered": 4,
+     "top1_one_char": 3
+    }
+   }
+  },
+  "graphbot": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 22,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 1,
+    "ra": 9
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 9,
+     "top1_one_char": 11
+    }
+   }
+  },
+  "libffi-rs": {
+   "false_errors": {
+    "rover": 1,
+    "ra": 0
+   },
+   "precision_files": 15,
+   "rover_false_errors_by_cluster": {
+    "other": 1
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    },
+    "ra": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    }
+   }
+  },
+  "memchr": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 27,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 9,
+     "top1_one_char": 8
+    }
+   }
+  },
+  "moonstone": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 5,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 4,
+     "offered": 4,
+     "top1_one_char": 4
+    },
+    "ra": {
+     "n": 4,
+     "offered": 3,
+     "top1_one_char": 4
+    }
+   }
+  },
+  "moss": {
+   "false_errors": {
+    "rover": 438,
+    "ra": 0
+   },
+   "precision_files": 150,
+   "rover_false_errors_by_cluster": {
+    "U3 std missing in cfg(test) of cfg_attr(not(test), no_std) crates": 272,
+    "Q4 known (F04/F06/F11)": 1,
+    "Q4F05 bitflags 2": 160,
+    "other": 5
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    },
+    "ra": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    }
+   }
+  },
+  "mwbot": {
+   "false_errors": {
+    "rover": 43,
+    "ra": 0
+   },
+   "precision_files": 99,
+   "rover_false_errors_by_cluster": {
+    "Q4F05 bitflags 2": 43
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 3,
+    "ra": 1
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 9,
+     "top1_one_char": 11
+    }
+   }
+  },
+  "nrf-802154": {
+   "false_errors": {
+    "rover": 1,
+    "ra": 0
+   },
+   "precision_files": 30,
+   "rover_false_errors_by_cluster": {
+    "other": 1
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 7
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 11
+    },
+    "ra": {
+     "n": 12,
+     "offered": 8,
+     "top1_one_char": 12
+    }
+   }
+  },
+  "nrf70-rs": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 6,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 8,
+     "offered": 8,
+     "top1_one_char": 8
+    },
+    "ra": {
+     "n": 8,
+     "offered": 8,
+     "top1_one_char": 8
+    }
+   }
+  },
+  "oort_client": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 50,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 10
+    }
+   }
+  },
+  "servo": {
+   "false_errors": {
+    "rover": 115,
+    "ra": 0
+   },
+   "precision_files": 150,
+   "rover_false_errors_by_cluster": {
+    "Q4F05 bitflags 2": 95,
+    "other": 20
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 2
+    },
+    "ra": {
+     "inlay_hints": 1,
+     "completion": 8
+    }
+   },
+   "slow_requests": {
+    "rover": 135,
+    "ra": 31
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    }
+   }
+  },
+  "slint": {
+   "false_errors": {
+    "rover": 61,
+    "ra": 1
+   },
+   "precision_files": 150,
+   "rover_false_errors_by_cluster": {
+    "doc tests (slint, not reduced)": 45,
+    "U3 cfg-disabled parameters / arguments": 12,
+    "Q4F05 bitflags 2": 3,
+    "other": 1
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 8
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 50,
+    "ra": 11
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 10,
+     "top1_one_char": 10
+    },
+    "ra": {
+     "n": 12,
+     "offered": 10,
+     "top1_one_char": 12
+    }
+   }
+  },
+  "swiss-iroh": {
+   "false_errors": {
+    "rover": 0,
+    "ra": 0
+   },
+   "precision_files": 6,
+   "rover_false_errors_by_cluster": {},
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 0,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 7,
+     "offered": 7,
+     "top1_one_char": 7
+    },
+    "ra": {
+     "n": 7,
+     "offered": 7,
+     "top1_one_char": 7
+    }
+   }
+  },
+  "tracing": {
+   "false_errors": {
+    "rover": 18,
+    "ra": 0
+   },
+   "precision_files": 87,
+   "rover_false_errors_by_cluster": {
+    "other": 9,
+    "U3 impl for dyn Trait + 'static": 4,
+    "Q4 known (F04/F06/F11)": 5
+   },
+   "request_errors": {
+    "rover": {},
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 1,
+    "ra": 3
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    },
+    "ra": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 10
+    }
+   }
+  },
+  "typst": {
+   "false_errors": {
+    "rover": 1589,
+    "ra": 3
+   },
+   "precision_files": 150,
+   "rover_false_errors_by_cluster": {
+    "U3 attr-macro input not escaped (typst) + Q4F08 errors on attr-macro input": 1527,
+    "U3 struct-pattern field attributes (parser)": 62
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 10
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 10,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 0,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 11,
+     "top1_one_char": 11
+    },
+    "ra": {
+     "n": 12,
+     "offered": 10,
+     "top1_one_char": 12
+    }
+   }
+  },
+  "virtio-drivers": {
+   "false_errors": {
+    "rover": 229,
+    "ra": 0
+   },
+   "precision_files": 32,
+   "rover_false_errors_by_cluster": {
+    "Q4F05 bitflags 2": 145,
+    "U3 std missing in cfg(test) of cfg_attr(not(test), no_std) crates": 84
+   },
+   "request_errors": {
+    "rover": {
+     "completion": 8
+    },
+    "ra": {}
+   },
+   "slow_requests": {
+    "rover": 1,
+    "ra": 0
+   },
+   "panics": {
+    "rover": 9,
+    "ra": 0
+   },
+   "ctor_positions": {
+    "rover": {
+     "n": 12,
+     "offered": 8,
+     "top1_one_char": 8
+    },
+    "ra": {
+     "n": 12,
+     "offered": 12,
+     "top1_one_char": 12
+    }
+   }
+  }
+ },
+ "coverage": {
+  "alacritty": {
+   "ra": {
+    "opened": 10,
+    "probed": 10,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.711
+   },
+   "rover": {
+    "opened": 10,
+    "probed": 10,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.298
+   }
+  },
+  "axum": {
+   "ra": {
+    "opened": 60,
+    "probed": 60,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 54,
+    "manifest_roots": 59,
+    "unanalyzed_manifest_roots": 49,
+    "ready_s": 4.767
+   },
+   "rover": {
+    "opened": 60,
+    "probed": 60,
+    "analyzed": 7,
+    "not_in_project": 0,
+    "detached": 2,
+    "manifest_roots": 59,
+    "unanalyzed_manifest_roots": 49,
+    "ready_s": 1.171
+   }
+  },
+  "btrfsplus": {
+   "ra": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.583
+   },
+   "rover": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.782
+   }
+  },
+  "clap": {
+   "ra": {
+    "opened": 24,
+    "probed": 21,
+    "analyzed": 20,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 8,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 3.253
+   },
+   "rover": {
+    "opened": 24,
+    "probed": 21,
+    "analyzed": 20,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 8,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.381
+   }
+  },
+  "ext4plus": {
+   "ra": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.138
+   },
+   "rover": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.166
+   }
+  },
+  "githere": {
+   "ra": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 6.379
+   },
+   "rover": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 5.263
+   }
+  },
+  "gpuacp": {
+   "ra": {
+    "opened": 50,
+    "probed": 47,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 47,
+    "manifest_roots": 28,
+    "unanalyzed_manifest_roots": 26,
+    "ready_s": 8.328
+   },
+   "rover": {
+    "opened": 50,
+    "probed": 47,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 47,
+    "manifest_roots": 28,
+    "unanalyzed_manifest_roots": 24,
+    "ready_s": 3.601
+   }
+  },
+  "graphbot": {
+   "ra": {
+    "opened": 9,
+    "probed": 6,
+    "analyzed": 6,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.855
+   },
+   "rover": {
+    "opened": 9,
+    "probed": 6,
+    "analyzed": 6,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.026
+   }
+  },
+  "libffi-rs": {
+   "ra": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 6,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.792
+   },
+   "rover": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 6,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.393
+   }
+  },
+  "lwext4-rs": {
+   "ra": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.436
+   },
+   "rover": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.671
+   }
+  },
+  "memchr": {
+   "ra": {
+    "opened": 16,
+    "probed": 16,
+    "analyzed": 2,
+    "not_in_project": 0,
+    "detached": 14,
+    "manifest_roots": 11,
+    "unanalyzed_manifest_roots": 10,
+    "ready_s": 3.011
+   },
+   "rover": {
+    "opened": 16,
+    "probed": 16,
+    "analyzed": 4,
+    "not_in_project": 0,
+    "detached": 13,
+    "manifest_roots": 11,
+    "unanalyzed_manifest_roots": 9,
+    "ready_s": 0.549
+   }
+  },
+  "moonstone": {
+   "ra": {
+    "opened": 5,
+    "probed": 5,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 3.708
+   },
+   "rover": {
+    "opened": 5,
+    "probed": 5,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.542
+   }
+  },
+  "moss": {
+   "ra": {
+    "opened": 10,
+    "probed": 10,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.468
+   },
+   "rover": {
+    "opened": 10,
+    "probed": 10,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.007
+   }
+  },
+  "mwbot": {
+   "ra": {
+    "opened": 24,
+    "probed": 23,
+    "analyzed": 22,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 10,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.588
+   },
+   "rover": {
+    "opened": 24,
+    "probed": 23,
+    "analyzed": 22,
+    "not_in_project": 0,
+    "detached": 1,
+    "manifest_roots": 10,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.78
+   }
+  },
+  "nrf-802154": {
+   "ra": {
+    "opened": 11,
+    "probed": 11,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 4.366
+   },
+   "rover": {
+    "opened": 11,
+    "probed": 11,
+    "analyzed": 10,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 4,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.651
+   }
+  },
+  "nrf-sdc": {
+   "ra": {
+    "opened": 13,
+    "probed": 13,
+    "analyzed": 12,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 3.99
+   },
+   "rover": {
+    "opened": 13,
+    "probed": 13,
+    "analyzed": 12,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 1.588
+   }
+  },
+  "nrf70-rs": {
+   "ra": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.274
+   },
+   "rover": {
+    "opened": 6,
+    "probed": 6,
+    "analyzed": 5,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 2,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.653
+   }
+  },
+  "oort_client": {
+   "ra": {
+    "opened": 48,
+    "probed": 46,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 45,
+    "manifest_roots": 21,
+    "unanalyzed_manifest_roots": 20,
+    "ready_s": 2.569
+   },
+   "rover": {
+    "opened": 48,
+    "probed": 46,
+    "analyzed": 14,
+    "not_in_project": 0,
+    "detached": 45,
+    "manifest_roots": 21,
+    "unanalyzed_manifest_roots": 14,
+    "ready_s": 0.638
+   }
+  },
+  "poker_ai": {
+   "ra": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.962
+   },
+   "rover": {
+    "opened": 1,
+    "probed": 1,
+    "analyzed": 1,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.86
+   }
+  },
+  "prontus": {
+   "ra": {
+    "opened": 40,
+    "probed": 38,
+    "analyzed": 33,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 20,
+    "unanalyzed_manifest_roots": 2,
+    "ready_s": 8.463
+   },
+   "rover": {
+    "opened": 40,
+    "probed": 38,
+    "analyzed": 33,
+    "not_in_project": 4,
+    "detached": 0,
+    "manifest_roots": 20,
+    "unanalyzed_manifest_roots": 2,
+    "ready_s": 10.849
+   }
+  },
+  "rplug": {
+   "ra": {
+    "opened": 6,
+    "probed": 2,
+    "analyzed": 0,
+    "not_in_project": 0,
+    "detached": 2,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 1,
+    "ready_s": 2.357
+   },
+   "rover": {
+    "opened": 6,
+    "probed": 2,
+    "analyzed": 2,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 5,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 0.17
+   }
+  },
+  "searchx": {
+   "ra": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 6.109
+   },
+   "rover": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 5.998
+   }
+  },
+  "servo": {
+   "ra": {
+    "opened": 60,
+    "probed": 57,
+    "analyzed": 53,
+    "not_in_project": 0,
+    "detached": 5,
+    "manifest_roots": 84,
+    "unanalyzed_manifest_roots": 3,
+    "ready_s": 26.359
+   },
+   "rover": {
+    "opened": 60,
+    "probed": 57,
+    "analyzed": 56,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 84,
+    "unanalyzed_manifest_roots": 1,
+    "ready_s": 5.272
+   }
+  },
+  "slint": {
+   "ra": {
+    "opened": 60,
+    "probed": 60,
+    "analyzed": 23,
+    "not_in_project": 0,
+    "detached": 36,
+    "manifest_roots": 94,
+    "unanalyzed_manifest_roots": 26,
+    "ready_s": 14.233
+   },
+   "rover": {
+    "opened": 60,
+    "probed": 60,
+    "analyzed": 37,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 94,
+    "unanalyzed_manifest_roots": 15,
+    "ready_s": 8.639
+   }
+  },
+  "swiss-iroh": {
+   "ra": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 5.516
+   },
+   "rover": {
+    "opened": 3,
+    "probed": 3,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 1,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.672
+   }
+  },
+  "tracing": {
+   "ra": {
+    "opened": 48,
+    "probed": 45,
+    "analyzed": 39,
+    "not_in_project": 0,
+    "detached": 5,
+    "manifest_roots": 18,
+    "unanalyzed_manifest_roots": 2,
+    "ready_s": 3.844
+   },
+   "rover": {
+    "opened": 48,
+    "probed": 45,
+    "analyzed": 41,
+    "not_in_project": 0,
+    "detached": 4,
+    "manifest_roots": 18,
+    "unanalyzed_manifest_roots": 2,
+    "ready_s": 2.285
+   }
+  },
+  "typst": {
+   "ra": {
+    "opened": 56,
+    "probed": 56,
+    "analyzed": 56,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 21,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 5.962
+   },
+   "rover": {
+    "opened": 56,
+    "probed": 56,
+    "analyzed": 56,
+    "not_in_project": 0,
+    "detached": 0,
+    "manifest_roots": 21,
+    "unanalyzed_manifest_roots": 0,
+    "ready_s": 2.436
+   }
+  },
+  "virtio-drivers": {
+   "ra": {
+    "opened": 16,
+    "probed": 16,
+    "analyzed": 3,
+    "not_in_project": 0,
+    "detached": 13,
+    "manifest_roots": 6,
+    "unanalyzed_manifest_roots": 5,
+    "ready_s": 3.329
+   },
+   "rover": {
+    "opened": 16,
+    "probed": 16,
+    "analyzed": 6,
+    "not_in_project": 0,
+    "detached": 13,
+    "manifest_roots": 6,
+    "unanalyzed_manifest_roots": 3,
+    "ready_s": 0.681
+   }
+  }
+ }
+}

@@ -1,0 +1,14 @@
+[workspace]
+
+[package]
+name = "rover-qa-u3"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+dead_code = "allow"
+unused = "allow"
+
+[dependencies]
+rover-qa-u3-attr = { path = "attr_macro" }

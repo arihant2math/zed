@@ -7,8 +7,9 @@ Each FILE (relative to PROJECT) is opened and its diagnostics printed. A `$0` ma
 is removed before opening; completion, hover and go-to-definition are requested there.
 
 With `--strict` the exit status is 1 if a file gets an error-severity diagnostic, its diagnostics do not
-arrive within `--diag-timeout` seconds, a request at `$0` fails, or the server logs a panic: the
-acceptance check for a reproduction of a false positive, hang or crash.
+arrive within `--diag-timeout` seconds, a request at `$0` fails, an `--expect`ed completion label is
+missing, or the server logs a panic: the acceptance check for a reproduction of a false positive,
+completion miss, hang or crash.
 """
 
 import argparse
@@ -85,6 +86,8 @@ def main():
                 for name in args.expect:
                     rank = labels.index(name) + 1 if name in labels else None
                     print(f"  expected {name!r}: {f'rank {rank}' if rank else 'missing'}")
+                    if rank is None:
+                        failures.append(f"{rel}: completion misses {name!r}")
             elif method.endswith("hover"):
                 print(f"  hover: {hover_text(res)[:300]!r}")
             else:

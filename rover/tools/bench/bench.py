@@ -2,7 +2,7 @@
 """Head-to-head benchmark of rover-lsp and rust-analyzer (see rover/tools/bench/scoreboard.sh).
 
 Subcommands:
-  prepare --project DIR --name NAME --entry FILE --out PLAN.json [--quick]
+  prepare --project DIR --name NAME --entry FILE --out PLAN.json [--quick] [--ctors N]
       sample positions, reference targets, workspace-symbol queries, the precision file set, the
       edit site and seeded errors (each validated with `cargo check`) for one project
   run --server rover|ra --binary PATH --plan PLAN.json --out OUT.json --log-dir DIR
@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "qa"))
 from lsp_client import LspError, LspTimeout, path_to_uri, uri_to_path, utf16_col  # noqa: E402
 from qa import (  # noqa: E402
     DEF_RE,
+    candidates_in_file,
     IDENT,
     Session,
     attach_truth,
@@ -303,6 +304,27 @@ def pick_edit_site(project, files):
     return None
 
 
+CTOR_NAMES = {"default", "new"}
+
+
+def sample_ctors(project, files, taken, count, rng):
+    """`Type::default` / `Type::new` path positions (category `ctor`), at most two per file."""
+    cands = [c for path in files for c in candidates_in_file(path, project)
+             if c[0] == "path" and c[4] in CTOR_NAMES and (c[1], c[2], c[3]) not in taken]
+    rng.shuffle(cands)
+    per_file = collections.Counter()
+    out = []
+    for _, rel, line, col, name, text in cands:
+        if len(out) >= count:
+            break
+        if per_file[rel] >= 2:
+            continue
+        per_file[rel] += 1
+        out.append({"category": "ctor", "file": rel, "line": line, "col": col, "col16": utf16_col(text, col),
+                    "end16": utf16_col(text, col + len(name)), "name": name, "text": text.strip()[:160]})
+    return out
+
+
 def prepare(args):
     project = os.path.realpath(args.project)
     rng = random.Random(0)
@@ -310,6 +332,10 @@ def prepare(args):
     files = workspace_files(project)
     per_category = 5 if args.quick else 17
     positions = sample(project, per_category, 0)
+    if args.ctors:
+        taken = {(p["file"], p["line"], p["col"]) for p in positions}
+        positions += sample_ctors(project, files, taken, args.ctors, random.Random(2))
+        positions.sort(key=lambda p: (p["file"], p["line"], p["col"]))
     attach_truth(project, positions)
     index = definition_index(project)
     refs, wsym = pick_reference_targets(project, files, index, 6 if args.quick else 15, 5 if args.quick else 10, rng)
@@ -789,6 +815,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--target-dir")
     p.add_argument("--quick", action="store_true")
+    p.add_argument("--ctors", type=int, default=0, help="extra `Type::default`/`Type::new` positions (category ctor)")
     p = sub.add_parser("run")
     p.add_argument("--server", choices=["rover", "ra"], required=True)
     p.add_argument("--binary", required=True)

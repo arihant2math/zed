@@ -1910,3 +1910,226 @@ This run used three concurrent lanes of `bench.py prepare`/`run` (rover then rus
 about two hours; `scoreboard.sh` runs them sequentially. `bench.py run` now also records requests slower than 1 s (`slow`,
 including first-open diagnostics) and the site and message of every request error (`error_details`), and keeps up to 40
 error examples per precision file.
+
+
+# User projects QA (U3, 2026-12-14)
+
+The project owner uses the Zed fork on their own Rust projects; copies (without `target/` and `.git`) are in
+`~/userqa/oss`. This round measures rover-lsp against rust-analyzer on twenty of them, checks which files get no analysis
+at all, clusters the problems by root cause with synthetic reproductions, and plans the fixes in
+`rover/plan/user_qa_tasks.json` (`U3F01`–`U3F09`). Nothing was fixed. The projects are private: no source from them is in the
+repository; the reproductions are synthetic and the numbers below are aggregates.
+
+Setup: release `rover-lsp` of HEAD `988254cd5f` (the QA round 4 commit) against rust-analyzer 1.100.1 (`20ddd01`), both with
+default settings (rust-analyzer `checkOnSave: false`), stable rustc/cargo 1.100.1. Projects with a `rust-toolchain.toml` ran
+with that toolchain (moss: nightly 1.102, nrf-802154: 1.94.1, servo: 1.99.1; they were installed for the run). Four projects
+at a time (one server per project at a time) on the 96-CPU host, load average 10–35; compare ratios, not absolute times.
+Kept in the repository: `rover/tools/bench/results/2026-12-14-u3.{json,md}` (the scoreboard, all metrics per project with a
+winner), `rover/tools/qa/results/u3/summary.json` (inventory, false errors per cluster, request errors, `::new`/`::default`
+positions and file coverage per project; no paths or source), and the reproductions `rover/tools/qa/repro/u3*`.
+
+New and changed tools (all in `rover/tools`):
+
+- `bench/bench.py prepare --ctors N` adds N `Type::new`/`Type::default` path positions (category `ctor`) to the sampled
+  positions; the completion step deletes the name after `::`, completes, types one character and completes again.
+- `qa/coverage.py`: opens up to 3 `.rs` files per manifest root (every directory with a `Cargo.toml` under the opened
+  directory, nested workspaces included) and probes whether they are analyzed: go to definition on the crate name of the first
+  `use` of another crate, else on the first prelude name (`Some`, `Vec`, ...), else hover on the first `fn` name. Also records
+  rover's `fileNotInCargoProject` banner and both servers' detached-file diagnostics.
+- `qa/load_status.py`: the server status messages and banners while loading, and whether a file is analyzed; `--strict`
+  fails when nothing is analyzed while the server reports a healthy project.
+- `qa/edit_latency.py`: edit-to-diagnostics latency of one position (`--max-p50`, `--compare ... --max-ratio` as acceptance checks).
+- `qa/repro.py --strict --expect NAME` now also fails when an expected completion label is missing.
+- `bench/userqa.sh`: the whole run (copy, `cargo check`, plan, both servers, coverage) with N lanes.
+
+## U3.1 Inventory
+
+42 directories, 30 of them with a `Cargo.toml`. `cargo check --workspace` with default features:
+
+| Result | Projects |
+|---|---|
+| compiles (benchmarked) | alacritty (one binary asset missing from the copy, replaced by a 1×1 PNG), axum, clap, ext4plus, gpuacp, graphbot, libffi-rs (builds the bundled C library), memchr, moonstone, moss (pinned nightly, `build.target = aarch64-unknown-none-softfloat`; `usertest`, a std binary for aarch64 Linux, excluded), mwbot, nrf-802154 (pinned 1.94, `build.target = thumbv7em-none-eabi`), nrf70-rs (`thumbv8m.main-none-eabihf`), oort_client (its build script needs `target/`), swiss-iroh, tracing, typst, virtio-drivers |
+| compiles partly (benchmarked on the compiled files) | servo (pinned 1.99.1; 1,576 of 1,730 workspace files compile; `servoshell`/`libservo` need the GStreamer and libudev system libraries, two images were missing from the copy), slint (the linuxkms backend needs libudev, so it and the crates above it, `i-slint-backend-selector` and the `slint` facade, fail, as does `slint-lsp` (an image missing from the copy); compiler, core, renderers and the other backends compile) |
+| does not compile (coverage only) | nrf-sdc (default features select no chip/architecture, the build scripts panic), rplug (broken manifest: a path dependency's package was renamed), githere (Tauri: GTK/WebKit system libraries), searchx (its dependency `milli` fails on rustc 1.100 with E0605), prontus (no root manifest: `crates/` is the workspace, `ui/src-tauri` and `extensions/*` are separate) |
+| single-file crates (coverage only) | btrfsplus, lwext4-rs, poker_ai |
+| skipped | mozjs (SpiderMonkey C++ build), servo-media (GStreamer) |
+| no Rust | chess_rl, mcp_sandbox, moss-image, o_key, pi, primer-solid, pronto-source, prontum, servo-book, slop-code-bench, tests, unc_tts |
+
+Nested or multi-workspace layouts: axum (`examples/` is its own workspace), gpuacp (independent workspaces under `ai_vendor/`),
+memchr (`benchmarks/`, `fuzz/`), oort_client (nested `oort3` workspace), slint (demos and examples outside the workspace),
+virtio-drivers (one workspace per example), prontus. Embedded / `no_std`: moss, nrf-802154, nrf-sdc, nrf70-rs, virtio-drivers.
+Big: servo, typst, slint. Plans use the scoreboard sizes (51 positions + 12 `ctor` positions, 15 reference targets, 10 symbol
+queries, 10 seeded errors, ≤150 precision files).
+
+## U3.2 Headline
+
+Aggregate over the twenty benchmarked projects (`results/2026-12-14-u3.md`): **rover 24 wins, rust-analyzer 15, ties 19**.
+
+| | rover | rust-analyzer |
+|---|---:|---:|
+| ready (geomean) | **2.82 s** | 4.98 s |
+| diagnostics of the loaded project (geomean) | 9.28 s | **5.60 s** |
+| peak RSS (geomean) | **2,115 MiB** | 2,650 MiB |
+| completion recall / top-1 with one character | **92.3%** / 63.8% | 87.0% / **65.1%** |
+| `::new` / `::default` positions offered / first after one character | **205 / 204 of 215** | 186 / 195 |
+| go-to-definition present / hover shows a type | **94.7% / 94.4%** | 93.2% / 93.7% |
+| seeded errors reported at the right range | **76.1%** | 58.0% |
+| false errors on compiling code | **2,999** in 271 of 1,290 files (6.6 per 1k lines) | 4 in 3 files |
+| request errors | **54** (46 cancelled by a change, 8 completion panics) | 9 (servo timeouts) |
+| requests or first-open diagnostics > 1 s | 219 (servo 135, slint 50) | 56 |
+| panics / crashes | 9 (virtio-drivers) / 0 | 0 / 0 |
+| edit-to-diagnostics p50, 1-char edit (pooled) | **45 ms** | 75 ms |
+| files analyzed when opened (coverage, 28 directories, 572 files) | 384 | 343 |
+
+Readout: on most of the owner's projects rover is as good as or better than rust-analyzer in navigation, completion recall,
+startup and memory, and `::new`/`::default` completion works on real code (U2's report was not reproduced on these
+positions; the remaining misses are `Self::` in trait impls, U3F08). Three things make it look broken on specific projects:
+**typst** (1,589 false errors from one escaping bug, and 2.6 s per keystroke in files with attribute macros), the
+**embedded no_std crates with `std` unit tests** (moss, virtio-drivers: 356 false errors), and **servo** (completion 5×
+and edit-to-diagnostics 4× slower than rust-analyzer). bitflags 2 (Q4F05, still open) is the largest family across projects
+(918 errors in seven of them). A failed `cargo metadata` (missing pinned toolchain, broken manifest) leaves rover silently
+empty.
+
+## U3.3 Per project (rover / rust-analyzer)
+
+"Files analyzed" is `coverage.py` (probed files that resolve). `::new`/`::default` recall is over the 12 `ctor` positions
+(fewer where a project has fewer).
+
+| Project | ready (s) | project diagnostics (s) | peak RSS (MiB) | completion recall / top-1 (%) | `::new`/`::default` recall (%) | edit→diagnostics p50 (ms) | completion p50 (ms) | false errors (files) | request errors | requests > 1 s | panics | files analyzed (coverage) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| alacritty | 2.6 / 5.3 | 9.0 / 6.2 | 2,261 / 2,547 | 97/73 / 95/79 | 100 / 92 | 44 / 97 | 52 / 72 | 364 (23) / 0 | 0 / 0 | 4 / 0 | 0 / 0 | 10/10 / 10/10 |
+| axum | 3.1 / 5.3 | 8.5 / 5.4 | 2,388 / 3,236 | 87/59 / 56/57 | 100 / 42 | 33 / 56 | 57 / 90 | 13 (9) / 0 | 5 / 0 | 5 / 1 | 0 / 0 | 7/60 / 5/60 |
+| clap | 3.5 / 3.5 | 8.2 / 3.8 | 2,941 / 2,331 | 92/60 / 84/56 | 100 / 92 | 27 / 44 | 50 / 92 | 1 (1) / 0 | 0 / 0 | 7 / 0 | 0 / 0 | 20/21 / 20/21 |
+| ext4plus | 1.8 / 4.1 | 8.0 / 5.2 | 1,846 / 2,216 | 86/65 / 84/59 | 92 / 100 | 66 / 597 | 53 / 75 | 126 (20) / 0 | 14 / 0 | 2 / 0 | 0 / 0 | 5/6 / 5/6 |
+| gpuacp | 5.7 / 9.0 | 15.2 / 9.8 | 3,156 / 3,629 | 93/57 / 100/67 | 100 / 100 | 90 / 45 | 104 / 82 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 5/47 / 3/47 |
+| graphbot | 5.9 / 5.3 | 13.0 / 6.1 | 2,639 / 3,438 | 98/72 / 84/61 | 100 / 75 | 450 / 135 | 115 / 108 | 0 (0) / 0 | 0 / 0 | 1 / 9 | 0 / 0 | 6/6 / 6/6 |
+| libffi-rs | 5.7 / 2.9 | 10.0 / 3.0 | 935 / 1,220 | 98/69 / 98/72 | 92 / 100 | 42 / 124 | 14 / 23 | 1 (1) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 6/6 / 6/6 |
+| memchr | 0.8 / 3.3 | 4.7 / 3.3 | 985 / 1,230 | 95/64 / 81/56 | 100 / 75 | 14 / 15 | 20 / 18 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 4/16 / 2/16 |
+| moonstone | 0.8 / 3.4 | 4.9 / 4.0 | 901 / 1,125 | 100/79 / 86/79 | 100 / 75 | 24 / 14 | 17 / 22 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 5/5 / 5/5 |
+| moss | 1.7 / 5.0 | 6.9 / 5.8 | 1,780 / 2,689 | 98/69 / 95/63 | 92 / 92 | 18 / 52 | 39 / 73 | 438 (56) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 10/10 / 10/10 |
+| mwbot | 2.6 / 5.0 | 8.8 / 6.2 | 2,107 / 2,736 | 98/68 / 95/68 | 100 / 75 | 66 / 89 | 60 / 66 | 43 (2) / 0 | 0 / 0 | 3 / 1 | 0 / 0 | 22/23 / 22/23 |
+| nrf-802154 | 5.2 / 4.2 | 9.9 / 4.2 | 2,239 / 2,442 | 90/52 / 77/61 | 100 / 67 | 42 / 55 | 36 / 54 | 1 (1) / 0 | 7 / 0 | 0 / 0 | 0 / 0 | 10/11 / 10/11 |
+| nrf70-rs | 1.2 / 2.3 | 5.2 / 2.8 | 1,112 / 1,140 | 96/65 / 85/67 | 100 / 100 | 34 / 22 | 19 / 22 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 5/6 / 5/6 |
+| oort_client | 0.9 / 2.8 | 4.5 / 3.8 | 963 / 1,305 | 97/73 / 98/61 | 100 / 100 | 16 / 18 | 22 / 31 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 14/46 / 3/46 |
+| servo | 10.4 / 26.9 | 36.5 / 26.9 | 8,845 / 10,946 | 93/64 / 98/57 | 100 / 100 | 2115 / 475 | 1336 / 267 | 115 (24) / 0 | 2 / 9 | 135 / 31 | 0 / 0 | 56/57 / 53/57 |
+| slint | 13.5 / 14.9 | 30.0 / 15.7 | 8,737 / 8,655 | 79/51 / 71/52 | 83 / 83 | 715 / 202 | 383 / 162 | 61 (12) / 1 | 8 / 0 | 50 / 11 | 0 / 0 | 37/60 / 23/60 |
+| swiss-iroh | 3.8 / 5.9 | 10.5 / 6.7 | 2,530 / 2,857 | 98/68 / 85/65 | 100 / 100 | 489 / 411 | 151 / 136 | 0 (0) / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 3/3 / 3/3 |
+| tracing | 3.8 / 4.1 | 9.6 / 4.6 | 2,750 / 6,914 | 97/73 / 87/75 | 100 / 92 | 97 / 32 | 49 / 50 | 18 (6) / 0 | 0 / 0 | 1 / 3 | 0 / 0 | 41/45 / 39/45 |
+| typst | 3.7 / 6.3 | 11.7 / 7.0 | 2,882 / 4,434 | 82/50 / 86/76 | 92 / 83 | 2650 / 96 | 78 / 89 | 1,589 (97) / 3 | 10 / 0 | 10 / 0 | 0 / 0 | 56/56 / 56/56 |
+| virtio-drivers | 0.8 / 3.5 | 5.5 / 4.0 | 1,134 / 1,465 | 77/53 / 98/79 | 67 / 100 | 42 / 109 | 33 / 55 | 229 (19) / 0 | 8 / 0 | 1 / 0 | 9 / 0 | 6/16 / 3/16 |
+
+## U3.4 False errors by root cause
+
+Rover errors on files that `cargo check` compiled (2,999; rust-analyzer: 4). Counts are attributed from the error examples
+(up to 40 per file) and are approximate. Reproductions are synthetic crates under `rover/tools/qa/repro/` (they pass
+`cargo check`/`cargo test`; rust-analyzer reports no error on them): run with
+`cd rover/tools/qa/repro/u3 && python3 ../../repro.py --binary $CARGO_TARGET_DIR/release/rover-lsp . src/*.rs`.
+
+| # | Root cause | Errors (projects) | Reproduction | Task |
+|---|---|---|---|---|
+| A | **Doc comments are lowered to `#[doc = "..."]` for proc macros without escaping backslashes** (`escape_rust_into` escapes quotes but not `\`), so the token stream of every item whose doc contains a backslash is malformed, the proc-macro server rejects it ("unsupported proc macro punctuation character '['"), and the failed attribute macro makes the item vanish. typst writes Typst markup (`\` line breaks, `\"` escapes) in the docs of nearly every `#[ty]`/`#[elem]`/`#[func]`/`#[scope]` item, so its core types are unresolved everywhere | **≈1,120–1,390** (typst; removing only trailing backslashes from the copy's docs left 472 of 1,589) | `u3/src/attr_doc_backslash.rs` | U3F01 |
+| B | bitflags 2.x generated methods and operator/`fmt` impls (`contains`, `insert`, `empty`, `\|` as `NonZero<..>`, `LowerHex`); same as Q4 group C, now also on bitflags 2.9–2.13 in alacritty, ext4plus, moss, mwbot, servo, virtio-drivers | **918** (alacritty 348, moss 160, virtio 145, ext4plus 124, servo 95, mwbot 43, slint 3) | `q4/src/bitflags2.rs` | Q4F05 |
+| C | **`#![cfg_attr(not(test), no_std)]` crates: `std` is not in scope of the `#[cfg(test)]` code rover analyzes** (`std`, `Mutex`, `HashMap`, `thread`, `vec!`, `println!` unresolved; lost `Deref` impls cascade into wrong method resolution and E0061) | **≈356** (moss 272, virtio-drivers 84) | `u3_nostd/src/lib.rs` | U3F02 |
+| D | Errors on the input of an attribute macro instead of its expansion (typst: `args`/`engine` in `#[parse(..)]` helper attributes, `type X;` in `#[scope] impl`, Typst code in ```` ``` ```` blocks of field docs that the macro consumes); Q4 group F | ≈140 (typst) | `q4/src/attr_macro_input.rs` | Q4F08 |
+| E | **Parser: outer attributes on struct pattern fields** (`let S { a, #[cfg(..)] b } = ..`) | **62** (typst-cli) | `u3/src/cfg_field_pattern.rs` | U3F06 |
+| F | Doc tests of slint (`vtable` crate doc tests with `#[vtable]`, `slint!` components in doc tests): not reduced | 45 (slint) | – | – |
+| G | **`#[cfg]`-disabled function parameters and call arguments counted** (E0061, shifted E0308); Q4 group I is the same family | **24** (alacritty 12, slint 12) | `u3/src/cfg_params_args.rs`, `q4/src/cfg_expr.rs` | U3F07 |
+| H | Q4 known: `match` on `Infallible` (F11), `dyn` with `Output` from an `Fn` supertrait (F06), libc structs (F04) | 14 (axum 8, tracing 5, moss 1) | `q4/src/*` | Q4F04/F06/F11 |
+| I | **Supertrait bound of an impl for `dyn Trait + 'static`** not satisfied by the impl for the same type (tracing-core's sealed `Value`) | 4 (tracing) | `u3/src/dyn_static_impl.rs` | U3F09 |
+| J | Not reduced: servo `#[async_recursion]` lifetimes (E0261), `self` in a macro-generated method (E0424), E0107 on type aliases, a `JSTraceable` derive bound; tracing doc tests (E0381 around `async {}` in hidden lines) and an intra-doc link `[Option<Filter>]` (E0107); nrf-802154 a `no_run` doc test that never compiles for the cross target; clap/alacritty/moss moved-value false positives | 49 | `summary.json` | – |
+
+## U3.5 Latency and robustness
+
+- **typst, edits inside attribute-macro items (U3F03).** A one-character edit in a string literal of a 2,800-line
+  `typst-library` file takes 2.5–2.9 s until diagnostics (rust-analyzer 96 ms), with or without problem A. Thread dumps: the
+  diagnostics job (`edited_item_annotations` → `is_attribute_macro_call` → `file_cached_data` →
+  `find_file_inclusion_points_for`) waits for `DefMapsBuilder::build` of the whole crate after every keystroke, because the
+  edited `impl` is the input of typst's `#[scope]` attribute. `repro/u3_attr_edit/generate.py` reproduces it: the same edit takes
+  12 ms in a plain `impl` and 134 ms under an identity attribute macro in a crate of 6,400 such items (rust-analyzer 10 / 11 ms),
+  growing with the crate.
+- **servo, re-inference after an edit (U3F05).** Completion p50 1,336 ms (rust-analyzer 267), 81 completions > 1 s;
+  edit-to-diagnostics 2,115 ms (475), after a seeded error 1,208 ms (177); first-open diagnostics up to 38 s (rust-analyzer
+  5.9 s). Completion in a 280-line function takes 60 ms while the file is unchanged and 2.7 s after any edit (also a net-zero
+  one): the whole function is re-inferred, with the time in impl lookup (`find_potential_impls_in_def_map_of` collecting a fresh
+  impl vector per query over every crate's `ImplsDefMap`), candidate assembly and the borrow checker. slint (715 / 202 ms),
+  graphbot (450 / 135) and swiss-iroh (489 / 411) show the same per-function cost on large `async`/`tracing`-macro functions.
+  `repro/u3_infer_scale/generate.py`: 300 statements over 40,000 impls, 1,612 ms vs 527 ms, linear in the statements.
+- **slint**: semantic tokens of a 6,000-line `quote!`-heavy code generator file 12.0 s (rust-analyzer 2.8 s), its first-open
+  diagnostics 20.8 s (5.6 s); diagnostics of the loaded project 30 s (15.7 s). Not reduced; left with Q4F10.
+- **Request errors**: 46 completions "cancelled by a change" (ext4plus 14, typst 10, slint 8, nrf-802154 7, axum 5, servo 2),
+  Q4F09. 8 completion errors and 9 panics in virtio-drivers: `PsiNode(ENUM_ITEM .. stub) does not exist in the current file
+  version` from `derived_traits` → `query_attributes` in `ImplLookup::assemble_candidates_from_impls` during completion after
+  deleting an identifier: the Q4F02 stale-PSI signature, here deterministic in a plain completion run (bench plan positions in
+  `src/device/blk.rs`, `gpu.rs`), useful as a second reproduction for Q4F02.
+- **Silent project load failure (U3F04).** When `cargo metadata` fails, rover reports health ok, "Loaded 1 Cargo project(s),
+  0 files", no banner, and analyzes nothing. Seen with rplug's broken manifest (rust-analyzer retries without dependencies and
+  analyzes the workspace, with a warning) and with every project whose pinned toolchain is not installed (before installing
+  1.94/1.99.1 nrf-802154 and servo loaded nothing: completion recall 24% vs 77%; rover also drops an explicit
+  `RUSTUP_TOOLCHAIN` override for such directories, which rust-analyzer honours; rust-analyzer reports "Failed to load
+  workspaces" when there is no usable toolchain). `repro/u3_metadata/{broken_manifest,missing_toolchain}` with `load_status.py`.
+- No crash. Memory: rover's peak is lower on 17 of 20 projects (servo 8.8 vs 10.9 GiB, tracing 2.7 vs 6.9 GiB), higher on clap
+  (2.9 vs 2.3 GiB); slint and nrf70-rs are even.
+
+## U3.6 Completion
+
+`::new`/`::default` positions (215 sampled `Type::new`/`Type::default` paths): rover offers the item at 205 (rust-analyzer
+186) and ranks it first after one typed character at 204 (195). The misses: `Self::new()` inside `impl Default for X`
+(libffi-rs, moss, nrf70-rs: rover offers only the trait's `default`, U3F08), `State::new` in virtio-drivers test code (C),
+one cancelled request (ext4plus) and typst/slint generated types (A). Rover-only misses over all categories (49 of 1,161
+positions): `Self::` paths in trait impls (mwbot, oort_client, typst; U3F08), test code of no_std crates (C), cancelled requests
+(Q4F09), typst items lost to A, a path inside a `matches!` pattern (slint), a method on the result of `write!` into a `String`
+(slint), a match-guard binding of an `io::Error` (swiss-iroh; the synthetic version works), `tracing-mock`'s `expect::` module
+in a test. Ranking: top-1 63.8% vs 65.1% (typst 50 / 76% because of A, virtio 53 / 79% because of C); top-5 85.6% vs 86.6%.
+
+## U3.7 Files without analysis
+
+`coverage.py` over the 28 directories (572 probed files): rover analyzes 384, rust-analyzer 343. Both miss whole nested
+workspaces that are not members of the opened one: axum `examples/` (rover 7 of 60 files, rust-analyzer 5), gpuacp `ai_vendor/`
+(5 / 3 of 47), memchr `benchmarks/` and `fuzz/` (4 / 2 of 16), oort_client (14 / 3 of 46), slint demos/examples (37 / 23 of 60),
+virtio-drivers examples (6 / 3 of 16), prontus `ui/src-tauri` and `extensions/*` (33 / 33 of 38). Rust-analyzer marks such
+files with its `unlinked-file` warning; **rover shows nothing for most of them** (axum: 2 of 53 unanalyzed files get the
+detached-file warning, slint 0 of 23, and the `fileNotInCargoProject` banner fires only for prontus's 4 files outside any
+manifest), so the user cannot tell why there is no analysis. This is task U1's discovery of nested workspaces; when it lands,
+`coverage.py` on these directories is its measure, and any file it still cannot load must get the banner. Within loaded
+workspaces both servers analyze everything except files outside the module tree (clap, ext4plus, mwbot, tracing: 1–4 files
+each, correctly flagged by both).
+
+## U3.8 Fix tasks
+
+`rover/plan/user_qa_tasks.json`, most impactful first; each has a reproduction and an acceptance check (a regression test in
+`rover-tests` plus the reproduction passing `repro.py --strict`, `load_status.py --strict` or `edit_latency.py`):
+
+| Task | Problem | Impact (this run) |
+|---|---|---|
+| U3F01 | Doc comments lowered for proc macros without escaping `\`; failed attribute macros drop the item (A) | typst: ≈1,120–1,390 false errors, core types unresolved |
+| U3F02 | `std` missing in `#[cfg(test)]` code of `cfg_attr(not(test), no_std)` crates (C) | ≈356 false errors (moss, virtio-drivers), completion recall 77% on virtio |
+| U3F03 | Edits inside attribute-macro items rebuild the crate's DefMaps on the diagnostics path | typst 2.6 s per keystroke (27× rust-analyzer) |
+| U3F04 | Failing `cargo metadata` (broken manifest, missing pinned toolchain) leaves a silently empty project | whole projects without analysis and without a message |
+| U3F05 | Re-inference of a long function after an edit (impl lookup cost) | servo completion 5×, edit-to-diagnostics 4.4× rust-analyzer; slint, graphbot 3× |
+| U3F06 | Parser: attributes on struct pattern fields (E) | 62 errors in typst-cli, broken highlighting |
+| U3F07 | `#[cfg]`-disabled parameters and arguments counted (G, with Q4 group I) | 24 errors (alacritty, slint) + Q4's 3 |
+| U3F08 | `Self::` completion in a trait impl offers only trait items | most common rover-only completion miss (6 projects) |
+| U3F09 | Supertrait bound of impls for `dyn Trait + 'static` (I) | 4 errors in tracing-core (every tracing user) |
+
+Already planned elsewhere: bitflags 2 (Q4F05, 918 errors here, the largest family), attribute-macro input diagnostics (Q4F08),
+stale-PSI panics (Q4F02, virtio-drivers is a deterministic case), cancelled requests (Q4F09), large-workspace latency and the
+slint semantic tokens (Q4F10), nested workspaces and embedded target configuration (U1), `::default` completion (U2). Left
+for later: slint doc tests (F), group J, semantic tokens on `quote!`-heavy files.
+
+## U3.9 Repeating the run
+
+```
+W=/tmp/$(basename $(git rev-parse --show-toplevel))-userqa
+rover/tools/bench/userqa.sh --workdir $W --lanes 4            # all twenty projects, ~1.5 h (servo alone ~45 min)
+python3 rover/tools/bench/report.py --runs $W/runs --meta META.json --json OUT.json --markdown OUT.md   # META: see scoreboard.sh
+python3 rover/tools/bench/problems.py $W/runs                  # every false error, slow request and request error
+python3 rover/tools/qa/panics.py $W/runs/logs
+for d in nrf-sdc rplug githere searchx prontus; do             # coverage-only directories
+    python3 rover/tools/qa/coverage.py --server rover --binary $W/rover-lsp --project $W/ws/$d --out $W/cov/$d.rover.json --log-dir $W/runs/logs
+done
+cd rover/tools/qa/repro/u3 && python3 ../../repro.py --binary $CARGO_TARGET_DIR/release/rover-lsp . src/*.rs
+```
+
+Install the pinned toolchains first (`rustup toolchain install 1.94 1.99.1 nightly --profile minimal -c rust-src`, plus the
+`thumbv7em-none-eabi(hf)`, `thumbv8m.main-none-eabihf` and `aarch64-unknown-none-softfloat` targets), otherwise rover loads
+nothing for those projects (U3F04). The plans sample the owner's code; keep them and the raw runs outside the repository.
