@@ -3349,7 +3349,7 @@ fn pat_field_with_recover_2_1(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// !('}' | '..' | ref | mut | box | identifier | INTEGER_LITERAL)
+// !('}' | '..' | ref | mut | box | identifier | INTEGER_LITERAL | '#')
 pub fn pat_field_recover(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PatField_recover") {
         return false;
@@ -3360,7 +3360,7 @@ pub fn pat_field_recover(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// '}' | '..' | ref | mut | box | identifier | INTEGER_LITERAL
+// '}' | '..' | ref | mut | box | identifier | INTEGER_LITERAL | '#'
 fn pat_field_recover_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PatField_recover_0") {
         return false;
@@ -3372,6 +3372,7 @@ fn pat_field_recover_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result = result || builder.consume_token_fast(BOX.raw());
     result = result || builder.consume_token_fast(IDENTIFIER.raw());
     result = result || builder.consume_token_fast(INTEGER_LITERAL.raw());
+    result = result || builder.consume_token_fast(SHA.raw());
     result
 }
 
@@ -3825,33 +3826,62 @@ fn pat_field_full_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// PatFieldFull | box? PatBinding
+// OuterAttr* (PatFieldFull | box? PatBinding)
 pub fn pat_field(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PatField") {
         return false;
     }
     let marker = builder.enter_section(level, Modifiers::empty(), Some(PAT_FIELD.raw()), Some("<pat field>"));
-    let mut result = pat_field_full(builder, level + 1);
-    result = result || pat_field_1(builder, level + 1);
+    let mut result = pat_field_0(builder, level + 1);
+    result = result && pat_field_1(builder, level + 1);
     builder.exit_section(level, Some(marker), None, result, false, None);
     result
 }
 
-// box? PatBinding
+// OuterAttr*
+fn pat_field_0(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PatField_0") {
+        return false;
+    }
+    loop {
+        let position = builder.current_position();
+        if !outer_attr(builder, level + 1) {
+            break;
+        }
+        if !builder.empty_element_parsed_guard("PatField_0", position) {
+            break;
+        }
+    }
+    true
+}
+
+// PatFieldFull | box? PatBinding
 fn pat_field_1(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PatField_1") {
         return false;
     }
     let marker = builder.enter_section_simple();
-    let mut result = pat_field_1_0(builder, level + 1);
+    let mut result = pat_field_full(builder, level + 1);
+    result = result || pat_field_1_1(builder, level + 1);
+    builder.exit_section_simple(marker, None, result);
+    result
+}
+
+// box? PatBinding
+fn pat_field_1_1(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PatField_1_1") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = pat_field_1_1_0(builder, level + 1);
     result = result && pat_binding(builder, level + 1);
     builder.exit_section_simple(marker, None, result);
     result
 }
 
 // box?
-fn pat_field_1_0(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "PatField_1_0") {
+fn pat_field_1_1_0(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PatField_1_1_0") {
         return false;
     }
     builder.consume_token(BOX.raw());

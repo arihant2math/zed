@@ -87,6 +87,8 @@ mod u3_dyn_static_impl_tests;
 #[cfg(test)]
 mod u3_nostd_test_cfg_tests;
 #[cfg(test)]
+mod u3_pat_field_attr_tests;
+#[cfg(test)]
 mod unsafe_attributes_tests;
 #[cfg(test)]
 mod unsafe_extern_blocks_tests;

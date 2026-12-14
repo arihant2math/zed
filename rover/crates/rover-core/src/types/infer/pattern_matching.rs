@@ -8,9 +8,9 @@ use smol_str::SmolStr;
 
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
 use crate::psi::ext::{
-    AnyRsFieldsOwner, AnyRsGenericDeclaration, RsBindingModeKind, RsEnumVariantExt,
-    RsFieldsOwnerExt, RsLitExprExt, RsNamedElement, RsPatBindingExt, RsPatFieldExt, RsPatFieldKind,
-    RsReferenceElement, RsTypeDeclarationElement,
+    AnyRsFieldsOwner, AnyRsGenericDeclaration, RsBindingModeKind, RsDocAndAttributeOwnerExt,
+    RsEnumVariantExt, RsFieldsOwnerExt, RsLitExprExt, RsNamedElement, RsPatBindingExt,
+    RsPatFieldExt, RsPatFieldKind, RsReferenceElement, RsTypeDeclarationElement,
 };
 use crate::stubs::stub_implementations::RsStubLiteralKind;
 use crate::types::consts::const_::{Const, ConstExpr, ConstExprValue};
@@ -302,6 +302,9 @@ fn extract_struct_pat_bindings(
 
     for pat_field in ast.pat_field_list() {
         let pat_field = PsiNode::new(pat_field);
+        if !pat_field.exists_after_expansion_self(db) {
+            continue;
+        }
         let kind = pat_field.pat_field_kind(db);
         let field_type = struct_fields
             .get(&kind.field_name(db))

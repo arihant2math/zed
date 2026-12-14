@@ -1288,3 +1288,114 @@ FILE
 "#,
     );
 }
+
+#[test]
+fn outer_attributes_on_struct_pattern_fields() {
+    check_dump(
+        "fn f(S { #[cfg(a)] x, #[b] box y, #[c] 0: _ }: S) {}",
+        r#"
+FILE
+  RsFunctionImpl(FUNCTION)
+    PsiElement(fn)('fn')
+    PsiWhiteSpace(' ')
+    PsiElement(identifier)('f')
+    RsValueParameterListImpl(VALUE_PARAMETER_LIST)
+      PsiElement(()('(')
+      RsValueParameterImpl(VALUE_PARAMETER)
+        RsPatStructImpl(PAT_STRUCT)
+          RsPathImpl(PATH)
+            PsiElement(identifier)('S')
+          PsiWhiteSpace(' ')
+          PsiElement({)('{')
+          PsiWhiteSpace(' ')
+          RsPatFieldImpl(PAT_FIELD)
+            RsOuterAttrImpl(OUTER_ATTR)
+              PsiElement(#)('#')
+              PsiElement([)('[')
+              RsMetaItemImpl(META_ITEM)
+                RsPathImpl(PATH)
+                  PsiElement(identifier)('cfg')
+                RsMetaItemArgsImpl(META_ITEM_ARGS)
+                  PsiElement(()('(')
+                  RsMetaItemImpl(META_ITEM)
+                    RsPathImpl(PATH)
+                      PsiElement(identifier)('a')
+                  PsiElement())(')')
+              PsiElement(])(']')
+            PsiWhiteSpace(' ')
+            RsPatBindingImpl(PAT_BINDING)
+              PsiElement(identifier)('x')
+          PsiElement(,)(',')
+          PsiWhiteSpace(' ')
+          RsPatFieldImpl(PAT_FIELD)
+            RsOuterAttrImpl(OUTER_ATTR)
+              PsiElement(#)('#')
+              PsiElement([)('[')
+              RsMetaItemImpl(META_ITEM)
+                RsPathImpl(PATH)
+                  PsiElement(identifier)('b')
+              PsiElement(])(']')
+            PsiWhiteSpace(' ')
+            PsiElement(box)('box')
+            PsiWhiteSpace(' ')
+            RsPatBindingImpl(PAT_BINDING)
+              PsiElement(identifier)('y')
+          PsiElement(,)(',')
+          PsiWhiteSpace(' ')
+          RsPatFieldImpl(PAT_FIELD)
+            RsOuterAttrImpl(OUTER_ATTR)
+              PsiElement(#)('#')
+              PsiElement([)('[')
+              RsMetaItemImpl(META_ITEM)
+                RsPathImpl(PATH)
+                  PsiElement(identifier)('c')
+              PsiElement(])(']')
+            PsiWhiteSpace(' ')
+            RsPatFieldFullImpl(PAT_FIELD_FULL)
+              PsiElement(INTEGER_LITERAL)('0')
+              PsiElement(:)(':')
+              PsiWhiteSpace(' ')
+              RsPatWildImpl(PAT_WILD)
+                PsiElement(_)('_')
+          PsiWhiteSpace(' ')
+          PsiElement(})('}')
+        PsiElement(:)(':')
+        PsiWhiteSpace(' ')
+        RsPathTypeImpl(PATH_TYPE)
+          RsPathImpl(PATH)
+            PsiElement(identifier)('S')
+      PsiElement())(')')
+    PsiWhiteSpace(' ')
+    RsBlockImpl(BLOCK)
+      PsiElement({)('{')
+      PsiElement(})('}')
+"#,
+    );
+
+    let parse = assert_no_errors(
+        "fn f(s: S) { let S { home, #[cfg(unix)] #[allow(unused)] cache_dir, #[cfg(not(unix))] data: _, .. } = s; }",
+    );
+    let root = parse.syntax_node();
+    assert_eq!(count_kind(&root, PAT_FIELD), 3);
+    assert_eq!(count_kind(&root, OUTER_ATTR), 3);
+}
+
+#[test]
+fn struct_pattern_recovers_at_field_attribute() {
+    let parse = file("fn f() { let S { x: , #[a] y } = s; }");
+    assert_eq!(
+        parse
+            .syntax_errors()
+            .iter()
+            .map(|error| error.message.as_str())
+            .collect::<Vec<_>>(),
+        ["<pattern> expected, got ','"]
+    );
+    let root = parse.syntax_node();
+    let attributed = root
+        .descendants()
+        .filter(|node| node.kind() == PAT_FIELD.raw())
+        .find(|field| has_kind(field, OUTER_ATTR))
+        .expect("the field after the broken one keeps its attribute");
+    assert!(has_kind(&attributed, PAT_BINDING));
+}

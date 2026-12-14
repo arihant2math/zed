@@ -583,6 +583,11 @@ fn process_pattern(
     });
 
     !process_elements_with_macros(db, pattern, |node: &PsiNode<RsNode>| {
+        if let Some(field) = node.cast::<nodes::RsPatField>()
+            && !field.exists_after_expansion_self(db)
+        {
+            return TreeStatus::SkipChildren;
+        }
         let Some(binding) = node.cast::<RsPatBinding>() else {
             return TreeStatus::VisitChildren;
         };

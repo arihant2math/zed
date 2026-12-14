@@ -82,6 +82,7 @@ impl Checker<'_, '_> {
             .syntax_node(db)
             .pat_field_list()
             .map(PsiNode::new)
+            .filter(|it: &PsiNode<RsPatField>| it.exists_after_expansion_self(db))
             .collect();
         let extra_fields: Vec<&PsiNode<RsPatField>> = body_fields
             .iter()
@@ -207,6 +208,11 @@ impl Checker<'_, '_> {
 
     fn visit_pat_identifiers(&mut self, node: &SyntaxNode, visited: &mut FxHashSet<SmolStr>) {
         let db = self.db;
+        if let Some(field) = psi_of::<PsiNode<RsPatField>>(node)
+            && !field.exists_after_expansion_self(db)
+        {
+            return;
+        }
         if let Some(binding) = psi_of::<PsiNode<RsPatBinding>>(node) {
             let resolved = binding.reference(db).and_then(|it| it.resolve(db));
             if resolved

@@ -2361,6 +2361,10 @@ impl AstNode for RsPatField {
 }
 
 impl RsPatField {
+    pub fn outer_attr_list(&self) -> AstChildren<RsOuterAttr> {
+        support::children(&self.0)
+    }
+
     pub fn pat_field_full(&self) -> Option<RsPatFieldFull> {
         support::child(&self.0)
     }
@@ -2375,6 +2379,7 @@ impl RsPatField {
 }
 
 impl RsElement for RsPatField {}
+impl RsOuterAttributeOwner for RsPatField {}
 
 // BindingMode
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
