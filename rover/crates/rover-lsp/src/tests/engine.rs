@@ -105,6 +105,9 @@ impl Session {
                 break;
             }
         }
+        let workspace = client.result("rover/cargo/workspace", json!({}));
+        let project = &workspace["projects"][0];
+        assert_eq!(project["status"]["kind"], "upToDate", "{project}");
         Session {
             client,
             root,

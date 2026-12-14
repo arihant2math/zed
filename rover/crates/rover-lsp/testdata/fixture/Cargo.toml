@@ -3,6 +3,10 @@ name = "fixture"
 version = "0.1.0"
 edition = "2021"
 
+# Copied next to the test binary, which may be inside the Rover workspace (in `rover/target`):
+# without its own workspace, Cargo would refuse to load the fixture as a stray member of it.
+[workspace]
+
 [dependencies]
 
 [features]
