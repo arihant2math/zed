@@ -1399,3 +1399,16 @@ fn struct_pattern_recovers_at_field_attribute() {
         .expect("the field after the broken one keeps its attribute");
     assert!(has_kind(&attributed, PAT_BINDING));
 }
+
+#[test]
+fn brace_macro_call_statement_continues_with_postfix_operator() {
+    let parse = assert_no_errors(
+        "fn f() -> usize {\n    m! { a }?;\n    m! { a }\n    .len();\n    m! { b } [1];\n    m! { c }\n    .into_value(span)\n}",
+    );
+    let root = parse.syntax_node();
+    assert_eq!(count_kind(&root, TRY_EXPR), 1);
+    assert_eq!(count_kind(&root, DOT_EXPR), 2);
+    assert_eq!(count_kind(&root, MACRO_EXPR), 3);
+    assert_eq!(count_kind(&root, ARRAY_EXPR), 1);
+    assert_eq!(count_kind(&root, INDEX_EXPR), 0);
+}

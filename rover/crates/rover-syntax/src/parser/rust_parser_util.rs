@@ -695,6 +695,13 @@ pub fn parse_macro_call(b: &mut PsiBuilder, level: i32, mode: MacroCallParsingMo
         ));
         return mode.pin();
     };
+    // `foo! {}.bar()` and `foo! {}?` in statement position are expressions, like in rustc.
+    if mode == MacroCallParsingMode::Block
+        && brace_kind == MacroBraces::Braces
+        && matches!(token_type(b), Some(DOT | Q))
+    {
+        return false;
+    }
     if brace_kind.needs_semicolon() && mode.semicolon() && !b.consume_token(SEMICOLON.raw()) {
         let got = b.token_text().unwrap_or_default().to_owned();
         b.error(RsBundle::message("parsing.error.expected.got", &[&got]));
