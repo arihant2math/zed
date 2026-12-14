@@ -61,6 +61,8 @@ mod precise_capturing_tests;
 mod proc_macro_tests;
 mod psi_util;
 #[cfg(test)]
+mod q4_builtin_attribute_tests;
+#[cfg(test)]
 mod q4_doctest_tests;
 #[cfg(test)]
 mod q4_stale_psi_tests;

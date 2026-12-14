@@ -13,7 +13,7 @@ use crate::stubs::stub_interfaces::RsProcMacroStubInfo;
 
 /// The version of the encoding, a part of the fingerprint of persistent stub caches. Must be
 /// bumped whenever the encoding or the stub builder changes.
-pub const STUB_SERIALIZATION_VERSION: u32 = 1;
+pub const STUB_SERIALIZATION_VERSION: u32 = 2;
 
 /// The codec of stub trees with [`RsStubPayload`]s.
 pub const RS_STUB_TREE_CODEC: StubTreeCodec = StubTreeCodec {

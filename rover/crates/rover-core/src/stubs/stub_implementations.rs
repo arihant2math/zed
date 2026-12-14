@@ -31,8 +31,8 @@ use crate::stubs::stub_interfaces::{
     RsAttributeOwnerStub, RsNamedStub, RsProcMacroStubInfo, StubAttrFlagsKind,
     UseItemStubAttrFlags, base_path, child_of_kind, children_of_kind, extract_flags,
     extract_flags_of, flatten_cfg_attrs, has_token, identifier_name, meta_item_args_list,
-    meta_item_name, node_path_kind_token, path_reference_name, raw_outer_meta_items, set,
-    token_text, traversed_raw_attributes, unescape_identifier,
+    meta_item_attribute_name, meta_item_name, node_path_kind_token, path_reference_name,
+    raw_outer_meta_items, set, token_text, traversed_raw_attributes, unescape_identifier,
 };
 use rover_db::RoverDb;
 
@@ -1510,7 +1510,7 @@ fn derive_proc_macro_name(function: &SyntaxNode) -> Option<SmolStr> {
 /// Whether `meta_item` is `cfg_attr` or can be an attribute proc macro call, judging by its
 /// syntax only (`RsProcMacroPsiUtil.canBeProcMacroAttributeCallWithoutContextCheck`).
 fn can_be_attr_proc_macro(meta_item: &SyntaxNode) -> bool {
-    match meta_item_name(meta_item) {
+    match meta_item_attribute_name(meta_item) {
         Some(name) => name == "cfg_attr" || !RS_BUILTIN_ATTRIBUTES.contains_key(&name),
         None => child_of_kind(meta_item, PATH)
             .and_then(|path| path_reference_name(&base_path(&path)))

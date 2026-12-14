@@ -1,26 +1,36 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ProcMacroAttribute.kt
 
+use std::sync::Arc;
+
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
+use rover_db::cache::{CacheNs, Deps};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsMetaItem;
 
-use crate::crate_::{Crate, CrateRef};
+use crate::crate_::{
+    Crate, CrateExt, CrateGraphServiceExt, CratePersistentId, CrateRef, crate_cache_key,
+};
 use crate::macros::proc::ProcMacroApplicationService;
 use crate::psi::custom_attributes::CustomAttributes;
 use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::{
-    RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsDocAndAttributeOwnerCfgEvaluatorExt,
-    RsDocAndAttributeOwnerExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
+    EXTERN_CRATE_HAS_MACRO_USE_PROP, RsAttrProcMacroOwner, RsDocAndAttributeOwner,
+    RsDocAndAttributeOwnerCfgEvaluatorExt, RsDocAndAttributeOwnerExt,
+    RsDocAndAttributeOwnerRsStubNodeExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
 };
 use crate::psi::hardcoded_proc_macro_properties::KnownProcMacroKind;
+use crate::psi::rs_proc_macro_kind::RsProcMacroKind;
 use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
 use crate::resolve2::FacadeResolveRsMetaItemExt;
+use crate::resolve2::crate_def_map::CrateDefMap;
+use crate::resolve2::def_collector::MacroDefInfo;
+use crate::resolve2::def_map_service::DefMapServiceExt;
 use crate::stubs::common::{
     RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub, RsMetaItemPsiOrStub,
 };
-use crate::stubs::stub_implementations::RsStubPayload;
-use crate::stubs::stub_interfaces::RsAttributeOwnerStub;
+use crate::stubs::stub_implementations::{RsStubNode, RsStubPayload};
+use crate::stubs::stub_interfaces::{RsAttributeOwnerStub, is_shadowable_builtin_attribute};
 use crate::utils::evaluation::CfgEvaluator;
 
 /// Tells whether some item (an `RsAttrProcMacroOwner`) is a procedural macro call or not.
@@ -378,7 +388,7 @@ fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
     let mut derive = None;
     if let Some(position) = meta_items
         .iter()
-        .position(|meta| meta.name(db).as_deref() == Some("derive"))
+        .position(|meta| meta.attribute_name(db).as_deref() == Some("derive"))
     {
         if owner.can_own_derive_attrs()
             && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_derive_enabled())
@@ -392,12 +402,29 @@ fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
         }
         meta_items.truncate(position);
     }
-    for (index, meta) in meta_items.into_iter().enumerate() {
-        if RsProcMacroPsiUtil::can_be_proc_macro_attribute_call_without_context_check(
-            db,
-            &meta,
-            custom_attributes,
-        ) && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_attr_enabled())
+    let custom_attrs: Vec<bool> = meta_items
+        .iter()
+        .map(|meta| {
+            RsProcMacroPsiUtil::can_be_proc_macro_attribute_call_without_context_check(
+                db,
+                meta,
+                custom_attributes,
+            )
+        })
+        .collect();
+    // Stubs keep the text of an item only if it has custom attributes, so a shadowed built-in
+    // attribute (`#[test]` from the `macro_use` prelude) is expanded only together with them
+    // (`#[test] #[helper]`, where the helper is consumed by the expansion); alone, the item is
+    // kept as it is.
+    let expand_shadowed_builtins = custom_attrs.contains(&true);
+    for (index, (meta, is_custom)) in meta_items.into_iter().zip(custom_attrs).enumerate() {
+        let is_attr_macro = is_custom
+            || expand_shadowed_builtins
+                && meta.name(db).is_some_and(|name| {
+                    is_builtin_attribute_shadowed_by_macro_use(db, crate_, &name)
+                });
+        if is_attr_macro
+            && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_attr_enabled())
         {
             result.push(ProcMacroAttribute::Attr { attr: meta, index });
         }
@@ -446,11 +473,82 @@ fn custom_derive_meta_items<T: RsMetaItemPsiOrStub>(
 ) -> Vec<T> {
     meta_items
         .iter()
-        .filter(|meta| meta.name(db).as_deref() == Some("derive"))
+        .filter(|meta| meta.attribute_name(db).as_deref() == Some("derive"))
         .flat_map(|meta| meta.meta_item_args_list(db))
         .filter(|derive| {
             std_derives_shadowed
                 || RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, derive)
         })
+        .collect()
+}
+
+const MACRO_USE_EXTERN_CRATES_KEY: CacheNs = CacheNs::new("rover.psi.MacroUseExternCrates");
+
+/// Whether the built-in attribute macro `name` (`test`, `bench`, ...) is shadowed in `crate_` by
+/// an attribute procedural macro of the `macro_use` prelude, which a `#[macro_use] extern crate`
+/// brings from a dependency. The `macro_use` prelude takes precedence over the std prelude.
+pub fn is_builtin_attribute_shadowed_by_macro_use(
+    db: &RoverDb,
+    crate_: &dyn Crate,
+    name: &str,
+) -> bool {
+    if !is_shadowable_builtin_attribute(name) {
+        return false;
+    }
+    macro_use_extern_crates(db, crate_)
+        .iter()
+        .any(|&dependency| {
+            db.def_map_service()
+                .get_def_map_holder(dependency)
+                .def_map()
+                .is_some_and(|def_map| exports_attribute_proc_macro(&def_map, name))
+        })
+}
+
+fn exports_attribute_proc_macro(def_map: &CrateDefMap, name: &str) -> bool {
+    let Some(def) = def_map.root.visible_items.read().get(name) else {
+        return false;
+    };
+    def.macros.iter().any(|macro_def| {
+        matches!(
+            def_map.get_macro_info(macro_def),
+            Some(MacroDefInfo::Proc(info)) if info.proc_macro_kind == RsProcMacroKind::Attribute
+        )
+    })
+}
+
+/// The dependencies of `crate_` imported by a `#[macro_use] extern crate` in its root module.
+fn macro_use_extern_crates(db: &RoverDb, crate_: &dyn Crate) -> Arc<[CratePersistentId]> {
+    let Some(key) = crate_cache_key(db, MACRO_USE_EXTERN_CRATES_KEY, crate_) else {
+        return do_macro_use_extern_crates(db, crate_).into();
+    };
+    let deps = if crate_.origin() == PackageOrigin::Workspace {
+        Deps::RUST_STRUCTURE
+    } else {
+        Deps::DEPS_STRUCTURE
+    };
+    db.cached(key, deps, || do_macro_use_extern_crates(db, crate_).into())
+}
+
+fn do_macro_use_extern_crates(db: &RoverDb, crate_: &dyn Crate) -> Vec<CratePersistentId> {
+    let Some(crate_) = crate_
+        .id()
+        .and_then(|id| db.crate_graph().find_crate_by_id(db, id))
+    else {
+        return Vec::new();
+    };
+    let Some(stub) = crate_.root_mod(db).and_then(|root| root.stub(db)) else {
+        return Vec::new();
+    };
+    let Some(root) = RsStubNode::root(stub.tree()) else {
+        return Vec::new();
+    };
+    root.children()
+        .filter(|item| {
+            item.kind() == SyntaxKind::EXTERN_CRATE_ITEM
+                && EXTERN_CRATE_HAS_MACRO_USE_PROP.get_by_stub(db, *item, Some(&crate_))
+                && item.is_enabled_by_cfg_self(db, &crate_)
+        })
+        .filter_map(|item| crate_.find_dependency(item.name()?)?.id())
         .collect()
 }

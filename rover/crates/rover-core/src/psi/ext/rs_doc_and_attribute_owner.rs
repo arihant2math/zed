@@ -1014,7 +1014,10 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
     pub fn derive_attributes(&self, db: &RoverDb) -> Vec<T> {
         self.meta_items
             .iter()
-            .filter(|meta| is_named(db, *meta, "derive") || is_named(db, *meta, "derive_const"))
+            .filter(|meta| {
+                meta.attribute_name(db)
+                    .is_some_and(|name| name == "derive" || name == "derive_const")
+            })
             .cloned()
             .collect()
     }

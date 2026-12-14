@@ -12,7 +12,10 @@ use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
-use crate::psi::builtin_attributes::RS_BUILTIN_TOOL_ATTRIBUTES;
+use crate::psi::builtin_attributes::{
+    RS_BUILTIN_TOOL_ATTRIBUTES, RS_PRELUDE_BUILTIN_ATTRIBUTE_MACROS,
+    prelude_builtin_attribute_macro,
+};
 
 pub trait RsNamedStub {
     fn name(&self) -> Option<&str>;
@@ -249,7 +252,7 @@ pub(crate) fn has_shadowed_std_derive(owner: &SyntaxNode, meta_items: &[SyntaxNo
     }
     let derived: Vec<SmolStr> = meta_items
         .iter()
-        .filter(|meta| meta_item_name(meta).as_deref() == Some("derive"))
+        .filter(|meta| meta_item_attribute_name(meta).as_deref() == Some("derive"))
         .flat_map(meta_item_args_list)
         .filter_map(|derive| meta_item_name(&derive))
         .filter(|name| is_std_derivable_trait(name))
@@ -328,18 +331,22 @@ pub fn extract_flags(
         let Some(path) = child_of_kind(&meta, PATH) else {
             continue;
         };
-        if has_token(&path, COLONCOLON) {
+        let is_qualified = has_token(&path, COLONCOLON);
+        let name = if is_qualified {
+            prelude_builtin_attribute_macro_of_path(&path).map(SmolStr::new_static)
+        } else {
+            path_reference_name(&path)
+        };
+        let Some(name) = name else {
             // `foo::bar` or `::foo`
             let base_path = base_path(&path);
-            if base_path != path
+            if is_qualified
+                && base_path != path
                 && path_reference_name(&base_path)
                     .is_none_or(|name| !RS_BUILTIN_TOOL_ATTRIBUTES.contains(&name.as_str()))
             {
                 has_custom_attrs = true;
             }
-            continue;
-        }
-        let Some(name) = path_reference_name(&path) else {
             continue;
         };
         match name.as_str() {
@@ -457,6 +464,13 @@ pub(crate) fn set(flags: &mut u32, mask: u32, value: bool) {
     }
 }
 
+/// Whether `name` is a built-in attribute macro of the std prelude that an attribute macro of
+/// the `macro_use` prelude can shadow. `derive` is excluded: its arguments are always
+/// processed as derives.
+pub fn is_shadowable_builtin_attribute(name: &str) -> bool {
+    name != "derive" && RS_PRELUDE_BUILTIN_ATTRIBUTE_MACROS.contains(&name)
+}
+
 /// The derivable std traits, the `isStd` entries of `KNOWN_DERIVABLE_TRAITS`.
 fn is_std_derivable_trait(name: &str) -> bool {
     matches!(
@@ -484,10 +498,12 @@ static RS_BUILTIN_ATTRIBUTES: LazyLock<FxHashSet<SmolStr>> = LazyLock::new(|| {
             "simd_test",
             "assert_instr",
             "derive",
+            "derive_const",
             "test",
             "bench",
             "test_case",
             "global_allocator",
+            "alloc_error_handler",
             "cfg_accessible",
         ]
         .map(SmolStr::new_static),
@@ -574,6 +590,31 @@ pub(crate) fn meta_item_name(meta: &SyntaxNode) -> Option<SmolStr> {
         return None;
     }
     path_reference_name(&path)
+}
+
+/// [`meta_item_name`], or the name of the built-in attribute macro if the path goes through a
+/// standard prelude (`::core::prelude::v1::derive`).
+pub(crate) fn meta_item_attribute_name(meta: &SyntaxNode) -> Option<SmolStr> {
+    let path = child_of_kind(meta, PATH)?;
+    if !has_token(&path, COLONCOLON) {
+        return path_reference_name(&path);
+    }
+    prelude_builtin_attribute_macro_of_path(&path).map(SmolStr::new_static)
+}
+
+/// The built-in attribute macro that `path` refers to through a standard prelude.
+fn prelude_builtin_attribute_macro_of_path(path: &SyntaxNode) -> Option<&'static str> {
+    let mut segments = Vec::new();
+    let mut segment = Some(path.clone());
+    while let Some(path) = segment {
+        if segments.len() == 4 {
+            return None;
+        }
+        segments.push(path_reference_name(&path)?);
+        segment = child_of_kind(&path, PATH);
+    }
+    segments.reverse();
+    prelude_builtin_attribute_macro(&segments)
 }
 
 /// `RsMetaItem.metaItemArgsList`

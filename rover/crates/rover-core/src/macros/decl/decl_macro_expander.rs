@@ -237,7 +237,7 @@ const USELESS_PARENS_EXPRS: TokenSet = token_set_of(&[
 pub struct DeclMacroExpander;
 
 impl DeclMacroExpander {
-    pub const EXPANDER_VERSION: i32 = 21;
+    pub const EXPANDER_VERSION: i32 = 22;
 
     pub fn new() -> DeclMacroExpander {
         DeclMacroExpander
@@ -956,7 +956,14 @@ impl MacroPattern {
         check_canceled_current();
         let mut map = FxHashMap::default();
 
-        for node in &self.pattern {
+        let mut index = 0;
+        while let Some(node) = self.pattern.get(index) {
+            index += 1;
+            if let Some(kind) = anonymous_binding_fragment(&self.pattern[index - 1..]) {
+                match_fragment(macro_call_body, edition, "_", kind)?;
+                index += 3;
+                continue;
+            }
             match (SyntaxKind::from_raw(node.kind()), node) {
                 (Some(MACRO_BINDING), SyntaxElement::Node(node)) => {
                     let binding = RsMacroBinding::cast(node.clone());
@@ -975,35 +982,8 @@ impl MacroPattern {
                     let Some(kind) = FragmentKind::from_string(fragment_specifier.text()) else {
                         return err(MacroMatchingError::pattern_syntax, macro_call_body);
                     };
-
-                    let last_offset = macro_call_body.current_offset();
-                    let parsed = kind.parse_in_edition(macro_call_body, edition);
-                    if !parsed
-                        || (last_offset == macro_call_body.current_offset()
-                            && kind != FragmentKind::Vis)
-                    {
-                        MacroExpansionMarks::FAIL_MATCH_PATTERN_BY_BINDING_TYPE.hit();
-                        return err(
-                            |offset| MacroMatchingError::fragment_is_not_parsed(offset, name, kind),
-                            macro_call_body,
-                        );
-                    }
-                    let start = usize::from(last_offset);
-                    let end = usize::from(macro_call_body.current_offset());
-                    let text = macro_call_body.original_text()[start..end].to_owned();
-                    let element_type = macro_call_body
-                        .latest_done_marker()
-                        .and_then(|marker| marker.token_type(macro_call_body))
-                        .and_then(SyntaxKind::from_raw);
-                    map.insert(
-                        SmolStr::new(name),
-                        MetaVarValue::Fragment(MetaVarValueFragment {
-                            value: text,
-                            kind: Some(kind),
-                            element_type,
-                            offset_in_call_body: Some(last_offset.into()),
-                        }),
-                    );
+                    let fragment = match_fragment(macro_call_body, edition, &name, kind)?;
+                    map.insert(SmolStr::new(name), MetaVarValue::Fragment(fragment));
                 }
                 (Some(MACRO_BINDING_GROUP), SyntaxElement::Node(node)) => {
                     let Some(group) = RsMacroBindingGroup::cast(node.clone()) else {
@@ -1145,6 +1125,53 @@ impl MacroPattern {
             .unwrap_or_default();
         MacroPattern { pattern }
     }
+}
+
+/// Parses a fragment of kind `kind` for the binding `name` from the input.
+fn match_fragment(
+    macro_call_body: &mut PsiBuilder,
+    edition: Edition,
+    name: &str,
+    kind: FragmentKind,
+) -> Result<MetaVarValueFragment, MacroMatchingError> {
+    let last_offset = macro_call_body.current_offset();
+    let parsed = kind.parse_in_edition(macro_call_body, edition);
+    if !parsed || (last_offset == macro_call_body.current_offset() && kind != FragmentKind::Vis) {
+        MacroExpansionMarks::FAIL_MATCH_PATTERN_BY_BINDING_TYPE.hit();
+        return err(
+            |offset| MacroMatchingError::fragment_is_not_parsed(offset, name.to_owned(), kind),
+            macro_call_body,
+        );
+    }
+    let start = usize::from(last_offset);
+    let end = usize::from(macro_call_body.current_offset());
+    let element_type = macro_call_body
+        .latest_done_marker()
+        .and_then(|marker| marker.token_type(macro_call_body))
+        .and_then(SyntaxKind::from_raw);
+    Ok(MetaVarValueFragment {
+        value: macro_call_body.original_text()[start..end].to_owned(),
+        kind: Some(kind),
+        element_type,
+        offset_in_call_body: Some(last_offset.into()),
+    })
+}
+
+/// The fragment kind of the `$_:kind` binding at the start of `pattern`, which matches a fragment
+/// without binding it. `_` is not a metavariable identifier for the parser, so the binding is a
+/// sequence of plain tokens.
+fn anonymous_binding_fragment(pattern: &[SyntaxElement]) -> Option<FragmentKind> {
+    let [dollar, underscore, colon, fragment, ..] = pattern else {
+        return None;
+    };
+    if dollar.kind() != DOLLAR.raw()
+        || underscore.kind() != UNDERSCORE.raw()
+        || colon.kind() != COLON.raw()
+        || fragment.kind() != IDENTIFIER.raw()
+    {
+        return None;
+    }
+    FragmentKind::from_string(fragment.as_token()?.text())
 }
 
 fn err<T, E>(ctor: impl FnOnce(i32) -> E, macro_call_body: &mut PsiBuilder) -> Result<T, E> {

@@ -11,6 +11,7 @@ use rover_syntax::token_type::RS_COMMENTS;
 use smol_str::SmolStr;
 
 use crate::lang_core::rs_psi_pattern::RsPsiPattern;
+use crate::psi::builtin_attributes::prelude_builtin_attribute_macro;
 use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::{
     AnyRsAttr, AnyRsDocAndAttributeOwner, PsiElementPsiNodeExt, RsAttrExt, RsLitExprExt,
@@ -21,6 +22,10 @@ use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub, RsPathP
 pub trait RsMetaItemRsMetaItemPsiOrStubExt: RsMetaItemPsiOrStub {
     /// The identifier if the path of the meta item is a single identifier.
     fn name(&self, db: &RoverDb) -> Option<SmolStr>;
+
+    /// [`RsMetaItemRsMetaItemPsiOrStubExt::name`], or the name of the built-in attribute macro
+    /// if the path goes through a standard prelude (`::core::prelude::v1::derive`).
+    fn attribute_name(&self, db: &RoverDb) -> Option<SmolStr>;
 }
 
 impl<T: RsMetaItemPsiOrStub> RsMetaItemRsMetaItemPsiOrStubExt for T {
@@ -30,6 +35,24 @@ impl<T: RsMetaItemPsiOrStub> RsMetaItemRsMetaItemPsiOrStubExt for T {
             return None;
         }
         path.reference_name(db)
+    }
+
+    fn attribute_name(&self, db: &RoverDb) -> Option<SmolStr> {
+        let path = RsMetaItemPsiOrStub::path(self, db)?;
+        if !path.has_colon_colon(db) {
+            return path.reference_name(db);
+        }
+        let mut segments = Vec::new();
+        let mut segment = Some(path);
+        while let Some(path) = segment {
+            if segments.len() == 4 {
+                return None;
+            }
+            segments.push(path.reference_name(db)?);
+            segment = path.path(db);
+        }
+        segments.reverse();
+        prelude_builtin_attribute_macro(&segments).map(SmolStr::new_static)
     }
 }
 

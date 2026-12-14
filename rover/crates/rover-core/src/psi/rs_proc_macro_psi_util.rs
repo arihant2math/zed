@@ -13,13 +13,16 @@ use crate::psi::custom_attributes::CustomAttributes;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
     AnyRsAttr, AnyRsAttrProcMacroOwner, RsAttrExt, RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt,
-    RsMetaItemRsMetaItemPsiOrStubExt,
+    RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
 };
+use crate::psi::proc_macro_attribute::is_builtin_attribute_shadowed_by_macro_use;
 use crate::resolve::KNOWN_DERIVABLE_TRAITS;
 use crate::stubs::common::RsPathPsiOrStub;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsMetaItemPsiOrStub};
 use crate::stubs::stub_implementations::RsStubPayload;
-use crate::stubs::stub_interfaces::{has_shadowed_std_derive, traversed_raw_attributes};
+use crate::stubs::stub_interfaces::{
+    has_shadowed_std_derive, is_shadowable_builtin_attribute, traversed_raw_attributes,
+};
 
 pub struct RsProcMacroPsiUtil;
 
@@ -58,7 +61,7 @@ impl RsProcMacroPsiUtil {
                 return true;
             }
             if check_derives
-                && meta.name(db).as_deref() == Some("derive")
+                && meta.attribute_name(db).as_deref() == Some("derive")
                 && meta
                     .meta_item_args_list(db)
                     .iter()
@@ -143,16 +146,23 @@ impl RsProcMacroPsiUtil {
         if containing_attr.kind() != SyntaxKind::OUTER_ATTR {
             return false;
         }
-        let owner = containing_attr.owner(db);
-        if !owner.is_some_and(|owner| AnyRsAttrProcMacroOwner::can_cast(owner.raw_kind())) {
+        let Some(owner) = containing_attr
+            .owner(db)
+            .filter(|owner| AnyRsAttrProcMacroOwner::can_cast(owner.raw_kind()))
+        else {
             return false;
-        }
+        };
 
         RsProcMacroPsiUtil::can_be_proc_macro_attribute_call_without_context_check(
             db,
             meta_item,
             custom_attrs,
-        )
+        ) || meta_item.name(db).is_some_and(|name| {
+            is_shadowable_builtin_attribute(&name) && {
+                let crate_ = owner.containing_crate(db);
+                !crate_.is_fake() && is_builtin_attribute_shadowed_by_macro_use(db, &*crate_, &name)
+            }
+        })
     }
 
     pub fn can_be_proc_macro_attribute_call_without_context_check(
@@ -160,7 +170,7 @@ impl RsProcMacroPsiUtil {
         meta_item: &impl RsMetaItemPsiOrStub,
         custom_attrs: &CustomAttributes,
     ) -> bool {
-        match meta_item.name(db) {
+        match meta_item.attribute_name(db) {
             // A possible multi-segment path `#[foo::bar]`
             None => {
                 let Some(mut base) = meta_item.path(db) else {
@@ -262,7 +272,7 @@ pub(crate) fn is_derived_trait_meta_item(db: &RoverDb, meta_item: &PsiNode<RsMet
         return false;
     };
     derive
-        .name(db)
+        .attribute_name(db)
         .is_some_and(|name| name == "derive" || name == "derive_const")
         && root_meta_item_attr(db, &derive)
             .and_then(|attr| attr.owner(db))

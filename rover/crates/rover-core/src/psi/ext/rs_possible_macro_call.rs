@@ -764,7 +764,7 @@ pub fn do_prepare_custom_derive_macro_call_body(
             AttrHolderChild::Doc => docs.push(AttrOrDoc::Doc(child)),
             AttrHolderChild::Attr(meta) => {
                 for meta in evaluator.expand_cfg_attrs(db, meta.into_iter().collect()) {
-                    match meta.name(db).as_deref() {
+                    match meta.attribute_name(db).as_deref() {
                         Some("cfg" | "derive") => {}
                         Some("doc") => docs.push(AttrOrDoc::Attr(meta)),
                         _ => attrs.push(meta),
@@ -927,7 +927,7 @@ pub fn do_prepare_attribute_proc_macro_call_body(
             AttrHolderChild::Attr(meta) => {
                 for meta in evaluator.expand_cfg_attrs(db, meta.into_iter().collect()) {
                     if attr_counter != attr_index {
-                        let name = meta.name(db);
+                        let name = meta.attribute_name(db);
                         if name.as_deref() == Some("cfg") {
                         } else if attr_counter < attr_index
                             && name
