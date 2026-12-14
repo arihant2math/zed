@@ -8,6 +8,7 @@ use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
 use rover_db::cache::Deps;
 use rover_db::index::SourceRootKind;
+use rover_db::relocate::{Relocate, TreeRelocation};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsImplItem, RsTraitItem, RsTraitRef};
 use rover_syntax::ptr::NodeKey;
@@ -140,6 +141,38 @@ impl RsCachedImplItem {
             }
             Arc::new(members)
         }))
+    }
+
+    /// Whether the item, including what it computed so far, refers to no node `relocation`
+    /// drops, see [`TreeRelocation::dropping`].
+    pub fn survives(&self, relocation: &TreeRelocation) -> bool {
+        self.impl_.relocate(relocation).is_some()
+            && self.trait_ref.relocate(relocation).is_some()
+            && self
+                .implemented_trait
+                .get()
+                .is_none_or(|it| it.relocate(relocation).is_some())
+            && self.type_and_generics.get().is_none_or(|it| {
+                it.as_ref().is_none_or(|(type_, generics, const_generics)| {
+                    type_.relocate(relocation).is_some()
+                        && generics.relocate(relocation).is_some()
+                        && const_generics.relocate(relocation).is_some()
+                })
+            })
+            && self.impl_and_trait_expanded_members.get().is_none_or(|it| {
+                it.values()
+                    .all(|members| members.relocate(relocation).is_some())
+            })
+    }
+
+    /// Whether the impl only belongs to crates outside the workspace, so that it only refers
+    /// to nodes of dependencies.
+    pub fn is_in_dependencies(&self) -> bool {
+        !self.containing_crates.is_empty()
+            && self
+                .containing_crates
+                .iter()
+                .all(|it| it.origin() != PackageOrigin::Workspace)
     }
 
     pub fn explicit_impl(self: &Arc<RsCachedImplItem>) -> TraitImplSource {

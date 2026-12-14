@@ -98,6 +98,23 @@ impl TreeRelocation {
         }
     }
 
+    /// The relocation that drops the nodes of the tree of `root`, whatever version of the
+    /// tree they belong to, and those of the macro expansions of its macro calls, and keeps
+    /// the nodes of other files: values that refer to a node of the file fail to relocate.
+    pub fn dropping(root: SyntaxNode) -> TreeRelocation {
+        let end = root.text_range().end();
+        TreeRelocation {
+            tree_id: root.tree_id(),
+            old_root: root.clone(),
+            new_root: root,
+            kind: RelocationKind::Edit {
+                changed: TextRange::empty(end),
+                inserted: TextSize::ZERO,
+            },
+            invalidated: vec![TextRange::new(TextSize::ZERO, TextSize::from(u32::MAX))],
+        }
+    }
+
     /// Makes the nodes inside `scopes`, ranges of the old text, unrelocatable: values cached
     /// for them or referring to them are dropped. A change of a local item invalidates the
     /// body of the function containing it this way, since the item is visible in the whole
@@ -401,5 +418,29 @@ where
         self.iter()
             .map(|(key, value)| Some((key.relocate(relocation)?, value.relocate(relocation)?)))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_syntax::parser::parse_file;
+
+    use super::*;
+
+    #[test]
+    fn dropping_relocations_drop_the_nodes_of_every_version_of_their_file() {
+        let old = parse_file("fn a() {}\nfn b() {}\n", FileId(1)).syntax_node();
+        let new = parse_file("fn a() { 1 }\nfn b() {}\n", FileId(1)).syntax_node();
+        let other = parse_file("fn c() {}\n", FileId(2)).syntax_node();
+        let relocation = TreeRelocation::dropping(new.clone());
+        for root in [&old, &new] {
+            for item in root.children() {
+                assert!(item.relocate(&relocation).is_none());
+                assert!(item.node_key().relocate(&relocation).is_none());
+            }
+        }
+        let item = other.first_child().unwrap();
+        assert!(item.relocate(&relocation).as_ref() == Some(&item));
+        assert_eq!(item.node_key().relocate(&relocation), Some(item.node_key()));
     }
 }

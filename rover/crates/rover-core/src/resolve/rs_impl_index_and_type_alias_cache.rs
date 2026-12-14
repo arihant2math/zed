@@ -2,13 +2,17 @@
 
 use std::hash::Hash;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use dashmap::DashMap;
+use dashmap::mapref::entry::Entry;
 use parking_lot::Mutex;
+use rover_base::ids::FileId;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::events::{RustPsiChanged, RustStructureChanged};
+use rover_db::relocate::TreeRelocation;
 use rover_db::{RoverDb, drop_in_background};
-use rustc_hash::{FxBuildHasher, FxHashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::psi::ext::RsImplItemExt;
@@ -21,22 +25,50 @@ type SharedMap<K, T> = Arc<DashMap<K, T, FxBuildHasher>>;
 
 type FingerprintMap<T> = SharedMap<TyFingerprint, T>;
 
+type Impls = Arc<[Arc<RsCachedImplItem>]>;
+
 /// Impls by the timestamp of the [`CrateDefMap`](crate::resolve2::CrateDefMap) they are
 /// looked up in and the fingerprint of their self types.
-type DefMapImplsMap =
-    Arc<DashMap<(i64, TyFingerprint), Arc<[Arc<RsCachedImplItem>]>, FxBuildHasher>>;
+type DefMapImplsMap = SharedMap<(i64, TyFingerprint), CheckedImpls>;
 
 /// Impls by the timestamps of the [`CrateDefMap`](crate::resolve2::CrateDefMap)s they are
 /// looked up in and the fingerprint of their self types.
-type DependenciesImplsMap =
-    Arc<DashMap<(Arc<[i64]>, TyFingerprint), Arc<[Arc<RsCachedImplItem>]>, FxBuildHasher>>;
+type DefMapsImplsMap = SharedMap<(Arc<[i64]>, TyFingerprint), CheckedImpls>;
+
+/// The most workspace files whose nodes moved, and the most moves, since the impls of
+/// workspace crates were last dropped that the cached impls are checked against. Beyond them
+/// the impls are dropped, so that impls nobody looks up any more don't keep old versions of
+/// edited files alive for long.
+const MAX_MOVED_FILES: usize = 16;
+const MAX_MOVES: u64 = 256;
+
+/// Cached impls and the generation of node moves (see
+/// [`RsImplIndexAndTypeAliasCache::moves_generation`]) they are known to refer to no moved
+/// nodes at.
+#[derive(Debug, Clone)]
+struct CheckedImpls {
+    impls: Impls,
+    generation: u64,
+}
+
+/// The workspace files whose nodes moved since the impls of workspace crates were last
+/// dropped. Impls that refer to no node of these files and of their macro expansions stay
+/// valid; the others are computed again when they are looked up.
+#[derive(Debug, Default)]
+struct NodeMoves {
+    /// The generation of the last move of the nodes of every file.
+    files: FxHashMap<FileId, u64>,
+    /// The generation the impls of workspace crates were last dropped at.
+    dropped_at: u64,
+}
 
 /// Project-wide caches of the impls recorded in
 /// [`CrateDefMap`](crate::resolve2::CrateDefMap)s and of
 /// [`RsAliasIndex`](crate::resolve::indexes::RsAliasIndex) lookups. The caches are dropped on
-/// every Rust structure change, and the impls, which refer to nodes, whenever nodes move.
-/// The impls of the def maps of dependencies are kept when only workspace files change:
-/// they never refer to nodes of the workspace.
+/// every Rust structure change. The impls of the def maps of dependencies are kept when only
+/// workspace files change: they never refer to nodes of the workspace. The impls refer to
+/// nodes, so those that refer to nodes of a file whose nodes moved are computed again, see
+/// [`NodeMoves`].
 #[derive(Debug, Default)]
 pub struct RsImplIndexAndTypeAliasCache {
     /// The impls recorded in a single def map.
@@ -44,12 +76,16 @@ pub struct RsImplIndexAndTypeAliasCache {
     /// The impls visible from the crate of a def map: those of the def map itself and of the
     /// def maps of its dependencies.
     crate_impls_cache: ImplsCaches,
-    /// The impls of the dependencies of a crate, by the timestamps of their def maps. Crates
-    /// with the same dependencies share them, like the doctests of a crate, each of which has
-    /// a def map of its own.
-    dependencies_impls_cache: Mutex<Option<DependenciesImplsMap>>,
+    /// The impls of runs of consecutive def maps of the dependencies of a crate that are not
+    /// workspace crates, by the timestamps of the def maps. Crates with the same dependencies
+    /// share them, like the doctests of a crate, each of which has a def map of its own, and
+    /// changes of workspace files leave them valid.
+    library_runs_impls_cache: Mutex<Option<DefMapsImplsMap>>,
     type_alias_shallow_index_cache: Mutex<Option<FingerprintMap<Arc<[SmolStr]>>>>,
     type_alias_transitive_index_cache: Mutex<Option<FingerprintMap<Arc<[SmolStr]>>>>,
+    node_moves: Mutex<NodeMoves>,
+    /// Bumped by every change that moves nodes of a workspace file, read on every lookup.
+    moves_generation: AtomicU64,
 }
 
 impl RsImplIndexAndTypeAliasCache {
@@ -70,7 +106,7 @@ impl RsImplIndexAndTypeAliasCache {
                 if event.moves_nodes
                     && let Some(cache) = cache.upgrade()
                 {
-                    cache.invalidate_impls(event.in_workspace);
+                    cache.nodes_moved(event.file, event.in_workspace);
                 }
             }
         });
@@ -94,8 +130,94 @@ impl RsImplIndexAndTypeAliasCache {
     fn invalidate_impls(&self, in_workspace: bool) {
         self.def_map_impls_cache.invalidate(in_workspace);
         self.crate_impls_cache.invalidate(in_workspace);
-        // The dependencies of a crate may include workspace crates
-        drop_in_background(self.dependencies_impls_cache.lock().take());
+        if !in_workspace {
+            drop_in_background(self.library_runs_impls_cache.lock().take());
+        }
+        let mut moves = self.node_moves.lock();
+        moves.files.clear();
+        moves.dropped_at = self.moves_generation.load(Ordering::Acquire);
+    }
+
+    /// Records that nodes of `file` moved, see [`NodeMoves`]. Impls of dependencies only
+    /// refer to nodes of dependencies, so a move in a dependency drops all impls.
+    fn nodes_moved(&self, file: FileId, in_workspace: bool) {
+        let mut moves = self.node_moves.lock();
+        let generation = self.moves_generation.load(Ordering::Acquire);
+        if !in_workspace
+            || generation - moves.dropped_at >= MAX_MOVES
+            || moves.files.len() >= MAX_MOVED_FILES && !moves.files.contains_key(&file)
+        {
+            drop(moves);
+            self.invalidate_impls(in_workspace);
+            return;
+        }
+        moves.files.insert(file, generation + 1);
+        self.moves_generation
+            .store(generation + 1, Ordering::Release);
+    }
+
+    /// Whether `cached` refers to no node of the files whose nodes moved after it was
+    /// checked last.
+    fn survives_moves(&self, db: &RoverDb, cached: &CheckedImpls) -> bool {
+        let moved: Vec<FileId> = self
+            .node_moves
+            .lock()
+            .files
+            .iter()
+            .filter(|&(_, &generation)| generation > cached.generation)
+            .map(|(&file, _)| file)
+            .collect();
+        moved.into_iter().all(|file| {
+            db.rust_syntax(file).is_some_and(|root| {
+                let relocation = TreeRelocation::dropping(root);
+                cached
+                    .impls
+                    .iter()
+                    .all(|it| it.is_in_dependencies() || it.survives(&relocation))
+            })
+        })
+    }
+
+    /// Looks the impls `key` up in `map`, computing and storing them if they are missing or
+    /// refer to moved nodes. Only impls that may include impls of workspace crates
+    /// (`in_workspace`) are checked for moved nodes.
+    fn get_or_compute_impls<K: Eq + Hash + Clone>(
+        &self,
+        db: &RoverDb,
+        map: &DashMap<K, CheckedImpls, FxBuildHasher>,
+        key: &K,
+        in_workspace: bool,
+        compute: impl FnOnce() -> Impls,
+    ) -> Impls {
+        let generation = self.moves_generation.load(Ordering::Acquire);
+        let cached = map.get(key).map(|it| it.clone());
+        if let Some(cached) = cached {
+            if cached.generation == generation || !in_workspace {
+                return cached.impls;
+            }
+            if self.survives_moves(db, &cached) {
+                map.insert(
+                    key.clone(),
+                    CheckedImpls {
+                        impls: cached.impls.clone(),
+                        generation,
+                    },
+                );
+                return cached.impls;
+            }
+        }
+        let impls = compute();
+        let checked = CheckedImpls { impls, generation };
+        match map.entry(key.clone()) {
+            Entry::Occupied(entry) if entry.get().generation == generation => {
+                entry.get().impls.clone()
+            }
+            Entry::Occupied(mut entry) => {
+                entry.insert(checked.clone());
+                checked.impls
+            }
+            Entry::Vacant(entry) => entry.insert(checked).impls.clone(),
+        }
     }
 
     fn type_alias_shallow_index_cache(&self) -> FingerprintMap<Arc<[SmolStr]>> {
@@ -116,43 +238,47 @@ impl RsImplIndexAndTypeAliasCache {
         db: &RoverDb,
         def_maps: &[ImplsDefMap],
         tyf: &TyFingerprint,
-    ) -> Arc<[Arc<RsCachedImplItem>]> {
+    ) -> Impls {
         let Some((own, dependencies)) = def_maps.split_first() else {
             return Arc::new([]);
         };
         let map = self.crate_impls_cache.map_for(own);
-        get_or_compute(&map, &(own.def_map.timestamp, tyf.clone()), || {
-            let own_impls = self.find_potential_impls_in_def_map(db, own, tyf);
-            let dependency_impls = self.find_potential_impls_in_dependencies(db, dependencies, tyf);
-            own_impls
-                .iter()
-                .chain(dependency_impls.iter())
-                .cloned()
-                .collect()
+        let key = (own.def_map.timestamp, tyf.clone());
+        self.get_or_compute_impls(db, &map, &key, is_workspace(own), || {
+            let mut impls = self.find_potential_impls_in_def_map(db, own, tyf).to_vec();
+            let workspace = get_or_create_map(&self.def_map_impls_cache.workspace);
+            for run in dependencies.chunk_by(|a, b| is_workspace(a) == is_workspace(b)) {
+                if is_workspace(&run[0]) {
+                    for def_map in run {
+                        let found =
+                            self.find_potential_impls_in_def_map_of(db, &workspace, def_map, tyf);
+                        impls.extend(found.iter().cloned());
+                    }
+                } else {
+                    let found = self.find_potential_impls_in_library_run(db, run, tyf);
+                    impls.extend(found.iter().cloned());
+                }
+            }
+            impls.into()
         })
     }
 
-    /// The impls for types with the fingerprint `tyf` in `def_maps`, in this order.
-    fn find_potential_impls_in_dependencies(
+    /// The impls for types with the fingerprint `tyf` in `def_maps`, in this order, where
+    /// none of `def_maps` belongs to a workspace crate.
+    fn find_potential_impls_in_library_run(
         &self,
         db: &RoverDb,
         def_maps: &[ImplsDefMap],
         tyf: &TyFingerprint,
-    ) -> Arc<[Arc<RsCachedImplItem>]> {
+    ) -> Impls {
         let timestamps: Arc<[i64]> = def_maps.iter().map(|it| it.def_map.timestamp).collect();
-        let map = get_or_create_map(&self.dependencies_impls_cache);
-        get_or_compute(&map, &(timestamps, tyf.clone()), || {
-            let workspace = get_or_create_map(&self.def_map_impls_cache.workspace);
+        let map = get_or_create_map(&self.library_runs_impls_cache);
+        self.get_or_compute_impls(db, &map, &(timestamps, tyf.clone()), false, || {
             let dependencies = get_or_create_map(&self.def_map_impls_cache.dependencies);
             def_maps
                 .iter()
                 .flat_map(|def_map| {
-                    let map = if is_workspace(def_map) {
-                        &workspace
-                    } else {
-                        &dependencies
-                    };
-                    self.find_potential_impls_in_def_map_of(db, map, def_map, tyf)
+                    self.find_potential_impls_in_def_map_of(db, &dependencies, def_map, tyf)
                         .to_vec()
                 })
                 .collect()
@@ -164,7 +290,7 @@ impl RsImplIndexAndTypeAliasCache {
         db: &RoverDb,
         def_map: &ImplsDefMap,
         tyf: &TyFingerprint,
-    ) -> Arc<[Arc<RsCachedImplItem>]> {
+    ) -> Impls {
         let map = self.def_map_impls_cache.map_for(def_map);
         self.find_potential_impls_in_def_map_of(db, &map, def_map, tyf)
     }
@@ -177,8 +303,9 @@ impl RsImplIndexAndTypeAliasCache {
         map: &DefMapImplsMap,
         def_map: &ImplsDefMap,
         tyf: &TyFingerprint,
-    ) -> Arc<[Arc<RsCachedImplItem>]> {
-        get_or_compute(map, &(def_map.def_map.timestamp, tyf.clone()), || {
+    ) -> Impls {
+        let key = (def_map.def_map.timestamp, tyf.clone());
+        self.get_or_compute_impls(db, map, &key, is_workspace(def_map), || {
             def_map
                 .find_impls(db, tyf)
                 .iter()
