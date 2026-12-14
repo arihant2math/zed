@@ -2304,3 +2304,290 @@ fn flycheck_unused_imports_keep_their_fixes_and_imports() {
         .collect();
     assert_eq!(titles, ["External Linter: remove the whole `use` item"]);
 }
+
+/// A Cargo project in a temporary directory loaded by the real engine, with `toolchain_path` as
+/// the toolchain if given.
+#[cfg(unix)]
+struct LoadedProject {
+    client: TestClient,
+    root: std::path::PathBuf,
+    version: i32,
+}
+
+#[cfg(unix)]
+impl LoadedProject {
+    fn start(root: &std::path::Path, toolchain_path: Option<&std::path::Path>) -> LoadedProject {
+        let root = root.canonicalize().unwrap();
+        let mut client = TestClient::start_with_timeout(
+            Arc::new(crate::engine::RoverEngine::new()),
+            Duration::from_secs(900),
+        );
+        let options = match toolchain_path {
+            Some(path) => json!({ "toolchainPath": path }),
+            None => json!({}),
+        };
+        client.result(
+            "initialize",
+            json!({
+                "processId": null,
+                "rootUri": lsp::Url::from_directory_path(&root).unwrap(),
+                "initializationOptions": options,
+                "capabilities": {
+                    "textDocument": { "definition": { "linkSupport": true } },
+                    "experimental": { "serverStatusNotification": true }
+                }
+            }),
+        );
+        client.notify("initialized", json!({}));
+        LoadedProject {
+            client,
+            root,
+            version: 0,
+        }
+    }
+
+    /// The status reporting that the projects are loaded.
+    fn loaded_status(&mut self) -> Value {
+        loop {
+            let status = self.client.notification("experimental/serverStatus");
+            if status["quiescent"] == true {
+                return status;
+            }
+        }
+    }
+
+    fn open(&mut self, relative: &str) -> (String, String) {
+        let path = self.root.join(relative);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let uri = lsp::Url::from_file_path(&path).unwrap().to_string();
+        self.version += 1;
+        self.client.notify(
+            "textDocument/didOpen",
+            json!({
+                "textDocument": {
+                    "uri": uri, "languageId": "rust", "version": self.version, "text": text
+                }
+            }),
+        );
+        (uri, text)
+    }
+
+    /// The URI of the definition of `needle` in `text`.
+    fn definition(&mut self, uri: &str, text: &str, needle: &str) -> String {
+        let params = super::engine::at(uri, text, needle, 0);
+        let definition = loop {
+            let response = self
+                .client
+                .request("textDocument/definition", params.clone());
+            match response.error {
+                Some(error) if error.code == error_code::CONTENT_MODIFIED => continue,
+                Some(error) => panic!("`textDocument/definition` failed: {error:?}"),
+                None => break response.result.unwrap_or(Value::Null),
+            }
+        };
+        let target = &definition[0];
+        target["targetUri"]
+            .as_str()
+            .or_else(|| target["uri"].as_str())
+            .unwrap_or_else(|| panic!("no definition of `{needle}`: {definition}"))
+            .to_owned()
+    }
+
+    /// The banners of the next `rover/bannerState` with any.
+    fn banners(&mut self) -> Vec<Banner> {
+        loop {
+            let params = self.client.notification("rover/bannerState");
+            let banners: Vec<Banner> = serde_json::from_value(params["banners"].clone()).unwrap();
+            if !banners.is_empty() {
+                return banners;
+            }
+        }
+    }
+
+    fn shutdown(mut self) {
+        let _ = self.client.request("shutdown", Value::Null);
+        self.client.notify("exit", Value::Null);
+    }
+}
+
+#[cfg(unix)]
+fn write_files(root: &std::path::Path, files: &[(&str, &str)]) {
+    for (relative, text) in files {
+        let path = root.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+/// The sysroot of the toolchain running the tests, if it has the standard library sources.
+#[cfg(unix)]
+fn sysroot_with_sources() -> Option<std::path::PathBuf> {
+    let output = std::process::Command::new("rustc")
+        .args(["--print", "sysroot"])
+        .current_dir(std::env::temp_dir())
+        .output()
+        .ok()?;
+    let sysroot = std::path::PathBuf::from(String::from_utf8(output.stdout).ok()?.trim());
+    sysroot
+        .join("lib/rustlib/src/rust/library/core")
+        .is_dir()
+        .then_some(sysroot)
+}
+
+#[cfg(unix)]
+#[test]
+fn failing_cargo_metadata_is_reported_and_the_workspace_members_are_analyzed() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Some(sysroot) = sysroot_with_sources() else {
+        eprintln!("SKIP: no toolchain with the standard library sources");
+        return;
+    };
+    let directory = TempDir::new("rover-lsp-metadata-failure");
+    // A `cargo` failing to resolve the dependencies, like Cargo with a renamed path dependency.
+    let bin = directory.0.join("bin");
+    let real = |tool: &str| sysroot.join("bin").join(tool);
+    let tools = [
+        (
+            "cargo",
+            format!(
+                "#!/bin/sh\n\
+                 if [ \"$1\" = metadata ]; then\n\
+                   case \" $* \" in\n\
+                     *\" --no-deps \"*) ;;\n\
+                     *) echo 'error: no matching package named `util-old` found' >&2; exit 101 ;;\n\
+                   esac\n\
+                 fi\n\
+                 RUSTC='{}' exec '{}' \"$@\"\n",
+                real("rustc").display(),
+                real("cargo").display()
+            ),
+        ),
+        (
+            "rustc",
+            format!("#!/bin/sh\nexec '{}' \"$@\"\n", real("rustc").display()),
+        ),
+    ];
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, script) in &tools {
+        let path = bin.join(name);
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let project = directory.0.join("project");
+    write_files(
+        &project,
+        &[
+            (
+                "Cargo.toml",
+                "[workspace]\nmembers = [\"util\"]\n\n[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nutil = { path = \"util\" }\n",
+            ),
+            (
+                "src/lib.rs",
+                "pub fn app() -> Option<u32> {\n    Some(util::util())\n}\n",
+            ),
+            (
+                "util/Cargo.toml",
+                "[package]\nname = \"util\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            ("util/src/lib.rs", "pub fn util() -> u32 {\n    1\n}\n"),
+        ],
+    );
+
+    let mut session = LoadedProject::start(&project, Some(&bin));
+    let status = session.loaded_status();
+    let message = status["message"].as_str().unwrap().to_owned();
+    assert_eq!(status["health"], "warning", "{status}");
+    assert!(
+        message.contains(
+            "app failed: Failed to run Cargo: no matching package named `util-old` found \
+             (analyzing the workspace members without their dependencies)"
+        ),
+        "{message}"
+    );
+
+    let (uri, text) = session.open("src/lib.rs");
+    assert!(
+        session
+            .definition(&uri, &text, "Some")
+            .contains("core/src/option.rs")
+    );
+    assert!(
+        session
+            .definition(&uri, &text, "util()")
+            .ends_with("util/src/lib.rs")
+    );
+    let banners = session.banners();
+    assert_eq!(banners.len(), 1, "{banners:?}");
+    assert_eq!(banners[0].kind, BannerKind::NoCargoProjects);
+    assert_eq!(banners[0].uri.as_ref().map(ToString::to_string), Some(uri));
+    assert!(
+        banners[0].message.starts_with(
+            "Cargo project `app` failed to load: Failed to run Cargo: no matching package"
+        ),
+        "{}",
+        banners[0].message
+    );
+    session.shutdown();
+}
+
+/// Rustup proxies with a `rust-toolchain.toml` pinning a toolchain that isn't installed.
+#[cfg(unix)]
+#[test]
+fn missing_pinned_toolchain_is_reported_and_the_default_toolchain_is_used() {
+    let has_rustup = rover_cargo::toolchain::suggest()
+        .is_some_and(|toolchain| toolchain.has_executable("rustup"));
+    let source = std::env::var("RUSTUP_TOOLCHAIN_SOURCE").ok();
+    let explicit = std::env::var("RUSTUP_TOOLCHAIN").is_ok_and(|it| !it.is_empty())
+        && source.is_none_or(|it| it == "env");
+    if !has_rustup || explicit || sysroot_with_sources().is_none() {
+        eprintln!("SKIP: needs rustup and no RUSTUP_TOOLCHAIN set by the user");
+        return;
+    }
+    let directory = TempDir::new("rover-lsp-missing-toolchain");
+    write_files(
+        &directory.0,
+        &[
+            (
+                "rust-toolchain.toml",
+                "[toolchain]\nchannel = \"rover-lsp-missing-toolchain\"\n",
+            ),
+            (
+                "Cargo.toml",
+                "[package]\nname = \"pinned\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            (
+                "src/lib.rs",
+                "pub fn pinned() -> Option<u32> {\n    Some(1)\n}\n",
+            ),
+        ],
+    );
+
+    let mut session = LoadedProject::start(&directory.0, None);
+    let status = session.loaded_status();
+    let message = status["message"].as_str().unwrap().to_owned();
+    assert_eq!(status["health"], "warning", "{status}");
+    assert!(
+        message.contains("pinned (1 member): Toolchain `rover-lsp-missing-toolchain` pinned by `")
+            && message.contains("is not installed, using the default toolchain `"),
+        "{message}"
+    );
+
+    let (uri, text) = session.open("src/lib.rs");
+    assert!(
+        session
+            .definition(&uri, &text, "Some")
+            .contains("core/src/option.rs")
+    );
+    let banners = session.banners();
+    assert_eq!(banners.len(), 1, "{banners:?}");
+    assert_eq!(banners[0].kind, BannerKind::NoRustToolchain);
+    assert!(
+        banners[0]
+            .message
+            .starts_with("Toolchain `rover-lsp-missing-toolchain` pinned by"),
+        "{}",
+        banners[0].message
+    );
+    session.shutdown();
+}

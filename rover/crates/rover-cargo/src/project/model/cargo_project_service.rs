@@ -128,6 +128,9 @@ pub struct CargoProject {
     pub(crate) workspace_status: UpdateStatus,
     pub(crate) stdlib_status: UpdateStatus,
     pub(crate) rustc_info_status: UpdateStatus,
+    /// Problems of the last sync that didn't make it fail, e.g. a pinned toolchain that isn't
+    /// installed.
+    pub(crate) sync_warnings: Vec<String>,
     pub(crate) proc_macro_expander_path: Option<Utf8PathBuf>,
     /// Overrides the directory of [`CargoProject::working_directory`], e.g. with an in-memory
     /// directory in tests.
@@ -149,6 +152,7 @@ impl CargoProject {
             workspace_status: UpdateStatus::NeedsUpdate,
             stdlib_status: UpdateStatus::NeedsUpdate,
             rustc_info_status: UpdateStatus::NeedsUpdate,
+            sync_warnings: Vec::new(),
             proc_macro_expander_path: None,
             root_dir: None,
             workspace: OnceLock::new(),
@@ -169,6 +173,7 @@ impl CargoProject {
             workspace_status: self.workspace_status.clone(),
             stdlib_status: self.stdlib_status.clone(),
             rustc_info_status: self.rustc_info_status.clone(),
+            sync_warnings: self.sync_warnings.clone(),
             proc_macro_expander_path: self.proc_macro_expander_path.clone(),
             root_dir: self.root_dir.clone(),
             workspace: OnceLock::new(),
@@ -268,6 +273,10 @@ impl CargoProject {
 
     pub fn rustc_info_status(&self) -> &UpdateStatus {
         &self.rustc_info_status
+    }
+
+    pub fn sync_warnings(&self) -> &[String] {
+        &self.sync_warnings
     }
 
     pub fn merged_status(&self) -> UpdateStatus {

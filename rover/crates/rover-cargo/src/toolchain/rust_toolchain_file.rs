@@ -6,8 +6,9 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::cargo::CargoConstants;
 use crate::util::{ToolchainUtilPathExt, expand_user_home};
 
+use super::rs_local_toolchain::explicit_rustup_toolchain;
 use super::tools::{Cargo, Rustc, Rustup};
-use super::{RsToolchainBase, get_toolchain};
+use super::{RsLocalToolchain, RsToolchainBase, get_toolchain};
 
 /// The toolchain a `rust-toolchain` or `rust-toolchain.toml` file pins for its directory.
 ///
@@ -107,10 +108,17 @@ impl RustToolchainFile {
 #[derive(Debug, Clone)]
 pub enum ProjectToolchain {
     /// The configured toolchain already honours the file: it has no file, or the configured
-    /// toolchain consists of rustup proxies.
+    /// toolchain consists of rustup proxies and the pinned toolchain is installed.
     Configured,
     /// The toolchain the file pins, found next to the configured one.
     Pinned(Arc<dyn RsToolchainBase>),
+    /// The file pins a toolchain that rustup doesn't have, so the configured rustup proxies
+    /// run its default toolchain `name` instead.
+    Default {
+        file: RustToolchainFile,
+        name: String,
+        toolchain: Arc<dyn RsToolchainBase>,
+    },
     /// The file pins a toolchain that isn't installed.
     Missing(RustToolchainFile),
 }
@@ -118,16 +126,32 @@ pub enum ProjectToolchain {
 /// The toolchain to sync the project in `project_directory` with. Rustup proxies pick the
 /// toolchain of a `rust-toolchain.toml` themselves, but a toolchain configured by its
 /// installation directory (e.g. `~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin`)
-/// would silently ignore the file.
+/// would silently ignore the file, and proxies fail (or download it) when it isn't installed.
 pub fn project_toolchain(
     configured: &Arc<dyn RsToolchainBase>,
     project_directory: &Utf8Path,
+) -> ProjectToolchain {
+    project_toolchain_with(
+        configured,
+        project_directory,
+        proxy_rustup_home().as_deref(),
+        explicit_rustup_toolchain().is_some(),
+    )
+}
+
+/// [`project_toolchain`] with `proxy_home`, the rustup home of rustup proxies, and whether the
+/// user set `RUSTUP_TOOLCHAIN`, which wins over toolchain files.
+fn project_toolchain_with(
+    configured: &Arc<dyn RsToolchainBase>,
+    project_directory: &Utf8Path,
+    proxy_home: Option<&Utf8Path>,
+    explicit_rustup_toolchain: bool,
 ) -> ProjectToolchain {
     let Some(file) = RustToolchainFile::find(project_directory) else {
         return ProjectToolchain::Configured;
     };
     if configured.has_executable(Rustup::NAME) {
-        return ProjectToolchain::Configured;
+        return proxy_toolchain(configured, file, proxy_home, explicit_rustup_toolchain);
     }
     let candidates = match &file.toolchain {
         PinnedToolchain::Path(path) => vec![path.join("bin"), path.clone()],
@@ -150,6 +174,59 @@ pub fn project_toolchain(
         Some(toolchain) => ProjectToolchain::Pinned(toolchain),
         None => ProjectToolchain::Missing(file),
     }
+}
+
+/// Rustup proxies run the toolchain of the file if it is installed in `home`, and the default
+/// toolchain of rustup otherwise, which the toolchain file doesn't name.
+fn proxy_toolchain(
+    configured: &Arc<dyn RsToolchainBase>,
+    file: RustToolchainFile,
+    home: Option<&Utf8Path>,
+    explicit_rustup_toolchain: bool,
+) -> ProjectToolchain {
+    if explicit_rustup_toolchain {
+        return ProjectToolchain::Configured;
+    }
+    let Some(home) = home.filter(|it| it.join("toolchains").is_dir()) else {
+        return ProjectToolchain::Configured;
+    };
+    let toolchains = home.join("toolchains");
+    let installed = match &file.toolchain {
+        PinnedToolchain::Path(path) => path.is_dir(),
+        PinnedToolchain::Channel(channel) => !toolchain_dirs(&toolchains, channel).is_empty(),
+    };
+    if installed {
+        return ProjectToolchain::Configured;
+    }
+    match default_rustup_toolchain(home) {
+        Some(name) if !toolchain_dirs(&toolchains, &name).is_empty() => ProjectToolchain::Default {
+            toolchain: Arc::new(RsLocalToolchain::with_rustup_toolchain(
+                configured.location(),
+                name.clone(),
+            )),
+            file,
+            name,
+        },
+        _ => ProjectToolchain::Missing(file),
+    }
+}
+
+/// The rustup home the proxies use: `RUSTUP_HOME`, by default `~/.rustup`.
+fn proxy_rustup_home() -> Option<Utf8PathBuf> {
+    match std::env::var("RUSTUP_HOME") {
+        Ok(home) if !home.is_empty() => Some(Utf8PathBuf::from(home)),
+        _ => Some(Utf8PathBuf::from(expand_user_home("~/.rustup"))),
+    }
+}
+
+/// `default_toolchain` of the `settings.toml` of the rustup home `home`.
+fn default_rustup_toolchain(home: &Utf8Path) -> Option<String> {
+    let settings: toml::Table = fs::read_to_string(home.join("settings.toml"))
+        .ok()?
+        .parse()
+        .ok()?;
+    let name = settings.get("default_toolchain")?.as_str()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 fn is_toolchain_bin(dir: &Utf8Path) -> bool {
@@ -386,8 +463,61 @@ mod fs_tests {
         let proxies = root.join("cargo/bin");
         create_tools(&proxies, &["cargo", "rustc", "rustup"]);
         let proxies = get_toolchain(&proxies).unwrap();
+        let home = root.join("rustup");
+        let resolve =
+            |explicit: bool| project_toolchain_with(&proxies, &project, Some(&home), explicit);
+        assert!(matches!(resolve(false), ProjectToolchain::Missing(_)));
+        assert!(matches!(resolve(true), ProjectToolchain::Configured));
+
+        fs::write(
+            home.join("settings.toml"),
+            format!("default_toolchain = \"stable-{triple}\"\n"),
+        )
+        .unwrap();
+        let ProjectToolchain::Default {
+            file,
+            name,
+            toolchain,
+        } = resolve(false)
+        else {
+            panic!("the proxies should run the default toolchain");
+        };
+        assert_eq!(file.presentable_toolchain(), "1.60.0");
+        assert_eq!(name, format!("stable-{triple}"));
+        assert_eq!(toolchain.location(), proxies.location());
+        let command = toolchain.patch_command_line(std::process::Command::new("cargo"), false);
+        assert!(
+            command
+                .get_envs()
+                .any(|(key, value)| key == "RUSTUP_TOOLCHAIN"
+                    && value == Some(std::ffi::OsStr::new(&name)))
+        );
+
+        for pinned in ["1.75.0", "stable", "ferrocene"] {
+            fs::write(
+                &toolchain_file,
+                format!("[toolchain]\nchannel = \"{pinned}\"\n"),
+            )
+            .unwrap();
+            assert!(
+                matches!(resolve(false), ProjectToolchain::Configured),
+                "{pinned}"
+            );
+        }
+        fs::write(&toolchain_file, "[toolchain]\npath = \"../missing\"\n").unwrap();
+        assert!(matches!(resolve(false), ProjectToolchain::Default { .. }));
+        fs::write(&toolchain_file, "[toolchain]\npath = \"../custom\"\n").unwrap();
+        assert!(matches!(resolve(false), ProjectToolchain::Configured));
+
+        fs::write(
+            home.join("settings.toml"),
+            "default_toolchain = \"nightly\"\n",
+        )
+        .unwrap();
+        fs::write(&toolchain_file, "[toolchain]\nchannel = \"1.60.0\"\n").unwrap();
+        assert!(matches!(resolve(false), ProjectToolchain::Missing(_)));
         assert!(matches!(
-            project_toolchain(&proxies, &project),
+            project_toolchain_with(&proxies, &project, Some(&root.join("no-rustup")), false),
             ProjectToolchain::Configured
         ));
     }

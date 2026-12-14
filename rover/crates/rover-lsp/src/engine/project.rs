@@ -71,6 +71,8 @@ pub struct ProjectSummary {
     pub members: usize,
     /// Why the project failed to load.
     pub error: Option<String>,
+    /// Problems of the last sync that didn't make it fail.
+    pub warnings: Vec<String>,
 }
 
 impl ProjectSummary {
@@ -100,6 +102,7 @@ impl ProjectSummary {
             target,
             members,
             error,
+            warnings: project.sync_warnings().to_vec(),
         }
     }
 }
@@ -108,14 +111,19 @@ impl std::fmt::Display for ProjectSummary {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.name)?;
         if let Some(error) = &self.error {
-            return write!(f, " failed: {error}");
+            write!(f, " failed: {error}")?;
+        } else {
+            write!(f, " (")?;
+            if let Some(target) = &self.target {
+                write!(f, "{target}, ")?;
+            }
+            let plural = if self.members == 1 { "" } else { "s" };
+            write!(f, "{} member{plural})", self.members)?;
         }
-        write!(f, " (")?;
-        if let Some(target) = &self.target {
-            write!(f, "{target}, ")?;
+        if !self.warnings.is_empty() {
+            write!(f, ": {}", self.warnings.join(" "))?;
         }
-        let plural = if self.members == 1 { "" } else { "s" };
-        write!(f, "{} member{plural})", self.members)
+        Ok(())
     }
 }
 

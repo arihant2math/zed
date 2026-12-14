@@ -384,6 +384,31 @@ impl Cargo {
         })
     }
 
+    /// The workspace members alone, from `cargo metadata --no-deps`, which doesn't resolve
+    /// dependencies and so works when [`Cargo::full_project_description`] fails because of
+    /// them, e.g. a path dependency whose package was renamed.
+    pub fn workspace_members_description(
+        &self,
+        context: &dyn CargoProjectContext,
+        owner: &CancellationToken,
+        project_directory: &Utf8Path,
+        build_targets: &[String],
+    ) -> Result<CargoWorkspaceData, CargoProjectDescriptionError> {
+        let mut raw_data = self.fetch_metadata_with_args(
+            context,
+            owner,
+            project_directory,
+            build_targets,
+            None,
+            &EnvironmentVariablesData::default(),
+            &["--no-deps"],
+            None,
+        )?;
+        raw_data.resolve_path_dependencies();
+        let (raw_data, _) = replace_paths_symlink_if_needed(raw_data, None, project_directory);
+        Ok(CargoMetadata::clean(&raw_data, None)?)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn fetch_metadata(
         &self,

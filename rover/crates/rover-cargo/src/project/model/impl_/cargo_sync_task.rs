@@ -293,6 +293,7 @@ impl CargoSyncTask {
             };
         }
 
+        let mut sync_warnings = Vec::new();
         let toolchain = match project_toolchain(toolchain, working_directory) {
             ProjectToolchain::Configured => toolchain.clone(),
             ProjectToolchain::Pinned(pinned) => {
@@ -303,19 +304,39 @@ impl CargoSyncTask {
                 );
                 pinned
             }
-            ProjectToolchain::Missing(file) => {
+            ProjectToolchain::Default {
+                file,
+                name,
+                toolchain,
+            } => {
+                let message = format!(
+                    "Toolchain `{}` pinned by `{}` is not installed, using the default toolchain `{name}` instead. Install it with `rustup toolchain install`.",
+                    file.presentable_toolchain(),
+                    file.file,
+                );
                 child_progress.message(
                     &RsBundle::message("build.event.title.pinned.toolchain.not.installed", &[]),
-                    &RsBundle::message(
-                        "build.event.message.pinned.toolchain.not.installed",
-                        &[
-                            &file.presentable_toolchain(),
-                            &file.file.as_str(),
-                            &toolchain.location().as_str(),
-                        ],
-                    ),
+                    &message,
                     MessageKind::Warning,
                 );
+                sync_warnings.push(message);
+                toolchain
+            }
+            ProjectToolchain::Missing(file) => {
+                let message = RsBundle::message(
+                    "build.event.message.pinned.toolchain.not.installed",
+                    &[
+                        &file.presentable_toolchain(),
+                        &file.file.as_str(),
+                        &toolchain.location().as_str(),
+                    ],
+                );
+                child_progress.message(
+                    &RsBundle::message("build.event.title.pinned.toolchain.not.installed", &[]),
+                    &message,
+                    MessageKind::Warning,
+                );
+                sync_warnings.push(message.replace('\n', " "));
                 toolchain.clone()
             }
         };
@@ -332,9 +353,21 @@ impl CargoSyncTask {
             TaskResult::Ok(rustc_info) => Some(rustc_info.clone()),
             TaskResult::Err { .. } => None,
         };
-        let mut project = cargo_project
-            .with_rustc_info(rustc_info_result)
-            .with_workspace(fetch_cargo_workspace(&context, rustc_info.as_ref()));
+        let project = cargo_project.with_rustc_info(rustc_info_result);
+        let mut project = match fetch_cargo_workspace(&context, rustc_info.as_ref()) {
+            TaskResult::Ok(FetchedWorkspace {
+                workspace,
+                failure: None,
+            }) => project.with_workspace(TaskResult::Ok(workspace)),
+            TaskResult::Ok(FetchedWorkspace {
+                workspace,
+                failure: Some((reason, message)),
+            }) => project.with_workspace_members_only(workspace, reason, Some(message)),
+            TaskResult::Err { reason, message } => {
+                project.with_workspace(TaskResult::Err { reason, message })
+            }
+        };
+        project.sync_warnings = sync_warnings;
         project.proc_macro_expander_path = self
             .service
             .find_proc_macro_expander_path(rustc_info.as_ref());
@@ -713,10 +746,17 @@ fn deduplicate_projects(projects: Vec<Arc<CargoProject>>) -> Vec<Arc<CargoProjec
         .collect()
 }
 
+/// The workspace of a project, which only has the workspace members when `cargo metadata`
+/// failed with `failure`, its reason and message.
+struct FetchedWorkspace {
+    workspace: CargoWorkspace,
+    failure: Option<(String, String)>,
+}
+
 fn fetch_cargo_workspace(
     context: &SyncContext,
     rustc_info: Option<&RustcInfo>,
-) -> TaskResult<CargoWorkspace> {
+) -> TaskResult<FetchedWorkspace> {
     context.run_with_child_progress(
         &RsBundle::message("progress.text.updating.workspace.info", &[]),
         |child_context| {
@@ -788,7 +828,7 @@ fn fetch_cargo_workspace(
                 feature_activation,
                 rustc_version_is_current: true,
             };
-            let description = match cargo.full_project_description_with(
+            let description = cargo.full_project_description_with(
                 child_context.service.as_ref(),
                 &child_context.progress,
                 project_directory,
@@ -796,29 +836,53 @@ fn fetch_cargo_workspace(
                 rustc_version,
                 build_scripts_options,
                 &listener_provider,
-            ) {
-                Ok(description) => description,
+            );
+            let (workspace_data, failure) = match description {
+                Ok(description) => {
+                    if description.status == ProjectDescriptionStatus::BuildScriptEvaluationError
+                    {
+                        let mut message = RsBundle::message(
+                            "build.event.message.build.scripts.evaluation.failed.features.based.on.generated.info.by.build.scripts.may.not.work.in.your.ide",
+                            &[],
+                        );
+                        for failure in &description.build_script_failures {
+                            message.push_str("\n\n");
+                            message.push_str(failure);
+                        }
+                        child_context.warning(
+                            &RsBundle::message(
+                                "build.event.title.build.scripts.evaluation.failed",
+                                &[],
+                            ),
+                            &message,
+                        );
+                    }
+                    (description.workspace_data, None)
+                }
+                // Like rust-analyzer, the workspace members are still analyzed with the
+                // standard library when Cargo fails to resolve the dependencies, unless the
+                // workspace of the last successful sync is there to keep.
                 Err(error) => {
-                    return TaskResult::err(
-                        RsBundle::message("failed.to.run.cargo", &[]),
-                        Some(error.to_string()),
-                    );
+                    let reason = RsBundle::message("failed.to.run.cargo", &[]);
+                    let message = error.to_string();
+                    let old_project = &child_context.old_cargo_project;
+                    if old_project.raw_workspace().is_some()
+                        && *old_project.workspace_status() == UpdateStatus::UpToDate
+                    {
+                        return TaskResult::err(reason, Some(message));
+                    }
+                    let Ok(members) = cargo.workspace_members_description(
+                        child_context.service.as_ref(),
+                        &child_context.progress,
+                        project_directory,
+                        build_targets.as_slice(),
+                    ) else {
+                        return TaskResult::err(reason, Some(message));
+                    };
+                    child_context.error(&reason, &message);
+                    (members, Some((reason, message)))
                 }
             };
-            if description.status == ProjectDescriptionStatus::BuildScriptEvaluationError {
-                let mut message = RsBundle::message(
-                    "build.event.message.build.scripts.evaluation.failed.features.based.on.generated.info.by.build.scripts.may.not.work.in.your.ide",
-                    &[],
-                );
-                for failure in &description.build_script_failures {
-                    message.push_str("\n\n");
-                    message.push_str(failure);
-                }
-                child_context.warning(
-                    &RsBundle::message("build.event.title.build.scripts.evaluation.failed", &[]),
-                    &message,
-                );
-            }
 
             let manifest_path = project_directory.join(CargoConstants::MANIFEST_FILE);
 
@@ -861,15 +925,10 @@ fn fetch_cargo_workspace(
                 }
             };
 
-            TaskResult::Ok(
-                CargoWorkspace::deserialize(
-                    manifest_path,
-                    &description.workspace_data,
-                    cfg_options,
-                    cargo_config,
-                )
-                .with_feature_activation(feature_activation),
-            )
+            let workspace =
+                CargoWorkspace::deserialize(manifest_path, &workspace_data, cfg_options, cargo_config)
+                    .with_feature_activation(feature_activation);
+            TaskResult::Ok(FetchedWorkspace { workspace, failure })
         },
     )
 }

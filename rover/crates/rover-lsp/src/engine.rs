@@ -679,7 +679,9 @@ fn report(notifier: &Notifier, event: ProjectEvent) {
             files,
             pending,
         } => {
-            let failed = projects.iter().any(|it| it.error.is_some());
+            let failed = projects
+                .iter()
+                .any(|it| it.error.is_some() || !it.warnings.is_empty());
             let mut message = format!("Loaded {} Cargo project(s), {files} files", projects.len());
             if pending > 0 {
                 message.push_str(&format!(", loading {pending} more"));

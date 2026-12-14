@@ -10,19 +10,53 @@ use crate::util::{ToolchainUtilPathExt, expand_user_home, is_executable};
 use super::RsToolchainBase;
 
 const RUSTUP_TOOLCHAIN: &str = "RUSTUP_TOOLCHAIN";
+const RUSTUP_TOOLCHAIN_SOURCE: &str = "RUSTUP_TOOLCHAIN_SOURCE";
 
 /// A toolchain on the machine running Rover.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RsLocalToolchain {
     location: Utf8PathBuf,
+    /// The toolchain the rustup proxies in `location` must run, overriding the one rustup
+    /// would pick for the working directory.
+    rustup_toolchain: Option<String>,
 }
 
 impl RsLocalToolchain {
     pub fn new(location: impl Into<Utf8PathBuf>) -> RsLocalToolchain {
         RsLocalToolchain {
             location: location.into(),
+            rustup_toolchain: None,
         }
     }
+
+    /// The rustup proxies in `location` running the toolchain `name` in every directory.
+    pub fn with_rustup_toolchain(
+        location: impl Into<Utf8PathBuf>,
+        name: impl Into<String>,
+    ) -> RsLocalToolchain {
+        RsLocalToolchain {
+            location: location.into(),
+            rustup_toolchain: Some(name.into()),
+        }
+    }
+
+    pub fn rustup_toolchain(&self) -> Option<&str> {
+        self.rustup_toolchain.as_deref()
+    }
+}
+
+/// The `RUSTUP_TOOLCHAIN` the user set for this process. Rustup proxies (e.g. `cargo run`) set
+/// it for their child processes too, but since rustup 1.28 they also set
+/// `RUSTUP_TOOLCHAIN_SOURCE` to where the toolchain came from, which is `env` only if it was
+/// already set.
+pub(crate) fn explicit_rustup_toolchain() -> Option<String> {
+    let toolchain = std::env::var(RUSTUP_TOOLCHAIN).ok()?;
+    let source = std::env::var(RUSTUP_TOOLCHAIN_SOURCE).ok();
+    is_explicit_rustup_toolchain(&toolchain, source.as_deref()).then_some(toolchain)
+}
+
+fn is_explicit_rustup_toolchain(toolchain: &str, source: Option<&str>) -> bool {
+    !toolchain.is_empty() && source.is_none_or(|it| it == "env")
 }
 
 /// Whether `directory` or one of its ancestors has a `rust-toolchain` file.
@@ -48,12 +82,20 @@ impl RsToolchainBase for RsLocalToolchain {
     }
 
     /// A toolchain pinned by a `rust-toolchain` file of the working directory must win over the
-    /// `RUSTUP_TOOLCHAIN` that a rustup proxy (e.g. `cargo run`) set for this process.
+    /// `RUSTUP_TOOLCHAIN` that a rustup proxy (e.g. `cargo run`) set for this process, but not
+    /// over one the user set.
     fn patch_command_line(&self, mut command_line: Command, _with_sudo: bool) -> Command {
         let explicit = command_line
             .get_envs()
             .any(|(name, _)| name == RUSTUP_TOOLCHAIN);
-        if !explicit && command_line.get_current_dir().is_some_and(pins_toolchain) {
+        if explicit {
+            return command_line;
+        }
+        if let Some(toolchain) = &self.rustup_toolchain {
+            command_line.env(RUSTUP_TOOLCHAIN, toolchain);
+        } else if explicit_rustup_toolchain().is_none()
+            && command_line.get_current_dir().is_some_and(pins_toolchain)
+        {
             command_line.env_remove(RUSTUP_TOOLCHAIN);
         }
         command_line
@@ -236,6 +278,47 @@ esac
             Utf8PathBuf::from(expand_user_home("~/.cargo/bin")).join("rover-missing-tool")
         );
         assert!(!RsLocalToolchain::new(fake.path()).looks_like_valid_toolchain());
+    }
+
+    #[test]
+    fn rustup_toolchain_set_by_the_user_or_by_a_proxy() {
+        assert!(is_explicit_rustup_toolchain("1.81.0", None));
+        assert!(is_explicit_rustup_toolchain("1.81.0", Some("env")));
+        assert!(!is_explicit_rustup_toolchain("stable", Some("default")));
+        assert!(!is_explicit_rustup_toolchain(
+            "1.100.0",
+            Some("toolchain-file")
+        ));
+        assert!(!is_explicit_rustup_toolchain("", None));
+    }
+
+    #[test]
+    fn rustup_toolchain_override() {
+        let project = tempfile::tempdir().unwrap();
+        fs::write(project.path().join("rust-toolchain"), "1.81.0\n").unwrap();
+        let rustup_toolchain = |toolchain: &RsLocalToolchain, command: Command| {
+            toolchain
+                .patch_command_line(command, false)
+                .get_envs()
+                .find(|(name, _)| *name == RUSTUP_TOOLCHAIN)
+                .and_then(|(_, value)| value.map(|it| it.to_str().unwrap().to_owned()))
+        };
+        let mut command = Command::new("cargo");
+        command.current_dir(project.path());
+        let toolchain = RsLocalToolchain::with_rustup_toolchain("/home/u/.cargo/bin", "stable");
+        assert_eq!(toolchain.rustup_toolchain(), Some("stable"));
+        assert_eq!(
+            rustup_toolchain(&toolchain, command).as_deref(),
+            Some("stable")
+        );
+        let mut command = Command::new("cargo");
+        command
+            .current_dir(project.path())
+            .env(RUSTUP_TOOLCHAIN, "nightly");
+        assert_eq!(
+            rustup_toolchain(&toolchain, command).as_deref(),
+            Some("nightly")
+        );
     }
 
     #[test]

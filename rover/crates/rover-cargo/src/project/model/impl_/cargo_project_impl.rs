@@ -884,6 +884,26 @@ impl CargoProject {
         project
     }
 
+    /// The workspace members that `cargo metadata --no-deps` reported after `cargo metadata`
+    /// failed with `reason` and `message`: the project is analyzed without its dependencies,
+    /// and its update failed.
+    pub fn with_workspace_members_only(
+        &self,
+        workspace: CargoWorkspace,
+        reason: String,
+        message: Option<String>,
+    ) -> CargoProject {
+        let mut project = self.with_workspace(TaskResult::Ok(workspace));
+        let reason = match message.as_deref().and_then(cargo_error_cause) {
+            Some(cause) => format!("{reason}: {cause}"),
+            None => reason,
+        };
+        project.workspace_status = UpdateStatus::UpdateFailed(format!(
+            "{reason} (analyzing the workspace members without their dependencies)"
+        ));
+        project
+    }
+
     pub fn with_rustc_info(&self, result: TaskResult<RustcInfo>) -> CargoProject {
         let mut project = self.copy();
         match result {
@@ -949,7 +969,13 @@ fn has_at_least_one_valid_project(projects: &[Arc<CargoProject>]) -> bool {
 /// The root cause in the error output of Cargo: the last `Caused by:` entry, or else the first
 /// `error:` line.
 fn cargo_error_cause(output: &str) -> Option<String> {
-    let lines: Vec<&str> = output.lines().map(str::trim).collect();
+    let lines: Vec<&str> = output
+        .lines()
+        .map(|line| {
+            let line = line.trim();
+            line.strip_prefix("stderr : ").unwrap_or(line)
+        })
+        .collect();
     let cause = match lines.iter().rposition(|line| *line == "Caused by:") {
         Some(index) => lines[index + 1..].iter().find(|line| !line.is_empty()),
         None => lines.iter().find(|line| line.starts_with("error:")),
@@ -1062,5 +1088,14 @@ mod tests {
             Some("no matching package named `foo` found")
         );
         assert_eq!(cargo_error_cause("something else"), None);
+        let output = "Execution failed (exit code 101).\n\
+            cargo metadata --verbose --format-version 1\n\
+            stdout : \n\
+            stderr : error: no matching package named `member` found\n\
+            location searched: /w/member\n";
+        assert_eq!(
+            cargo_error_cause(output).as_deref(),
+            Some("no matching package named `member` found")
+        );
     }
 }

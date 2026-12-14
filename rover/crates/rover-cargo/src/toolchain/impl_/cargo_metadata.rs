@@ -32,7 +32,8 @@ pub struct CargoMetadata;
 pub struct CargoMetadataProject {
     /// All packages, including dependencies.
     pub packages: Vec<CargoMetadataPackage>,
-    /// The graph of dependencies.
+    /// The graph of dependencies, empty with `--no-deps`.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub resolve: CargoMetadataResolve,
     /// The version of the format (currently 1).
     pub version: i32,
@@ -57,6 +58,67 @@ impl CargoMetadataProject {
 
     pub fn replace_paths(&self, replacer: impl Fn(&str) -> String) -> CargoMetadataProject {
         self.convert_paths(replacer)
+    }
+
+    /// Fills the dependency graph that `cargo metadata --no-deps` leaves out from the packages
+    /// it lists: every package has all its features enabled, like with `--all-features`, and
+    /// depends on the listed packages its path dependencies point to.
+    pub fn resolve_path_dependencies(&mut self) {
+        let package_dirs: FxHashMap<&Utf8Path, &CargoMetadataPackage> = self
+            .packages
+            .iter()
+            .filter_map(|pkg| Some((Utf8Path::new(&pkg.manifest_path).parent()?, pkg)))
+            .collect();
+        let nodes = self
+            .packages
+            .iter()
+            .map(|pkg| {
+                let mut deps: Vec<CargoMetadataDep> = Vec::new();
+                for dependency in &pkg.dependencies {
+                    let Some(target) = dependency
+                        .path
+                        .as_deref()
+                        .and_then(|path| package_dirs.get(Utf8Path::new(path)))
+                    else {
+                        continue;
+                    };
+                    let Some(lib) = target
+                        .targets
+                        .iter()
+                        .find(|it| it.clean_kind() == CargoMetadataTargetKind::Lib)
+                    else {
+                        continue;
+                    };
+                    let name = dependency
+                        .rename
+                        .as_deref()
+                        .unwrap_or(&lib.name)
+                        .replace('-', "_");
+                    let kind = CargoMetadataDepKindInfo {
+                        kind: dependency.kind.clone(),
+                        target: dependency.target.clone(),
+                    };
+                    match deps
+                        .iter_mut()
+                        .find(|it| it.pkg == target.id && it.name.as_deref() == Some(&name))
+                    {
+                        Some(dep) => dep.dep_kinds.get_or_insert_with(Vec::new).push(kind),
+                        None => deps.push(CargoMetadataDep {
+                            pkg: target.id.clone(),
+                            name: Some(name),
+                            dep_kinds: Some(vec![kind]),
+                        }),
+                    }
+                }
+                CargoMetadataResolveNode {
+                    id: pkg.id.clone(),
+                    dependencies: deps.iter().map(|it| it.pkg.clone()).collect(),
+                    deps: Some(deps),
+                    features: Some(pkg.features.keys().cloned().collect()),
+                }
+            })
+            .collect();
+        self.resolve = CargoMetadataResolve { nodes };
     }
 
     /// The `member/feature` arguments of `--features` that turn on every optional dependency
@@ -163,6 +225,9 @@ pub struct CargoMetadataRawDependency {
     pub uses_default_features: bool,
     #[serde(default)]
     pub features: Vec<String>,
+    /// The directory of a path dependency.
+    #[serde(default)]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -257,7 +322,7 @@ pub enum CargoMetadataCrateType {
 }
 
 /// A rooted graph of dependencies, represented as an adjacency list.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct CargoMetadataResolve {
     pub nodes: Vec<CargoMetadataResolveNode>,
 }
@@ -403,6 +468,14 @@ impl CargoMetadata {
             workspace_root_url: Some(VfsPath::new_local(workspace_root).url()),
         })
     }
+}
+
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 /// Returns the canonical form of `path` unless the path belongs to a workspace member.
@@ -1064,6 +1137,7 @@ mod tests {
             optional,
             uses_default_features: true,
             features: Vec::new(),
+            path: None,
         };
         let ws = &mut project.packages[0];
         ws.dependencies.extend([
@@ -1104,5 +1178,82 @@ mod tests {
         assert_eq!(clean_edition(Some("2027")), Edition::LATEST);
         assert_eq!(clean_edition(Some("2016")), Edition::Edition2015);
         assert_eq!(clean_edition(Some("next")), Edition::Edition2015);
+    }
+
+    /// `cargo metadata --no-deps` of a package with a path dependency on a workspace member,
+    /// a dev-dependency on the same member and a registry dependency.
+    #[test]
+    fn resolve_path_dependencies_without_resolve() {
+        let fixture = Fixture::new(&[
+            "app/Cargo.toml",
+            "app/src/lib.rs",
+            "app/util/Cargo.toml",
+            "app/util/src/lib.rs",
+        ]);
+        let package = |name: &str, dir: &str, dependencies: serde_json::Value| {
+            json!({
+                "name": name,
+                "version": "0.1.0",
+                "source": null,
+                "description": null,
+                "repository": null,
+                "license": null,
+                "license_file": null,
+                "id": format!("path+file://{}#{name}@0.1.0", fixture.path(dir)),
+                "manifest_path": fixture.path(&format!("{dir}/Cargo.toml")),
+                "targets": [{
+                    "kind": ["lib"],
+                    "crate_types": ["lib"],
+                    "name": name,
+                    "src_path": fixture.path(&format!("{dir}/src/lib.rs")),
+                    "edition": "2021"
+                }],
+                "edition": "2021",
+                "features": {"default": ["fast"], "fast": []},
+                "dependencies": dependencies
+            })
+        };
+        let dependency = |name: &str, kind: Option<&str>, path: Option<String>| {
+            json!({
+                "name": name, "rename": null, "kind": kind, "target": null, "optional": false,
+                "uses_default_features": true, "features": [], "path": path
+            })
+        };
+        let json = json!({
+            "packages": [
+                package("app", "app", json!([
+                    dependency("util-old-name", None, Some(fixture.path("app/util"))),
+                    dependency("util-old-name", Some("dev"), Some(fixture.path("app/util"))),
+                    dependency("serde", None, None),
+                ])),
+                package("my-util", "app/util", json!([])),
+            ],
+            "resolve": null,
+            "version": 1,
+            "workspace_members": [],
+            "workspace_root": fixture.path("app")
+        });
+        let mut project: CargoMetadataProject = serde_json::from_value(json).unwrap();
+        assert!(project.resolve.nodes.is_empty());
+        project.resolve_path_dependencies();
+        let data = CargoMetadata::clean(&project, None).unwrap();
+        let app = &data.packages[0];
+        assert_eq!(
+            app.enabled_features,
+            FxHashSet::from_iter(["default".to_owned(), "fast".to_owned()])
+        );
+        let dependencies: Vec<_> = data.dependencies[&app.id].iter().collect();
+        assert_eq!(
+            dependencies,
+            [&CargoWorkspaceDataDependency {
+                id: data.packages[1].id.clone(),
+                name: Some("my_util".to_owned()),
+                dep_kinds: vec![
+                    DepKindInfo::new(DepKind::Normal),
+                    DepKindInfo::new(DepKind::Development),
+                ],
+            }]
+        );
+        assert!(data.dependencies[&data.packages[1].id].is_empty());
     }
 }

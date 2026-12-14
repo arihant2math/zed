@@ -506,16 +506,52 @@ pub fn banners(db: &RoverDb, open_files: &[FileId]) -> Vec<Banner> {
         return banners;
     }
     let mut stdlib_missing = false;
+    let projects = service.all_projects();
     for (_, path) in &files {
         let uri = convert::url(path).ok();
-        match service.find_project_for_file(path) {
+        let project = service.find_project_for_file(path);
+        // A project that failed to load has no packages to find the file in.
+        let failed_owner = project
+            .is_none()
+            .then(|| {
+                let local = path.as_local()?;
+                projects
+                    .iter()
+                    .filter(|project| local.starts_with(project.working_directory()))
+                    .max_by_key(|project| project.working_directory().as_str().len())
+                    .filter(|project| project.workspace().is_none())
+            })
+            .flatten();
+        for owner in project
+            .as_deref()
+            .into_iter()
+            .chain(failed_owner.map(|it| &**it))
+        {
+            if let UpdateStatus::UpdateFailed(reason) = owner.workspace_status() {
+                banners.push(Banner {
+                    kind: BannerKind::NoCargoProjects,
+                    uri: uri.clone(),
+                    message: format!(
+                        "Cargo project `{}` failed to load: {reason}",
+                        owner.presentable_name()
+                    ),
+                });
+            }
+            for warning in owner.sync_warnings() {
+                banners.push(Banner {
+                    kind: BannerKind::NoRustToolchain,
+                    uri: uri.clone(),
+                    message: warning.clone(),
+                });
+            }
+        }
+        match project {
             None => {
                 let attachable = path.name() != "Cargo.toml"
-                    || !service
-                        .all_projects()
+                    || !projects
                         .iter()
                         .any(|project| path.as_local() == Some(project.manifest()));
-                if attachable {
+                if attachable && failed_owner.is_none() {
                     banners.push(banner(BannerKind::FileNotInCargoProject, uri));
                 }
             }

@@ -1716,6 +1716,7 @@ pub(crate) mod tests {
             optional,
             uses_default_features,
             features: features.iter().map(|it| it.to_string()).collect(),
+            path: None,
         }
     }
 
